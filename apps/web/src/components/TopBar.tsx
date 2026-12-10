@@ -1,4 +1,20 @@
-import { BookOpen, BookOpenCheck, Download, Eye, Flame, HelpCircle, LogOut, Moon, Plus, Settings, ShieldAlert, Sun, Upload, Users } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  BookOpen,
+  BookOpenCheck,
+  Cpu,
+  Download,
+  Flame,
+  HelpCircle,
+  LogOut,
+  Moon,
+  MoreHorizontal,
+  Plus,
+  ShieldAlert,
+  Sun,
+  Upload,
+  Users
+} from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { UiViewMode } from '../types/api';
 
@@ -25,6 +41,7 @@ export function TopBar({
     campaignState,
     viewMode,
     theme,
+    settings,
     seatSession,
     onlineMembers,
     selectCampaign,
@@ -34,36 +51,70 @@ export function TopBar({
     exportSessionLog
   } = useAppStore();
 
-  const modes: Array<{ id: UiViewMode; label: string; icon: typeof Flame }> = seatSession
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreOpen(false);
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [moreOpen]);
+
+  const modes: Array<{ id: UiViewMode; label: string; shortLabel: string; icon: typeof Flame }> = seatSession
     ? [
-        { id: 'tavern', label: '酒馆轻量', icon: Flame },
-        { id: 'trpg', label: '跑团桌面', icon: BookOpen }
+        { id: 'tavern', label: '酒馆轻量', shortLabel: '酒馆', icon: Flame },
+        { id: 'trpg', label: '跑团桌面', shortLabel: '跑团', icon: BookOpen }
       ]
     : [
-        { id: 'tavern', label: '酒馆轻量', icon: Flame },
-        { id: 'trpg', label: '跑团桌面', icon: BookOpen },
-        { id: 'gm_debug', label: 'GM 幕后', icon: ShieldAlert }
+        { id: 'tavern', label: '酒馆轻量', shortLabel: '酒馆', icon: Flame },
+        { id: 'trpg', label: '跑团桌面', shortLabel: '跑团', icon: BookOpen },
+        { id: 'gm_debug', label: 'GM 幕后', shortLabel: '幕后', icon: ShieldAlert }
       ];
 
+  const aiBadge =
+    !settings || settings.provider === 'mock'
+      ? 'Mock'
+      : settings.baseUrl.includes('127.0.0.1') || settings.baseUrl.includes('localhost')
+        ? '本机'
+        : settings.provider === 'anthropic'
+          ? 'Claude'
+          : settings.provider === 'gemini'
+            ? 'Gemini'
+            : 'API';
+
   return (
-    <header className="h-14 shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)] px-3 sm:px-4 flex items-center justify-between gap-2">
-      {/* Left: Brand + Campaign selector */}
-      <div className="flex items-center gap-2 min-w-0">
+    <header className="h-13 shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)] px-2.5 sm:px-4 flex items-center justify-between gap-2 z-30">
+      {/* Left: Brand + Campaign Switching & Module Library */}
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <div className="flex items-center gap-2 shrink-0">
-          <div className="w-8 h-8 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center font-bold text-sm shadow-sm">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center font-bold text-xs sm:text-sm shadow-sm">
             骰
           </div>
-          <div className="hidden lg:block leading-tight">
+          <div className="hidden xl:block leading-tight">
             <div className="text-sm font-bold tracking-tight">酒馆编年史</div>
-            <div className="text-[11px] text-[var(--text-muted)]">Tavern Chronicle</div>
+            <div className="text-[10px] text-[var(--text-muted)]">Tavern Chronicle</div>
           </div>
         </div>
 
         {seatSession ? (
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-semibold truncate max-w-[180px]">{campaignState?.campaign.name ?? '联机房间'}</span>
-            <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] font-medium">
-              席位：{seatSession.playerName}
+          <div className="flex items-center gap-1.5 text-xs min-w-0">
+            <span className="font-semibold truncate max-w-[120px] sm:max-w-[180px]">
+              {campaignState?.campaign.name ?? '联机房间'}
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] font-medium shrink-0">
+              {seatSession.playerName}
             </span>
           </div>
         ) : (
@@ -72,7 +123,7 @@ export function TopBar({
               aria-label="选择战役"
               value={activeCampaignId ?? ''}
               onChange={(e) => selectCampaign(e.target.value)}
-              className="max-w-[175px] sm:max-w-[230px] truncate rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs sm:text-sm text-[var(--text-main)] focus:outline-none focus:border-[var(--accent)]"
+              className="max-w-[118px] sm:max-w-[190px] lg:max-w-[230px] truncate rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-xs sm:text-sm text-[var(--text-main)] focus:outline-none focus:border-[var(--accent)]"
             >
               {campaigns.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -84,17 +135,17 @@ export function TopBar({
             <button
               type="button"
               onClick={onOpenModules}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] hover:border-[var(--accent)] px-2.5 py-1.5 text-xs font-semibold cursor-pointer shrink-0"
+              className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-[var(--accent)]/45 bg-[var(--accent-soft)] text-[var(--accent)] hover:border-[var(--accent)] px-2.5 py-1 text-xs font-semibold cursor-pointer shrink-0"
               title="预设副本与剧本拆解"
             >
               <BookOpenCheck className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">副本库</span>
+              <span className="hidden md:inline">副本库</span>
             </button>
 
             <button
               type="button"
               onClick={onOpenNewCampaign}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2 py-1.5 text-xs font-medium cursor-pointer shrink-0"
+              className="hidden sm:inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] p-1.5 text-xs font-medium cursor-pointer shrink-0"
               title="空白新建战役"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -113,61 +164,73 @@ export function TopBar({
               key={m.id}
               type="button"
               onClick={() => setViewMode(m.id)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
+                  ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm font-semibold'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">{m.label}</span>
+              <Icon className="w-3.5 h-3.5 hidden sm:inline" />
+              <span className="sm:hidden">{m.shortLabel}</span>
+              <span className="hidden sm:inline">{m.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Right: Room / Import / Settings / Theme */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {campaignState && (
-          <div className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border)] text-xs text-[var(--text-muted)]">
-            <Eye className="w-3.5 h-3.5 text-[var(--accent)]" />
-            <span className="max-w-[100px] truncate text-[var(--text-main)]">{campaignState.activeBranch.name}</span>
-          </div>
-        )}
-
-        {campaignState && (
-          <button
-            type="button"
-            onClick={() => void exportSessionLog('html')}
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2.5 py-1.5 text-xs font-medium cursor-pointer"
-            title="导出 LogPainter 风格跑团 HTML 战报（自动按当前视角过滤秘密）"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">战报</span>
-          </button>
-        )}
-
+      {/* Right: Room / AI Status / Overflow Menu */}
+      <div className="flex items-center gap-1.5 shrink-0">
         {seatSession ? (
-          <button
-            type="button"
-            onClick={() => leaveRoomSession()}
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--danger)] px-2.5 py-1.5 text-xs font-medium cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>退出房间</span>
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={onOpenGuide}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2 py-1 text-xs cursor-pointer"
+              title="新手与跑团指南"
+            >
+              <HelpCircle className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span className="hidden sm:inline">指南</span>
+            </button>
+            {campaignState && (
+              <button
+                type="button"
+                onClick={() => void exportSessionLog('html')}
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2 py-1 text-xs cursor-pointer"
+                title="导出个人视角 HTML 战报"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">战报</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              className="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] cursor-pointer"
+              aria-label="切换明暗主题"
+            >
+              {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => leaveRoomSession()}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--danger)] px-2 py-1 text-xs font-medium cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">退出</span>
+            </button>
+          </>
         ) : (
           <>
             <button
               type="button"
               onClick={onOpenRoom}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2.5 py-1.5 text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2 sm:px-2.5 py-1 text-xs font-medium cursor-pointer"
               title="查看房间邀请码与局域网联机链接"
             >
               <Users className="w-3.5 h-3.5 text-[var(--accent)]" />
-              <span className="hidden sm:inline">联机</span>
+              <span className="hidden md:inline">联机</span>
               {onlineMembers.length > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-[var(--success)]/20 text-[var(--success)] font-mono text-[10px]">
+                <span className="px-1.5 rounded-full bg-[var(--success)]/20 text-[var(--success)] font-mono text-[10px]">
                   {onlineMembers.length}
                 </span>
               )}
@@ -175,44 +238,126 @@ export function TopBar({
 
             <button
               type="button"
-              onClick={onOpenImport}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2.5 py-1.5 text-xs font-medium cursor-pointer"
-              title="导入角色卡或世界书"
+              onClick={onOpenSettings}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2 sm:px-2.5 py-1 text-xs font-medium cursor-pointer"
+              title="模型设置与本机离线 AI 检测"
             >
-              <Upload className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">导入卡片</span>
+              <Cpu className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span className="hidden sm:inline">模型</span>
+              <span className="px-1.5 py-0.2 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[10px] text-[var(--text-muted)] font-mono">
+                {aiBadge}
+              </span>
             </button>
 
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2.5 py-1.5 text-xs font-medium cursor-pointer"
-              title="模型设置"
-            >
-              <Settings className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">模型</span>
-            </button>
+            <div className="relative" ref={moreRef}>
+              <button
+                type="button"
+                onClick={() => setMoreOpen((v) => !v)}
+                className="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] cursor-pointer"
+                aria-label="更多功能"
+                title="战报导出、导入卡片、教程与主题"
+              >
+                <MoreHorizontal className="w-4 h-4" />
+              </button>
+
+              {moreOpen && (
+                <div className="absolute right-0 mt-1.5 w-52 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl py-1.5 text-xs z-50">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onOpenModules();
+                    }}
+                    className="sm:hidden w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                  >
+                    <BookOpenCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    预设副本库 / 剧本导入
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onOpenNewCampaign();
+                    }}
+                    className="sm:hidden w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    新建空白战役
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onOpenImport();
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    导入酒馆角色卡 / 世界书
+                  </button>
+                  {campaignState && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          void exportSessionLog('html');
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5 text-[var(--accent)]" />
+                        导出跑团 HTML 战报
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          void exportSessionLog('markdown');
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        导出 Markdown 战报
+                      </button>
+                    </>
+                  )}
+                  <div className="my-1 border-t border-[var(--border)]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onOpenGuide();
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    新手教程与联机指南
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTheme(theme === 'dark' ? 'light' : 'dark');
+                      setMoreOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                  >
+                    {theme === 'dark' ? (
+                      <>
+                        <Sun className="w-3.5 h-3.5 text-[var(--warning)]" />
+                        切换至浅色护眼主题
+                      </>
+                    ) : (
+                      <>
+                        <Moon className="w-3.5 h-3.5 text-[var(--info)]" />
+                        切换至深色剧场主题
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
           </>
         )}
-
-        <button
-          type="button"
-          onClick={onOpenGuide}
-          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2.5 py-1.5 text-xs font-medium cursor-pointer"
-          title="查看新手教程、多人联机指引与防剧透说明"
-        >
-          <HelpCircle className="w-3.5 h-3.5 text-[var(--accent)]" />
-          <span className="hidden md:inline">教程</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          className="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] cursor-pointer"
-          aria-label="切换明暗主题"
-        >
-          {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-        </button>
       </div>
     </header>
   );

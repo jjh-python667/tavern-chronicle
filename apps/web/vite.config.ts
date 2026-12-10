@@ -16,6 +16,22 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    emptyOutDir: true
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const clean = id.replace(/\\/g, '/');
+          if (clean.includes('node_modules/react-dom') || clean.includes('node_modules/react/')) {
+            return 'vendor-react';
+          }
+          if (clean.includes('node_modules/lucide-react')) {
+            return 'vendor-icons';
+          }
+          if (clean.includes('node_modules/')) {
+            return 'vendor-misc';
+          }
+        }
+      }
+    }
   }
 });

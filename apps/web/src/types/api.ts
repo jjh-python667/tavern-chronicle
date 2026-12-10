@@ -108,6 +108,15 @@ export interface SseHandlers {
 
 export type ModuleListItem = ModulePack & { isBuiltin: boolean };
 
+export interface LocalRuntimeDiscovery {
+  id: 'ollama' | 'lmstudio' | 'koboldcpp';
+  label: string;
+  baseUrl: string;
+  status: 'ready' | 'empty' | 'offline';
+  models: string[];
+  hint: string;
+}
+
 export type {
   Branch,
   Campaign,

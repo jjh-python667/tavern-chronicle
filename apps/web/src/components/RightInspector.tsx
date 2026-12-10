@@ -2,14 +2,20 @@ import { useState } from 'react';
 import { Activity, Dices, Edit3, GitBranch, Minus, Plus, ShieldCheck, Sparkles, Swords, Users, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 
+export type RightInspectorTab = 'sheet' | 'dice' | 'branches';
+
 export function RightInspector({
   isDrawer = false,
   onCloseDrawer,
-  onOpenCharacterSheet
+  onOpenCharacterSheet,
+  activeTab,
+  onTabChange
 }: {
   isDrawer?: boolean;
   onCloseDrawer?: () => void;
   onOpenCharacterSheet?: (actorId: string) => void;
+  activeTab?: RightInspectorTab;
+  onTabChange?: (tab: RightInspectorTab) => void;
 } = {}) {
   const {
     campaignState,
@@ -22,6 +28,13 @@ export function RightInspector({
     updateInvestigator,
     updateInitiative
   } = useAppStore();
+  const [localTab, setLocalTab] = useState<RightInspectorTab>('sheet');
+  const currentTab = activeTab ?? localTab;
+  const setTab = (next: RightInspectorTab) => {
+    setLocalTab(next);
+    onTabChange?.(next);
+  };
+
   const [difficulty, setDifficulty] = useState<'regular' | 'hard' | 'extreme'>('regular');
   const [bonusPenalty, setBonusPenalty] = useState<'none' | 'b1' | 'p1'>('none');
   const [selectedInvId, setSelectedInvId] = useState<string>('');
@@ -122,13 +135,14 @@ export function RightInspector({
     <aside
       className={
         isDrawer
-          ? 'block w-80 max-w-[88vw] h-full shrink-0 border-l border-[var(--border)] bg-[var(--bg-panel)] overflow-y-auto p-3.5 space-y-4 shadow-2xl'
-          : 'hidden md:block w-72 xl:w-80 shrink-0 border-l border-[var(--border)] bg-[var(--bg-panel)] overflow-y-auto p-3.5 space-y-4'
+          ? 'flex flex-col w-80 max-w-[88vw] h-full shrink-0 border-l border-[var(--border)] bg-[var(--bg-panel)] min-h-0 shadow-2xl'
+          : 'flex flex-col w-72 shrink-0 border-l border-[var(--border)] bg-[var(--bg-panel)] min-h-0'
       }
     >
+      {/* Drawer Header */}
       {isDrawer && onCloseDrawer && (
-        <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
-          <span className="text-xs font-semibold text-[var(--accent)]">角色卡 / 骰盘 / 先攻面板</span>
+        <div className="px-3.5 py-2.5 border-b border-[var(--border)] flex items-center justify-between shrink-0">
+          <span className="text-xs font-semibold text-[var(--accent)]">跑团桌面工具箱</span>
           <button
             type="button"
             onClick={onCloseDrawer}
@@ -138,19 +152,20 @@ export function RightInspector({
           </button>
         </div>
       )}
-      {/* Online Members Pill Bar */}
+
+      {/* Compact Online Members Strip */}
       {(onlineMembers.length > 0 || seats.length > 1) && (
-        <div className="space-y-1.5">
-          <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-[var(--accent)]" />
-            同桌在线成员 ({onlineMembers.length})
+        <div className="px-3 py-2 border-b border-[var(--border)] space-y-1 shrink-0">
+          <div className="text-[11px] font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
+            <Users className="w-3 h-3 text-[var(--accent)]" />
+            同桌在线 ({onlineMembers.length})
           </div>
           {onlineMembers.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1">
               {onlineMembers.map((m, idx) => (
                 <span
                   key={`${m.seatId}-${idx}`}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] ${
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10px] ${
                     m.audience === 'gm'
                       ? 'border-[var(--warning)]/50 bg-[var(--warning)]/10 text-[var(--warning)]'
                       : 'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success)]'
@@ -158,530 +173,589 @@ export function RightInspector({
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-current" />
                   {m.playerName}
-                  {m.audience === 'gm' ? ' (GM)' : ''}
                 </span>
               ))}
             </div>
           ) : (
-            <div className="text-[11px] text-[var(--text-muted)]">暂无远程连接（可在顶部“联机房间”分享邀请码）</div>
+            <div className="text-[10px] text-[var(--text-muted)]">暂无远程连接（顶部「联机」分享）</div>
           )}
         </div>
       )}
 
-      {/* Investigator Live Event Projection */}
-      {inv && (
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-[var(--accent)]" />
-              {isDnd ? '冒险者面板 (实时投影)' : '调查员面板 (实时投影)'}
-            </span>
-            <span className="text-[11px] font-mono text-[var(--text-muted)]">回合 {projectedState.round}</span>
-          </div>
+      {/* Inspector Tabs */}
+      <div className="px-2.5 py-2 border-b border-[var(--border)] bg-[var(--bg-elevated)]/40 grid grid-cols-3 gap-1 shrink-0 text-[11px]">
+        <button
+          type="button"
+          onClick={() => setTab('sheet')}
+          className={`py-1 px-1.5 rounded-md font-medium truncate cursor-pointer ${
+            currentTab === 'sheet'
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+          }`}
+        >
+          角色卡
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('dice')}
+          className={`py-1 px-1.5 rounded-md font-medium truncate cursor-pointer inline-flex items-center justify-center gap-1 ${
+            currentTab === 'dice'
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+          }`}
+        >
+          <span>骰盘先攻</span>
+          {initiative?.active && <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] animate-pulse" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('branches')}
+          className={`py-1 px-1.5 rounded-md font-medium truncate cursor-pointer ${
+            currentTab === 'branches'
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+          }`}
+        >
+          {viewMode === 'gm_debug' ? '分支遥测' : `分支(${branches.length})`}
+        </button>
+      </div>
 
-          {investigators.length > 1 && (
-            <div className="flex flex-wrap gap-1">
-              {investigators.map((item) => {
-                const active = item.id === inv.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSelectedInvId(item.id)}
-                    className={`px-2 py-1 rounded-md border text-[11px] cursor-pointer ${
-                      active
-                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                        : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                    }`}
-                  >
-                    {item.name}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2.5 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="font-semibold text-sm truncate">{inv.name}</div>
-                <div className="text-[11px] text-[var(--text-muted)] truncate">{inv.occupation}</div>
-              </div>
-              {onOpenCharacterSheet && (
-                <button
-                  type="button"
-                  onClick={() => onOpenCharacterSheet(inv.id)}
-                  className="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] inline-flex items-center gap-1 cursor-pointer shrink-0"
-                  title="打开完整人物卡弹窗 / 使用 .st 批量录入"
-                >
-                  <Edit3 className="w-3 h-3 text-[var(--accent)]" />
-                  <span>人物卡 / .st</span>
-                </button>
-              )}
-            </div>
-
-            {(isDnd
-              ? [{ key: 'hp' as const, label: 'HP 生命', val: inv.hp, max: inv.maxHp, color: 'var(--success)' }]
-              : [
-                  { key: 'hp' as const, label: 'HP 生命', val: inv.hp, max: inv.maxHp, color: 'var(--success)' },
-                  { key: 'san' as const, label: 'SAN 理智', val: inv.san, max: inv.maxSan, color: 'var(--warning)' },
-                  { key: 'mp' as const, label: 'MP 魔法', val: inv.mp, max: inv.maxMp, color: 'var(--info)' }
-                ]
-            ).map((bar) => (
-              <div key={bar.label} className="space-y-1">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-[var(--text-muted)]">{bar.label}</span>
-                  <div className="flex items-center gap-1.5">
-                    {canEditInv && (
-                      <button
-                        type="button"
-                        onClick={() => adjustStat(bar.key, -1)}
-                        className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
-                        title="-1"
-                      >
-                        <Minus className="w-2.5 h-2.5" />
-                      </button>
-                    )}
-                    <span className="font-mono font-semibold min-w-[44px] text-center">
-                      {bar.val} / {bar.max}
-                    </span>
-                    {canEditInv && (
-                      <button
-                        type="button"
-                        onClick={() => adjustStat(bar.key, 1)}
-                        className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
-                        title="+1"
-                      >
-                        <Plus className="w-2.5 h-2.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-[var(--bg-input)] overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{
-                      width: `${Math.max(0, Math.min(100, (bar.val / Math.max(1, bar.max)) * 100))}%`,
-                      backgroundColor: bar.color
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-
-            {isDnd ? (
-              <div className="space-y-1.5 pt-1 border-t border-[var(--border)] text-[11px]">
+      {/* Tab Body */}
+      <div className="flex-1 overflow-y-auto p-3 space-y-3.5">
+        {currentTab === 'sheet' && (
+          <>
+            {inv ? (
+              <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[var(--text-muted)]">护甲等级 / 等级</span>
-                  <span className="font-mono font-semibold text-[var(--accent)]">
-                    AC {inv.ac ?? 12} · Lv.{inv.level ?? 1}
+                  <span className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                    <Activity className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    {isDnd ? '冒险者状态' : '调查员状态'}
                   </span>
+                  <span className="text-[11px] font-mono text-[var(--text-muted)]">回合 {projectedState.round}</span>
                 </div>
-                {inv.attributes && Object.keys(inv.attributes).length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-[var(--text-muted)]">
-                    {Object.entries(inv.attributes).map(([k, v]) => {
-                      const mod = Math.floor((v - 10) / 2);
+
+                {investigators.length > 1 && (
+                  <div className="flex flex-wrap gap-1">
+                    {investigators.map((item) => {
+                      const active = item.id === inv.id;
                       return (
-                        <span key={k} className="px-1.5 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)]">
-                          {k}:{v}({mod >= 0 ? `+${mod}` : mod})
-                        </span>
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setSelectedInvId(item.id)}
+                          className={`px-2 py-0.5 rounded-md border text-[11px] cursor-pointer ${
+                            active
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                              : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                          }`}
+                        >
+                          {item.name}
+                        </button>
                       );
                     })}
                   </div>
                 )}
-              </div>
-            ) : (
-              <div className="flex items-center justify-between pt-1 border-t border-[var(--border)] text-[11px]">
-                <span className="text-[var(--text-muted)]">幸运值</span>
-                <div className="flex items-center gap-1.5">
-                  {canEditInv && (
-                    <button
-                      type="button"
-                      onClick={() => adjustStat('luck', -1)}
-                      className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
-                      title="-1"
-                    >
-                      <Minus className="w-2.5 h-2.5" />
-                    </button>
-                  )}
-                  <span className="font-mono font-semibold min-w-[24px] text-center">{inv.luck}</span>
-                  {canEditInv && (
-                    <button
-                      type="button"
-                      onClick={() => adjustStat('luck', 1)}
-                      className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
-                      title="+1"
-                    >
-                      <Plus className="w-2.5 h-2.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
 
-            {inv.conditions.length > 0 && (
-              <div className="flex flex-wrap gap-1 pt-1">
-                {inv.conditions.map((c) => (
-                  <span key={c} className="px-2 py-0.5 rounded bg-[var(--danger)]/20 text-[var(--danger)] text-[11px]">
-                    {c}
-                  </span>
-                ))}
-              </div>
-            )}
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm truncate">{inv.name}</div>
+                      <div className="text-[11px] text-[var(--text-muted)] truncate">{inv.occupation}</div>
+                    </div>
+                    {onOpenCharacterSheet && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenCharacterSheet(inv.id)}
+                        className="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] inline-flex items-center gap-1 cursor-pointer shrink-0"
+                        title="打开完整人物卡弹窗 / 使用 .st 批量录入"
+                      >
+                        <Edit3 className="w-3 h-3 text-[var(--accent)]" />
+                        <span>详情 / .st</span>
+                      </button>
+                    )}
+                  </div>
 
-            <div className="pt-1 border-t border-[var(--border)] space-y-1.5">
-              <div className="text-[11px] text-[var(--text-muted)]">随身物品 ({inv.inventory.length})</div>
-              {inv.inventory.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {inv.inventory.map((it, idx) => (
-                    <span
-                      key={`${it}-${idx}`}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[11px]"
-                    >
-                      {it}
-                      {canEditInv && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void updateInvestigator(inv.id, {
-                              inventory: inv.inventory.filter((_, i) => i !== idx)
-                            })
-                          }
-                          className="text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
-                          title="移除物品"
-                        >
-                          ×
-                        </button>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {canEditInv && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const item = newItemText.trim();
-                    if (!item) return;
-                    void updateInvestigator(inv.id, { inventory: [...inv.inventory, item] });
-                    setNewItemText('');
-                  }}
-                  className="flex gap-1 pt-0.5"
-                >
-                  <input
-                    type="text"
-                    placeholder="+ 物品（回车存入）"
-                    value={newItemText}
-                    onChange={(e) => setNewItemText(e.target.value)}
-                    className="flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!newItemText.trim()}
-                    className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] cursor-pointer disabled:opacity-40"
-                  >
-                    +
-                  </button>
-                </form>
-              )}
-            </div>
-          </div>
-
-          {/* Clickable Skills Grid */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
-              <span className="font-semibold text-[var(--text-muted)]">一键技能检定</span>
-              <div className="flex items-center gap-1">
-                <select
-                  value={difficulty}
-                  onChange={(e) => setDifficulty(e.target.value as 'regular' | 'hard' | 'extreme')}
-                  className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[11px]"
-                >
-                  <option value="regular">{isDnd ? '常规 DC 10' : '常规'}</option>
-                  <option value="hard">{isDnd ? '困难 DC 15' : '困难 (1/2)'}</option>
-                  <option value="extreme">{isDnd ? '极难 DC 20' : '极难 (1/5)'}</option>
-                </select>
-                <select
-                  value={bonusPenalty}
-                  onChange={(e) => setBonusPenalty(e.target.value as 'none' | 'b1' | 'p1')}
-                  className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[11px]"
-                >
-                  <option value="none">平骰</option>
-                  <option value="b1">{isDnd ? '优势 (2d20取高)' : '+1 奖励'}</option>
-                  <option value="p1">{isDnd ? '劣势 (2d20取低)' : '-1 惩罚'}</option>
-                </select>
-              </div>
-            </div>
-            {viewingOtherSeat && (
-              <div className="text-[11px] text-[var(--warning)]">
-                当前正在查看队友属性，点击检定仍将使用你的席位角色。
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-1.5">
-              {Object.entries(inv.skills).map(([skill, val]) => (
-                <button
-                  key={skill}
-                  type="button"
-                  disabled={isStreaming}
-                  onClick={() => sendTurn({ input: `/rc ${skill}${diffSuffix}${bpSuffix}` })}
-                  className="flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-xs cursor-pointer disabled:opacity-40"
-                >
-                  <span className="truncate">{skill}</span>
-                  <span className="font-mono text-[var(--accent)] font-semibold">
-                    {isDnd ? (val >= 0 ? `+${val}` : val) : val}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Quick Dice Tray */}
-      <div className="space-y-2">
-        <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
-          <Dices className="w-3.5 h-3.5 text-[var(--accent)]" />
-          快捷骰盘
-        </div>
-        <div className="grid grid-cols-4 gap-1.5 text-xs font-mono">
-          {['1d100', '1d20', '1d6', '1d4'].map((d) => (
-            <button
-              key={d}
-              type="button"
-              disabled={isStreaming}
-              onClick={() => sendTurn({ input: `/r ${d}` })}
-              className="py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] cursor-pointer disabled:opacity-40"
-            >
-              {d}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Combat Initiative Tracker */}
-      {(initiative?.active || !seatSession) && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-muted)]">
-            <span className="inline-flex items-center gap-1.5">
-              <Swords className="w-3.5 h-3.5 text-[var(--accent)]" />
-              战斗先攻追踪 {initiative?.active ? `(第 ${initiative.round} 轮)` : ''}
-            </span>
-            {!seatSession && !initiative?.active && (
-              <button
-                type="button"
-                disabled={isStreaming}
-                onClick={handleStartInitiative}
-                className="text-[11px] text-[var(--accent)] hover:underline cursor-pointer disabled:opacity-40"
-              >
-                + 开启先攻
-              </button>
-            )}
-          </div>
-
-          {initiative?.active && (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 space-y-2 text-xs">
-              <div className="space-y-1">
-                {initiative.entries.map((entry, idx) => {
-                  const isCurrent = idx === initiative.turnIndex;
-                  return (
-                    <div
-                      key={`${entry.actorId}-${idx}`}
-                      className={`flex items-center justify-between gap-1.5 px-2 py-1 rounded-md border ${
-                        isCurrent
-                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-main)] font-semibold'
-                          : 'border-transparent text-[var(--text-muted)]'
-                      }`}
-                    >
-                      <span className="truncate flex items-center gap-1">
-                        {isCurrent && <span className="text-[var(--accent)]">▶</span>}
-                        {entry.name}
-                        {entry.isNpc && (
-                          <span className="text-[10px] px-1 rounded bg-[var(--warning)]/20 text-[var(--warning)]">
-                            NPC
+                  {(isDnd
+                    ? [{ key: 'hp' as const, label: 'HP 生命', val: inv.hp, max: inv.maxHp, color: 'var(--success)' }]
+                    : [
+                        { key: 'hp' as const, label: 'HP 生命', val: inv.hp, max: inv.maxHp, color: 'var(--success)' },
+                        { key: 'san' as const, label: 'SAN 理智', val: inv.san, max: inv.maxSan, color: 'var(--warning)' },
+                        { key: 'mp' as const, label: 'MP 魔法', val: inv.mp, max: inv.maxMp, color: 'var(--info)' }
+                      ]
+                  ).map((bar) => (
+                    <div key={bar.label} className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-[var(--text-muted)]">{bar.label}</span>
+                        <div className="flex items-center gap-1.5">
+                          {canEditInv && (
+                            <button
+                              type="button"
+                              onClick={() => adjustStat(bar.key, -1)}
+                              className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
+                              title="-1"
+                            >
+                              <Minus className="w-2.5 h-2.5" />
+                            </button>
+                          )}
+                          <span className="font-mono font-semibold min-w-[44px] text-center">
+                            {bar.val} / {bar.max}
                           </span>
-                        )}
-                      </span>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="font-mono text-[11px]">{entry.score}</span>
-                        {!seatSession && (
+                          {canEditInv && (
+                            <button
+                              type="button"
+                              onClick={() => adjustStat(bar.key, 1)}
+                              className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
+                              title="+1"
+                            >
+                              <Plus className="w-2.5 h-2.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-[var(--bg-input)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${Math.max(0, Math.min(100, (bar.val / Math.max(1, bar.max)) * 100))}%`,
+                            backgroundColor: bar.color
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+
+                  {isDnd ? (
+                    <div className="space-y-1.5 pt-1 border-t border-[var(--border)] text-[11px]">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[var(--text-muted)]">护甲等级 / 等级</span>
+                        <span className="font-mono font-semibold text-[var(--accent)]">
+                          AC {inv.ac ?? 12} · Lv.{inv.level ?? 1}
+                        </span>
+                      </div>
+                      {inv.attributes && Object.keys(inv.attributes).length > 0 && (
+                        <div className="flex flex-wrap gap-1 text-[10px] font-mono text-[var(--text-muted)]">
+                          {Object.entries(inv.attributes).map(([k, v]) => {
+                            const mod = Math.floor((v - 10) / 2);
+                            return (
+                              <span key={k} className="px-1.5 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)]">
+                                {k}:{v}({mod >= 0 ? `+${mod}` : mod})
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between pt-1 border-t border-[var(--border)] text-[11px]">
+                      <span className="text-[var(--text-muted)]">幸运值</span>
+                      <div className="flex items-center gap-1.5">
+                        {canEditInv && (
                           <button
                             type="button"
-                            onClick={() => {
-                              const nextEntries = initiative.entries.filter((_, i) => i !== idx);
-                              void updateInitiative({
-                                active: nextEntries.length > 0,
-                                round: initiative.round,
-                                turnIndex: Math.min(initiative.turnIndex, Math.max(0, nextEntries.length - 1)),
-                                entries: nextEntries
-                              });
-                            }}
-                            className="text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                            onClick={() => adjustStat('luck', -1)}
+                            className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
+                            title="-1"
                           >
-                            ×
+                            <Minus className="w-2.5 h-2.5" />
+                          </button>
+                        )}
+                        <span className="font-mono font-semibold min-w-[24px] text-center">{inv.luck}</span>
+                        {canEditInv && (
+                          <button
+                            type="button"
+                            onClick={() => adjustStat('luck', 1)}
+                            className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
+                            title="+1"
+                          >
+                            <Plus className="w-2.5 h-2.5" />
                           </button>
                         )}
                       </div>
                     </div>
+                  )}
+
+                  {inv.conditions.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {inv.conditions.map((c) => (
+                        <span key={c} className="px-2 py-0.5 rounded bg-[var(--danger)]/20 text-[var(--danger)] text-[11px]">
+                          {c}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="pt-1 border-t border-[var(--border)] space-y-1.5">
+                    <div className="text-[11px] text-[var(--text-muted)]">随身物品 ({inv.inventory.length})</div>
+                    {inv.inventory.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {inv.inventory.map((it, idx) => (
+                          <span
+                            key={`${it}-${idx}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[11px]"
+                          >
+                            {it}
+                            {canEditInv && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void updateInvestigator(inv.id, {
+                                    inventory: inv.inventory.filter((_, i) => i !== idx)
+                                  })
+                                }
+                                className="text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                                title="移除物品"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {canEditInv && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const item = newItemText.trim();
+                          if (!item) return;
+                          void updateInvestigator(inv.id, { inventory: [...inv.inventory, item] });
+                          setNewItemText('');
+                        }}
+                        className="flex gap-1 pt-0.5"
+                      >
+                        <input
+                          type="text"
+                          placeholder="+ 物品（回车存入）"
+                          value={newItemText}
+                          onChange={(e) => setNewItemText(e.target.value)}
+                          className="flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!newItemText.trim()}
+                          className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] cursor-pointer disabled:opacity-40"
+                        >
+                          +
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                </div>
+
+                {/* Clickable Skills Grid */}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                    <span className="font-semibold text-[var(--text-muted)]">一键技能检定</span>
+                    <div className="flex items-center gap-1">
+                      <select
+                        value={difficulty}
+                        onChange={(e) => setDifficulty(e.target.value as 'regular' | 'hard' | 'extreme')}
+                        className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[11px]"
+                      >
+                        <option value="regular">{isDnd ? '常规 DC 10' : '常规'}</option>
+                        <option value="hard">{isDnd ? '困难 DC 15' : '困难 (1/2)'}</option>
+                        <option value="extreme">{isDnd ? '极难 DC 20' : '极难 (1/5)'}</option>
+                      </select>
+                      <select
+                        value={bonusPenalty}
+                        onChange={(e) => setBonusPenalty(e.target.value as 'none' | 'b1' | 'p1')}
+                        className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[11px]"
+                      >
+                        <option value="none">平骰</option>
+                        <option value="b1">{isDnd ? '优势' : '+1 奖励'}</option>
+                        <option value="p1">{isDnd ? '劣势' : '-1 惩罚'}</option>
+                      </select>
+                    </div>
+                  </div>
+                  {viewingOtherSeat && (
+                    <div className="text-[11px] text-[var(--warning)]">
+                      正在查看队友属性，点击检定仍使用你的席位角色。
+                    </div>
+                  )}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {Object.entries(inv.skills).map(([skill, val]) => (
+                      <button
+                        key={skill}
+                        type="button"
+                        disabled={isStreaming}
+                        onClick={() => sendTurn({ input: `/rc ${skill}${diffSuffix}${bpSuffix}` })}
+                        className="flex items-center justify-between px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-xs cursor-pointer disabled:opacity-40"
+                      >
+                        <span className="truncate">{skill}</span>
+                        <span className="font-mono text-[var(--accent)] font-semibold">
+                          {isDnd ? (val >= 0 ? `+${val}` : val) : val}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-[var(--border)] p-4 text-xs text-[var(--text-muted)]">
+                当前为自由规则模式，暂无固定属性卡。可切至「骰盘先攻」自由掷骰，或点击「副本库」开团体验 CoC / D&D 角色卡。
+              </div>
+            )}
+          </>
+        )}
+
+        {currentTab === 'dice' && (
+          <div className="space-y-4">
+            {/* Quick Dice Tray */}
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                <Dices className="w-3.5 h-3.5 text-[var(--accent)]" />
+                快捷骰盘
+              </div>
+              <div className="grid grid-cols-4 gap-1.5 text-xs font-mono">
+                {['1d100', '1d20', '1d10', '1d8', '1d6', '1d4', '2d6', '3d6'].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    disabled={isStreaming}
+                    onClick={() => sendTurn({ input: `/r ${d}` })}
+                    className="py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] cursor-pointer disabled:opacity-40"
+                  >
+                    {d}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Combat Initiative Tracker */}
+            {(initiative?.active || !seatSession) && (
+              <div className="space-y-2 pt-2 border-t border-[var(--border)]">
+                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-muted)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Swords className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    战斗先攻追踪 {initiative?.active ? `(第 ${initiative.round} 轮)` : ''}
+                  </span>
+                  {!seatSession && !initiative?.active && (
+                    <button
+                      type="button"
+                      disabled={isStreaming || investigators.length === 0}
+                      onClick={handleStartInitiative}
+                      className="text-[11px] text-[var(--accent)] hover:underline cursor-pointer disabled:opacity-40"
+                    >
+                      + 开启先攻
+                    </button>
+                  )}
+                </div>
+
+                {initiative?.active ? (
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 space-y-2 text-xs">
+                    <div className="space-y-1">
+                      {initiative.entries.map((entry, idx) => {
+                        const isCurrent = idx === initiative.turnIndex;
+                        return (
+                          <div
+                            key={`${entry.actorId}-${idx}`}
+                            className={`flex items-center justify-between gap-1.5 px-2 py-1 rounded-md border ${
+                              isCurrent
+                                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-main)] font-semibold'
+                                : 'border-transparent text-[var(--text-muted)]'
+                            }`}
+                          >
+                            <span className="truncate flex items-center gap-1">
+                              {isCurrent && <span className="text-[var(--accent)]">▶</span>}
+                              {entry.name}
+                              {entry.isNpc && (
+                                <span className="text-[10px] px-1 rounded bg-[var(--warning)]/20 text-[var(--warning)]">
+                                  NPC
+                                </span>
+                              )}
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="font-mono text-[11px]">{entry.score}</span>
+                              {!seatSession && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const nextEntries = initiative.entries.filter((_, i) => i !== idx);
+                                    void updateInitiative({
+                                      active: nextEntries.length > 0,
+                                      round: initiative.round,
+                                      turnIndex: Math.min(initiative.turnIndex, Math.max(0, nextEntries.length - 1)),
+                                      entries: nextEntries
+                                    });
+                                  }}
+                                  className="text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                                >
+                                  ×
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {!seatSession && (
+                      <>
+                        {showAddEnemy && (
+                          <form onSubmit={handleAddCombatant} className="flex gap-1 pt-1 border-t border-[var(--border)]">
+                            <input
+                              type="text"
+                              placeholder="敌人名"
+                              value={enemyName}
+                              onChange={(e) => setEnemyName(e.target.value)}
+                              className="flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px]"
+                            />
+                            <input
+                              type="number"
+                              value={enemyScore}
+                              onChange={(e) => setEnemyScore(e.target.value)}
+                              className="w-14 rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-1 text-[11px] font-mono"
+                            />
+                            <button
+                              type="submit"
+                              className="px-2 py-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] text-[11px] font-semibold cursor-pointer"
+                            >
+                              加入
+                            </button>
+                          </form>
+                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[var(--border)] text-[11px]">
+                          <button
+                            type="button"
+                            disabled={isStreaming}
+                            onClick={handleNextInitiativeTurn}
+                            className="px-2 py-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer disabled:opacity-40"
+                          >
+                            下一顺位
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowAddEnemy((v) => !v)}
+                            className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg-panel)] cursor-pointer"
+                          >
+                            + 敌人
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isStreaming}
+                            onClick={() => updateInitiative({ active: false, round: 1, turnIndex: 0, entries: [] })}
+                            className="px-2 py-1 rounded border border-[var(--danger)]/40 text-[var(--danger)] cursor-pointer disabled:opacity-40"
+                          >
+                            结束
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-dashed border-[var(--border)] p-2.5 text-xs text-[var(--text-muted)]">
+                    未进入战斗轮次；房主可点上方「+ 开启先攻」按敏捷/d20 自动排序。
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {currentTab === 'branches' && (
+          <div className="space-y-4">
+            {/* Branch Tree Switcher */}
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                <GitBranch className="w-3.5 h-3.5 text-[var(--accent)]" />
+                时间线分支 ({branches.length})
+              </div>
+              <div className="space-y-1.5">
+                {branches.map((br) => {
+                  const active = br.id === activeBranch.id;
+                  return (
+                    <button
+                      key={br.id}
+                      type="button"
+                      onClick={() => switchBranch(br.id)}
+                      className={`w-full text-left rounded-lg border px-2.5 py-2 text-xs flex items-center justify-between cursor-pointer ${
+                        active
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                          : 'border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--border-strong)]'
+                      }`}
+                    >
+                      <span className="truncate font-medium">{br.name}</span>
+                      {active && <span className="text-[10px] text-[var(--accent)] font-semibold shrink-0">当前</span>}
+                    </button>
                   );
                 })}
               </div>
-
-              {!seatSession && (
-                <>
-                  {showAddEnemy && (
-                    <form onSubmit={handleAddCombatant} className="flex gap-1 pt-1 border-t border-[var(--border)]">
-                      <input
-                        type="text"
-                        placeholder="敌人名"
-                        value={enemyName}
-                        onChange={(e) => setEnemyName(e.target.value)}
-                        className="flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px]"
-                      />
-                      <input
-                        type="number"
-                        value={enemyScore}
-                        onChange={(e) => setEnemyScore(e.target.value)}
-                        className="w-14 rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-1 text-[11px] font-mono"
-                      />
-                      <button
-                        type="submit"
-                        className="px-2 py-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] text-[11px] font-semibold cursor-pointer"
-                      >
-                        加入
-                      </button>
-                    </form>
-                  )}
-                  <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[var(--border)] text-[11px]">
-                    <button
-                      type="button"
-                      disabled={isStreaming}
-                      onClick={handleNextInitiativeTurn}
-                      className="px-2 py-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer disabled:opacity-40"
-                    >
-                      下一顺位
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddEnemy((v) => !v)}
-                      className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg-panel)] cursor-pointer"
-                    >
-                      + 敌人
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isStreaming}
-                      onClick={() => updateInitiative({ active: false, round: 1, turnIndex: 0, entries: [] })}
-                      className="px-2 py-1 rounded border border-[var(--danger)]/40 text-[var(--danger)] cursor-pointer disabled:opacity-40"
-                    >
-                      结束战斗
-                    </button>
-                  </div>
-                </>
-              )}
             </div>
-          )}
-        </div>
-      )}
 
-      {/* Established Facts */}
-      {projectedState.facts.length > 0 && (
-        <div className="space-y-1.5">
-          <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
-            已确认正史 ({projectedState.facts.length})
+            {/* Established Facts */}
+            {projectedState.facts.length > 0 && (
+              <div className="space-y-1.5 pt-2 border-t border-[var(--border)]">
+                <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  已确认正史 ({projectedState.facts.length})
+                </div>
+                <ul className="space-y-1 text-xs">
+                  {projectedState.facts.map((f, idx) => (
+                    <li key={idx} className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1.5">
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* GM Debug Telemetry */}
+            {viewMode === 'gm_debug' && (
+              <div className="space-y-2 pt-2 border-t border-[var(--border)]">
+                <div className="text-xs font-semibold text-[var(--warning)] inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  上下文与战争迷雾遥测
+                </div>
+                {lastTelemetry ? (
+                  <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--bg-elevated)] p-3 text-xs space-y-1.5">
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-muted)]">受众视图</span>
+                      <span className="font-mono font-semibold">{lastTelemetry.audience}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-muted)]">总 Prompt Token</span>
+                      <span className="font-mono">
+                        {lastTelemetry.totalPromptTokens} / {lastTelemetry.tokenLimit}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-muted)]">已拦截秘密条数</span>
+                      <span className="font-mono text-[var(--success)] font-semibold">
+                        {lastTelemetry.excludedSecretCount}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-muted)]">隔离跨分支版本</span>
+                      <span className="font-mono">{lastTelemetry.excludedCrossBranchCount}</span>
+                    </div>
+                    <div className="pt-1 border-t border-[var(--border)] text-[11px] text-[var(--text-muted)] space-y-1">
+                      <div>命中世界书：{lastTelemetry.includedLoreTitles.join('、') || '无'}</div>
+                      {lastTelemetry.loreTriggerReasons && lastTelemetry.loreTriggerReasons.length > 0 && (
+                        <div className="space-y-0.5 text-[10px]">
+                          {lastTelemetry.loreTriggerReasons.map((item, idx) => (
+                            <div key={idx} className="truncate text-[var(--info)]">
+                              · {item.title}：{item.reason}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {lastTelemetry.droppedLoreTitles && lastTelemetry.droppedLoreTitles.length > 0 && (
+                        <div className="text-[10px] text-[var(--warning)]">
+                          因预算裁剪：{lastTelemetry.droppedLoreTitles.join('、')}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-dashed border-[var(--border)] p-2.5 text-xs text-[var(--text-muted)]">
+                    发送一轮对话或检定后，这里会实时显示公开旁白模型的受众隔离与 Token 预算报告。
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-          <ul className="space-y-1 text-xs">
-            {projectedState.facts.map((f, idx) => (
-              <li key={idx} className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1.5">
-                {f}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {/* Branch Tree Switcher */}
-      <div className="space-y-2">
-        <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
-          <GitBranch className="w-3.5 h-3.5 text-[var(--accent)]" />
-          时间线分支 ({branches.length})
-        </div>
-        <div className="space-y-1.5">
-          {branches.map((br) => {
-            const active = br.id === activeBranch.id;
-            return (
-              <button
-                key={br.id}
-                type="button"
-                onClick={() => switchBranch(br.id)}
-                className={`w-full text-left rounded-lg border px-2.5 py-2 text-xs flex items-center justify-between cursor-pointer ${
-                  active
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                    : 'border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--border-strong)]'
-                }`}
-              >
-                <span className="truncate font-medium">{br.name}</span>
-                {active && <span className="text-[10px] text-[var(--accent)] font-semibold shrink-0">当前</span>}
-              </button>
-            );
-          })}
-        </div>
+        )}
       </div>
-
-      {/* GM Debug Telemetry Inspector */}
-      {viewMode === 'gm_debug' && (
-        <div className="space-y-2 pt-2 border-t border-[var(--border)]">
-          <div className="text-xs font-semibold text-[var(--warning)] inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            上下文与战争迷雾遥测
-          </div>
-          {lastTelemetry ? (
-            <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--bg-elevated)] p-3 text-xs space-y-1.5">
-              <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">受众视图</span>
-                <span className="font-mono font-semibold">{lastTelemetry.audience}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">总 Prompt Token</span>
-                <span className="font-mono">
-                  {lastTelemetry.totalPromptTokens} / {lastTelemetry.tokenLimit}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">已拦截秘密条数</span>
-                <span className="font-mono text-[var(--success)] font-semibold">
-                  {lastTelemetry.excludedSecretCount}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">隔离跨分支版本</span>
-                <span className="font-mono">{lastTelemetry.excludedCrossBranchCount}</span>
-              </div>
-              <div className="pt-1 border-t border-[var(--border)] text-[11px] text-[var(--text-muted)] space-y-1">
-                <div>命中世界书：{lastTelemetry.includedLoreTitles.join('、') || '无'}</div>
-                {lastTelemetry.loreTriggerReasons && lastTelemetry.loreTriggerReasons.length > 0 && (
-                  <div className="space-y-0.5 text-[10px]">
-                    {lastTelemetry.loreTriggerReasons.map((item, idx) => (
-                      <div key={idx} className="truncate text-[var(--info)]">
-                        · {item.title}：{item.reason}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {lastTelemetry.droppedLoreTitles && lastTelemetry.droppedLoreTitles.length > 0 && (
-                  <div className="text-[10px] text-[var(--warning)]">
-                    因预算裁剪：{lastTelemetry.droppedLoreTitles.join('、')}
-                  </div>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-lg border border-dashed border-[var(--border)] p-2.5 text-xs text-[var(--text-muted)]">
-              发送一轮对话或检定后，这里会实时显示公开旁白模型的受众隔离与 Token 预算报告。
-            </div>
-          )}
-        </div>
-      )}
     </aside>
   );
 }

@@ -1,7 +1,24 @@
 import { useState } from 'react';
-import { BookMarked, Bot, Eye, EyeOff, Image as ImageIcon, KeyRound, Lock, Plus, ScrollText, Sparkles, Trash2, X } from 'lucide-react';
+import {
+  BookMarked,
+  Bot,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Image as ImageIcon,
+  KeyRound,
+  Lock,
+  Plus,
+  ScrollText,
+  Sparkles,
+  Trash2,
+  X
+} from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { HandoutRecord } from '../types/api';
+
+export type LeftSidebarTab = 'lore' | 'clues' | 'memory';
 
 export function LeftSidebar({
   isDrawer = false,
@@ -21,6 +38,8 @@ export function LeftSidebar({
     triggerAiNpc,
     refreshRollingSummary
   } = useAppStore();
+  const [tab, setTab] = useState<LeftSidebarTab>('lore');
+  const [expandedLore, setExpandedLore] = useState<Record<string, boolean>>({});
   const [showAdd, setShowAdd] = useState(false);
   const [title, setTitle] = useState('');
   const [keys, setKeys] = useState('');
@@ -35,6 +54,10 @@ export function LeftSidebar({
   const isHostOrGm = !seatSession && viewMode === 'gm_debug';
   const playerSeats = seats.filter((s) => s.role === 'player');
   const aiNpcSeats = seats.filter((s) => s.role === 'ai_npc');
+  const secretLoreWithClues = loreEntries.filter((l) => l.visibility === 'gm_secret' && l.unlockClueId);
+  const discoveredIds = new Set(projectedState.discoveredClues.map((c) => c.id));
+  const handouts = projectedState.handouts ?? [];
+  const clueCount = projectedState.discoveredClues.length + handouts.length;
 
   const handleAddLore = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,40 +77,32 @@ export function LeftSidebar({
     setShowAdd(false);
   };
 
-  const secretLoreWithClues = loreEntries.filter((l) => l.visibility === 'gm_secret' && l.unlockClueId);
-  const discoveredIds = new Set(projectedState.discoveredClues.map((c) => c.id));
-  const handouts = projectedState.handouts ?? [];
-  const showCluesSection =
-    campaign.rulesetPackId !== 'freeform-tavern' ||
-    projectedState.discoveredClues.length > 0 ||
-    secretLoreWithClues.length > 0;
-
   return (
     <aside
       className={
         isDrawer
           ? 'flex w-76 max-w-[85vw] h-full shrink-0 border-r border-[var(--border)] bg-[var(--bg-panel)] flex-col min-h-0 shadow-2xl'
-          : 'hidden md:flex w-68 xl:w-76 shrink-0 border-r border-[var(--border)] bg-[var(--bg-panel)] flex-col min-h-0'
+          : 'flex w-64 xl:w-68 shrink-0 border-r border-[var(--border)] bg-[var(--bg-panel)] flex-col min-h-0'
       }
     >
-      {/* Character Card Summary */}
-      <div className="p-3.5 border-b border-[var(--border)] space-y-2">
-        <div className="flex items-start gap-3">
+      {/* Compact Character Card Header */}
+      <div className="p-3 border-b border-[var(--border)] space-y-1.5 shrink-0">
+        <div className="flex items-start gap-2.5">
           {character?.avatarDataUrl ? (
             <img
               src={character.avatarDataUrl}
               alt={character.name}
-              className="w-11 h-11 rounded-lg object-cover border border-[var(--border)] shrink-0"
+              className="w-10 h-10 rounded-lg object-cover border border-[var(--border)] shrink-0"
             />
           ) : (
-            <div className="w-11 h-11 rounded-lg bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center text-[var(--accent)] font-bold text-base shrink-0">
+            <div className="w-10 h-10 rounded-lg bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center text-[var(--accent)] font-bold text-sm shrink-0">
               {character?.name?.slice(0, 1) ?? campaign.name.slice(0, 1)}
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-semibold truncate">{character?.name ?? campaign.name}</div>
-            <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              {campaign.mode === 'human_gm' ? '真人 KP + AI 副手' : campaign.mode === 'ai_gm' ? 'AI-GM 跑团' : '自由酒馆'} · {campaign.rulesetPackId}
+            <div className="text-xs sm:text-sm font-semibold truncate">{character?.name ?? campaign.name}</div>
+            <div className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">
+              {campaign.mode === 'human_gm' ? '真人 KP + 副手' : campaign.mode === 'ai_gm' ? 'AI-GM 跑团' : '自由酒馆'} · {campaign.rulesetPackId}
             </div>
           </div>
           {isDrawer && onCloseDrawer && (
@@ -102,142 +117,257 @@ export function LeftSidebar({
           )}
         </div>
         {character?.description && (
-          <p className="text-xs text-[var(--text-muted)] line-clamp-3 leading-relaxed">
-            {character.description}
-          </p>
+          <p className="text-[11px] text-[var(--text-muted)] line-clamp-2 leading-relaxed">{character.description}</p>
         )}
       </div>
 
-      {/* Scrollable Clues + AI NPCs + Summary + Handouts + WorldInfo */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
-        {/* Rolling Long-Play Story Summary */}
-        {(projectedState.rollingSummary || !seatSession) && (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-muted)]">
-              <span className="inline-flex items-center gap-1.5">
-                <ScrollText className="w-3.5 h-3.5 text-[var(--accent)]" />
-                长团剧情纪要
+      {/* Reference Tabs */}
+      <div className="px-2.5 py-2 border-b border-[var(--border)] bg-[var(--bg-elevated)]/40 grid grid-cols-3 gap-1 shrink-0 text-[11px]">
+        <button
+          type="button"
+          onClick={() => setTab('lore')}
+          className={`py-1 px-1.5 rounded-md font-medium truncate cursor-pointer ${
+            tab === 'lore'
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+          }`}
+        >
+          世界书 ({loreEntries.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('clues')}
+          className={`py-1 px-1.5 rounded-md font-medium truncate cursor-pointer ${
+            tab === 'clues'
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+          }`}
+        >
+          线索 ({clueCount})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('memory')}
+          className={`py-1 px-1.5 rounded-md font-medium truncate cursor-pointer ${
+            tab === 'memory'
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+          }`}
+        >
+          纪要{aiNpcSeats.length > 0 ? `·队友` : ''}
+        </button>
+      </div>
+
+      {/* Tab Content */}
+      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+        {tab === 'lore' && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                <BookMarked className="w-3.5 h-3.5 text-[var(--accent)]" />
+                设定与世界书
               </span>
               {!seatSession && (
                 <button
                   type="button"
-                  disabled={summaryBusy}
-                  onClick={async () => {
-                    setSummaryBusy(true);
-                    try {
-                      await refreshRollingSummary();
-                    } finally {
-                      setSummaryBusy(false);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1 text-[11px] text-[var(--accent)] hover:underline cursor-pointer disabled:opacity-40"
+                  onClick={() => setShowAdd((v) => !v)}
+                  className="inline-flex items-center gap-1 text-xs text-[var(--accent)] hover:underline cursor-pointer"
                 >
-                  <Sparkles className="w-3 h-3" />
-                  {summaryBusy ? '总结中...' : 'AI 刷新纪要'}
+                  <Plus className="w-3.5 h-3.5" />
+                  添加
                 </button>
               )}
             </div>
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-[11px] leading-relaxed text-[var(--text-muted)] whitespace-pre-wrap">
-              {projectedState.rollingSummary ?? '尚未生成长期记忆摘要（长团每隔若干回合可自动归纳，或由房主点击刷新）。'}
-            </div>
-          </div>
-        )}
 
-        {/* Shared Handouts Gallery */}
-        {handouts.length > 0 && (
-          <div className="space-y-2">
-            <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
-              <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
-              展示物与图片线索 ({handouts.length})
-            </div>
-            <div className="space-y-1.5">
-              {handouts.map((h) => (
-                <button
-                  key={h.id}
-                  type="button"
-                  onClick={() => setLightboxHandout(h)}
-                  className="w-full text-left rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] p-2 text-xs flex items-start gap-2.5 cursor-pointer"
-                >
-                  {h.imageDataUrl && (
-                    <img
-                      src={h.imageDataUrl}
-                      alt={h.title}
-                      className="w-11 h-11 rounded object-cover border border-[var(--border)] shrink-0"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-semibold truncate text-[var(--text-main)]">{h.title}</span>
-                      {h.visibleSeatId && (
-                        <span className="px-1.5 py-0.5 rounded bg-[var(--info)]/15 text-[var(--info)] text-[10px] shrink-0">
-                          私密
-                        </span>
-                      )}
-                    </div>
-                    {h.caption && <div className="text-[11px] text-[var(--text-muted)] line-clamp-2">{h.caption}</div>}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* AI Companion NPCs */}
-        {!seatSession && aiNpcSeats.length > 0 && (
-          <div className="space-y-2">
-            <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
-              <Bot className="w-3.5 h-3.5 text-[var(--accent)]" />
-              AI 队友 / 配角 ({aiNpcSeats.length})
-            </div>
-            <div className="space-y-1.5">
-              {aiNpcSeats.map((npc) => (
-                <div key={npc.id} className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs flex items-center justify-between gap-2">
-                  <span className="font-medium truncate">{npc.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => triggerAiNpc(npc.id)}
-                    className="px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/40 text-[11px] font-medium cursor-pointer shrink-0"
+            {showAdd && (
+              <form onSubmit={handleAddLore} className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 space-y-2 text-xs">
+                <input
+                  type="text"
+                  placeholder="条目标题"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1"
+                />
+                <input
+                  type="text"
+                  placeholder="触发关键词（逗号分隔）"
+                  value={keys}
+                  onChange={(e) => setKeys(e.target.value)}
+                  className="w-full rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1"
+                />
+                <textarea
+                  rows={3}
+                  placeholder="世界观内容..."
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  className="w-full rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 resize-none"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <select
+                    value={visibility}
+                    onChange={(e) => setVisibility(e.target.value as 'public' | 'gm_secret')}
+                    className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-xs"
                   >
-                    让其发言
+                    <option value="public">公开设定</option>
+                    <option value="gm_secret">GM 秘密</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="px-2.5 py-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-medium cursor-pointer"
+                  >
+                    保存
                   </button>
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+              </form>
+            )}
 
-        {/* Clues Section */}
-        {showCluesSection && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-muted)]">
-              <span className="inline-flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5 text-[var(--accent)]" />
-                可见线索 ({projectedState.discoveredClues.length})
-              </span>
-            </div>
-            {projectedState.discoveredClues.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[var(--border)] p-2.5 text-xs text-[var(--text-muted)]">
-                暂无已获得线索。调查或检定成功后将解锁。
+            {loreEntries.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-[var(--border)] p-3 text-xs text-[var(--text-muted)]">
+                当前战役暂无公开世界书条目。
               </div>
             ) : (
               <div className="space-y-1.5">
-                {projectedState.discoveredClues.map((c) => (
-                  <div key={c.id} className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-semibold text-[var(--accent)]">{c.title}</span>
-                      {c.visibleSeatId && (
-                        <span className="px-1.5 py-0.5 rounded bg-[var(--info)]/15 text-[var(--info)] text-[10px]">私密</span>
+                {loreEntries.map((entry) => {
+                  const isOpen = Boolean(expandedLore[entry.id]);
+                  return (
+                    <div
+                      key={entry.id}
+                      className={`rounded-lg border p-2 text-xs space-y-1 ${
+                        entry.visibility === 'gm_secret'
+                          ? 'border-[var(--warning)]/40 bg-[var(--bg-elevated)]'
+                          : 'border-[var(--border)] bg-[var(--bg-elevated)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedLore((p) => ({ ...p, [entry.id]: !p[entry.id] }))}
+                          className="min-w-0 flex-1 text-left flex items-center gap-1 font-medium cursor-pointer"
+                        >
+                          {isOpen ? (
+                            <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                          ) : (
+                            <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                          )}
+                          <span className="truncate">{entry.title}</span>
+                        </button>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {entry.visibility === 'gm_secret' && (
+                            <span className="px-1 py-0.5 rounded bg-[var(--warning)]/20 text-[var(--warning)] text-[10px]">
+                              秘密
+                            </span>
+                          )}
+                          {!seatSession && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => toggleLore(entry.id, !entry.enabled)}
+                                className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                                title={entry.enabled ? '停用' : '启用'}
+                              >
+                                {entry.enabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteLore(entry.id)}
+                                className="p-1 text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                                title="删除条目"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      {entry.keys.length > 0 && (
+                        <div className="text-[10px] text-[var(--text-muted)] truncate pl-4">
+                          词：{entry.keys.join('、')}
+                        </div>
+                      )}
+                      {isOpen && (
+                        <p className="text-[11px] text-[var(--text-main)] leading-relaxed whitespace-pre-wrap pt-1 pl-4 border-t border-[var(--border)]/60">
+                          {entry.content}
+                        </p>
                       )}
                     </div>
-                    <div className="text-[var(--text-muted)] mt-0.5 leading-relaxed">{c.summary}</div>
-                  </div>
-                ))}
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'clues' && (
+          <div className="space-y-4">
+            {/* Discovered Clues */}
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5 text-[var(--accent)]" />
+                可见线索 ({projectedState.discoveredClues.length})
+              </div>
+              {projectedState.discoveredClues.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-[var(--border)] p-2.5 text-xs text-[var(--text-muted)]">
+                  暂无已解锁线索。调查、掷骰成功或 KP 披露后将出现在此。
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {projectedState.discoveredClues.map((c) => (
+                    <div key={c.id} className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-semibold text-[var(--accent)]">{c.title}</span>
+                        {c.visibleSeatId && (
+                          <span className="px-1.5 py-0.5 rounded bg-[var(--info)]/15 text-[var(--info)] text-[10px]">私密</span>
+                        )}
+                      </div>
+                      <div className="text-[var(--text-muted)] mt-0.5 leading-relaxed">{c.summary}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Handouts Gallery */}
+            {handouts.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  展示物与图片线索 ({handouts.length})
+                </div>
+                <div className="space-y-1.5">
+                  {handouts.map((h) => (
+                    <button
+                      key={h.id}
+                      type="button"
+                      onClick={() => setLightboxHandout(h)}
+                      className="w-full text-left rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] p-2 text-xs flex items-start gap-2.5 cursor-pointer"
+                    >
+                      {h.imageDataUrl && (
+                        <img
+                          src={h.imageDataUrl}
+                          alt={h.title}
+                          className="w-11 h-11 rounded object-cover border border-[var(--border)] shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-semibold truncate text-[var(--text-main)]">{h.title}</span>
+                          {h.visibleSeatId && (
+                            <span className="px-1.5 py-0.5 rounded bg-[var(--info)]/15 text-[var(--info)] text-[10px] shrink-0">
+                              私密
+                            </span>
+                          )}
+                        </div>
+                        {h.caption && <div className="text-[11px] text-[var(--text-muted)] line-clamp-2">{h.caption}</div>}
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
-            {/* GM Quick Reveal (Public or Seat-Scoped) */}
+            {/* GM Quick Reveal */}
             {isHostOrGm && secretLoreWithClues.length > 0 && (
-              <div className="pt-1 space-y-1.5">
+              <div className="pt-2 border-t border-[var(--border)] space-y-1.5">
                 <div className="text-[11px] font-semibold text-[var(--warning)] flex items-center gap-1">
                   <Lock className="w-3 h-3" />
                   GM 秘密线索（支持定向私发）
@@ -297,118 +427,69 @@ export function LeftSidebar({
           </div>
         )}
 
-        {/* WorldInfo / Lorebook */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
-              <BookMarked className="w-3.5 h-3.5 text-[var(--accent)]" />
-              世界书 ({loreEntries.length})
-            </span>
-            {!seatSession && (
-              <button
-                type="button"
-                onClick={() => setShowAdd((v) => !v)}
-                className="inline-flex items-center gap-1 text-xs text-[var(--accent)] hover:underline cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                添加
-              </button>
+        {tab === 'memory' && (
+          <div className="space-y-4">
+            {/* Rolling Story Summary */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-muted)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <ScrollText className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  长团剧情纪要
+                </span>
+                {!seatSession && (
+                  <button
+                    type="button"
+                    disabled={summaryBusy}
+                    onClick={async () => {
+                      setSummaryBusy(true);
+                      try {
+                        await refreshRollingSummary();
+                      } finally {
+                        setSummaryBusy(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] text-[var(--accent)] hover:underline cursor-pointer disabled:opacity-40"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    {summaryBusy ? '总结中...' : 'AI 刷新纪要'}
+                  </button>
+                )}
+              </div>
+              <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-[11px] leading-relaxed text-[var(--text-muted)] whitespace-pre-wrap">
+                {projectedState.rollingSummary ?? '尚未生成长期记忆摘要（长团每隔若干回合可自动归纳，或由房主点击刷新）。'}
+              </div>
+            </div>
+
+            {/* AI Companion NPCs */}
+            {!seatSession && aiNpcSeats.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                  <Bot className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  AI 队友 / 配角 ({aiNpcSeats.length})
+                </div>
+                <div className="space-y-1.5">
+                  {aiNpcSeats.map((npc) => (
+                    <div
+                      key={npc.id}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs flex items-center justify-between gap-2"
+                    >
+                      <span className="font-medium truncate">{npc.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => triggerAiNpc(npc.id)}
+                        className="px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/40 text-[11px] font-medium cursor-pointer shrink-0"
+                      >
+                        让其发言
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
-
-          {showAdd && (
-            <form onSubmit={handleAddLore} className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 space-y-2 text-xs">
-              <input
-                type="text"
-                placeholder="条目标题"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1"
-              />
-              <input
-                type="text"
-                placeholder="触发关键词（逗号分隔）"
-                value={keys}
-                onChange={(e) => setKeys(e.target.value)}
-                className="w-full rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1"
-              />
-              <textarea
-                rows={3}
-                placeholder="世界观内容..."
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className="w-full rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 resize-none"
-              />
-              <div className="flex items-center justify-between gap-2">
-                <select
-                  value={visibility}
-                  onChange={(e) => setVisibility(e.target.value as 'public' | 'gm_secret')}
-                  className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-xs"
-                >
-                  <option value="public">公开设定</option>
-                  <option value="gm_secret">GM 秘密</option>
-                </select>
-                <button
-                  type="submit"
-                  className="px-2.5 py-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-medium cursor-pointer"
-                >
-                  保存
-                </button>
-              </div>
-            </form>
-          )}
-
-          <div className="space-y-1.5">
-            {loreEntries.map((entry) => (
-              <div
-                key={entry.id}
-                className={`rounded-lg border p-2.5 text-xs space-y-1 ${
-                  entry.visibility === 'gm_secret'
-                    ? 'border-[var(--warning)]/40 bg-[var(--bg-elevated)]'
-                    : 'border-[var(--border)] bg-[var(--bg-elevated)]'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="font-medium truncate">{entry.title}</span>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {entry.visibility === 'gm_secret' && (
-                      <span className="px-1.5 py-0.5 rounded bg-[var(--warning)]/20 text-[var(--warning)] text-[10px]">
-                        秘密
-                      </span>
-                    )}
-                    {!seatSession && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => toggleLore(entry.id, !entry.enabled)}
-                          className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
-                          title={entry.enabled ? '停用' : '启用'}
-                        >
-                          {entry.enabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteLore(entry.id)}
-                          className="p-1 text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
-                          title="删除条目"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-                {entry.keys.length > 0 && (
-                  <div className="text-[11px] text-[var(--text-muted)] truncate">
-                    关键词：{entry.keys.join('、')}
-                  </div>
-                )}
-                <p className="text-[11px] text-[var(--text-muted)] line-clamp-2 leading-relaxed">{entry.content}</p>
-              </div>
-            ))}
-          </div>
-        </div>
+        )}
       </div>
+
       {lightboxHandout && (
         <div
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"

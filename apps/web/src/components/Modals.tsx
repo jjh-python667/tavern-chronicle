@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { CheckCircle2, Dices, FileJson, Image as ImageIcon, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Cpu, Dices, FileJson, Image as ImageIcon, Loader2, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
-import type { CampaignMode, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings } from '../types/api';
+import type { CampaignMode, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings, LocalRuntimeDiscovery } from '../types/api';
 
 function ModalShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
@@ -20,7 +20,7 @@ function ModalShell({ title, onClose, children }: { title: string; onClose: () =
 }
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
-  const { settings, saveSettings, testSettings } = useAppStore();
+  const { settings, saveSettings, testSettings, detectLocalModels } = useAppStore();
   const [form, setForm] = useState<LlmSettings>(
     settings
       ? {
@@ -48,6 +48,9 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   );
   const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [localRuntimes, setLocalRuntimes] = useState<LocalRuntimeDiscovery[] | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
 
   const handleSavePreset = () => {
     const cleanName = presetName.trim() || `${form.provider}:${form.model}`;
@@ -85,14 +88,28 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
     }));
   };
 
-  const presets: Array<{ label: string; provider: LlmProviderKind; baseUrl: string; model: string }> = [
-    { label: '本地演示 Mock (免 Key)', provider: 'mock', baseUrl: '', model: 'local-mock-chronicle-v1' },
+  const presets: Array<{ label: string; provider: LlmProviderKind; baseUrl: string; model: string; clearKey?: boolean }> = [
+    { label: '本地演示 Mock (免 Key)', provider: 'mock', baseUrl: '', model: 'local-mock-chronicle-v1', clearKey: true },
     { label: 'OpenAI / DeepSeek', provider: 'openai-compat', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
-    { label: 'Ollama 本地', provider: 'openai-compat', baseUrl: 'http://127.0.0.1:11434/v1', model: 'qwen2.5:14b' },
-    { label: 'KoboldCPP 本地', provider: 'openai-compat', baseUrl: 'http://127.0.0.1:5001/v1', model: 'koboldcpp' },
+    { label: 'Ollama 本地', provider: 'openai-compat', baseUrl: 'http://127.0.0.1:11434/v1', model: 'qwen2.5:14b', clearKey: true },
+    { label: 'LM Studio 本地', provider: 'openai-compat', baseUrl: 'http://127.0.0.1:1234/v1', model: 'local-model', clearKey: true },
+    { label: 'KoboldCPP 本地', provider: 'openai-compat', baseUrl: 'http://127.0.0.1:5001/v1', model: 'koboldcpp', clearKey: true },
     { label: 'Anthropic Claude', provider: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-20250514' },
     { label: 'Google Gemini', provider: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash' }
   ];
+
+  const handleScanLocal = async () => {
+    setScanBusy(true);
+    setScanError(null);
+    try {
+      const list = await detectLocalModels();
+      setLocalRuntimes(list);
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : '本机模型扫描失败');
+    } finally {
+      setScanBusy(false);
+    }
+  };
 
   const handleTest = async () => {
     setBusy(true);
@@ -125,13 +142,93 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               <button
                 key={p.label}
                 type="button"
-                onClick={() => setForm({ ...form, provider: p.provider, baseUrl: p.baseUrl, model: p.model })}
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    provider: p.provider,
+                    baseUrl: p.baseUrl,
+                    model: p.model,
+                    ...(p.clearKey ? { apiKey: '' } : {})
+                  })
+                }
                 className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-xs cursor-pointer"
               >
                 {p.label}
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Local Offline Model Auto-Discovery */}
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[var(--text-main)] inline-flex items-center gap-1.5">
+              <Cpu className="w-3.5 h-3.5 text-[var(--accent)]" />
+              检测本机免费离线模型（免 API Key）
+            </span>
+            <button
+              type="button"
+              disabled={scanBusy}
+              onClick={handleScanLocal}
+              className="px-2.5 py-1 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+            >
+              {scanBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              {scanBusy ? '扫描中...' : '扫描 Ollama / LM Studio'}
+            </button>
+          </div>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            如果电脑安装了 Ollama 或 LM Studio 等本地推理引擎，无需联网和付费 API 即可完全免费离线运行 AI。
+          </p>
+          {scanError && <div className="text-[11px] text-[var(--danger)]">{scanError}</div>}
+          {localRuntimes && (
+            <div className="space-y-2 pt-1">
+              {localRuntimes.map((rt) => (
+                <div
+                  key={rt.id}
+                  className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] px-2.5 py-2 text-xs space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-[var(--text-main)]">{rt.label}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                        rt.status === 'ready'
+                          ? 'bg-[var(--success)]/20 text-[var(--success)]'
+                          : rt.status === 'empty'
+                            ? 'bg-[var(--warning)]/20 text-[var(--warning)]'
+                            : 'bg-[var(--bg-input)] text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {rt.status === 'ready' ? '已就绪' : rt.status === 'empty' ? '未下载模型' : '未启动'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)]">{rt.hint}</div>
+                  {rt.models.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {rt.models.map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => {
+                            setForm((prev) => ({
+                              ...prev,
+                              provider: 'openai-compat',
+                              baseUrl: rt.baseUrl,
+                              apiKey: '',
+                              model: m
+                            }));
+                            setTestResult(null);
+                          }}
+                          className="px-2 py-0.5 rounded-md border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 font-mono text-[11px] cursor-pointer"
+                        >
+                          选择 {m}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

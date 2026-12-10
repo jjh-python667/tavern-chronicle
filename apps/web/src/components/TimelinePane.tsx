@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowDown,
   Bot,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Dices,
   Edit3,
   Flame,
@@ -12,6 +15,9 @@ import {
   KeyRound,
   Lock,
   MapPin,
+  MoreHorizontal,
+  PanelLeft,
+  PanelRight,
   RefreshCw,
   ScrollText,
   Send,
@@ -477,7 +483,19 @@ function EventBadgeCard({
   );
 }
 
-export function TimelinePane() {
+export function TimelinePane({
+  leftRailOpen = false,
+  rightRailOpen = false,
+  onToggleLeftRail,
+  onToggleRightRail,
+  onOpenRightBranchTab
+}: {
+  leftRailOpen?: boolean;
+  rightRailOpen?: boolean;
+  onToggleLeftRail?: () => void;
+  onToggleRightRail?: () => void;
+  onOpenRightBranchTab?: () => void;
+} = {}) {
   const {
     campaignState,
     viewMode,
@@ -512,7 +530,10 @@ export function TimelinePane() {
   const [gmText, setGmText] = useState('');
   const [gmTargetSeatId, setGmTargetSeatId] = useState('');
 
-  // Phase 3 Timeline Controls
+  // Phase 3 & P0/P1 Layout Controls
+  const [kpExpanded, setKpExpanded] = useState(false);
+  const [quickChipsOpen, setQuickChipsOpen] = useState(false);
+  const [openTurnMenuId, setOpenTurnMenuId] = useState<string | null>(null);
   const [kpTab, setKpTab] = useState<'draft' | 'check' | 'handout'>('draft');
   const [reqTargetSeatId, setReqTargetSeatId] = useState('all');
   const [reqSkillName, setReqSkillName] = useState('侦查');
@@ -539,15 +560,35 @@ export function TimelinePane() {
   const [editingNarrationText, setEditingNarrationText] = useState('');
   const [narrationSaveBusy, setNarrationSaveBusy] = useState(false);
 
+  const [isNearBottom, setIsNearBottom] = useState(true);
+  const nearBottomRef = useRef(true);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
+  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
+    nearBottomRef.current = true;
+    setIsNearBottom(true);
+    bottomRef.current?.scrollIntoView({ behavior });
+  };
+
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [campaignState?.timeline.length, streamingText, streamingEvents.length]);
+    if (nearBottomRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: isStreaming ? 'auto' : 'smooth' });
+    }
+  }, [campaignState?.timeline.length, streamingText, streamingEvents.length, isStreaming]);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(44, Math.min(el.scrollHeight, 144))}px`;
+  }, [input]);
 
   useEffect(() => {
     if (gmDraft) {
       setGmText(gmDraft.draftText);
+      setKpExpanded(true);
     }
   }, [gmDraft]);
 
@@ -558,7 +599,30 @@ export function TimelinePane() {
     setGmHint('');
     setEditingNarrationId(null);
     setSceneEditorOpen(false);
+    setOpenTurnMenuId(null);
+    setKpExpanded(false);
+    nearBottomRef.current = true;
+    setIsNearBottom(true);
   }, [campaignState?.campaign.id]);
+
+  useEffect(() => {
+    if (!openTurnMenuId) return;
+    const onPointerDown = (e: MouseEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el?.closest('[data-turn-menu]')) {
+        setOpenTurnMenuId(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenTurnMenuId(null);
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openTurnMenuId]);
 
   if (!campaignState) {
     return <main className="flex-1 flex items-center justify-center text-sm text-[var(--text-muted)]">正在加载战役时间线...</main>;
@@ -628,19 +692,48 @@ export function TimelinePane() {
           ];
 
   return (
-    <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--bg-app)]">
-      {/* Sticky Scene Banner & Audio Toggle */}
-      <div className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)]/80 px-4 sm:px-6 py-2">
-        <div className="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <MapPin className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-            <span className="font-semibold text-[var(--text-main)] truncate">{projectedState.scene.location}</span>
-            <span className="text-[var(--text-muted)]">· {projectedState.scene.time}</span>
-            <span className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] text-[10px] text-[var(--warning)]">
-              氛围：{projectedState.scene.tension}
+    <main className="relative flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--bg-app)]">
+      {/* Unified Scene Header & Rail Toggles */}
+      <div className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)]/85 px-3 sm:px-6 py-2">
+        <div className="max-w-[740px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+            {onToggleLeftRail && (
+              <button
+                type="button"
+                onClick={onToggleLeftRail}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium cursor-pointer shrink-0 ${
+                  leftRailOpen
+                    ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+                title="展开或收起左侧资料栏（世界书 / 线索 / 纪要）"
+              >
+                <PanelLeft className="w-3.5 h-3.5" />
+                <span>资料</span>
+              </button>
+            )}
+            <MapPin className="w-3.5 h-3.5 text-[var(--accent)] shrink-0 hidden sm:inline" />
+            <span className="font-semibold text-[var(--text-main)] truncate max-w-[140px] sm:max-w-none">
+              {projectedState.scene.location}
             </span>
+            <span className="text-[var(--text-muted)] hidden sm:inline">· {projectedState.scene.time}</span>
+            <span className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] text-[10px] text-[var(--warning)]">
+              {projectedState.scene.tension}
+            </span>
+            {onOpenRightBranchTab && (
+              <button
+                type="button"
+                onClick={onOpenRightBranchTab}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-input)] hover:border-[var(--accent)] text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer max-w-[120px]"
+                title="查看或切换时间线分支"
+              >
+                <GitBranch className="w-3 h-3 text-[var(--accent)] shrink-0" />
+                <span className="truncate">{activeBranch.name}</span>
+              </button>
+            )}
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={toggleSfx}
@@ -648,7 +741,7 @@ export function TimelinePane() {
               title={sfxEnabled ? '关闭掷骰与线索音效' : '开启掷骰与线索音效'}
             >
               {sfxEnabled ? <Volume2 className="w-3.5 h-3.5 text-[var(--accent)]" /> : <VolumeX className="w-3.5 h-3.5" />}
-              <span>{sfxEnabled ? '音效开' : '静音'}</span>
+              <span className="hidden md:inline">{sfxEnabled ? '音效' : '静音'}</span>
             </button>
             {!seatSession && (
               <button
@@ -663,7 +756,25 @@ export function TimelinePane() {
                 }}
                 className="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] cursor-pointer"
               >
-                切换场景
+                场景
+              </button>
+            )}
+            {viewMode !== 'tavern' && onToggleRightRail && (
+              <button
+                type="button"
+                onClick={onToggleRightRail}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium cursor-pointer shrink-0 ${
+                  rightRailOpen
+                    ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+                title="展开或收起右侧跑团工具箱（角色卡 / 骰盘 / 分支）"
+              >
+                <PanelRight className="w-3.5 h-3.5" />
+                <span>桌面</span>
+                {projectedState.initiative?.active && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] animate-pulse" />
+                )}
               </button>
             )}
           </div>
@@ -681,7 +792,7 @@ export function TimelinePane() {
               });
               if (ok) setSceneEditorOpen(false);
             }}
-            className="max-w-3xl mx-auto mt-2 pt-2 border-t border-[var(--border)]/60 flex flex-wrap gap-2 text-xs"
+            className="max-w-[740px] mx-auto mt-2 pt-2 border-t border-[var(--border)]/60 flex flex-wrap gap-2 text-xs"
           >
             <input
               type="text"
@@ -717,22 +828,36 @@ export function TimelinePane() {
 
       {/* Error Banner */}
       {errorBanner && (
-        <div className="mx-4 mt-3 rounded-lg border border-[var(--danger)]/60 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger)] flex items-center justify-between gap-2">
-          <span>{errorBanner}</span>
-          <button type="button" onClick={clearError} className="underline cursor-pointer">
-            关闭
-          </button>
+        <div className="mx-auto w-full max-w-[740px] px-3 sm:px-6 pt-3">
+          <div className="rounded-lg border border-[var(--danger)]/60 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger)] flex items-center justify-between gap-2">
+            <span>{errorBanner}</span>
+            <button type="button" onClick={clearError} className="underline cursor-pointer shrink-0">
+              关闭
+            </button>
+          </div>
         </div>
       )}
 
       {/* Timeline Messages */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-5">
+      <div
+        ref={scrollContainerRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          const near = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+          nearBottomRef.current = near;
+          if (near !== isNearBottom) {
+            setIsNearBottom(near);
+          }
+        }}
+        className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
+      >
         {timeline.map((item) => {
           const { revision, events, activeNarration, narrations } = item;
           const activeIdx = activeNarration ? narrations.findIndex((n) => n.id === activeNarration.id) : -1;
+          const menuOpen = openTurnMenuId === revision.id;
 
           return (
-            <div key={revision.id} className="space-y-2.5 max-w-3xl mx-auto">
+            <div key={revision.id} className="space-y-2.5 max-w-[740px] mx-auto">
               {/* Committed Structured Events */}
               {events.map((ev) => (
                 <EventBadgeCard
@@ -750,21 +875,21 @@ export function TimelinePane() {
                 />
               ))}
 
-              {/* Active Narration Card with Swipe, Edit & Fork Controls */}
+              {/* Active Narration Card with Swipe & Compact Turn Actions */}
               {activeNarration && (
-                <div className="group rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] p-4 shadow-sm space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]/60 text-xs text-[var(--text-muted)]">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-[var(--accent)]">
+                <div className="group rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] px-4 sm:px-5 py-3.5 sm:py-4 shadow-sm space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]/50 text-xs text-[var(--text-muted)]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-semibold text-[var(--accent)] text-xs sm:text-sm truncate">
                         {campaign.mode === 'tavern'
                           ? campaignState.character?.name ?? '角色旁白'
                           : '守密人叙事'}
                       </span>
-                      <span className="font-mono text-[11px]">Rev #{revision.seqNo}</span>
+                      <span className="font-mono text-[10px] opacity-70">#{revision.seqNo}</span>
                     </div>
 
                     {!seatSession && (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {/* Swipe Navigator */}
                         {narrations.length > 1 && (
                           <div className="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--bg-elevated)]">
@@ -793,47 +918,59 @@ export function TimelinePane() {
                         )}
 
                         {revision.seqNo > 0 && (
-                          <>
+                          <div className="relative" data-turn-menu>
                             <button
                               type="button"
-                              disabled={isStreaming}
-                              onClick={() => {
-                                setEditingNarrationId(activeNarration.id);
-                                setEditingNarrationText(activeNarration.content);
-                              }}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] hover:text-[var(--text-main)] disabled:opacity-40 cursor-pointer"
-                              title="原地微调本段旁白文本"
+                              onClick={() => setOpenTurnMenuId(menuOpen ? null : revision.id)}
+                              className="p-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                              title="回合操作（编辑 / 重写旁白 / 分叉）"
                             >
-                              <Edit3 className="w-3 h-3" />
-                              <span>编辑</span>
+                              <MoreHorizontal className="w-3.5 h-3.5" />
                             </button>
-
-                            <button
-                              type="button"
-                              disabled={isStreaming}
-                              onClick={() => swipeRevision(revision.id)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] hover:text-[var(--text-main)] disabled:opacity-40 cursor-pointer"
-                              title="沿用同一次骰点与状态，仅重新生成叙事文本"
-                            >
-                              <RefreshCw className="w-3 h-3" />
-                              <span>重写旁白</span>
-                            </button>
-
-                            {revision.parentRevisionId && (
-                              <button
-                                type="button"
-                                disabled={isStreaming}
-                                onClick={() =>
-                                  forkBranch(revision.parentRevisionId!, `改行动分支 (自 Rev #${revision.seqNo - 1})`)
-                                }
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--info)] hover:text-[var(--text-main)] disabled:opacity-40 cursor-pointer"
-                                title="回到此次行动之前派生新分支，重新做出不同选择并重算状态"
-                              >
-                                <GitBranch className="w-3 h-3" />
-                                <span>改行动分叉</span>
-                              </button>
+                            {menuOpen && (
+                              <div className="absolute right-0 mt-1 w-40 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl py-1 text-xs z-30">
+                                <button
+                                  type="button"
+                                  disabled={isStreaming}
+                                  onClick={() => {
+                                    setOpenTurnMenuId(null);
+                                    setEditingNarrationId(activeNarration.id);
+                                    setEditingNarrationText(activeNarration.content);
+                                  }}
+                                  className="w-full text-left px-3 py-1.5 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5 text-[var(--accent)]" />
+                                  编辑本段旁白
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isStreaming}
+                                  onClick={() => {
+                                    setOpenTurnMenuId(null);
+                                    void swipeRevision(revision.id);
+                                  }}
+                                  className="w-full text-left px-3 py-1.5 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                                >
+                                  <RefreshCw className="w-3.5 h-3.5 text-[var(--accent)]" />
+                                  重写旁白 (Swipe)
+                                </button>
+                                {revision.parentRevisionId && (
+                                  <button
+                                    type="button"
+                                    disabled={isStreaming}
+                                    onClick={() => {
+                                      setOpenTurnMenuId(null);
+                                      void forkBranch(revision.parentRevisionId!, `改行动分支 (自 Rev #${revision.seqNo - 1})`);
+                                    }}
+                                    className="w-full text-left px-3 py-1.5 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                                  >
+                                    <GitBranch className="w-3.5 h-3.5 text-[var(--info)]" />
+                                    改行动分叉 (Fork)
+                                  </button>
+                                )}
+                              </div>
                             )}
-                          </>
+                          </div>
                         )}
                       </div>
                     )}
@@ -872,7 +1009,7 @@ export function TimelinePane() {
                       </div>
                     </div>
                   ) : (
-                    <div className="font-chronicle text-[15px] leading-7 whitespace-pre-wrap text-[var(--text-main)]">
+                    <div className="font-chronicle text-[15.5px] sm:text-[16px] leading-[1.8] whitespace-pre-wrap text-[var(--text-main)]">
                       {activeNarration.content}
                     </div>
                   )}
@@ -884,7 +1021,7 @@ export function TimelinePane() {
 
         {/* Live Streaming Preview */}
         {isStreaming && (
-          <div className="space-y-2.5 max-w-3xl mx-auto">
+          <div className="space-y-2.5 max-w-[740px] mx-auto">
             {streamingEvents.map((ev) => (
               <EventBadgeCard
                 key={ev.id}
@@ -900,7 +1037,7 @@ export function TimelinePane() {
                 onPreviewHandout={setLightboxHandout}
               />
             ))}
-            <div className="rounded-2xl border border-[var(--accent)]/60 bg-[var(--bg-panel)] p-4 space-y-2">
+            <div className="rounded-2xl border border-[var(--accent)]/60 bg-[var(--bg-panel)] px-4 sm:px-5 py-3.5 space-y-2">
               <div className="text-xs text-[var(--accent)] font-medium flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse" />
@@ -915,7 +1052,7 @@ export function TimelinePane() {
                   停止生成
                 </button>
               </div>
-              <div className="font-chronicle text-[15px] leading-7 whitespace-pre-wrap">
+              <div className="font-chronicle text-[15.5px] sm:text-[16px] leading-[1.8] whitespace-pre-wrap">
                 {streamingText || '正在等待服务端裁决与模型首字...'}
               </div>
             </div>
@@ -924,46 +1061,79 @@ export function TimelinePane() {
         <div ref={bottomRef} />
       </div>
 
+      {/* Scroll-to-latest Pill */}
+      {!isNearBottom && (
+        <div className="pointer-events-none flex justify-center -mt-9 mb-2 z-20">
+          <button
+            type="button"
+            onClick={() => scrollToBottom('smooth')}
+            className="pointer-events-auto inline-flex items-center gap-1 px-3 py-1 rounded-full border border-[var(--accent)]/60 bg-[var(--bg-panel)]/95 text-[var(--accent)] shadow-lg text-xs font-medium cursor-pointer hover:brightness-110"
+          >
+            <ArrowDown className="w-3.5 h-3.5" />
+            回到最新
+          </button>
+        </div>
+      )}
+
       {/* Input Composer */}
-      <div className="border-t border-[var(--border)] bg-[var(--bg-panel)] px-4 sm:px-6 py-3">
-        <div className="max-w-3xl mx-auto space-y-2.5">
+      <div className="shrink-0 border-t border-[var(--border)] bg-[var(--bg-panel)] px-3 sm:px-6 py-2.5">
+        <div className="max-w-[740px] mx-auto space-y-2">
           {showHumanGmCopilot && (
-            <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/5 p-3 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/5 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setKpExpanded((v) => !v)}
+                className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs hover:bg-[var(--warning)]/10 cursor-pointer"
+              >
                 <span className="font-semibold text-[var(--warning)] inline-flex items-center gap-1.5">
                   <Bot className="w-3.5 h-3.5" />
-                  真人 KP / DM + AI 副手协作台
+                  KP / DM 协作台（AI 副手 / 点名检定 / 发图片线索）
+                  {(gmDraft || isDrafting) && (
+                    <span className="px-1.5 py-0.2 rounded bg-[var(--warning)] text-black text-[10px] font-semibold">
+                      {isDrafting ? '起草中' : '有草稿'}
+                    </span>
+                  )}
                 </span>
-                <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-input)] p-0.5 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => setKpTab('draft')}
-                    className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
-                      kpTab === 'draft' ? 'bg-[var(--warning)] text-black font-semibold' : 'text-[var(--text-muted)]'
-                    }`}
-                  >
-                    ✍️ 叙事/副手
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setKpTab('check')}
-                    className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
-                      kpTab === 'check' ? 'bg-[var(--warning)] text-black font-semibold' : 'text-[var(--text-muted)]'
-                    }`}
-                  >
-                    🎯 点名检定
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setKpTab('handout')}
-                    className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
-                      kpTab === 'handout' ? 'bg-[var(--warning)] text-black font-semibold' : 'text-[var(--text-muted)]'
-                    }`}
-                  >
-                    🖼️ 发图片线索
-                  </button>
-                </div>
-              </div>
+                {kpExpanded ? (
+                  <ChevronDown className="w-4 h-4 text-[var(--warning)]" />
+                ) : (
+                  <ChevronUp className="w-4 h-4 text-[var(--warning)]" />
+                )}
+              </button>
+
+              {kpExpanded && (
+                <div className="px-3 pb-3 pt-1 border-t border-[var(--warning)]/25 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-input)] p-0.5 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setKpTab('draft')}
+                        className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
+                          kpTab === 'draft' ? 'bg-[var(--warning)] text-black font-semibold' : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        ✍️ 叙事/副手
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setKpTab('check')}
+                        className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
+                          kpTab === 'check' ? 'bg-[var(--warning)] text-black font-semibold' : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        🎯 点名检定
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setKpTab('handout')}
+                        className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
+                          kpTab === 'handout' ? 'bg-[var(--warning)] text-black font-semibold' : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        🖼️ 发图片线索
+                      </button>
+                    </div>
+                  </div>
 
               {kpTab === 'draft' && (
                 <>
@@ -1214,28 +1384,43 @@ export function TimelinePane() {
                   </div>
                 </form>
               )}
+                </div>
+              )}
             </div>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              {quickChips.map((chip) => (
-                <button
-                  key={chip.label}
-                  type="button"
-                  disabled={isStreaming}
-                  onClick={() => {
-                    if ('run' in chip && chip.run) {
-                      void sendTurn({ input: chip.run });
-                    } else if ('insert' in chip && chip.insert) {
-                      setInput((prev) => (prev.startsWith(chip.insert!) ? prev : chip.insert + prev));
-                    }
-                  }}
-                  className="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer disabled:opacity-40"
-                >
-                  {chip.label}
-                </button>
-              ))}
+              <button
+                type="button"
+                onClick={() => setQuickChipsOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] cursor-pointer ${
+                  quickChipsOpen
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+              >
+                <Zap className="w-3 h-3" />
+                快捷指令
+              </button>
+              {quickChipsOpen &&
+                quickChips.map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    disabled={isStreaming}
+                    onClick={() => {
+                      if ('run' in chip && chip.run) {
+                        void sendTurn({ input: chip.run });
+                      } else if ('insert' in chip && chip.insert) {
+                        setInput((prev) => (prev.startsWith(chip.insert!) ? prev : chip.insert + prev));
+                      }
+                    }}
+                    className="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer disabled:opacity-40"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
             </div>
             <div className="flex items-center gap-2">
               {whisperCandidates.length > 0 && (
@@ -1252,17 +1437,17 @@ export function TimelinePane() {
                   ))}
                 </select>
               )}
-              <span className="text-[11px] text-[var(--text-muted)]">分支：{activeBranch.name}</span>
             </div>
           </div>
 
           <form onSubmit={handleSubmit} className="flex gap-2 items-end">
             <textarea
-              rows={2}
+              ref={textareaRef}
+              rows={1}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   void handleSubmit();
                 }
@@ -1276,7 +1461,7 @@ export function TimelinePane() {
                       ? '描述你的调查行动，或输入 /rc 侦查、/sc 1/1d6（等待真人 KP 裁决/叙事）...'
                       : '描述你的调查行动（AI-GM 自动裁决），或输入 /rc 侦查、/sc 1/1d6、/hp -2...'
               }
-              className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"
+              className="flex-1 min-h-[44px] max-h-36 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"
             />
             {isStreaming ? (
               <button

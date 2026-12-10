@@ -1,28 +1,46 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Dices } from 'lucide-react';
 import { CharacterSheetModal } from './components/CharacterSheetModal';
 import { JoinRoomModal } from './components/JoinRoomModal';
 import { LeftSidebar } from './components/LeftSidebar';
 import { CardImportModal, NewCampaignModal, SettingsModal } from './components/Modals';
 import { ModuleLibraryModal } from './components/ModuleLibraryModal';
 import { hasSeenOnboarding, OnboardingGuideModal, type GuideTab } from './components/OnboardingGuideModal';
-import { RightInspector } from './components/RightInspector';
+import { RightInspector, type RightInspectorTab } from './components/RightInspector';
 import { RoomModal } from './components/RoomModal';
 import { TimelinePane } from './components/TimelinePane';
 import { TopBar } from './components/TopBar';
 import { useAppStore } from './store/useAppStore';
 
 export function App() {
-  const { bootstrap, loading, pendingJoinCode, seatSession, clearPendingJoinCode, campaignState, viewMode } = useAppStore();
+  const {
+    bootstrap,
+    loading,
+    pendingJoinCode,
+    seatSession,
+    clearPendingJoinCode,
+    campaignState,
+    viewMode,
+    setViewMode
+  } = useAppStore();
   const [modal, setModal] = useState<'settings' | 'import' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | null>(null);
   const [guideTab, setGuideTab] = useState<GuideTab>('quickstart');
-  const [mobileDrawer, setMobileDrawer] = useState<'none' | 'left' | 'right'>('none');
+  const [leftPinned, setLeftPinned] = useState(true);
+  const [rightPinned, setRightPinned] = useState(true);
+  const [drawer, setDrawer] = useState<'none' | 'left' | 'right'>('none');
+  const [rightTab, setRightTab] = useState<RightInspectorTab>('sheet');
   const [editingSheetInvId, setEditingSheetInvId] = useState<string | null>(null);
+  const [winWidth, setWinWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1440));
   const checkedFirstVisitRef = useRef(false);
 
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  useEffect(() => {
+    const onResize = () => setWinWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     if (!loading && !checkedFirstVisitRef.current) {
@@ -34,6 +52,47 @@ export function App() {
     }
   }, [loading, pendingJoinCode, seatSession]);
 
+  // Reading-first default when switching into Tavern mode
+  useEffect(() => {
+    if (viewMode === 'tavern') {
+      setDrawer('none');
+    }
+  }, [viewMode]);
+
+  const isTavernMode = viewMode === 'tavern';
+  const canPinLeft = winWidth >= 1280 && !isTavernMode;
+  const canPinRight = winWidth >= 1024 && !isTavernMode;
+  const desktopLeftOpen = canPinLeft && leftPinned;
+  const desktopRightOpen = canPinRight && rightPinned;
+
+  const handleToggleLeftRail = () => {
+    if (canPinLeft) {
+      setLeftPinned((v) => !v);
+    } else {
+      setDrawer((d) => (d === 'left' ? 'none' : 'left'));
+    }
+  };
+
+  const handleToggleRightRail = () => {
+    if (canPinRight) {
+      setRightPinned((v) => !v);
+    } else {
+      setDrawer((d) => (d === 'right' ? 'none' : 'right'));
+    }
+  };
+
+  const handleOpenRightBranchTab = () => {
+    setRightTab('branches');
+    if (isTavernMode) {
+      void setViewMode('trpg');
+    }
+    if (winWidth >= 1024) {
+      setRightPinned(true);
+    } else {
+      setDrawer('right');
+    }
+  };
+
   const showJoinModal = modal === 'join' || (Boolean(pendingJoinCode) && !seatSession);
   const editingInvestigator =
     editingSheetInvId && campaignState
@@ -41,7 +100,7 @@ export function App() {
       : null;
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-main)]">
+    <div className="h-dvh w-screen flex flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-main)]">
       <TopBar
         onOpenSettings={() => setModal('settings')}
         onOpenImport={() => setModal('import')}
@@ -60,50 +119,41 @@ export function App() {
         </div>
       ) : (
         <>
-          {campaignState && (
-            <div className="md:hidden shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)] px-3 py-1.5 flex items-center justify-between gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => setMobileDrawer('left')}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] cursor-pointer"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-[var(--accent)]" />
-                线索 / 纪要 / 世界书
-              </button>
-              {viewMode !== 'tavern' && (
-                <button
-                  type="button"
-                  onClick={() => setMobileDrawer('right')}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] cursor-pointer"
-                >
-                  <Dices className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  角色卡 / 骰盘 / 先攻
-                </button>
-              )}
-            </div>
-          )}
-
           <div className="flex-1 flex min-h-0 overflow-hidden">
-            <LeftSidebar />
-            <TimelinePane />
-            <RightInspector onOpenCharacterSheet={(actorId) => setEditingSheetInvId(actorId)} />
+            {desktopLeftOpen && <LeftSidebar />}
+            <TimelinePane
+              leftRailOpen={desktopLeftOpen || drawer === 'left'}
+              rightRailOpen={desktopRightOpen || drawer === 'right'}
+              onToggleLeftRail={handleToggleLeftRail}
+              onToggleRightRail={handleToggleRightRail}
+              onOpenRightBranchTab={handleOpenRightBranchTab}
+            />
+            {desktopRightOpen && (
+              <RightInspector
+                activeTab={rightTab}
+                onTabChange={setRightTab}
+                onOpenCharacterSheet={(actorId) => setEditingSheetInvId(actorId)}
+              />
+            )}
           </div>
 
-          {mobileDrawer !== 'none' && (
-            <div className="fixed inset-0 z-40 md:hidden flex">
-              {mobileDrawer === 'left' ? (
+          {drawer !== 'none' && (
+            <div className="fixed inset-0 z-40 flex">
+              {drawer === 'left' ? (
                 <>
-                  <LeftSidebar isDrawer onCloseDrawer={() => setMobileDrawer('none')} />
-                  <div className="flex-1 bg-black/60 backdrop-blur-xs" onClick={() => setMobileDrawer('none')} />
+                  <LeftSidebar isDrawer onCloseDrawer={() => setDrawer('none')} />
+                  <div className="flex-1 bg-black/60 backdrop-blur-xs" onClick={() => setDrawer('none')} />
                 </>
               ) : (
                 <>
-                  <div className="flex-1 bg-black/60 backdrop-blur-xs" onClick={() => setMobileDrawer('none')} />
+                  <div className="flex-1 bg-black/60 backdrop-blur-xs" onClick={() => setDrawer('none')} />
                   <RightInspector
                     isDrawer
-                    onCloseDrawer={() => setMobileDrawer('none')}
+                    activeTab={rightTab}
+                    onTabChange={setRightTab}
+                    onCloseDrawer={() => setDrawer('none')}
                     onOpenCharacterSheet={(actorId) => {
-                      setMobileDrawer('none');
+                      setDrawer('none');
                       setEditingSheetInvId(actorId);
                     }}
                   />
@@ -157,5 +207,3 @@ export function App() {
     </div>
   );
 }
-
-export default App;

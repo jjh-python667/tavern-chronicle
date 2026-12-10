@@ -930,6 +930,77 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return adapter.testConnection(cfg);
   });
 
+  app.get('/api/settings/local-models', async (req) => {
+    assertHost(req);
+    type RuntimeResult = {
+      id: 'ollama' | 'lmstudio' | 'koboldcpp';
+      label: string;
+      baseUrl: string;
+      status: 'ready' | 'empty' | 'offline';
+      models: string[];
+      hint: string;
+    };
+
+    const probeOllama = async (): Promise<RuntimeResult> => {
+      const baseUrl = 'http://127.0.0.1:11434/v1';
+      try {
+        const res = await fetch('http://127.0.0.1:11434/api/tags', {
+          signal: AbortSignal.timeout(1200)
+        });
+        if (!res.ok) {
+          return { id: 'ollama', label: 'Ollama 本地', baseUrl, status: 'offline', models: [], hint: `服务异常 (HTTP ${res.status})` };
+        }
+        const json = (await res.json()) as { models?: Array<{ name?: string }> };
+        const models = (json.models ?? []).map((m) => String(m.name ?? '')).filter(Boolean);
+        return {
+          id: 'ollama',
+          label: 'Ollama 本地',
+          baseUrl,
+          status: models.length > 0 ? 'ready' : 'empty',
+          models,
+          hint: models.length > 0 ? `检测到 ${models.length} 个本机离线模型，点选即用` : '服务已启动，但尚未下载模型（可运行 ollama pull qwen2.5:7b）'
+        };
+      } catch {
+        return { id: 'ollama', label: 'Ollama 本地', baseUrl, status: 'offline', models: [], hint: '服务未启动 (11434)' };
+      }
+    };
+
+    const probeOpenAiModels = async (
+      id: 'lmstudio' | 'koboldcpp',
+      label: string,
+      baseUrl: string,
+      port: number
+    ): Promise<RuntimeResult> => {
+      try {
+        const res = await fetch(`${baseUrl}/models`, {
+          signal: AbortSignal.timeout(1200)
+        });
+        if (!res.ok) {
+          return { id, label, baseUrl, status: 'offline', models: [], hint: `服务异常 (HTTP ${res.status})` };
+        }
+        const json = (await res.json()) as { data?: Array<{ id?: string }> };
+        const models = (json.data ?? []).map((m) => String(m.id ?? '')).filter(Boolean);
+        return {
+          id,
+          label,
+          baseUrl,
+          status: models.length > 0 ? 'ready' : 'empty',
+          models,
+          hint: models.length > 0 ? `检测到 ${models.length} 个已加载模型，点选即用` : '服务已启动，但尚未加载模型'
+        };
+      } catch {
+        return { id, label, baseUrl, status: 'offline', models: [], hint: `服务未启动 (${port})` };
+      }
+    };
+
+    const runtimes = await Promise.all([
+      probeOllama(),
+      probeOpenAiModels('lmstudio', 'LM Studio 本地', 'http://127.0.0.1:1234/v1', 1234),
+      probeOpenAiModels('koboldcpp', 'KoboldCPP 本地', 'http://127.0.0.1:5001/v1', 5001)
+    ]);
+    return { runtimes };
+  });
+
   if (options.staticDir && existsSync(options.staticDir)) {
     await app.register(fastifyStatic, {
       root: options.staticDir,

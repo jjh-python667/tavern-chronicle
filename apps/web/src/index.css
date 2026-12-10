@@ -41,6 +41,7 @@ html,
 body,
 #root {
   height: 100%;
+  overscroll-behavior: none;
   background-color: var(--bg-app);
   color: var(--text-main);
   font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
@@ -48,6 +49,7 @@ body,
 
 .font-chronicle {
   font-family: 'Georgia', 'Noto Serif SC', 'Songti SC', serif;
+  letter-spacing: 0.01em;
 }
 
 ::-webkit-scrollbar {

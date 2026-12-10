@@ -978,6 +978,24 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       expect(docxSecret).toBeTruthy();
       expect(docxSecret!.unlockClueId).toBeTruthy();
       expect(docxSecret!.content).toContain('DOCX_SECRET_CULT_RITUAL');
+
+      // 7. Local AI runtime auto-discovery endpoint (Host allowed, guest player forbidden)
+      const hostLocalRes = await srv.app.inject({
+        method: 'GET',
+        url: '/api/settings/local-models'
+      });
+      expect(hostLocalRes.statusCode).toBe(200);
+      const localJson = hostLocalRes.json() as {
+        runtimes: Array<{ id: string; status: string; models: string[] }>;
+      };
+      expect(localJson.runtimes.map((r) => r.id)).toEqual(['ollama', 'lmstudio', 'koboldcpp']);
+
+      const guestLocalRes = await srv.app.inject({
+        method: 'GET',
+        url: '/api/settings/local-models',
+        headers: { 'x-seat-token': pA.token }
+      });
+      expect(guestLocalRes.statusCode).toBe(403);
     } finally {
       await srv.app.close();
     }

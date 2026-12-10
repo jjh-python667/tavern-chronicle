@@ -18,6 +18,7 @@ import type {
   InitiativeState,
   InvestigatorState,
   LlmSettings,
+  LocalRuntimeDiscovery,
   ModuleListItem,
   ModulePack,
   NetworkInfo,
@@ -141,6 +142,7 @@ interface AppStore {
 
   saveSettings: (next: LlmSettings) => Promise<void>;
   testSettings: (cfg: LlmSettings) => Promise<{ ok: boolean; detail: string }>;
+  detectLocalModels: () => Promise<LocalRuntimeDiscovery[]>;
 
   // Phase 2 Actions
   loadModules: () => Promise<void>;
@@ -656,6 +658,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
       method: 'POST',
       body: JSON.stringify(cfg)
     });
+  },
+
+  detectLocalModels: async () => {
+    const res = await apiJson<{ runtimes: LocalRuntimeDiscovery[] }>('/api/settings/local-models');
+    return res.runtimes;
   },
 
   loadModules: async () => {
