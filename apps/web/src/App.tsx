@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Dices } from 'lucide-react';
 import { CharacterSheetModal } from './components/CharacterSheetModal';
 import { JoinRoomModal } from './components/JoinRoomModal';
 import { LeftSidebar } from './components/LeftSidebar';
 import { CardImportModal, NewCampaignModal, SettingsModal } from './components/Modals';
 import { ModuleLibraryModal } from './components/ModuleLibraryModal';
+import { hasSeenOnboarding, OnboardingGuideModal, type GuideTab } from './components/OnboardingGuideModal';
 import { RightInspector } from './components/RightInspector';
 import { RoomModal } from './components/RoomModal';
 import { TimelinePane } from './components/TimelinePane';
@@ -13,13 +14,25 @@ import { useAppStore } from './store/useAppStore';
 
 export function App() {
   const { bootstrap, loading, pendingJoinCode, seatSession, clearPendingJoinCode, campaignState, viewMode } = useAppStore();
-  const [modal, setModal] = useState<'settings' | 'import' | 'new_campaign' | 'modules' | 'room' | 'join' | null>(null);
+  const [modal, setModal] = useState<'settings' | 'import' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | null>(null);
+  const [guideTab, setGuideTab] = useState<GuideTab>('quickstart');
   const [mobileDrawer, setMobileDrawer] = useState<'none' | 'left' | 'right'>('none');
   const [editingSheetInvId, setEditingSheetInvId] = useState<string | null>(null);
+  const checkedFirstVisitRef = useRef(false);
 
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  useEffect(() => {
+    if (!loading && !checkedFirstVisitRef.current) {
+      checkedFirstVisitRef.current = true;
+      if (!pendingJoinCode && !seatSession && !hasSeenOnboarding()) {
+        setGuideTab('quickstart');
+        setModal('guide');
+      }
+    }
+  }, [loading, pendingJoinCode, seatSession]);
 
   const showJoinModal = modal === 'join' || (Boolean(pendingJoinCode) && !seatSession);
   const editingInvestigator =
@@ -35,6 +48,10 @@ export function App() {
         onOpenNewCampaign={() => setModal('new_campaign')}
         onOpenModules={() => setModal('modules')}
         onOpenRoom={() => setModal('room')}
+        onOpenGuide={() => {
+          setGuideTab('quickstart');
+          setModal('guide');
+        }}
       />
 
       {loading ? (
@@ -112,8 +129,21 @@ export function App() {
         <RoomModal
           onClose={() => setModal(null)}
           onOpenJoin={() => setModal('join')}
+          onOpenGuide={() => {
+            setGuideTab('multiplayer');
+            setModal('guide');
+          }}
         />
       )}
+      <OnboardingGuideModal
+        open={modal === 'guide'}
+        initialTab={guideTab}
+        isGuest={Boolean(seatSession)}
+        onClose={() => setModal(null)}
+        onOpenModules={() => setModal('modules')}
+        onOpenRoom={() => setModal('room')}
+        onOpenSettings={() => setModal('settings')}
+      />
       {showJoinModal && (
         <JoinRoomModal
           initialCode={pendingJoinCode}

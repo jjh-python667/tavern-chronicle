@@ -1,4 +1,4 @@
-import { BookOpen, BookOpenCheck, Download, Eye, Flame, LogOut, Moon, Plus, Settings, ShieldAlert, Sun, Upload, Users } from 'lucide-react';
+import { BookOpen, BookOpenCheck, Download, Eye, Flame, HelpCircle, LogOut, Moon, Plus, Settings, ShieldAlert, Sun, Upload, Users } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { UiViewMode } from '../types/api';
 
@@ -8,6 +8,7 @@ interface TopBarProps {
   onOpenNewCampaign: () => void;
   onOpenModules: () => void;
   onOpenRoom: () => void;
+  onOpenGuide: () => void;
 }
 
 export function TopBar({
@@ -15,7 +16,8 @@ export function TopBar({
   onOpenImport,
   onOpenNewCampaign,
   onOpenModules,
-  onOpenRoom
+  onOpenRoom,
+  onOpenGuide
 }: TopBarProps) {
   const {
     campaigns,
@@ -56,18 +58,6 @@ export function TopBar({
             <div className="text-[11px] text-[var(--text-muted)]">Tavern Chronicle</div>
           </div>
         </div>
-
-        {campaignState && (
-          <button
-            type="button"
-            onClick={() => void exportSessionLog('html')}
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2.5 py-1.5 text-xs font-medium cursor-pointer"
-            title="导出 LogPainter 风格跑团 HTML 战报（自动按当前视角过滤秘密）"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">战报</span>
-          </button>
-        )}
 
         {seatSession ? (
           <div className="flex items-center gap-2 text-xs">
@@ -204,6 +194,16 @@ export function TopBar({
             </button>
           </>
         )}
+
+        <button
+          type="button"
+          onClick={onOpenGuide}
+          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2.5 py-1.5 text-xs font-medium cursor-pointer"
+          title="查看新手教程、多人联机指引与防剧透说明"
+        >
+          <HelpCircle className="w-3.5 h-3.5 text-[var(--accent)]" />
+          <span className="hidden md:inline">教程</span>
+        </button>
 
         <button
           type="button"

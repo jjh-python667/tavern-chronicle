@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Download, Globe, Laptop, RefreshCw, Users, Wifi, X } from 'lucide-react';
+import { Check, Copy, Download, Globe, HelpCircle, Laptop, RefreshCw, Users, Wifi, X } from 'lucide-react';
 import { copyTextSafe, isTauriDesktop } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 
 export function RoomModal({
   onClose,
-  onOpenJoin
+  onOpenJoin,
+  onOpenGuide
 }: {
   onClose: () => void;
   onOpenJoin: () => void;
+  onOpenGuide?: () => void;
 }) {
   const {
     campaignState,
@@ -68,6 +70,19 @@ export function RoomModal({
             <h2 className="text-base font-semibold">多人开黑房间与局域网联机</h2>
           </div>
           <div className="flex items-center gap-2">
+            {onOpenGuide && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenGuide();
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-xs cursor-pointer"
+              >
+                <HelpCircle className="w-3.5 h-3.5 text-[var(--accent)]" />
+                联机教程
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
