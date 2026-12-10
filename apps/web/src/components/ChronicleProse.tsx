@@ -7,27 +7,31 @@ type Segment =
 
 function splitThinkSegments(raw: string): Segment[] {
   const segments: Segment[] = [];
-  const lower = raw.toLowerCase();
+  const openRe = /<think>/gi;
+  const closeRe = /<\/think>/gi;
   let cursor = 0;
 
   while (cursor < raw.length) {
-    const openIdx = lower.indexOf('<think>', cursor);
-    if (openIdx === -1) {
+    openRe.lastIndex = cursor;
+    const openMatch = openRe.exec(raw);
+    if (!openMatch) {
       const rest = raw.slice(cursor);
       if (rest) segments.push({ kind: 'prose', text: rest });
       break;
     }
+    const openIdx = openMatch.index;
     if (openIdx > cursor) {
       segments.push({ kind: 'prose', text: raw.slice(cursor, openIdx) });
     }
-    const contentStart = openIdx + '<think>'.length;
-    const closeIdx = lower.indexOf('</think>', contentStart);
-    if (closeIdx === -1) {
+    const contentStart = openIdx + openMatch[0].length;
+    closeRe.lastIndex = contentStart;
+    const closeMatch = closeRe.exec(raw);
+    if (!closeMatch) {
       segments.push({ kind: 'think', text: raw.slice(contentStart), closed: false });
       break;
     }
-    segments.push({ kind: 'think', text: raw.slice(contentStart, closeIdx), closed: true });
-    cursor = closeIdx + '</think>'.length;
+    segments.push({ kind: 'think', text: raw.slice(contentStart, closeMatch.index), closed: true });
+    cursor = closeMatch.index + closeMatch[0].length;
   }
 
   return segments;

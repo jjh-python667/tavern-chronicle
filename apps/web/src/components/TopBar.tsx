@@ -346,9 +346,11 @@ export function TopBar({
                             if (!clean || menuBusy) return;
                             setMenuBusy(true);
                             try {
-                              await renameCampaign(clean);
-                              setRenaming(false);
-                              setMoreOpen(false);
+                              const ok = await renameCampaign(clean);
+                              if (ok) {
+                                setRenaming(false);
+                                setMoreOpen(false);
+                              }
                             } finally {
                               setMenuBusy(false);
                             }
@@ -404,9 +406,11 @@ export function TopBar({
                               onClick={async () => {
                                 setMenuBusy(true);
                                 try {
-                                  await deleteCampaign(campaignState.campaign.id);
-                                  setConfirmDelete(false);
-                                  setMoreOpen(false);
+                                  const ok = await deleteCampaign(campaignState.campaign.id);
+                                  if (ok) {
+                                    setConfirmDelete(false);
+                                    setMoreOpen(false);
+                                  }
                                 } finally {
                                   setMenuBusy(false);
                                 }

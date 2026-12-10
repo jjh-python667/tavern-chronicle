@@ -27,6 +27,13 @@ export function estimateTokens(text: string): number {
   return Math.max(1, Math.ceil(cjk * 1.5 + other / 4));
 }
 
+export function stripReasoningTags(raw: string): string {
+  return raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<think>[\s\S]*$/gi, '')
+    .trim();
+}
+
 export function expandRoleplayMacros(
   text: string,
   vars: { charName?: string; userName?: string }
@@ -34,7 +41,9 @@ export function expandRoleplayMacros(
   if (!text) return text;
   const charName = vars.charName?.trim() || '角色';
   const userName = vars.userName?.trim() || '旅者';
-  return text.replace(/\{\{char\}\}/gi, charName).replace(/\{\{user\}\}/gi, userName);
+  return text.replace(/\{\{(char|user)\}\}/gi, (_match, token: string) =>
+    token.toLowerCase() === 'char' ? charName : userName
+  );
 }
 
 export interface AssembleContextInput {
@@ -250,7 +259,10 @@ export function assembleContext(input: AssembleContextInput): {
 
     const activeNar = input.activeNarrationsByRevision[rev.id];
     if (activeNar && (input.audience === 'gm' || activeNar.audience === 'public')) {
-      turnMessages.push({ role: 'assistant', content: activeNar.content });
+      const cleanNar = stripReasoningTags(activeNar.content);
+      if (cleanNar) {
+        turnMessages.push({ role: 'assistant', content: cleanNar });
+      }
     }
   }
 
@@ -308,27 +320,29 @@ export function assembleContext(input: AssembleContextInput): {
     }
   }
 
+  const macroVars = {
+    charName: input.characterCard?.name ?? input.campaign.name,
+    userName: input.userPersonaName?.trim() || '旅者'
+  };
+
   // Select triggered WorldInfo entries (drop lowest priority whole entries when over budget)
   const selectedLore: LoreEntry[] = [];
+  const selectedLoreBlocks: string[] = [];
   const selectedReasons: Array<{ title: string; reason: string }> = [];
   const droppedLoreTitles: string[] = [];
   let loreTokens = 0;
   for (const { entry, reason } of triggeredDetailed) {
-    const formatted = `[世界书: ${entry.title}${entry.visibility === 'gm_secret' ? ' (GM秘密)' : ''}]\n${entry.content}`;
-    const t = estimateTokens(formatted);
+    const expandedFormatted = `[世界书: ${entry.title}${entry.visibility === 'gm_secret' ? ' (GM秘密)' : ''}]\n${expandRoleplayMacros(entry.content, macroVars)}`;
+    const t = estimateTokens(expandedFormatted);
     if (loreTokens + t <= loreBudget) {
       selectedLore.push(entry);
+      selectedLoreBlocks.push(expandedFormatted);
       selectedReasons.push({ title: entry.title, reason });
       loreTokens += t;
     } else {
       droppedLoreTitles.push(entry.title);
     }
   }
-
-  const macroVars = {
-    charName: input.characterCard?.name ?? input.campaign.name,
-    userName: input.userPersonaName?.trim() || '旅者'
-  };
 
   // Select sandboxed character persona block (never merges untrusted card guidance into host directives)
   let personaBlock = '';
@@ -373,22 +387,27 @@ export function assembleContext(input: AssembleContextInput): {
     }
   }
 
-  const userPersonaBlock =
-    input.purpose === 'narrate' && (input.userPersonaName?.trim() || input.userPersonaDesc?.trim())
-      ? [
-          `[玩家人设 ({{user}} = ${macroVars.userName})]`,
-          input.userPersonaDesc?.trim() ? expandRoleplayMacros(input.userPersonaDesc.trim(), macroVars) : ''
-        ]
-          .filter(Boolean)
-          .join('\n')
+  let userPersonaBlock = '';
+  if (input.purpose === 'narrate' && (input.userPersonaName?.trim() || input.userPersonaDesc?.trim())) {
+    const compactUserPersona = `[玩家人设 ({{user}} = ${macroVars.userName})]`;
+    const expandedUserDesc = input.userPersonaDesc?.trim()
+      ? expandRoleplayMacros(input.userPersonaDesc.trim(), macroVars)
       : '';
+    const rawUserPersona = expandedUserDesc
+      ? `${compactUserPersona}\n${expandedUserDesc}`
+      : compactUserPersona;
+    const remainingForUser = Math.max(0, personaBudget - personaTokens);
 
-  const loreText = selectedLore
-    .map(
-      (e) =>
-        `[世界书: ${e.title}${e.visibility === 'gm_secret' ? ' (GM秘密)' : ''}]\n${expandRoleplayMacros(e.content, macroVars)}`
-    )
-    .join('\n\n');
+    if (estimateTokens(rawUserPersona) <= remainingForUser) {
+      userPersonaBlock = rawUserPersona;
+      personaTokens += estimateTokens(rawUserPersona);
+    } else if (estimateTokens(compactUserPersona) <= remainingForUser) {
+      userPersonaBlock = compactUserPersona;
+      personaTokens += estimateTokens(compactUserPersona);
+    }
+  }
+
+  const loreText = selectedLoreBlocks.join('\n\n');
 
   const systemContent = [hostSystemPrompt, stateSnapshotBlock, loreText, personaBlock, userPersonaBlock]
     .filter(Boolean)

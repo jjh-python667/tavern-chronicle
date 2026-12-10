@@ -493,6 +493,11 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               <div className="text-[11px] text-[var(--text-muted)]">
                 调节温度、核采样与防复读惩罚（支持一键切换风格预设）
               </div>
+              {form.provider === 'anthropic' && (
+                <div className="text-[11px] text-[var(--warning)] mt-0.5">
+                  Claude 模型仅发送 Temperature [0–1]，自动忽略 Top-P 与 Penalty 以兼容 Claude 4.1/4.5
+                </div>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {[

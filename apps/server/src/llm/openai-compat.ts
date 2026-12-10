@@ -119,7 +119,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
           throw new Error(parsed.error.message || 'OpenAI 兼容流式返回错误');
         }
         const deltaObj = parsed.choices?.[0]?.delta;
-        const reasoning = deltaObj?.reasoning_content;
+        const reasoning = input.includeReasoning ? deltaObj?.reasoning_content : undefined;
         if (reasoning && !closedThink) {
           if (!inThink) {
             emitChunk('<think>\n');

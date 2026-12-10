@@ -1023,7 +1023,10 @@ export function TimelinePane({
                   ) : (
                     <div className="space-y-3">
                       <ChronicleProse content={activeNarration.content} />
-                      {revision.id === activeBranch.headRevisionId && !seatSession && !isStreaming && (
+                      {campaign.mode !== 'human_gm' &&
+                        revision.id === activeBranch.headRevisionId &&
+                        !seatSession &&
+                        !isStreaming && (
                         <div className="flex items-center justify-end">
                           <button
                             type="button"

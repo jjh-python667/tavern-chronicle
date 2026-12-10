@@ -1,6 +1,5 @@
-import type { CampaignMode, ChatMessage, LlmSettings } from '@tavern/core';
+import { stripReasoningTags, type CampaignMode, type ChatMessage, type IntentProposalSchema, type LlmSettings } from '@tavern/core';
 import type { z } from 'zod';
-import type { IntentProposalSchema } from '@tavern/core';
 
 export type IntentProposal = z.infer<typeof IntentProposalSchema>;
 
@@ -20,6 +19,7 @@ export interface StreamNarrationInput {
   topP?: number;
   frequencyPenalty?: number;
   presencePenalty?: number;
+  includeReasoning?: boolean;
   swipeIndex?: number;
   mode: CampaignMode;
   signal?: AbortSignal;
@@ -33,10 +33,7 @@ export interface LlmAdapter {
 }
 
 export function stripThinkTags(raw: string): string {
-  return raw
-    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .replace(/<think>[\s\S]*$/gi, '')
-    .trim();
+  return stripReasoningTags(raw);
 }
 
 export function extractJsonObject(raw: string): Record<string, unknown> {

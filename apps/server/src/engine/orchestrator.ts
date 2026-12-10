@@ -499,6 +499,7 @@ export class TurnOrchestrator {
             topP: settings.topP,
             frequencyPenalty: settings.frequencyPenalty,
             presencePenalty: settings.presencePenalty,
+            includeReasoning: true,
             swipeIndex: 0,
             mode: campaign.mode,
             signal: params.signal
@@ -616,6 +617,7 @@ export class TurnOrchestrator {
           topP: settings.topP,
           frequencyPenalty: settings.frequencyPenalty,
           presencePenalty: settings.presencePenalty,
+          includeReasoning: true,
           swipeIndex: existingNarrations.length,
           mode: campaign.mode,
           signal: params.signal
@@ -689,7 +691,7 @@ export class TurnOrchestrator {
       latestUserInput: `[KP 辅助草稿请求] ${params.instruction.trim() || '请结合当前局势写出下一段给玩家的氛围描写，并建议合适的技能检定（不要直接剧透未触发的秘密）。'}`
     });
 
-    const draftText = await adapters.narrator.streamNarration(
+    const rawDraft = await adapters.narrator.streamNarration(
       {
         messages: ctx.messages,
         temperature: settings.temperature,
@@ -699,14 +701,15 @@ export class TurnOrchestrator {
       },
       () => {}
     );
+    const cleanDraft = stripThinkTags(rawDraft).trim();
 
     const suggestedChecks: string[] = [];
     const skills = ['侦查', '聆听', '心理学', '图书馆使用', '潜行', '话术', '急救', '闪避'];
     for (const sk of skills) {
-      if (draftText.includes(sk)) suggestedChecks.push(`/rc ${sk}`);
+      if (cleanDraft.includes(sk)) suggestedChecks.push(`/rc ${sk}`);
     }
     return {
-      draftText: draftText.trim(),
+      draftText: cleanDraft,
       suggestedChecks: suggestedChecks.length ? suggestedChecks.slice(0, 3) : ['/rc 侦查', '/rc 聆听']
     };
   }
@@ -811,7 +814,7 @@ export class TurnOrchestrator {
       latestUserInput: `[AI 队友扮演请求] ${npcSeat.name}${npcSeat.roleHint ? `（人物设定：${npcSeat.roleHint}）` : ''}${params.prompt ? `: ${params.prompt}` : ' 根据当前局势以队友口吻简短发言并给出行动建议'}`
     });
 
-    const content = await adapters.narrator.streamNarration(
+    const rawNpcContent = await adapters.narrator.streamNarration(
       {
         messages: ctx.messages,
         temperature: settings.temperature,
@@ -821,6 +824,7 @@ export class TurnOrchestrator {
       },
       () => {}
     );
+    const cleanNpc = stripThinkTags(rawNpcContent).trim();
 
     const commitRes = this.repo.commitCommandAtomic(
       {
@@ -833,7 +837,7 @@ export class TurnOrchestrator {
         payload: {
           actorId: npcSeat.actorId ?? npcSeat.id,
           actorName: npcSeat.name,
-          text: content.trim()
+          text: cleanNpc || '（略作沉思，一时没有开口）'
         }
       },
       this.rng
@@ -889,7 +893,7 @@ export class TurnOrchestrator {
           '[长团剧情纪要请求] 请基于以上公开线索、已确认正史与最近回合，提炼一份 150-250 字的紧凑客观前情纪要（严禁剧透未公开设定）。'
       });
 
-      summary = (
+      summary = stripThinkTags(
         await adapters.narrator.streamNarration(
           {
             messages: ctx.messages,
@@ -900,7 +904,7 @@ export class TurnOrchestrator {
           },
           () => {}
         )
-      ).trim();
+      );
     }
 
     if (!summary) throw new ValidationFailedError('未能生成有效的剧情纪要');
@@ -1093,7 +1097,10 @@ export class TurnOrchestrator {
           }
         }
         if (item.activeNarration) {
-          lines.push('', stripThinkTags(item.activeNarration.content) || item.activeNarration.content);
+          const cleanNar = stripThinkTags(item.activeNarration.content);
+          if (cleanNar) {
+            lines.push('', cleanNar);
+          }
         }
         lines.push('');
       }
@@ -1156,8 +1163,9 @@ export class TurnOrchestrator {
         .filter(Boolean)
         .join('\n');
 
-      const narHtml = item.activeNarration
-        ? `<div class="narration"><div class="kp-tag">${view.campaign.mode === 'tavern' ? '角色旁白' : '守密人叙事'} · Rev #${item.revision.seqNo}</div><div>${escapeHtml(stripThinkTags(item.activeNarration.content) || item.activeNarration.content).replace(/\n/g, '<br/>')}</div></div>`
+      const cleanNar = item.activeNarration ? stripThinkTags(item.activeNarration.content) : '';
+      const narHtml = cleanNar
+        ? `<div class="narration"><div class="kp-tag">${view.campaign.mode === 'tavern' ? '角色旁白' : '守密人叙事'} · Rev #${item.revision.seqNo}</div><div>${escapeHtml(cleanNar).replace(/\n/g, '<br/>')}</div></div>`
         : '';
 
       if (evHtml || narHtml) {

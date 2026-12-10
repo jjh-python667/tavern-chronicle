@@ -134,22 +134,42 @@ export function LeftSidebar({
 
   const handleSaveCard = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!cardForm.name.trim()) {
+    const cleanName = cardForm.name.trim();
+    if (!cleanName) {
       setCardError('角色名称不能为空');
+      return;
+    }
+    const patch: {
+      name?: string;
+      description?: string;
+      personality?: string;
+      scenario?: string;
+      narrativeGuidance?: string;
+      avatarDataUrl?: string | null;
+    } = {};
+    if (cleanName !== (character?.name ?? '')) patch.name = cleanName;
+    if (cardForm.description !== (character?.description ?? '')) patch.description = cardForm.description;
+    if (cardForm.personality !== (character?.personality ?? '')) patch.personality = cardForm.personality;
+    if (cardForm.scenario !== (character?.scenario ?? '')) patch.scenario = cardForm.scenario;
+    if (cardForm.narrativeGuidance !== (character?.narrativeGuidance ?? '')) {
+      patch.narrativeGuidance = cardForm.narrativeGuidance;
+    }
+    if (cardForm.avatarDataUrl !== (character?.avatarDataUrl ?? null)) {
+      patch.avatarDataUrl = cardForm.avatarDataUrl;
+    }
+    if (Object.keys(patch).length === 0) {
+      setShowCardEditor(false);
       return;
     }
     setCardBusy(true);
     setCardError(null);
     try {
-      await updateCharacterCard({
-        name: cardForm.name.trim(),
-        description: cardForm.description,
-        personality: cardForm.personality,
-        scenario: cardForm.scenario,
-        narrativeGuidance: cardForm.narrativeGuidance,
-        avatarDataUrl: cardForm.avatarDataUrl
-      });
-      setShowCardEditor(false);
+      const ok = await updateCharacterCard(patch);
+      if (ok) {
+        setShowCardEditor(false);
+      } else {
+        setCardError(useAppStore.getState().errorBanner || '保存角色卡失败，请检查输入长度或网络连接');
+      }
     } catch (err) {
       setCardError(err instanceof Error ? err.message : '保存角色卡失败');
     } finally {

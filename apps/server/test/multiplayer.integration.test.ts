@@ -1,10 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FixedDiceSource } from '@tavern/core';
 import { createServerApp } from '../src/app.js';
 import { extractJsonObject } from '../src/llm/adapter.js';
+import { AnthropicAdapter } from '../src/llm/anthropic.js';
+import { OpenAiCompatAdapter } from '../src/llm/openai-compat.js';
 
 interface RecordedWs {
   ws: WebSocket;
@@ -1108,6 +1110,154 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
         scenario: '钟楼顶层齿轮室',
         narrativeGuidance: '保持第二人称沉浸叙事'
       });
+    } finally {
+      await srv.app.close();
+    }
+  });
+
+  it('v0.4 review fixes: CORS preflights, reasoning opt-in, Claude sampling, partial large card PATCH & reasoning-only export omission', async () => {
+    // 1. OpenAI-compat reasoning opt-in vs default omission + Anthropic Claude sampling safety
+    const openAiPayload = [
+      'data: {"choices":[{"delta":{"reasoning_content":"私密推理过程"}}]}',
+      'data: {"choices":[{"delta":{"content":"最终可见正文"}}]}',
+      'data: [DONE]',
+      ''
+    ].join('\n\n');
+    const anthropicPayload = [
+      'data: {"type":"content_block_delta","delta":{"text":"Claude回复正文"}}',
+      'data: {"type":"message_stop"}',
+      ''
+    ].join('\n\n');
+
+    const capturedBodies: Array<Record<string, unknown>> = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (init?.body) {
+        capturedBodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      }
+      if (url.includes('/v1/messages')) {
+        return new Response(anthropicPayload, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' }
+        });
+      }
+      return new Response(openAiPayload, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' }
+      });
+    });
+
+    try {
+      const oai = new OpenAiCompatAdapter('https://api.example.com/v1', 'k', 'deepseek-reasoner');
+      const draftNoThink = await oai.streamNarration(
+        {
+          messages: [{ role: 'user', content: 'hi' }],
+          temperature: 0.7,
+          maxTokens: 256,
+          mode: 'human_gm'
+        },
+        () => {}
+      );
+      expect(draftNoThink).toBe('最终可见正文');
+      expect(draftNoThink).not.toContain('私密推理过程');
+
+      const withThink = await oai.streamNarration(
+        {
+          messages: [{ role: 'user', content: 'hi' }],
+          temperature: 0.7,
+          maxTokens: 256,
+          includeReasoning: true,
+          mode: 'tavern'
+        },
+        () => {}
+      );
+      expect(withThink).toContain('<think>\n私密推理过程\n</think>');
+      expect(withThink).toContain('最终可见正文');
+
+      const claude = new AnthropicAdapter('', 'ant-key', 'claude-sonnet-4-5');
+      const claudeOut = await claude.streamNarration(
+        {
+          messages: [{ role: 'user', content: 'hi' }],
+          temperature: 1.25,
+          topP: 0.95,
+          maxTokens: 256,
+          mode: 'tavern'
+        },
+        () => {}
+      );
+      expect(claudeOut).toBe('Claude回复正文');
+      const claudeReq = capturedBodies[capturedBodies.length - 1];
+      expect(claudeReq.temperature).toBe(1);
+      expect('top_p' in claudeReq).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+
+    // 2. Server routes: CORS preflights, partial large card PATCH & reasoning-only log export omission
+    const srv = await createServerApp({ dbPath: makeTempDb() });
+    try {
+      for (const method of ['PATCH', 'DELETE']) {
+        const preflight = await srv.app.inject({
+          method: 'OPTIONS',
+          url: '/api/campaigns/camp_any',
+          headers: {
+            origin: 'http://tauri.localhost',
+            'access-control-request-method': method,
+            'access-control-request-headers': 'Content-Type'
+          }
+        });
+        expect(preflight.statusCode).toBe(204);
+        expect(String(preflight.headers['access-control-allow-methods'])).toContain(method);
+      }
+
+      const longDesc = '长设定文本'.repeat(2600); // > 12000 chars
+      const importRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/cards/import',
+        payload: {
+          kind: 'card_json',
+          createCampaign: true,
+          payload: {
+            data: {
+              name: '长描述角色',
+              description: longDesc,
+              first_mes: '开场白内容'
+            }
+          }
+        }
+      });
+      expect(importRes.statusCode).toBe(200);
+      const campaignId = (importRes.json().campaign as { id: string }).id;
+
+      // Rename only — must succeed even though untouched description exceeds 12,000 chars
+      const partialPatchRes = await srv.app.inject({
+        method: 'PATCH',
+        url: `/api/campaigns/${campaignId}/character`,
+        payload: { name: '长描述角色·新名字' }
+      });
+      expect(partialPatchRes.statusCode).toBe(200);
+      expect(partialPatchRes.json().character.name).toBe('长描述角色·新名字');
+      expect(partialPatchRes.json().character.description.length).toBe(longDesc.length);
+
+      const stRes = await srv.app.inject({ method: 'GET', url: `/api/campaigns/${campaignId}/state` });
+      const narId = (stRes.json().timeline as Array<{ activeNarration: { id: string } }>)[0].activeNarration.id;
+
+      const editNarRes = await srv.app.inject({
+        method: 'PATCH',
+        url: `/api/campaigns/${campaignId}/narrations/${narId}`,
+        payload: { content: '<think>only secret reasoning</think>' }
+      });
+      expect(editNarRes.statusCode).toBe(200);
+
+      for (const format of ['markdown', 'html']) {
+        const exportRes = await srv.app.inject({
+          method: 'GET',
+          url: `/api/campaigns/${campaignId}/export-log?format=${format}`
+        });
+        expect(exportRes.statusCode).toBe(200);
+        expect(exportRes.body).not.toContain('only secret reasoning');
+        expect(exportRes.body).not.toContain('<think>');
+      }
     } finally {
       await srv.app.close();
     }

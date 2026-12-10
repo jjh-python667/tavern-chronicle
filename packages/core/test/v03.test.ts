@@ -4,6 +4,7 @@ import {
   Coc7eSubsetRuleset,
   Dnd5eSubsetRuleset,
   FixedDiceSource,
+  assembleContext,
   expandRoleplayMacros,
   generateCoc7eInvestigator,
   generateDnd5eHero,
@@ -12,7 +13,7 @@ import {
   projectWorldStateForAudience,
   summarizeEventForPrompt
 } from '../src/index.js';
-import type { GameEvent } from '../src/index.js';
+import type { Campaign, GameEvent, LoreEntry, Narration, Revision } from '../src/index.js';
 
 describe('Phase 3 v0.3 rulesets, chargen, slash commands & fog-of-war', () => {
   it('generates valid CoC 7e and D&D 5e characters and exposes 4 builtin modules', () => {
@@ -293,5 +294,93 @@ describe('Phase 3 v0.3 rulesets, chargen, slash commands & fog-of-war', () => {
       '第一条备选开场：{{char}}看着{{user}}。',
       '第二条备选开场'
     ]);
+  });
+
+  it('inserts literal macro names, strips <think> from history/lore scan, and budgets expanded macros & persona', () => {
+    const literalExpanded = expandRoleplayMacros('{{char}} -> {{user}}', {
+      charName: '$$&{{user}}',
+      userName: "$'Bob$"
+    });
+    expect(literalExpanded).toBe("$$&{{user}} -> $'Bob$");
+
+    const campaign: Campaign = {
+      id: 'camp_budget',
+      name: '预算测试',
+      mode: 'tavern',
+      rulesetPackId: 'freeform-tavern',
+      rulesetVersion: '1.0.0',
+      activeBranchId: 'br_1',
+      characterId: null,
+      createdAt: '2026-12-10T00:00:00Z'
+    };
+    const rev0: Revision = {
+      id: 'rev_0',
+      campaignId: campaign.id,
+      parentRevisionId: null,
+      seqNo: 0,
+      commandId: null,
+      createdAt: '2026-12-10T00:00:00Z'
+    };
+    const thinkNar: Narration = {
+      id: 'nar_0',
+      campaignId: campaign.id,
+      revisionId: 'rev_0',
+      audience: 'public',
+      swipeIndex: 0,
+      isActive: true,
+      content: '<think>地窖机关暗门</think>走廊里只有雨声。',
+      modelId: 'mock',
+      createdAt: '2026-12-10T00:00:01Z'
+    };
+    const loreEntries: LoreEntry[] = [
+      {
+        id: 'lore_think_trigger',
+        campaignId: campaign.id,
+        title: '推理误触发条目',
+        keys: ['地窖机关暗门'],
+        content: '绝不应被思考标签里的关键词唤醒。',
+        visibility: 'public',
+        priority: 100,
+        enabled: true
+      },
+      {
+        id: 'lore_macro_explode',
+        campaignId: campaign.id,
+        title: '宏膨胀超预算条目',
+        keys: [],
+        constant: true,
+        content: '{{user}} '.repeat(1200),
+        visibility: 'public',
+        priority: 50,
+        enabled: true
+      }
+    ];
+
+    const state = Coc7eSubsetRuleset.createInitialState({});
+    const longPersonaName = '旅者甲'.repeat(20);
+    const longPersonaDesc = '外貌特征非常详尽。'.repeat(250);
+
+    const ctx = assembleContext({
+      campaign,
+      projectedState: state,
+      revisionChain: [rev0],
+      allAncestryEvents: [],
+      activeNarrationsByRevision: { rev_0: thinkNar },
+      loreEntries,
+      audience: 'public_narrator',
+      purpose: 'narrate',
+      tokenLimit: 4096,
+      maxOutputTokens: 512,
+      userPersonaName: longPersonaName,
+      userPersonaDesc: longPersonaDesc
+    });
+
+    const fullPrompt = ctx.messages.map((m) => m.content).join('\n');
+    expect(fullPrompt).not.toContain('地窖机关暗门');
+    expect(fullPrompt).not.toContain('绝不应被思考标签里的关键词唤醒');
+    expect(fullPrompt).toContain('走廊里只有雨声。');
+    expect(ctx.telemetry.includedLoreIds).toEqual([]);
+    expect(ctx.telemetry.droppedLoreTitles).toContain('宏膨胀超预算条目');
+    expect(ctx.telemetry.totalPromptTokens).toBeLessThan(4096);
   });
 });

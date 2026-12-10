@@ -184,7 +184,11 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     delegator: (req, cb) => {
       const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
       const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : undefined;
-      cb(null, { origin: isAllowedOrigin(origin, hostHeader) });
+      cb(null, {
+        origin: isAllowedOrigin(origin, hostHeader),
+        methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+        allowedHeaders: ['Content-Type', 'x-seat-token', 'x-gm-token']
+      });
     }
   });
   await app.register(websocket);
