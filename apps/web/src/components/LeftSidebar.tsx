@@ -1,15 +1,34 @@
 import { useState } from 'react';
-import { BookMarked, Bot, Eye, EyeOff, KeyRound, Lock, Plus, Trash2 } from 'lucide-react';
+import { BookMarked, Bot, Eye, EyeOff, Image as ImageIcon, KeyRound, Lock, Plus, ScrollText, Sparkles, Trash2, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
+import type { HandoutRecord } from '../types/api';
 
-export function LeftSidebar() {
-  const { campaignState, viewMode, seatSession, toggleLore, addLore, deleteLore, sendTurn, triggerAiNpc } = useAppStore();
+export function LeftSidebar({
+  isDrawer = false,
+  onCloseDrawer
+}: {
+  isDrawer?: boolean;
+  onCloseDrawer?: () => void;
+} = {}) {
+  const {
+    campaignState,
+    viewMode,
+    seatSession,
+    toggleLore,
+    addLore,
+    deleteLore,
+    sendTurn,
+    triggerAiNpc,
+    refreshRollingSummary
+  } = useAppStore();
   const [showAdd, setShowAdd] = useState(false);
   const [title, setTitle] = useState('');
   const [keys, setKeys] = useState('');
   const [content, setContent] = useState('');
   const [visibility, setVisibility] = useState<'public' | 'gm_secret'>('public');
   const [targetSeatByClue, setTargetSeatByClue] = useState<Record<string, string>>({});
+  const [summaryBusy, setSummaryBusy] = useState(false);
+  const [lightboxHandout, setLightboxHandout] = useState<HandoutRecord | null>(null);
 
   if (!campaignState) return null;
   const { character, loreEntries, projectedState, campaign, seats } = campaignState;
@@ -37,9 +56,20 @@ export function LeftSidebar() {
 
   const secretLoreWithClues = loreEntries.filter((l) => l.visibility === 'gm_secret' && l.unlockClueId);
   const discoveredIds = new Set(projectedState.discoveredClues.map((c) => c.id));
+  const handouts = projectedState.handouts ?? [];
+  const showCluesSection =
+    campaign.rulesetPackId !== 'freeform-tavern' ||
+    projectedState.discoveredClues.length > 0 ||
+    secretLoreWithClues.length > 0;
 
   return (
-    <aside className="hidden md:flex w-68 xl:w-76 shrink-0 border-r border-[var(--border)] bg-[var(--bg-panel)] flex-col min-h-0">
+    <aside
+      className={
+        isDrawer
+          ? 'flex w-76 max-w-[85vw] h-full shrink-0 border-r border-[var(--border)] bg-[var(--bg-panel)] flex-col min-h-0 shadow-2xl'
+          : 'hidden md:flex w-68 xl:w-76 shrink-0 border-r border-[var(--border)] bg-[var(--bg-panel)] flex-col min-h-0'
+      }
+    >
       {/* Character Card Summary */}
       <div className="p-3.5 border-b border-[var(--border)] space-y-2">
         <div className="flex items-start gap-3">
@@ -60,6 +90,16 @@ export function LeftSidebar() {
               {campaign.mode === 'human_gm' ? '真人 KP + AI 副手' : campaign.mode === 'ai_gm' ? 'AI-GM 跑团' : '自由酒馆'} · {campaign.rulesetPackId}
             </div>
           </div>
+          {isDrawer && onCloseDrawer && (
+            <button
+              type="button"
+              onClick={onCloseDrawer}
+              className="p-1 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-pointer shrink-0"
+              title="关闭侧栏"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
         {character?.description && (
           <p className="text-xs text-[var(--text-muted)] line-clamp-3 leading-relaxed">
@@ -68,8 +108,80 @@ export function LeftSidebar() {
         )}
       </div>
 
-      {/* Scrollable Clues + AI NPCs + WorldInfo */}
+      {/* Scrollable Clues + AI NPCs + Summary + Handouts + WorldInfo */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+        {/* Rolling Long-Play Story Summary */}
+        {(projectedState.rollingSummary || !seatSession) && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1.5">
+                <ScrollText className="w-3.5 h-3.5 text-[var(--accent)]" />
+                长团剧情纪要
+              </span>
+              {!seatSession && (
+                <button
+                  type="button"
+                  disabled={summaryBusy}
+                  onClick={async () => {
+                    setSummaryBusy(true);
+                    try {
+                      await refreshRollingSummary();
+                    } finally {
+                      setSummaryBusy(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] text-[var(--accent)] hover:underline cursor-pointer disabled:opacity-40"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  {summaryBusy ? '总结中...' : 'AI 刷新纪要'}
+                </button>
+              )}
+            </div>
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-[11px] leading-relaxed text-[var(--text-muted)] whitespace-pre-wrap">
+              {projectedState.rollingSummary ?? '尚未生成长期记忆摘要（长团每隔若干回合可自动归纳，或由房主点击刷新）。'}
+            </div>
+          </div>
+        )}
+
+        {/* Shared Handouts Gallery */}
+        {handouts.length > 0 && (
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
+              <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
+              展示物与图片线索 ({handouts.length})
+            </div>
+            <div className="space-y-1.5">
+              {handouts.map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  onClick={() => setLightboxHandout(h)}
+                  className="w-full text-left rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] p-2 text-xs flex items-start gap-2.5 cursor-pointer"
+                >
+                  {h.imageDataUrl && (
+                    <img
+                      src={h.imageDataUrl}
+                      alt={h.title}
+                      className="w-11 h-11 rounded object-cover border border-[var(--border)] shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-semibold truncate text-[var(--text-main)]">{h.title}</span>
+                      {h.visibleSeatId && (
+                        <span className="px-1.5 py-0.5 rounded bg-[var(--info)]/15 text-[var(--info)] text-[10px] shrink-0">
+                          私密
+                        </span>
+                      )}
+                    </div>
+                    {h.caption && <div className="text-[11px] text-[var(--text-muted)] line-clamp-2">{h.caption}</div>}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* AI Companion NPCs */}
         {!seatSession && aiNpcSeats.length > 0 && (
           <div className="space-y-2">
@@ -95,7 +207,7 @@ export function LeftSidebar() {
         )}
 
         {/* Clues Section */}
-        {campaign.rulesetPackId === 'coc7e-subset' && (
+        {showCluesSection && (
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-muted)]">
               <span className="inline-flex items-center gap-1.5">
@@ -297,6 +409,40 @@ export function LeftSidebar() {
           </div>
         </div>
       </div>
+      {lightboxHandout && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setLightboxHandout(null)}
+        >
+          <div
+            className="w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] p-4 space-y-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-sm">{lightboxHandout.title}</span>
+              <button
+                type="button"
+                onClick={() => setLightboxHandout(null)}
+                className="p-1 rounded hover:bg-[var(--bg-elevated)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {lightboxHandout.imageDataUrl && (
+              <img
+                src={lightboxHandout.imageDataUrl}
+                alt={lightboxHandout.title}
+                className="w-full max-h-[65vh] object-contain rounded-xl border border-[var(--border)] bg-black/40"
+              />
+            )}
+            {lightboxHandout.caption && (
+              <p className="text-xs text-[var(--text-muted)] leading-relaxed whitespace-pre-wrap">
+                {lightboxHandout.caption}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

@@ -1,30 +1,125 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Bot,
+  Check,
   ChevronLeft,
   ChevronRight,
   Dices,
+  Edit3,
+  Flame,
   GitBranch,
+  Image as ImageIcon,
   KeyRound,
   Lock,
+  MapPin,
   RefreshCw,
+  ScrollText,
   Send,
   Sparkles,
-  UserPlus
+  Square,
+  Swords,
+  Target,
+  UserCheck,
+  UserPlus,
+  Volume2,
+  VolumeX,
+  X,
+  Zap
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
-import type { GameEvent } from '../types/api';
+import type { GameEvent, InvestigatorState } from '../types/api';
 
-function EventBadgeCard({ ev }: { ev: GameEvent }) {
+function EventBadgeCard({
+  ev,
+  canEdit,
+  isStreaming,
+  getActorInv,
+  canActForActor,
+  onEditEvent,
+  onBurnLuck,
+  onPushRoll,
+  onAcceptCheckRequest,
+  onPreviewHandout
+}: {
+  ev: GameEvent;
+  canEdit: boolean;
+  isStreaming: boolean;
+  getActorInv: (actorId: string) => InvestigatorState | undefined;
+  canActForActor: (actorId: string) => boolean;
+  onEditEvent: (eventId: string, text: string) => Promise<boolean>;
+  onBurnLuck: (payload: {
+    actorId: string;
+    amount: number;
+    skillName: string;
+    previousRoll?: number;
+    requiredThreshold?: number;
+  }) => void;
+  onPushRoll: (skillName: string) => void;
+  onAcceptCheckRequest: (skillName: string, difficulty?: string) => void;
+  onPreviewHandout: (h: { title: string; caption?: string; imageDataUrl?: string | null }) => void;
+}) {
+  const [editingDialogue, setEditingDialogue] = useState(false);
+  const [dialogueDraft, setDialogueDraft] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
   const p = ev.payload;
+
   if (ev.eventType === 'DIALOGUE_SPOKEN') {
+    const rawText = String(p.text ?? '');
     return (
       <div className="flex justify-end">
-        <div className="max-w-[82%] rounded-2xl rounded-tr-sm bg-[var(--accent-soft)] border border-[var(--accent)]/40 px-4 py-2.5 text-sm leading-relaxed">
-          <div className="text-[11px] text-[var(--accent)] font-medium mb-0.5">
-            {String(p.actorName ?? '调查员')}
+        <div className="max-w-[82%] rounded-2xl rounded-tr-sm bg-[var(--accent-soft)] border border-[var(--accent)]/40 px-4 py-2.5 text-sm leading-relaxed space-y-1.5">
+          <div className="flex items-center justify-between gap-3 text-[11px] text-[var(--accent)] font-medium">
+            <span>{String(p.actorName ?? '调查员')}</span>
+            {canEdit && !editingDialogue && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDialogueDraft(rawText);
+                  setEditingDialogue(true);
+                }}
+                className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center gap-0.5 cursor-pointer"
+                title="编辑发言内容"
+              >
+                <Edit3 className="w-3 h-3" />
+                编辑
+              </button>
+            )}
           </div>
-          <div className="whitespace-pre-wrap">{String(p.text ?? '')}</div>
+          {editingDialogue ? (
+            <div className="space-y-1.5">
+              <textarea
+                rows={2}
+                value={dialogueDraft}
+                onChange={(e) => setDialogueDraft(e.target.value)}
+                className="w-full min-w-[220px] rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--text-main)]"
+              />
+              <div className="flex justify-end gap-1.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setEditingDialogue(false)}
+                  className="px-2 py-0.5 rounded border border-[var(--border)] cursor-pointer"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  disabled={editBusy || !dialogueDraft.trim()}
+                  onClick={async () => {
+                    setEditBusy(true);
+                    const ok = await onEditEvent(ev.id, dialogueDraft);
+                    setEditBusy(false);
+                    if (ok) setEditingDialogue(false);
+                  }}
+                  className="px-2 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer disabled:opacity-40 inline-flex items-center gap-1"
+                >
+                  <Check className="w-3 h-3" />
+                  保存
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="whitespace-pre-wrap">{rawText}</div>
+          )}
         </div>
       </div>
     );
@@ -32,41 +127,97 @@ function EventBadgeCard({ ev }: { ev: GameEvent }) {
 
   if (ev.eventType === 'SKILL_CHECK_RESOLVED') {
     const ok = Boolean(p.success);
+    const isD20 = p.dieType === 'd20';
+    const actorId = String(p.actorId ?? '');
+    const skillName = String(p.skillName ?? '');
     const tierMap: Record<string, string> = {
-      critical: '大成功',
+      critical: isD20 ? '大成功 (Nat 20)' : '大成功',
       extreme: '极难成功',
       hard: '困难成功',
-      regular: '常规成功',
+      regular: isD20 ? '检定成功' : '常规成功',
+      success: '检定成功',
       failure: '失败',
-      fumble: '大失败'
+      fumble: isD20 ? '大失败 (Nat 1)' : '大失败'
     };
+    const mod = Number(p.modifier ?? 0);
+    const rollsArr = Array.isArray(p.rolls) ? (p.rolls as number[]) : [];
+    const rollNum = Number(p.roll ?? 0);
+    const thresholdNum = Number(p.requiredThreshold ?? 0);
+    const luckDiff = rollNum - thresholdNum;
+    const actorInv = actorId ? getActorInv(actorId) : undefined;
+    const canAct = !isStreaming && actorId !== '' && canActForActor(actorId);
+    const showBurnLuck = !isD20 && !ok && String(p.tier) !== 'fumble' && canAct && actorInv && luckDiff > 0 && actorInv.luck >= luckDiff;
+    const showPushRoll = !isD20 && !ok && String(p.tier) !== 'fumble' && canAct && !p.pushed;
+
     return (
       <div
-        className={`rounded-xl border px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 ${
+        className={`rounded-xl border px-3.5 py-2.5 text-xs space-y-2 ${
           ok
             ? 'border-[var(--success)]/50 bg-[var(--success)]/10'
             : 'border-[var(--danger)]/50 bg-[var(--danger)]/10'
         }`}
       >
-        <div className="flex items-center gap-2">
-          <Dices className={`w-4 h-4 ${ok ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`} />
-          <span className="font-semibold text-[var(--text-main)]">
-            {String(p.actorName)} · {String(p.skillName)}检定
-          </span>
-          {p.reason ? <span className="text-[var(--text-muted)]">({String(p.reason).slice(0, 32)})</span> : null}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Dices className={`w-4 h-4 ${ok ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`} />
+            <span className="font-semibold text-[var(--text-main)]">
+              {String(p.actorName)} · {skillName}检定
+              {p.pushed ? '（孤注一掷）' : ''}
+            </span>
+            {p.reason ? <span className="text-[var(--text-muted)]">({String(p.reason).slice(0, 32)})</span> : null}
+          </div>
+          <div className="font-mono font-semibold flex flex-wrap items-center gap-2">
+            {isD20 ? (
+              <span>
+                1d20 ({String(p.roll)}) {mod >= 0 ? `+${mod}` : mod} = {String(p.total)} vs DC {String(p.requiredThreshold)}
+                {rollsArr.length > 1 ? ` [${rollsArr.join(', ')}]` : ''}
+              </span>
+            ) : (
+              <span>
+                1d100 = {String(p.roll)} / ≤{String(p.requiredThreshold)}
+              </span>
+            )}
+            <span
+              className={`px-2 py-0.5 rounded ${
+                ok ? 'bg-[var(--success)]/20 text-[var(--success)]' : 'bg-[var(--danger)]/20 text-[var(--danger)]'
+              }`}
+            >
+              {tierMap[String(p.tier)] ?? String(p.tier)}
+            </span>
+          </div>
         </div>
-        <div className="font-mono font-semibold flex items-center gap-2">
-          <span>
-            1d100 = {String(p.roll)} / ≤{String(p.requiredThreshold)}
-          </span>
-          <span
-            className={`px-2 py-0.5 rounded ${
-              ok ? 'bg-[var(--success)]/20 text-[var(--success)]' : 'bg-[var(--danger)]/20 text-[var(--danger)]'
-            }`}
-          >
-            {tierMap[String(p.tier)] ?? String(p.tier)}
-          </span>
-        </div>
+        {(showBurnLuck || showPushRoll) && (
+          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--border)]/50">
+            {showBurnLuck && (
+              <button
+                type="button"
+                onClick={() =>
+                  onBurnLuck({
+                    actorId,
+                    amount: luckDiff,
+                    skillName,
+                    previousRoll: rollNum,
+                    requiredThreshold: thresholdNum
+                  })
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--warning)]/60 bg-[var(--warning)]/15 text-[var(--warning)] hover:bg-[var(--warning)]/25 font-medium cursor-pointer"
+              >
+                <Flame className="w-3.5 h-3.5" />
+                烧幸运挽回 (-{luckDiff} 幸运)
+              </button>
+            )}
+            {showPushRoll && (
+              <button
+                type="button"
+                onClick={() => onPushRoll(skillName)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--danger)]/60 bg-[var(--danger)]/15 text-[var(--danger)] hover:bg-[var(--danger)]/25 font-medium cursor-pointer"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                孤注一掷重投
+              </button>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -74,14 +225,133 @@ function EventBadgeCard({ ev }: { ev: GameEvent }) {
   if (ev.eventType === 'SAN_CHECK_RESOLVED') {
     const ok = Boolean(p.success);
     return (
-      <div className="rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
-        <div className="font-semibold">
-          理智检定 · {String(p.reason)} ({String(p.roll)} / {String(p.currentSan)})
+      <div className="rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-3.5 py-2.5 text-xs space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="font-semibold">
+            理智检定 · {String(p.reason)} ({String(p.roll)} / {String(p.currentSan)})
+          </div>
+          <div className="font-mono font-semibold text-[var(--warning)]">
+            {ok ? '抵抗成功' : '目睹冲击'} · SAN -{String(p.sanLoss)}
+            {p.temporaryInsanityTriggered ? ' 【触发临时疯狂】' : ''}
+          </div>
         </div>
-        <div className="font-mono font-semibold text-[var(--warning)]">
-          {ok ? '抵抗成功' : '目睹冲击'} · SAN -{String(p.sanLoss)}
-          {p.temporaryInsanityTriggered ? ' 【触发临时疯狂】' : ''}
+        {p.madnessSymptom ? (
+          <div className="text-[11px] text-[var(--warning)] font-medium">
+            临时疯狂症状：{String(p.madnessSymptom)}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'CHECK_REQUESTED') {
+    const skillName = String(p.skillName ?? '侦查');
+    const difficulty = p.difficulty ? String(p.difficulty) : 'regular';
+    return (
+      <div className="rounded-xl border border-[var(--accent)]/60 bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-0.5">
+          <div className="font-semibold text-[var(--accent)] inline-flex items-center gap-1.5">
+            <Target className="w-3.5 h-3.5" />
+            KP 点名检定：{String(p.targetName ?? p.targetSeatId ?? '全员')} · {skillName}
+            {difficulty !== 'regular' ? ` (${difficulty === 'hard' ? '困难' : '极难'})` : ''}
+          </div>
+          {Boolean(p.reason) && <div className="text-[var(--text-muted)]">{String(p.reason)}</div>}
         </div>
+        <button
+          type="button"
+          disabled={isStreaming}
+          onClick={() => onAcceptCheckRequest(skillName, difficulty)}
+          className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 shrink-0"
+        >
+          <Dices className="w-3.5 h-3.5" />
+          立即投骰
+        </button>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'HANDOUT_SHARED') {
+    const title = String(p.title ?? '展示物');
+    const caption = p.caption ? String(p.caption) : '';
+    const imageDataUrl = p.imageDataUrl ? String(p.imageDataUrl) : null;
+    return (
+      <div className="rounded-xl border border-[var(--info)]/50 bg-[var(--info)]/10 p-3 text-xs space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-semibold text-[var(--info)] inline-flex items-center gap-1.5">
+            <ImageIcon className="w-3.5 h-3.5" />
+            KP 展示物：{title}
+          </span>
+          {Boolean(p.targetSeatId) && (
+            <span className="px-1.5 py-0.5 rounded bg-[var(--info)]/20 text-[var(--info)] text-[10px]">
+              仅指定玩家可见
+            </span>
+          )}
+        </div>
+        {caption && <div className="text-[var(--text-main)] whitespace-pre-wrap">{caption}</div>}
+        {imageDataUrl && (
+          <button
+            type="button"
+            onClick={() => onPreviewHandout({ title, caption, imageDataUrl })}
+            className="block rounded-lg overflow-hidden border border-[var(--border)] hover:border-[var(--accent)] cursor-pointer"
+          >
+            <img src={imageDataUrl} alt={title} className="max-h-48 object-contain bg-black/30" />
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'LUCK_BURNED') {
+    return (
+      <div className="rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-3.5 py-2 text-xs flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[var(--warning)] font-medium">
+          <Flame className="w-3.5 h-3.5" />
+          {String(p.actorName)} 消耗 {String(p.amount)} 点幸运挽回「{String(p.skillName)}」检定
+        </span>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'SCENE_CHANGED') {
+    return (
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs flex flex-wrap items-center justify-center gap-2 text-[var(--text-muted)]">
+        <MapPin className="w-3.5 h-3.5 text-[var(--accent)]" />
+        <span>
+          场景切换：<strong className="text-[var(--text-main)]">{String(p.location)}</strong> · {String(p.time)} · 氛围：
+          {String(p.tension)}
+        </span>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'INITIATIVE_UPDATED') {
+    const init = (p.initiative ?? {}) as { active?: boolean; round?: number; entries?: unknown[] };
+    return (
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs flex items-center gap-2 text-[var(--text-muted)]">
+        <Swords className="w-3.5 h-3.5 text-[var(--accent)]" />
+        <span>
+          {init.active
+            ? `战斗先攻已更新 · 第 ${init.round ?? 1} 轮（共 ${init.entries?.length ?? 0} 位参战单位）`
+            : '战斗先攻阶段已结束'}
+        </span>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'INVESTIGATOR_UPDATED') {
+    return (
+      <div className="rounded-xl border border-[var(--info)]/40 bg-[var(--info)]/10 px-3.5 py-2 text-xs flex items-center gap-2">
+        <UserCheck className="w-3.5 h-3.5 text-[var(--info)]" />
+        <span>{String(p.summary ?? '角色卡属性与随身物品已更新')}</span>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'SUMMARY_UPDATED') {
+    return (
+      <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3.5 py-2 text-xs flex items-center gap-2">
+        <ScrollText className="w-3.5 h-3.5 text-[var(--accent)]" />
+        <span>已更新长团剧情纪要（可在左侧面板查看）</span>
       </div>
     );
   }
@@ -218,6 +488,9 @@ export function TimelinePane() {
     errorBanner,
     gmDraft,
     isDrafting,
+    sfxEnabled,
+    toggleSfx,
+    abortActiveStream,
     clearError,
     clearGmDraft,
     sendTurn,
@@ -225,13 +498,47 @@ export function TimelinePane() {
     selectNarration,
     forkBranch,
     requestGmDraft,
-    publishGmNarration
+    publishGmNarration,
+    requestCheck,
+    shareHandout,
+    changeScene,
+    burnLuck,
+    editNarration,
+    editEventText
   } = useAppStore();
   const [input, setInput] = useState('');
   const [whisperTargetSeatId, setWhisperTargetSeatId] = useState('');
   const [gmHint, setGmHint] = useState('');
   const [gmText, setGmText] = useState('');
   const [gmTargetSeatId, setGmTargetSeatId] = useState('');
+
+  // Phase 3 Timeline Controls
+  const [kpTab, setKpTab] = useState<'draft' | 'check' | 'handout'>('draft');
+  const [reqTargetSeatId, setReqTargetSeatId] = useState('all');
+  const [reqSkillName, setReqSkillName] = useState('侦查');
+  const [reqDifficulty, setReqDifficulty] = useState<'regular' | 'hard' | 'extreme'>('regular');
+  const [reqReason, setReqReason] = useState('');
+
+  const [handoutTitle, setHandoutTitle] = useState('');
+  const [handoutCaption, setHandoutCaption] = useState('');
+  const [handoutTargetSeatId, setHandoutTargetSeatId] = useState('');
+  const [handoutImageDataUrl, setHandoutImageDataUrl] = useState<string | null>(null);
+  const [handoutError, setHandoutError] = useState<string | null>(null);
+  const [lightboxHandout, setLightboxHandout] = useState<{
+    title: string;
+    caption?: string;
+    imageDataUrl?: string | null;
+  } | null>(null);
+
+  const [sceneEditorOpen, setSceneEditorOpen] = useState(false);
+  const [sceneLocation, setSceneLocation] = useState('');
+  const [sceneTime, setSceneTime] = useState('');
+  const [sceneTension, setSceneTension] = useState('平静');
+
+  const [editingNarrationId, setEditingNarrationId] = useState<string | null>(null);
+  const [editingNarrationText, setEditingNarrationText] = useState('');
+  const [narrationSaveBusy, setNarrationSaveBusy] = useState(false);
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -249,18 +556,26 @@ export function TimelinePane() {
     setGmTargetSeatId('');
     setGmText('');
     setGmHint('');
+    setEditingNarrationId(null);
+    setSceneEditorOpen(false);
   }, [campaignState?.campaign.id]);
 
   if (!campaignState) {
     return <main className="flex-1 flex items-center justify-center text-sm text-[var(--text-muted)]">正在加载战役时间线...</main>;
   }
 
-  const { campaign, timeline, activeBranch, seats } = campaignState;
+  const { campaign, timeline, activeBranch, seats, projectedState } = campaignState;
   const gmSeat = seats.find((s) => s.role === 'gm');
   const selfSeatId = seatSession?.seat.id ?? gmSeat?.id ?? '';
   const whisperCandidates = seats.filter((s) => s.id !== selfSeatId);
   const showHumanGmCopilot = !seatSession && (campaign.mode === 'human_gm' || viewMode === 'gm_debug');
   const playerTargetSeats = seats.filter((s) => s.role === 'player' || s.role === 'ai_npc');
+  const getActorInv = (actorId: string) => projectedState.investigators[actorId];
+  const canActForActor = (actorId: string) => !seatSession || seatSession.seat.actorId === actorId;
+  const acceptCheckRequest = (skillName: string, difficulty?: string) => {
+    const diffFlag = difficulty === 'hard' ? ' 困难' : difficulty === 'extreme' ? ' 极难' : '';
+    void sendTurn({ input: `/rc ${skillName}${diffFlag}` });
+  };
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -296,16 +611,110 @@ export function TimelinePane() {
           { label: '记为正史 /fact', insert: '/fact ' },
           { label: '自由掷骰 /r 1d20', insert: '/r 1d20 ' }
         ]
-      : [
-          { label: '/rc 侦查', run: '/rc 侦查' },
-          { label: '/rc 聆听', run: '/rc 聆听' },
-          { label: '/sc 1/1d6', run: '/sc 1/1d6 面对未知异常' },
-          { label: '/r 1d100', run: '/r 1d100' },
-          { label: '/fact ', insert: '/fact ' }
-        ];
+      : campaign.rulesetPackId === 'dnd5e-subset'
+        ? [
+            { label: '/rc 察觉', run: '/rc 察觉' },
+            { label: '/rc 调查', run: '/rc 调查' },
+            { label: '/rc 隐匿 优势', run: '/rc 隐匿 优势' },
+            { label: '/r 1d20', run: '/r 1d20' },
+            { label: '/fact ', insert: '/fact ' }
+          ]
+        : [
+            { label: '/rc 侦查', run: '/rc 侦查' },
+            { label: '/rc 聆听', run: '/rc 聆听' },
+            { label: '/sc 1/1d6', run: '/sc 1/1d6 面对未知异常' },
+            { label: '/r 1d100', run: '/r 1d100' },
+            { label: '/fact ', insert: '/fact ' }
+          ];
 
   return (
     <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--bg-app)]">
+      {/* Sticky Scene Banner & Audio Toggle */}
+      <div className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)]/80 px-4 sm:px-6 py-2">
+        <div className="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <MapPin className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+            <span className="font-semibold text-[var(--text-main)] truncate">{projectedState.scene.location}</span>
+            <span className="text-[var(--text-muted)]">· {projectedState.scene.time}</span>
+            <span className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] text-[10px] text-[var(--warning)]">
+              氛围：{projectedState.scene.tension}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleSfx}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+              title={sfxEnabled ? '关闭掷骰与线索音效' : '开启掷骰与线索音效'}
+            >
+              {sfxEnabled ? <Volume2 className="w-3.5 h-3.5 text-[var(--accent)]" /> : <VolumeX className="w-3.5 h-3.5" />}
+              <span>{sfxEnabled ? '音效开' : '静音'}</span>
+            </button>
+            {!seatSession && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!sceneEditorOpen) {
+                    setSceneLocation(projectedState.scene.location);
+                    setSceneTime(projectedState.scene.time);
+                    setSceneTension(projectedState.scene.tension);
+                  }
+                  setSceneEditorOpen((v) => !v);
+                }}
+                className="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] cursor-pointer"
+              >
+                切换场景
+              </button>
+            )}
+          </div>
+        </div>
+
+        {sceneEditorOpen && !seatSession && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!sceneLocation.trim() || !sceneTime.trim()) return;
+              const ok = await changeScene({
+                location: sceneLocation.trim(),
+                time: sceneTime.trim(),
+                tension: sceneTension.trim() || '平静'
+              });
+              if (ok) setSceneEditorOpen(false);
+            }}
+            className="max-w-3xl mx-auto mt-2 pt-2 border-t border-[var(--border)]/60 flex flex-wrap gap-2 text-xs"
+          >
+            <input
+              type="text"
+              placeholder="地点"
+              value={sceneLocation}
+              onChange={(e) => setSceneLocation(e.target.value)}
+              className="flex-1 min-w-[130px] rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1"
+            />
+            <input
+              type="text"
+              placeholder="时间"
+              value={sceneTime}
+              onChange={(e) => setSceneTime(e.target.value)}
+              className="w-36 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1"
+            />
+            <input
+              type="text"
+              placeholder="氛围（如：紧绷/诡谲/战斗）"
+              value={sceneTension}
+              onChange={(e) => setSceneTension(e.target.value)}
+              className="w-36 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1"
+            />
+            <button
+              type="submit"
+              disabled={isStreaming}
+              className="px-3 py-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer disabled:opacity-40"
+            >
+              应用场景
+            </button>
+          </form>
+        )}
+      </div>
+
       {/* Error Banner */}
       {errorBanner && (
         <div className="mx-4 mt-3 rounded-lg border border-[var(--danger)]/60 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger)] flex items-center justify-between gap-2">
@@ -326,10 +735,22 @@ export function TimelinePane() {
             <div key={revision.id} className="space-y-2.5 max-w-3xl mx-auto">
               {/* Committed Structured Events */}
               {events.map((ev) => (
-                <EventBadgeCard key={ev.id} ev={ev} />
+                <EventBadgeCard
+                  key={ev.id}
+                  ev={ev}
+                  canEdit={!seatSession}
+                  isStreaming={isStreaming}
+                  getActorInv={getActorInv}
+                  canActForActor={canActForActor}
+                  onEditEvent={editEventText}
+                  onBurnLuck={burnLuck}
+                  onPushRoll={(skillName) => void sendTurn({ input: `/rc ${skillName} 孤注一掷` })}
+                  onAcceptCheckRequest={acceptCheckRequest}
+                  onPreviewHandout={setLightboxHandout}
+                />
               ))}
 
-              {/* Active Narration Card with Swipe & Fork Controls */}
+              {/* Active Narration Card with Swipe, Edit & Fork Controls */}
               {activeNarration && (
                 <div className="group rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] p-4 shadow-sm space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]/60 text-xs text-[var(--text-muted)]">
@@ -376,6 +797,20 @@ export function TimelinePane() {
                             <button
                               type="button"
                               disabled={isStreaming}
+                              onClick={() => {
+                                setEditingNarrationId(activeNarration.id);
+                                setEditingNarrationText(activeNarration.content);
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] hover:text-[var(--text-main)] disabled:opacity-40 cursor-pointer"
+                              title="原地微调本段旁白文本"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                              <span>编辑</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isStreaming}
                               onClick={() => swipeRevision(revision.id)}
                               className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] hover:text-[var(--text-main)] disabled:opacity-40 cursor-pointer"
                               title="沿用同一次骰点与状态，仅重新生成叙事文本"
@@ -404,9 +839,43 @@ export function TimelinePane() {
                     )}
                   </div>
 
-                  <div className="font-chronicle text-[15px] leading-7 whitespace-pre-wrap text-[var(--text-main)]">
-                    {activeNarration.content}
-                  </div>
+                  {editingNarrationId === activeNarration.id ? (
+                    <div className="space-y-2">
+                      <textarea
+                        rows={5}
+                        value={editingNarrationText}
+                        onChange={(e) => setEditingNarrationText(e.target.value)}
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-input)] p-3 text-sm leading-relaxed"
+                      />
+                      <div className="flex justify-end gap-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setEditingNarrationId(null)}
+                          className="px-3 py-1 rounded-lg border border-[var(--border)] cursor-pointer"
+                        >
+                          取消
+                        </button>
+                        <button
+                          type="button"
+                          disabled={narrationSaveBusy || !editingNarrationText.trim()}
+                          onClick={async () => {
+                            setNarrationSaveBusy(true);
+                            const ok = await editNarration(activeNarration.id, editingNarrationText);
+                            setNarrationSaveBusy(false);
+                            if (ok) setEditingNarrationId(null);
+                          }}
+                          className="px-3 py-1 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer disabled:opacity-40 inline-flex items-center gap-1"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          保存修改
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="font-chronicle text-[15px] leading-7 whitespace-pre-wrap text-[var(--text-main)]">
+                      {activeNarration.content}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -417,12 +886,34 @@ export function TimelinePane() {
         {isStreaming && (
           <div className="space-y-2.5 max-w-3xl mx-auto">
             {streamingEvents.map((ev) => (
-              <EventBadgeCard key={ev.id} ev={ev} />
+              <EventBadgeCard
+                key={ev.id}
+                ev={ev}
+                canEdit={false}
+                isStreaming={isStreaming}
+                getActorInv={getActorInv}
+                canActForActor={canActForActor}
+                onEditEvent={editEventText}
+                onBurnLuck={burnLuck}
+                onPushRoll={(skillName) => void sendTurn({ input: `/rc ${skillName} 孤注一掷` })}
+                onAcceptCheckRequest={acceptCheckRequest}
+                onPreviewHandout={setLightboxHandout}
+              />
             ))}
             <div className="rounded-2xl border border-[var(--accent)]/60 bg-[var(--bg-panel)] p-4 space-y-2">
-              <div className="text-xs text-[var(--accent)] font-medium flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse" />
-                正在推演并流式叙事...
+              <div className="text-xs text-[var(--accent)] font-medium flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse" />
+                  正在推演并流式叙事...
+                </span>
+                <button
+                  type="button"
+                  onClick={abortActiveStream}
+                  className="px-2.5 py-1 rounded-md border border-[var(--danger)]/50 bg-[var(--danger)]/15 text-[var(--danger)] hover:bg-[var(--danger)]/25 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Square className="w-3 h-3 fill-current" />
+                  停止生成
+                </button>
               </div>
               <div className="font-chronicle text-[15px] leading-7 whitespace-pre-wrap">
                 {streamingText || '正在等待服务端裁决与模型首字...'}
@@ -437,105 +928,292 @@ export function TimelinePane() {
       <div className="border-t border-[var(--border)] bg-[var(--bg-panel)] px-4 sm:px-6 py-3">
         <div className="max-w-3xl mx-auto space-y-2.5">
           {showHumanGmCopilot && (
-            <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/5 p-3 space-y-2">
+            <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/5 p-3 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-[var(--warning)] inline-flex items-center gap-1.5">
                   <Bot className="w-3.5 h-3.5" />
-                  真人 KP + AI 副手协作台
+                  真人 KP / DM + AI 副手协作台
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <select
-                    value={gmTargetSeatId}
-                    onChange={(e) => setGmTargetSeatId(e.target.value)}
-                    className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px]"
+                <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-input)] p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setKpTab('draft')}
+                    className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
+                      kpTab === 'draft' ? 'bg-[var(--warning)] text-black font-semibold' : 'text-[var(--text-muted)]'
+                    }`}
                   >
-                    <option value="">发布范围：全桌公开</option>
+                    ✍️ 叙事/副手
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setKpTab('check')}
+                    className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
+                      kpTab === 'check' ? 'bg-[var(--warning)] text-black font-semibold' : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    🎯 点名检定
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setKpTab('handout')}
+                    className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
+                      kpTab === 'handout' ? 'bg-[var(--warning)] text-black font-semibold' : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    🖼️ 发图片线索
+                  </button>
+                </div>
+              </div>
+
+              {kpTab === 'draft' && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <select
+                      value={gmTargetSeatId}
+                      onChange={(e) => setGmTargetSeatId(e.target.value)}
+                      className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px]"
+                    >
+                      <option value="">发布范围：全桌公开</option>
+                      {playerTargetSeats.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          仅私发给：{s.name}
+                        </option>
+                      ))}
+                    </select>
+                    {(gmDraft || gmText) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearGmDraft();
+                          setGmText('');
+                        }}
+                        className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] underline cursor-pointer"
+                      >
+                        清空
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={gmHint}
+                      onChange={(e) => setGmHint(e.target.value)}
+                      placeholder="输入给 AI 副手的导演提示（可留空，如：描写走廊异响并提示做聆听检定）"
+                      className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--warning)]"
+                    />
+                    <button
+                      type="button"
+                      disabled={isDrafting}
+                      onClick={() =>
+                        void requestGmDraft(
+                          gmHint.trim() || '请根据当前局势与秘密设定起草一段守密人叙事草稿',
+                          true
+                        )
+                      }
+                      className="px-3 py-1.5 rounded-lg border border-[var(--warning)]/60 bg-[var(--warning)]/15 text-[var(--warning)] text-xs font-semibold hover:bg-[var(--warning)]/25 disabled:opacity-40 cursor-pointer shrink-0 inline-flex items-center gap-1"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{isDrafting ? '起草中...' : 'AI 起草旁白'}</span>
+                    </button>
+                  </div>
+
+                  {gmDraft && gmDraft.suggestedChecks.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="text-[var(--text-muted)]">建议检定：</span>
+                      {gmDraft.suggestedChecks.map((chk, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() =>
+                            setGmText((prev) => (prev ? `${prev}\n（请进行 ${chk} 检定）` : `（请进行 ${chk} 检定）`))
+                          }
+                          className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] cursor-pointer"
+                        >
+                          + {chk}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex gap-2 items-end">
+                    <textarea
+                      rows={2}
+                      value={gmText}
+                      onChange={(e) => setGmText(e.target.value)}
+                      placeholder="在此亲自撰写或修改 AI 生成的 KP 叙事，点击右侧按钮同步给玩家..."
+                      className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--warning)] resize-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={!gmText.trim() || isStreaming}
+                      onClick={async () => {
+                        const textToSend = gmText.trim();
+                        if (!textToSend) return;
+                        const ok = await publishGmNarration(textToSend, gmTargetSeatId || null);
+                        if (ok) setGmText('');
+                      }}
+                      className="h-9 px-3 rounded-lg bg-[var(--warning)] text-black font-semibold text-xs inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>发布 KP 叙事</span>
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {kpTab === 'check' && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!reqSkillName.trim() || isStreaming) return;
+                    const targetSeat = playerTargetSeats.find((s) => s.id === reqTargetSeatId);
+                    const ok = await requestCheck({
+                      targetSeatId: reqTargetSeatId || 'all',
+                      targetName: targetSeat?.name ?? '全桌调查员',
+                      actorId: targetSeat?.actorId ?? undefined,
+                      skillName: reqSkillName.trim(),
+                      difficulty: reqDifficulty,
+                      reason: reqReason.trim() || '主持人要求进行检定'
+                    });
+                    if (ok) setReqReason('');
+                  }}
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"
+                >
+                  <select
+                    value={reqTargetSeatId}
+                    onChange={(e) => setReqTargetSeatId(e.target.value)}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1.5"
+                  >
+                    <option value="all">全桌玩家</option>
                     {playerTargetSeats.map((s) => (
                       <option key={s.id} value={s.id}>
-                        仅私发给：{s.name}
+                        {s.claimedBy ? `${s.claimedBy} (${s.name})` : s.name}
                       </option>
                     ))}
                   </select>
-                  {(gmDraft || gmText) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        clearGmDraft();
-                        setGmText('');
-                      }}
-                      className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] underline cursor-pointer"
-                    >
-                      清空
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={gmHint}
-                  onChange={(e) => setGmHint(e.target.value)}
-                  placeholder="输入给 AI 副手的导演提示（可留空，如：描写走廊异响并提示做聆听检定）"
-                  className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--warning)]"
-                />
-                <button
-                  type="button"
-                  disabled={isDrafting}
-                  onClick={() =>
-                    void requestGmDraft(
-                      gmHint.trim() || '请根据当前局势与秘密设定起草一段守密人叙事草稿',
-                      true
-                    )
-                  }
-                  className="px-3 py-1.5 rounded-lg border border-[var(--warning)]/60 bg-[var(--warning)]/15 text-[var(--warning)] text-xs font-semibold hover:bg-[var(--warning)]/25 disabled:opacity-40 cursor-pointer shrink-0 inline-flex items-center gap-1"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{isDrafting ? '起草中...' : 'AI 起草旁白'}</span>
-                </button>
-              </div>
-
-              {gmDraft && gmDraft.suggestedChecks.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="text-[var(--text-muted)]">建议检定：</span>
-                  {gmDraft.suggestedChecks.map((chk, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() =>
-                        setGmText((prev) => (prev ? `${prev}\n（请进行 ${chk} 检定）` : `（请进行 ${chk} 检定）`))
-                      }
-                      className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] cursor-pointer"
-                    >
-                      + {chk}
-                    </button>
-                  ))}
-                </div>
+                  <input
+                    type="text"
+                    placeholder="技能名（如 侦查 / 察觉）"
+                    value={reqSkillName}
+                    onChange={(e) => setReqSkillName(e.target.value)}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1.5"
+                  />
+                  <select
+                    value={reqDifficulty}
+                    onChange={(e) => setReqDifficulty(e.target.value as 'regular' | 'hard' | 'extreme')}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1.5"
+                  >
+                    <option value="regular">常规难度</option>
+                    <option value="hard">困难 (1/2 / DC15)</option>
+                    <option value="extreme">极难 (1/5 / DC20)</option>
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={isStreaming || !reqSkillName.trim()}
+                    className="rounded-lg bg-[var(--warning)] text-black font-semibold px-3 py-1.5 inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-40"
+                  >
+                    <Target className="w-3.5 h-3.5" />
+                    发起点名检定
+                  </button>
+                  <input
+                    type="text"
+                    placeholder="事由说明（如：观察书架后方隐藏暗门，可选）"
+                    value={reqReason}
+                    onChange={(e) => setReqReason(e.target.value)}
+                    className="col-span-2 sm:col-span-4 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5"
+                  />
+                </form>
               )}
 
-              <div className="flex gap-2 items-end">
-                <textarea
-                  rows={2}
-                  value={gmText}
-                  onChange={(e) => setGmText(e.target.value)}
-                  placeholder="在此亲自撰写或修改 AI 生成的 KP 叙事，点击右侧按钮同步给玩家..."
-                  className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--warning)] resize-none"
-                />
-                <button
-                  type="button"
-                  disabled={!gmText.trim() || isStreaming}
-                  onClick={async () => {
-                    const textToSend = gmText.trim();
-                    if (!textToSend) return;
-                    const ok = await publishGmNarration(textToSend, gmTargetSeatId || null);
-                    if (ok) setGmText('');
+              {kpTab === 'handout' && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!handoutTitle.trim() || isStreaming) return;
+                    const ok = await shareHandout({
+                      title: handoutTitle.trim(),
+                      caption: handoutCaption.trim(),
+                      imageDataUrl: handoutImageDataUrl ?? undefined,
+                      targetSeatId: handoutTargetSeatId || null
+                    });
+                    if (ok) {
+                      setHandoutTitle('');
+                      setHandoutCaption('');
+                      setHandoutImageDataUrl(null);
+                      setHandoutError(null);
+                    }
                   }}
-                  className="h-9 px-3 rounded-lg bg-[var(--warning)] text-black font-semibold text-xs inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0"
+                  className="space-y-2 text-xs"
                 >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>发布 KP 叙事</span>
-                </button>
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      placeholder="线索 / 展示物标题"
+                      value={handoutTitle}
+                      onChange={(e) => setHandoutTitle(e.target.value)}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5"
+                    />
+                    <select
+                      value={handoutTargetSeatId}
+                      onChange={(e) => setHandoutTargetSeatId(e.target.value)}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1.5"
+                    >
+                      <option value="">全桌公开展示</option>
+                      {playerTargetSeats.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          仅展示给：{s.name}
+                        </option>
+                      ))}
+                    </select>
+                    <label className="rounded-lg border border-dashed border-[var(--border-strong)] hover:border-[var(--accent)] px-2.5 py-1.5 text-center cursor-pointer truncate">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          setHandoutError(null);
+                          if (f.size > 2_500_000) {
+                            setHandoutError('图片过大（请压缩至 2.5MB 以内）');
+                            return;
+                          }
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            const res = typeof reader.result === 'string' ? reader.result : '';
+                            if (res.length > 3_400_000) {
+                              setHandoutError('图片编码超出大小限制，请选择更小的图片');
+                              return;
+                            }
+                            setHandoutImageDataUrl(res);
+                          };
+                          reader.readAsDataURL(f);
+                        }}
+                      />
+                      {handoutImageDataUrl ? '已选图片（点击更换）' : '+ 上传图片/地图 (<2.5MB)'}
+                    </label>
+                  </div>
+                  {handoutError && <div className="text-[var(--danger)]">{handoutError}</div>}
+                  <div className="flex gap-2 items-end">
+                    <input
+                      type="text"
+                      placeholder="线索文字说明 / 档案摘录（可选）"
+                      value={handoutCaption}
+                      onChange={(e) => setHandoutCaption(e.target.value)}
+                      className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isStreaming || !handoutTitle.trim()}
+                      className="px-3 py-1.5 rounded-lg bg-[var(--warning)] text-black font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 shrink-0"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      发送展示物
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           )}
 
@@ -600,17 +1278,63 @@ export function TimelinePane() {
               }
               className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"
             />
-            <button
-              type="submit"
-              disabled={isStreaming || !input.trim()}
-              className="h-11 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
-            >
-              <Send className="w-4 h-4" />
-              <span>{whisperTargetSeatId ? '私聊' : '发送'}</span>
-            </button>
+            {isStreaming ? (
+              <button
+                type="button"
+                onClick={abortActiveStream}
+                className="h-11 px-4 rounded-xl bg-[var(--danger)] text-white font-semibold text-sm inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Square className="w-4 h-4 fill-current" />
+                <span>停止</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!input.trim()}
+                className="h-11 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
+              >
+                <Send className="w-4 h-4" />
+                <span>{whisperTargetSeatId ? '私聊' : '发送'}</span>
+              </button>
+            )}
           </form>
         </div>
       </div>
+
+      {lightboxHandout && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setLightboxHandout(null)}
+        >
+          <div
+            className="w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] p-4 space-y-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-sm">{lightboxHandout.title}</span>
+              <button
+                type="button"
+                onClick={() => setLightboxHandout(null)}
+                className="p-1 rounded hover:bg-[var(--bg-elevated)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {lightboxHandout.imageDataUrl && (
+              <img
+                src={lightboxHandout.imageDataUrl}
+                alt={lightboxHandout.title}
+                className="w-full max-h-[65vh] object-contain rounded-xl border border-[var(--border)] bg-black/40"
+              />
+            )}
+            {lightboxHandout.caption && (
+              <p className="text-xs text-[var(--text-muted)] leading-relaxed whitespace-pre-wrap">
+                {lightboxHandout.caption}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }

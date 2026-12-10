@@ -31,12 +31,12 @@ export class MockLlmAdapter implements LlmAdapter {
         }
       };
     }
-    if (/观察|查看|检查|搜索|调查|翻找|扫视/.test(text)) {
+    if (/观察|查看|检查|搜索|调查|翻找|扫视|察觉/.test(text)) {
       return {
         actionType: 'ATTEMPT_CHECK',
         payload: {
           actorId: input.actorId,
-          skillName: pickSkill(['侦查'], input.availableSkills[0] ?? '侦查'),
+          skillName: pickSkill(['侦查', '察觉', '调查'], input.availableSkills[0] ?? '侦查'),
           difficulty: 'regular',
           bonusDice: 0,
           penaltyDice: 0,
@@ -139,8 +139,13 @@ export class MockLlmAdapter implements LlmAdapter {
     const clueMatch = lastUser.match(/\[线索公开\]\s*([^\n]+)/);
     const kpAssistMatch = lastUser.match(/\[KP 辅助草稿请求\]\s*([^\n]+)/);
     const npcMatch = lastUser.match(/\[AI 队友扮演请求\]\s*([^\n]+)/);
+    const summaryMatch = lastUser.includes('[长团剧情纪要请求]');
 
-    if (kpAssistMatch) {
+    if (summaryMatch) {
+      const recentFacts = sys.match(/已确认正史事实:\s*([^\n]+)/)?.[1] ?? '无新增正史';
+      const clues = sys.match(/已公开线索:\s*([^\n]+)/)?.[1] ?? '仍在调查初期';
+      full = `【当前阶段剧情纪要】\n• 已知线索：${clues}\n• 重要正史：${recentFacts}\n• 下一步焦点：队伍正围绕当前现场的异常声响与线索进一步追查，建议留意各自理智与幸运余量。`;
+    } else if (kpAssistMatch) {
       const hint = kpAssistMatch[1].trim();
       full = `【AI 副手场景草稿】${hint ? `顺着「${hint}」的走向，` : ''}昏暗走廊里的空气骤然沉了下来。你们能清晰感到一股来自门缝后的寒意正贴着地面蔓延开来，微弱的光影在墙面晃动。\n\n[建议检定：可要求在场调查员进行【侦查】或【聆听】检定，决定谁先捕捉到异常来源。]`;
     } else if (npcMatch) {
@@ -191,6 +196,7 @@ export class MockLlmAdapter implements LlmAdapter {
     // Stream word/chunk smoothly
     const chunkSize = 8;
     for (let i = 0; i < full.length; i += chunkSize) {
+      if (input.signal?.aborted) break;
       const piece = full.slice(i, i + chunkSize);
       onDelta(piece);
       await sleep(8);

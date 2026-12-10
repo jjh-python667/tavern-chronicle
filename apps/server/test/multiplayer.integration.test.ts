@@ -558,4 +558,428 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       await srv.app.close();
     }
   });
+
+  it('supports v0.3 chargen, D&D 5e ruleset, point-to-roll, seat-scoped handouts, scene/initiative/sheet updates, inline edits, rolling summary, and docx import', async () => {
+    function crc32(buf: Buffer): number {
+      let crc = 0xffffffff;
+      for (let i = 0; i < buf.length; i++) {
+        crc ^= buf[i];
+        for (let b = 0; b < 8; b++) {
+          crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+        }
+      }
+      return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    function buildMinimalDocxBase64(files: Array<{ name: string; content: string }>): string {
+      const localParts: Buffer[] = [];
+      const centralParts: Buffer[] = [];
+      let offset = 0;
+
+      for (const file of files) {
+        const nameBuf = Buffer.from(file.name, 'utf8');
+        const dataBuf = Buffer.from(file.content, 'utf8');
+        const crc = crc32(dataBuf);
+
+        const localHeader = Buffer.alloc(30);
+        localHeader.writeUInt32LE(0x04034b50, 0);
+        localHeader.writeUInt16LE(20, 4);
+        localHeader.writeUInt16LE(0x0800, 6);
+        localHeader.writeUInt16LE(0, 8);
+        localHeader.writeUInt16LE(0, 10);
+        localHeader.writeUInt16LE(0, 12);
+        localHeader.writeUInt32LE(crc, 14);
+        localHeader.writeUInt32LE(dataBuf.length, 18);
+        localHeader.writeUInt32LE(dataBuf.length, 22);
+        localHeader.writeUInt16LE(nameBuf.length, 26);
+        localHeader.writeUInt16LE(0, 28);
+        localParts.push(localHeader, nameBuf, dataBuf);
+
+        const cdHeader = Buffer.alloc(46);
+        cdHeader.writeUInt32LE(0x02014b50, 0);
+        cdHeader.writeUInt16LE(20, 4);
+        cdHeader.writeUInt16LE(20, 6);
+        cdHeader.writeUInt16LE(0x0800, 8);
+        cdHeader.writeUInt16LE(0, 10);
+        cdHeader.writeUInt16LE(0, 12);
+        cdHeader.writeUInt16LE(0, 14);
+        cdHeader.writeUInt32LE(crc, 16);
+        cdHeader.writeUInt32LE(dataBuf.length, 20);
+        cdHeader.writeUInt32LE(dataBuf.length, 24);
+        cdHeader.writeUInt16LE(nameBuf.length, 28);
+        cdHeader.writeUInt16LE(0, 30);
+        cdHeader.writeUInt16LE(0, 32);
+        cdHeader.writeUInt16LE(0, 34);
+        cdHeader.writeUInt16LE(0, 36);
+        cdHeader.writeUInt32LE(0, 38);
+        cdHeader.writeUInt32LE(offset, 42);
+        centralParts.push(cdHeader, nameBuf);
+
+        offset += 30 + nameBuf.length + dataBuf.length;
+      }
+
+      const cdBuf = Buffer.concat(centralParts);
+      const eocd = Buffer.alloc(22);
+      eocd.writeUInt32LE(0x06054b50, 0);
+      eocd.writeUInt16LE(0, 4);
+      eocd.writeUInt16LE(0, 6);
+      eocd.writeUInt16LE(files.length, 8);
+      eocd.writeUInt16LE(files.length, 10);
+      eocd.writeUInt32LE(cdBuf.length, 12);
+      eocd.writeUInt32LE(offset, 16);
+      eocd.writeUInt16LE(0, 20);
+
+      return Buffer.concat([...localParts, cdBuf, eocd]).toString('base64');
+    }
+
+    const dbPath = makeTempDb();
+    const srv = await createServerApp({
+      dbPath,
+      rng: new FixedDiceSource({ notationTotals: [12, 11, 13, 10, 12, 9, 14, 11, 10, 15, 14, 13, 10, 12, 8, 6, 17] })
+    });
+
+    try {
+      // 1. Chargen API for CoC 7e & D&D 5e
+      const cocGen = await srv.app.inject({
+        method: 'POST',
+        url: '/api/chargen',
+        payload: { rulesetPackId: 'coc7e-subset', name: '陆遥', occupation: '民俗学者' }
+      });
+      expect(cocGen.statusCode).toBe(200);
+      expect(cocGen.json().investigator.name).toBe('陆遥');
+      expect(cocGen.json().investigator.attributes).toBeTruthy();
+
+      const dndGen = await srv.app.inject({
+        method: 'POST',
+        url: '/api/chargen',
+        payload: { rulesetPackId: 'dnd5e-subset', name: '艾拉', occupation: '精灵游侠' }
+      });
+      expect(dndGen.statusCode).toBe(200);
+      expect(dndGen.json().investigator.ac).toBeGreaterThanOrEqual(10);
+
+      // 2. Launch D&D 5e Greystone Ruins module in human_gm mode
+      const launchRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/modules/mod_greystone_ruins/launch',
+        payload: { mode: 'human_gm' }
+      });
+      expect(launchRes.statusCode).toBe(200);
+      const campaign = launchRes.json().campaign as { id: string; rulesetPackId: string; activeBranchId: string };
+      expect(campaign.rulesetPackId).toBe('dnd5e-subset');
+
+      const roomRes = await srv.app.inject({ method: 'GET', url: `/api/campaigns/${campaign.id}/room` });
+      const roomCode = roomRes.json().roomCode as string;
+      const preview = (await srv.app.inject({ method: 'GET', url: `/api/rooms/preview?code=${roomCode}` })).json() as {
+        seats: Array<{ id: string; name: string; role: string; claimedBy?: string | null }>;
+      };
+      const unclaimed = preview.seats.filter((s) => s.role === 'player' && !s.claimedBy);
+      expect(unclaimed.length).toBeGreaterThanOrEqual(1);
+
+      const joinARes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/rooms/join',
+        payload: { roomCode, playerName: '同学甲', seatId: unclaimed[0].id }
+      });
+      expect(joinARes.statusCode).toBe(200);
+      const pA = joinARes.json() as { token: string; seat: { id: string; actorId: string } };
+
+      const joinBRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/rooms/join',
+        payload: { roomCode, playerName: '同学乙', occupation: '半身人游荡者' }
+      });
+      expect(joinBRes.statusCode).toBe(200);
+      const pB = joinBRes.json() as { token: string; seat: { id: string; actorId: string } };
+
+      const getHead = async (): Promise<string> => {
+        const st = (await srv.app.inject({ method: 'GET', url: `/api/campaigns/${campaign.id}/state?audience=gm` })).json();
+        return (st as { activeBranch: { headRevisionId: string } }).activeBranch.headRevisionId;
+      };
+
+      // 3. Seat-scoped handout, scene change, initiative, request check
+      const h1 = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${campaign.id}/turns`,
+        payload: {
+          branchId: campaign.activeBranchId,
+          expectedRevisionId: await getHead(),
+          commandId: 'cmd_handout_scoped',
+          directCommand: {
+            actionType: 'SHARE_HANDOUT',
+            seatRole: 'gm',
+            payload: {
+              handoutId: 'handout_rune',
+              title: '哥布林符文石板',
+              caption: '仅给同学甲看到的秘密密文',
+              targetSeatId: pA.seat.id
+            }
+          }
+        }
+      });
+      expect(h1.statusCode).toBe(200);
+
+      const stateA = (
+        await srv.app.inject({
+          method: 'GET',
+          url: `/api/campaigns/${campaign.id}/state?audience=player`,
+          headers: { 'x-seat-token': pA.token }
+        })
+      ).json() as { projectedState: { handouts?: unknown[] } };
+      const stateB = (
+        await srv.app.inject({
+          method: 'GET',
+          url: `/api/campaigns/${campaign.id}/state?audience=player`,
+          headers: { 'x-seat-token': pB.token }
+        })
+      ).json() as { projectedState: { handouts?: unknown[] } };
+      expect(stateA.projectedState.handouts).toHaveLength(1);
+      expect(stateB.projectedState.handouts ?? []).toHaveLength(0);
+
+      // 4. Scene, Initiative & Investigator update
+      await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${campaign.id}/turns`,
+        payload: {
+          branchId: campaign.activeBranchId,
+          expectedRevisionId: await getHead(),
+          commandId: 'cmd_scene_dnd',
+          directCommand: {
+            actionType: 'CHANGE_SCENE',
+            seatRole: 'gm',
+            payload: { location: '坍塌祭坛大厅', time: '午夜', tension: '紧绷' }
+          }
+        }
+      });
+      await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${campaign.id}/turns`,
+        payload: {
+          branchId: campaign.activeBranchId,
+          expectedRevisionId: await getHead(),
+          commandId: 'cmd_init_dnd',
+          directCommand: {
+            actionType: 'SET_INITIATIVE',
+            seatRole: 'gm',
+            payload: {
+              active: true,
+              round: 1,
+              turnIndex: 0,
+              entries: [
+                { actorId: pA.seat.actorId, name: '角色A', score: 18 },
+                { actorId: 'goblin_chief', name: '哥布林酋长', score: 12, isNpc: true }
+              ]
+            }
+          }
+        }
+      });
+      await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${campaign.id}/turns`,
+        payload: {
+          branchId: campaign.activeBranchId,
+          expectedRevisionId: await getHead(),
+          commandId: 'cmd_req_dnd',
+          directCommand: {
+            actionType: 'REQUEST_CHECK',
+            seatRole: 'gm',
+            payload: { targetSeatId: pA.seat.id, skillName: '察觉', difficulty: 'regular', reason: '留意伏兵' }
+          }
+        }
+      });
+
+      const updInvRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${campaign.id}/turns`,
+        headers: { 'x-seat-token': pA.token },
+        payload: {
+          branchId: campaign.activeBranchId,
+          expectedRevisionId: await getHead(),
+          commandId: 'cmd_upd_inv',
+          directCommand: {
+            actionType: 'UPDATE_INVESTIGATOR',
+            payload: {
+              actorId: pA.seat.actorId,
+              inventory: ['长剑', '哥布林钥匙'],
+              notes: '刚击败斥候'
+            }
+          }
+        }
+      });
+      expect(updInvRes.statusCode).toBe(200);
+
+      // Player A performs D&D advantage check + speech
+      const rollRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${campaign.id}/turns`,
+        headers: { 'x-seat-token': pA.token },
+        payload: {
+          branchId: campaign.activeBranchId,
+          expectedRevisionId: await getHead(),
+          commandId: 'cmd_dnd_roll',
+          input: '/rc 察觉 优势'
+        }
+      });
+      expect(rollRes.statusCode).toBe(200);
+
+      await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${campaign.id}/turns`,
+        headers: { 'x-seat-token': pA.token },
+        payload: {
+          branchId: campaign.activeBranchId,
+          expectedRevisionId: await getHead(),
+          commandId: 'cmd_speak_edit',
+          input: '小心石柱后面有动静！'
+        }
+      });
+
+      // Publish GM narration then inline-edit both event dialogue & narration
+      await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${campaign.id}/gm/publish`,
+        payload: {
+          branchId: campaign.activeBranchId,
+          expectedRevisionId: await getHead(),
+          text: '火光摇曳间，两名哥布林弓手现出身影。',
+          targetSeatId: null
+        }
+      });
+
+      const timelineRes = (
+        await srv.app.inject({ method: 'GET', url: `/api/campaigns/${campaign.id}/state?audience=gm` })
+      ).json() as {
+        projectedState: {
+          scene: { location: string };
+          initiative?: { active: boolean };
+          investigators: Record<string, { inventory: string[]; notes?: string }>;
+        };
+        timeline: Array<{
+          events: Array<{ id: string; eventType: string }>;
+          activeNarration: { id: string } | null;
+        }>;
+      };
+      expect(timelineRes.projectedState.scene.location).toBe('坍塌祭坛大厅');
+      expect(timelineRes.projectedState.initiative?.active).toBe(true);
+      expect(timelineRes.projectedState.investigators[pA.seat.actorId].inventory).toEqual(['长剑', '哥布林钥匙']);
+      expect(timelineRes.projectedState.investigators[pA.seat.actorId].notes).toBe('刚击败斥候');
+
+      const dialogueEv = timelineRes.timeline.flatMap((t) => t.events).find((e) => e.eventType === 'DIALOGUE_SPOKEN');
+      const openNarration = timelineRes.timeline.find((t) => t.activeNarration)?.activeNarration;
+      expect(dialogueEv).toBeTruthy();
+      expect(openNarration).toBeTruthy();
+
+      const patchEvRes = await srv.app.inject({
+        method: 'PATCH',
+        url: `/api/campaigns/${campaign.id}/events/${dialogueEv!.id}`,
+        payload: { text: '【已校对】大家注意左侧石柱！' }
+      });
+      expect(patchEvRes.statusCode).toBe(200);
+
+      const patchNarRes = await srv.app.inject({
+        method: 'PATCH',
+        url: `/api/campaigns/${campaign.id}/narrations/${openNarration!.id}`,
+        payload: { content: '【已校对开场】寒风吹过灰岩酒馆木门。' }
+      });
+      expect(patchNarRes.statusCode).toBe(200);
+
+      // 5. Rolling Summary API
+      const sumRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${campaign.id}/summary`,
+        payload: {
+          branchId: campaign.activeBranchId,
+          expectedRevisionId: await getHead()
+        }
+      });
+      expect(sumRes.statusCode).toBe(200);
+      expect(String(sumRes.json().summary).length).toBeGreaterThan(5);
+
+      const afterCheckState = (
+        await srv.app.inject({ method: 'GET', url: `/api/campaigns/${campaign.id}/state?audience=gm` })
+      ).json() as {
+        projectedState: { rollingSummary?: string };
+        timeline: Array<{
+          events: Array<{ id: string; payload: { text?: string } }>;
+          activeNarration: { id: string; content: string } | null;
+        }>;
+      };
+      expect(afterCheckState.projectedState.rollingSummary).toBeTruthy();
+      expect(JSON.stringify(afterCheckState.timeline)).toContain('【已校对】大家注意左侧石柱！');
+      expect(JSON.stringify(afterCheckState.timeline)).toContain('【已校对开场】寒风吹过灰岩酒馆木门。');
+
+      // 6. Real .docx upload -> Heading-to-Markdown -> GM secret lock extraction
+      const docxBase64 = buildMinimalDocxBase64([
+        {
+          name: '[Content_Types].xml',
+          content:
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+            '<Default Extension="xml" ContentType="application/xml"/>' +
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+            '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
+            '</Types>'
+        },
+        {
+          name: '_rels/.rels',
+          content:
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+            '</Relationships>'
+        },
+        {
+          name: 'word/_rels/document.xml.rels',
+          content:
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+            '</Relationships>'
+        },
+        {
+          name: 'word/styles.xml',
+          content:
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+            '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style>' +
+            '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/></w:style>' +
+            '</w:styles>'
+        },
+        {
+          name: 'word/document.xml',
+          content:
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>黑山羊古宅</w:t></w:r></w:p>' +
+            '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>公开大厅</w:t></w:r></w:p>' +
+            '<w:p><w:r><w:t>门口积满落叶。</w:t></w:r></w:p>' +
+            '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>【GM秘密】地下祭坛真相</w:t></w:r></w:p>' +
+            '<w:p><w:r><w:t>DOCX_SECRET_CULT_RITUAL</w:t></w:r></w:p>' +
+            '</w:body></w:document>'
+        }
+      ]);
+
+      const docxImportRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/modules/import',
+        payload: {
+          kind: 'docx_base64',
+          payload: docxBase64,
+          titleHint: '黑山羊古宅'
+        }
+      });
+      expect(docxImportRes.statusCode).toBe(200);
+      const docxMod = docxImportRes.json().module as {
+        title: string;
+        loreEntries: Array<{ visibility: string; unlockClueId: string | null; content: string }>;
+      };
+      expect(docxMod.title).toContain('黑山羊古宅');
+      const docxSecret = docxMod.loreEntries.find((l) => l.visibility === 'gm_secret');
+      expect(docxSecret).toBeTruthy();
+      expect(docxSecret!.unlockClueId).toBeTruthy();
+      expect(docxSecret!.content).toContain('DOCX_SECRET_CULT_RITUAL');
+    } finally {
+      await srv.app.close();
+    }
+  });
 });

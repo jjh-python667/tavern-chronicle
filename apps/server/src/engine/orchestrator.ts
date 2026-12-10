@@ -14,6 +14,7 @@ import type {
   ContextTelemetry,
   DiceSource,
   DiscoveredClue,
+  HandoutRecord,
   LoreEntry,
   Narration,
   Revision
@@ -150,6 +151,7 @@ export class TurnOrchestrator {
       input?: string;
       callerSeatId?: string;
       isGmAuthorized?: boolean;
+      signal?: AbortSignal;
       directCommand?: {
         actionType: ActionType;
         payload: Record<string, unknown>;
@@ -225,19 +227,50 @@ export class TurnOrchestrator {
         seatId = gmSeat.id;
       }
       if (callerIsPlayerSeat) {
-        if (['ADD_INVESTIGATOR', 'GM_SECRET_NOTE', 'REVEAL_CLUE', 'GM_PUBLISH_NARRATION'].includes(actionType)) {
+        if (
+          [
+            'ADD_INVESTIGATOR',
+            'GM_SECRET_NOTE',
+            'REVEAL_CLUE',
+            'GM_PUBLISH_NARRATION',
+            'REQUEST_CHECK',
+            'SHARE_HANDOUT',
+            'CHANGE_SCENE',
+            'SET_INITIATIVE',
+            'UPDATE_SUMMARY'
+          ].includes(actionType)
+        ) {
           throw new ForbiddenError(`玩家席位无权直接执行 ${actionType}`);
         }
         if (actionType === 'ROLL_DICE' && Boolean(payload.secret)) {
           throw new ForbiddenError('仅 GM 可投暗骰');
         }
       }
-      if (['SPEAK', 'ATTEMPT_CHECK', 'SAN_CHECK', 'ADJUST_STAT', 'ADD_ITEM', 'REMOVE_ITEM'].includes(actionType)) {
+      if (
+        [
+          'SPEAK',
+          'ATTEMPT_CHECK',
+          'SAN_CHECK',
+          'ADJUST_STAT',
+          'ADD_ITEM',
+          'REMOVE_ITEM',
+          'UPDATE_INVESTIGATOR',
+          'BURN_LUCK'
+        ].includes(actionType)
+      ) {
         if (callerIsPlayerSeat || !payload.actorId) {
           payload.actorId = defaultActorId;
         }
         if (callerIsPlayerSeat || !payload.actorName) {
           payload.actorName = actingActorName;
+        }
+      }
+      if (actionType === 'SHARE_HANDOUT') {
+        const img = payload.imageDataUrl;
+        if (typeof img === 'string' && img.length > 0) {
+          if (!img.startsWith('data:image/') || img.length > 3_500_000) {
+            throw new ValidationFailedError('仅支持 3.5MB 以内的图片 Data URL 线索物证');
+          }
         }
       }
       if (actionType === 'WHISPER') {
@@ -356,10 +389,19 @@ export class TurnOrchestrator {
       commitRes.events.length > 0 && commitRes.events.every((e) => e.visibility === 'gm_only');
     const isScopedOnly =
       commitRes.events.length > 0 && commitRes.events.every((e) => e.visibility === 'seat_scoped');
+    const isTabletopStateOp = [
+      'UPDATE_INVESTIGATOR',
+      'BURN_LUCK',
+      'REQUEST_CHECK',
+      'SHARE_HANDOUT',
+      'CHANGE_SCENE',
+      'SET_INITIATIVE',
+      'UPDATE_SUMMARY'
+    ].includes(actionType);
     const skipAiNarratorForHumanGm =
       campaign.mode === 'human_gm' && actionType === 'SPEAK' && !params.directCommand;
 
-    if (isSecretOnly || isScopedOnly || skipAiNarratorForHumanGm) {
+    if (isSecretOnly || isScopedOnly || isTabletopStateOp || skipAiNarratorForHumanGm) {
       if (!commitRes.idempotentHit) {
         const targetSeatId = isScopedOnly ? (commitRes.events[0].visibleSeatId ?? null) : null;
         if (!isSecretOnly) {
@@ -436,30 +478,43 @@ export class TurnOrchestrator {
       purpose: 'narrate',
       tokenLimit: settings.contextWindowTokens,
       maxOutputTokens: settings.maxOutputTokens,
+      customSystemPrompt: settings.customSystemPrompt,
       excludedCrossBranchCount
     });
     this.lastTelemetryByCampaign.set(campaign.id, narratorCtx.telemetry);
 
     const generationPromise = (async (): Promise<Narration> => {
-      const content = await adapters.narrator.streamNarration(
-        {
-          messages: narratorCtx.messages,
-          temperature: settings.temperature,
-          maxTokens: settings.maxOutputTokens,
-          swipeIndex: 0,
-          mode: campaign.mode
-        },
-        (delta) => {
-          emit({ event: 'narration_delta', data: { delta } });
-          this.hub?.broadcastNarrationDelta(campaign.id, commitRes.revision.id, delta);
+      let streamedSoFar = '';
+      try {
+        const content = await adapters.narrator.streamNarration(
+          {
+            messages: narratorCtx.messages,
+            temperature: settings.temperature,
+            maxTokens: settings.maxOutputTokens,
+            swipeIndex: 0,
+            mode: campaign.mode,
+            signal: params.signal
+          },
+          (delta) => {
+            streamedSoFar += delta;
+            emit({ event: 'narration_delta', data: { delta } });
+            this.hub?.broadcastNarrationDelta(campaign.id, commitRes.revision.id, delta);
+          }
+        );
+        streamedSoFar = content.trim() || streamedSoFar.trim();
+      } catch (err) {
+        if (!params.signal?.aborted) {
+          throw err;
         }
-      );
+      }
 
       return this.repo.saveInitialNarration({
         campaignId: campaign.id,
         branchId: branch.id,
         revisionId: commitRes.revision.id,
-        content: content.trim() || '（叙事引擎未返回文本，可点击重写旁白重试）',
+        content:
+          streamedSoFar.trim() ||
+          (params.signal?.aborted ? '（已手动中止生成，可点击重写旁白继续）' : '（叙事引擎未返回文本，可点击重写旁白重试）'),
         modelId: adapters.narrator.modelId,
         audience: 'public'
       });
@@ -491,7 +546,7 @@ export class TurnOrchestrator {
    * NEVER calls Ruleset.adjudicate or rolls dice — keeps committed dice faces & state 100% locked!
    */
   async swipeRevision(
-    params: { campaignId: string; branchId: string; revisionId: string },
+    params: { campaignId: string; branchId: string; revisionId: string; signal?: AbortSignal },
     emit: (pkt: SsePacket) => void
   ): Promise<void> {
     const campaign = this.repo.getCampaign(params.campaignId);
@@ -536,26 +591,39 @@ export class TurnOrchestrator {
       purpose: 'narrate',
       tokenLimit: settings.contextWindowTokens,
       maxOutputTokens: settings.maxOutputTokens,
+      customSystemPrompt: settings.customSystemPrompt,
       excludedCrossBranchCount: Math.max(0, totalCampaignRevs - ancestry.length)
     });
     this.lastTelemetryByCampaign.set(campaign.id, narratorCtx.telemetry);
 
-    const content = await adapters.narrator.streamNarration(
-      {
-        messages: narratorCtx.messages,
-        temperature: settings.temperature,
-        maxTokens: settings.maxOutputTokens,
-        swipeIndex: existingNarrations.length,
-        mode: campaign.mode
-      },
-      (delta) => emit({ event: 'narration_delta', data: { delta } })
-    );
+    let streamedSoFar = '';
+    try {
+      const content = await adapters.narrator.streamNarration(
+        {
+          messages: narratorCtx.messages,
+          temperature: settings.temperature,
+          maxTokens: settings.maxOutputTokens,
+          swipeIndex: existingNarrations.length,
+          mode: campaign.mode,
+          signal: params.signal
+        },
+        (delta) => {
+          streamedSoFar += delta;
+          emit({ event: 'narration_delta', data: { delta } });
+        }
+      );
+      streamedSoFar = content.trim() || streamedSoFar.trim();
+    } catch (err) {
+      if (!params.signal?.aborted) {
+        throw err;
+      }
+    }
 
     const saved = this.repo.attachSwipeNarration({
       campaignId: campaign.id,
       branchId: branch.id,
       revisionId: rev.id,
-      content: content.trim() || '（备选旁白为空）',
+      content: streamedSoFar.trim() || (params.signal?.aborted ? '（已手动中止重写）' : '（备选旁白为空）'),
       modelId: adapters.narrator.modelId,
       audience: 'public'
     });
@@ -768,6 +836,85 @@ export class TurnOrchestrator {
     return { revision: commitRes.revision, events: commitRes.events };
   }
 
+  async generateRollingSummary(params: {
+    campaignId: string;
+    branchId: string;
+    expectedRevisionId: string;
+    manualText?: string;
+  }) {
+    const campaign = this.repo.getCampaign(params.campaignId);
+    if (!campaign) throw new NotFoundError(`找不到战役: ${params.campaignId}`);
+    const branch = this.repo.getBranch(params.branchId);
+    if (!branch || branch.campaignId !== campaign.id) {
+      throw new NotFoundError(`找不到分支: ${params.branchId}`);
+    }
+    const seats = this.repo.getSeats(campaign.id);
+    const gmSeat = seats.find((s) => s.role === 'gm') ?? seats[0];
+
+    let summary = params.manualText?.trim() ?? '';
+    if (!summary) {
+      const settings = this.repo.getSettings();
+      const adapters = this.adapterOverride ?? resolveAdapters(settings);
+      const characterCard = this.repo.getCharacter(campaign.characterId);
+      const loreEntries = this.repo.getLoreEntries(campaign.id);
+      const { ancestry, state, allEvents } = this.repo.reconstructStateAtRevision(campaign, branch.headRevisionId);
+      const narMap = this.buildNarrationMap(branch.id, ancestry);
+
+      const ctx = assembleContext({
+        campaign,
+        projectedState: projectWorldStateForAudience(state, 'public_narrator'),
+        revisionChain: ancestry,
+        allAncestryEvents: allEvents,
+        activeNarrationsByRevision: narMap,
+        loreEntries,
+        characterCard,
+        audience: 'public_narrator',
+        purpose: 'narrate',
+        tokenLimit: settings.contextWindowTokens,
+        maxOutputTokens: Math.min(500, settings.maxOutputTokens),
+        latestUserInput:
+          '[长团剧情纪要请求] 请基于以上公开线索、已确认正史与最近回合，提炼一份 150-250 字的紧凑客观前情纪要（严禁剧透未公开设定）。'
+      });
+
+      summary = (
+        await adapters.narrator.streamNarration(
+          {
+            messages: ctx.messages,
+            temperature: 0.4,
+            maxTokens: Math.min(500, settings.maxOutputTokens),
+            swipeIndex: 0,
+            mode: campaign.mode
+          },
+          () => {}
+        )
+      ).trim();
+    }
+
+    if (!summary) throw new ValidationFailedError('未能生成有效的剧情纪要');
+
+    const commitRes = this.repo.commitCommandAtomic(
+      {
+        commandId: `cmd_sum_${randomUUID().slice(0, 12)}`,
+        campaignId: campaign.id,
+        branchId: branch.id,
+        expectedRevisionId: params.expectedRevisionId,
+        seatId: gmSeat.id,
+        actionType: 'UPDATE_SUMMARY',
+        payload: { summary }
+      },
+      this.rng
+    );
+
+    this.hub?.broadcastHeadUpdated(campaign.id, branch.id, commitRes.revision.id);
+    this.hub?.broadcastAdjudicated(campaign.id, {
+      revision: commitRes.revision,
+      events: commitRes.events,
+      state: commitRes.state
+    });
+    this.hub?.broadcastRefresh(campaign.id, branch.id);
+    return { summary, revision: commitRes.revision, events: commitRes.events };
+  }
+
   getCampaignView(
     campaignId: string,
     branchIdParam?: string,
@@ -794,6 +941,7 @@ export class TurnOrchestrator {
 
     const revealedIds = new Set<string>();
     const visibleClueMap = new Map<string, DiscoveredClue>();
+    const visibleHandoutMap = new Map<string, HandoutRecord>();
     for (const ev of visibleEvents) {
       if (ev.eventType === 'CLUE_REVEALED' && typeof ev.payload.clueId === 'string') {
         const cid = ev.payload.clueId;
@@ -802,6 +950,16 @@ export class TurnOrchestrator {
           id: cid,
           title: String(ev.payload.title ?? cid),
           summary: String(ev.payload.summary ?? ''),
+          visibleSeatId: ev.visibleSeatId ?? null
+        });
+      }
+      if (ev.eventType === 'HANDOUT_SHARED' && typeof ev.payload.handoutId === 'string') {
+        const hid = ev.payload.handoutId;
+        visibleHandoutMap.set(hid, {
+          id: hid,
+          title: String(ev.payload.title ?? hid),
+          caption: String(ev.payload.caption ?? ''),
+          imageDataUrl: typeof ev.payload.imageDataUrl === 'string' ? ev.payload.imageDataUrl : null,
           visibleSeatId: ev.visibleSeatId ?? null
         });
       }
@@ -815,6 +973,7 @@ export class TurnOrchestrator {
     const projectedState = projectWorldStateForAudience(state, audience, effectiveSeatId);
     if (audience !== 'gm') {
       projectedState.discoveredClues = Array.from(visibleClueMap.values());
+      projectedState.handouts = Array.from(visibleHandoutMap.values());
     }
 
     const safeCharacter =
@@ -885,9 +1044,21 @@ export class TurnOrchestrator {
           if (ev.eventType === 'DIALOGUE_SPOKEN') {
             lines.push(`**${String(p.actorName ?? '角色')}**：${String(p.text ?? '')}`);
           } else if (ev.eventType === 'SKILL_CHECK_RESOLVED') {
-            lines.push(
-              `> 🎲 **${String(p.actorName)}** 检定【${String(p.skillName)}】：1d100=${String(p.roll)} / ≤${String(p.requiredThreshold)} (${String(p.tier)})`
-            );
+            if (p.dieType === 'd20') {
+              lines.push(
+                `> 🎲 **${String(p.actorName)}** 检定【${String(p.skillName)}】：1d20(${String(p.roll)})+${String(p.modifier ?? 0)}=${String(p.total ?? p.roll)} vs DC ${String(p.requiredThreshold)} (${String(p.tier)})`
+              );
+            } else {
+              lines.push(
+                `> 🎲 **${String(p.actorName)}** 检定【${String(p.skillName)}】：1d100=${String(p.roll)} / ≤${String(p.requiredThreshold)} (${String(p.tier)})`
+              );
+            }
+          } else if (ev.eventType === 'LUCK_BURNED') {
+            lines.push(`> 🔥 **烧幸运**：${String(p.actorName)} 消耗 ${String(p.amount)} 点幸运，将「${String(p.skillName)}」改判为成功`);
+          } else if (ev.eventType === 'HANDOUT_SHARED') {
+            lines.push(`> 🖼️ **物证卡片**：${String(p.title)} —— ${String(p.caption ?? '')}`);
+          } else if (ev.eventType === 'SCENE_CHANGED') {
+            lines.push(`> 🎬 **场景切换**：${String(p.location)} · ${String(p.time)} (${String(p.tension)})`);
           } else if (ev.eventType === 'SAN_CHECK_RESOLVED') {
             lines.push(
               `> 🧠 **理智检定**（${String(p.reason)}）：1d100=${String(p.roll)} / ${String(p.currentSan)}，SAN -${String(p.sanLoss)}`
@@ -931,7 +1102,23 @@ export class TurnOrchestrator {
           }
           if (ev.eventType === 'SKILL_CHECK_RESOLVED') {
             const ok = Boolean(p.success);
+            if (p.dieType === 'd20') {
+              return `<div class="badge ${ok ? 'ok' : 'fail'}">🎲 <b>${escapeHtml(String(p.actorName))}</b> · ${escapeHtml(String(p.skillName))}检定：<code>1d20(${escapeHtml(String(p.roll))})+${escapeHtml(String(p.modifier ?? 0))}=${escapeHtml(String(p.total ?? p.roll))} vs DC ${escapeHtml(String(p.requiredThreshold))} (${escapeHtml(String(p.tier))})</code></div>`;
+            }
             return `<div class="badge ${ok ? 'ok' : 'fail'}">🎲 <b>${escapeHtml(String(p.actorName))}</b> · ${escapeHtml(String(p.skillName))}检定：<code>1d100=${escapeHtml(String(p.roll))} / ≤${escapeHtml(String(p.requiredThreshold))} (${escapeHtml(String(p.tier))})</code></div>`;
+          }
+          if (ev.eventType === 'LUCK_BURNED') {
+            return `<div class="badge warn">🔥 <b>${escapeHtml(String(p.actorName))}</b> 消耗 ${escapeHtml(String(p.amount))} 点幸运，将「${escapeHtml(String(p.skillName))}」改判成功</div>`;
+          }
+          if (ev.eventType === 'HANDOUT_SHARED') {
+            const safeImg =
+              typeof p.imageDataUrl === 'string' && p.imageDataUrl.startsWith('data:image/')
+                ? `<div style="margin-top:8px"><img src="${escapeHtml(p.imageDataUrl)}" alt="${escapeHtml(String(p.title))}" style="max-width:100%;max-height:360px;border-radius:8px;border:1px solid #352f28" /></div>`
+                : '';
+            return `<div class="badge clue">🖼️ <b>线索物证：${escapeHtml(String(p.title))}</b> — ${escapeHtml(String(p.caption ?? ''))}${safeImg}</div>`;
+          }
+          if (ev.eventType === 'SCENE_CHANGED') {
+            return `<div class="badge">🎬 场景切换：<b>${escapeHtml(String(p.location))}</b> · ${escapeHtml(String(p.time))} (${escapeHtml(String(p.tension))})</div>`;
           }
           if (ev.eventType === 'SAN_CHECK_RESOLVED') {
             return `<div class="badge warn">🧠 理智检定 · ${escapeHtml(String(p.reason))}：<code>1d100=${escapeHtml(String(p.roll))} / ${escapeHtml(String(p.currentSan))}</code> · SAN -${escapeHtml(String(p.sanLoss))}</div>`;

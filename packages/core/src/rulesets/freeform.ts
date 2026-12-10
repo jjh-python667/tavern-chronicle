@@ -1,9 +1,13 @@
 import {
+  ChangeScenePayloadSchema,
   EstablishFactPayloadSchema,
   GmPublishNarrationPayloadSchema,
+  RequestCheckPayloadSchema,
   RevealCluePayloadSchema,
   RollDicePayloadSchema,
+  ShareHandoutPayloadSchema,
   SpeakPayloadSchema,
+  UpdateSummaryPayloadSchema,
   WhisperPayloadSchema
 } from '../schemas.js';
 import { assertValidDiceNotation, type DiceSource } from '../dice.js';
@@ -16,7 +20,18 @@ export const FreeformTavernRuleset: RulesetPack = {
     version: '1.0.0',
     name: '自由酒馆 (Freeform Tavern)',
     description: '高自由度沉浸叙事与角色扮演，无需强制掷骰，支持可选正史事实记录与自由骰子。',
-    supportedActions: ['SPEAK', 'ESTABLISH_FACT', 'ROLL_DICE', 'REVEAL_CLUE', 'WHISPER', 'GM_PUBLISH_NARRATION']
+    supportedActions: [
+      'SPEAK',
+      'ESTABLISH_FACT',
+      'ROLL_DICE',
+      'REVEAL_CLUE',
+      'WHISPER',
+      'GM_PUBLISH_NARRATION',
+      'REQUEST_CHECK',
+      'SHARE_HANDOUT',
+      'CHANGE_SCENE',
+      'UPDATE_SUMMARY'
+    ]
   },
 
   createInitialState(seed?: Partial<WorldState>): WorldState {
@@ -75,6 +90,26 @@ export const FreeformTavernRuleset: RulesetPack = {
           return { ok: false, error: '仅 GM 席位可以发布主持人旁白' };
         }
         const res = GmPublishNarrationPayloadSchema.safeParse(command.payload);
+        return res.success ? { ok: true } : { ok: false, error: res.error.message };
+      }
+      case 'REQUEST_CHECK': {
+        if (seat.role !== 'gm') return { ok: false, error: '仅 GM 可点名要求检定' };
+        const res = RequestCheckPayloadSchema.safeParse(command.payload);
+        return res.success ? { ok: true } : { ok: false, error: res.error.message };
+      }
+      case 'SHARE_HANDOUT': {
+        if (seat.role !== 'gm') return { ok: false, error: '仅 GM 可分发物证' };
+        const res = ShareHandoutPayloadSchema.safeParse(command.payload);
+        return res.success ? { ok: true } : { ok: false, error: res.error.message };
+      }
+      case 'CHANGE_SCENE': {
+        if (seat.role !== 'gm') return { ok: false, error: '仅 GM 可切换场景' };
+        const res = ChangeScenePayloadSchema.safeParse(command.payload);
+        return res.success ? { ok: true } : { ok: false, error: res.error.message };
+      }
+      case 'UPDATE_SUMMARY': {
+        if (seat.role !== 'gm') return { ok: false, error: '仅 GM 可更新剧情纪要' };
+        const res = UpdateSummaryPayloadSchema.safeParse(command.payload);
         return res.success ? { ok: true } : { ok: false, error: res.error.message };
       }
       default:
@@ -172,6 +207,30 @@ export const FreeformTavernRuleset: RulesetPack = {
           }
         ];
       }
+      case 'REQUEST_CHECK': {
+        const p = RequestCheckPayloadSchema.parse(command.payload);
+        return [{ visibility: 'public', eventType: 'CHECK_REQUESTED', payload: p }];
+      }
+      case 'SHARE_HANDOUT': {
+        const p = ShareHandoutPayloadSchema.parse(command.payload);
+        const targetSeatId = p.targetSeatId ?? null;
+        return [
+          {
+            visibility: targetSeatId ? 'seat_scoped' : 'public',
+            visibleSeatId: targetSeatId,
+            eventType: 'HANDOUT_SHARED',
+            payload: { ...p, targetSeatId }
+          }
+        ];
+      }
+      case 'CHANGE_SCENE': {
+        const p = ChangeScenePayloadSchema.parse(command.payload);
+        return [{ visibility: 'public', eventType: 'SCENE_CHANGED', payload: p }];
+      }
+      case 'UPDATE_SUMMARY': {
+        const p = UpdateSummaryPayloadSchema.parse(command.payload);
+        return [{ visibility: 'public', eventType: 'SUMMARY_UPDATED', payload: p }];
+      }
       default:
         return [];
     }
@@ -215,6 +274,37 @@ export const FreeformTavernRuleset: RulesetPack = {
         if (!event.payload.targetSeatId) {
           next.round += 1;
         }
+        return next;
+      }
+      case 'HANDOUT_SHARED': {
+        const id = String(event.payload.handoutId ?? '');
+        if (!id) return next;
+        const list = (next.handouts = next.handouts ?? []);
+        const rec = {
+          id,
+          title: String(event.payload.title ?? ''),
+          caption: String(event.payload.caption ?? ''),
+          imageDataUrl: typeof event.payload.imageDataUrl === 'string' ? event.payload.imageDataUrl : null,
+          visibleSeatId:
+            typeof event.payload.targetSeatId === 'string' && event.payload.targetSeatId
+              ? event.payload.targetSeatId
+              : null
+        };
+        const idx = list.findIndex((h) => h.id === id);
+        if (idx === -1) list.push(rec);
+        else list[idx] = rec;
+        return next;
+      }
+      case 'SCENE_CHANGED': {
+        next.scene = {
+          location: String(event.payload.location ?? next.scene.location),
+          time: String(event.payload.time ?? next.scene.time),
+          tension: String(event.payload.tension ?? next.scene.tension)
+        };
+        return next;
+      }
+      case 'SUMMARY_UPDATED': {
+        next.rollingSummary = String(event.payload.summary ?? '');
         return next;
       }
       default:

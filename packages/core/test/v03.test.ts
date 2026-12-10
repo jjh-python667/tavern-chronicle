@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BUILTIN_MODULE_PACKS,
+  Coc7eSubsetRuleset,
+  Dnd5eSubsetRuleset,
+  FixedDiceSource,
+  generateCoc7eInvestigator,
+  generateDnd5eHero,
+  parseSlashCommand,
+  projectWorldStateForAudience
+} from '../src/index.js';
+
+describe('Phase 3 v0.3 rulesets, chargen, slash commands & fog-of-war', () => {
+  it('generates valid CoC 7e and D&D 5e characters and exposes 4 builtin modules', () => {
+    expect(BUILTIN_MODULE_PACKS).toHaveLength(4);
+    const ruins = BUILTIN_MODULE_PACKS.find((m) => m.id === 'mod_greystone_ruins');
+    expect(ruins).toBeTruthy();
+    expect(ruins!.rulesetPackId).toBe('dnd5e-subset');
+
+    const cocRng = new FixedDiceSource({
+      notationTotals: [12, 11, 13, 10, 12, 9, 14, 11, 10]
+    });
+    const cocInv = generateCoc7eInvestigator('陈默', '私家侦探', cocRng, 'inv_coc_gen');
+    expect(cocInv.id).toBe('inv_coc_gen');
+    expect(cocInv.maxHp).toBeGreaterThanOrEqual(2);
+    expect(cocInv.san).toBe(cocInv.attributes!['意志']);
+    expect(cocInv.luck).toBe(45);
+
+    const dndRng = new FixedDiceSource({
+      notationTotals: [16, 14, 15, 10, 13, 8]
+    });
+    const dndHero = generateDnd5eHero('艾拉', '人类圣骑士', dndRng, 'inv_dnd_gen');
+    expect(dndHero.id).toBe('inv_dnd_gen');
+    expect(dndHero.level).toBe(1);
+    expect(dndHero.ac).toBeGreaterThanOrEqual(10);
+    expect(dndHero.maxSan).toBe(0);
+    expect(dndHero.skills['察觉']).toBeTypeOf('number');
+  });
+
+  it('evaluates D&D 5e d20 rolls with modifiers, advantage, disadvantage, and DC tiers', () => {
+    const baseState = Dnd5eSubsetRuleset.createInitialState({
+      investigators: {
+        inv_hero: {
+          id: 'inv_hero',
+          name: '索林',
+          occupation: '矮人战士',
+          hp: 14,
+          maxHp: 14,
+          san: 0,
+          maxSan: 0,
+          mp: 0,
+          maxMp: 0,
+          luck: 0,
+          ac: 16,
+          level: 1,
+          attributes: { STR: 16, DEX: 12, CON: 14, INT: 10, WIS: 12, CHA: 10 },
+          skills: { 察觉: 3, 运动: 5, 隐匿: 1 },
+          inventory: ['长剑'],
+          conditions: []
+        }
+      }
+    });
+
+    // Advantage picks higher of (4, 16) = 16; +3 modifier = 19 >= DC 15 (hard)
+    const advRng = new FixedDiceSource({ notationTotals: [4, 16] });
+    const advEvents = Dnd5eSubsetRuleset.adjudicate(
+      baseState,
+      {
+        commandId: 'c1',
+        campaignId: 'camp1',
+        branchId: 'b1',
+        expectedRevisionId: 'r0',
+        seatId: 's1',
+        actionType: 'ATTEMPT_CHECK',
+        payload: {
+          actorId: 'inv_hero',
+          skillName: '察觉',
+          difficulty: 'hard',
+          bonusDice: 1,
+          penaltyDice: 0
+        }
+      },
+      advRng
+    );
+    expect(advEvents[0].eventType).toBe('SKILL_CHECK_RESOLVED');
+    expect(advEvents[0].payload.dieType).toBe('d20');
+    expect(advEvents[0].payload.roll).toBe(16);
+    expect(advEvents[0].payload.total).toBe(19);
+    expect(advEvents[0].payload.requiredThreshold).toBe(15);
+    expect(advEvents[0].payload.success).toBe(true);
+
+    // Disadvantage picks lower of (18, 5) = 5; +1 modifier = 6 < DC 10
+    const disRng = new FixedDiceSource({ notationTotals: [18, 5] });
+    const disEvents = Dnd5eSubsetRuleset.adjudicate(
+      baseState,
+      {
+        commandId: 'c2',
+        campaignId: 'camp1',
+        branchId: 'b1',
+        expectedRevisionId: 'r0',
+        seatId: 's1',
+        actionType: 'ATTEMPT_CHECK',
+        payload: {
+          actorId: 'inv_hero',
+          skillName: '隐匿',
+          difficulty: 'regular',
+          bonusDice: 0,
+          penaltyDice: 1
+        }
+      },
+      disRng
+    );
+    expect(disEvents[0].payload.roll).toBe(5);
+    expect(disEvents[0].payload.success).toBe(false);
+  });
+
+  it('parses .st stat sheets, /burn luck, push rolls, and advantage/disadvantage slash commands', () => {
+    const stRes = parseSlashCommand('.st 侦查75 力量60 HP13 幸运65', 'inv_1');
+    expect(stRes.kind).toBe('direct');
+    if (stRes.kind === 'direct') {
+      expect(stRes.actionType).toBe('UPDATE_INVESTIGATOR');
+      expect(stRes.payload.hp).toBe(13);
+      expect(stRes.payload.luck).toBe(65);
+      expect((stRes.payload.skills as Record<string, number>)['侦查']).toBe(75);
+      expect((stRes.payload.attributes as Record<string, number>)['力量']).toBe(60);
+    }
+
+    const burnRes = parseSlashCommand('/burn 8 图书馆', 'inv_1');
+    expect(burnRes.kind).toBe('direct');
+    if (burnRes.kind === 'direct') {
+      expect(burnRes.actionType).toBe('BURN_LUCK');
+      expect(burnRes.payload.amount).toBe(8);
+      expect(burnRes.payload.skillName).toBe('图书馆');
+    }
+
+    const pushRes = parseSlashCommand('/rc 侦查 孤注一掷', 'inv_1');
+    expect(pushRes.kind).toBe('direct');
+    if (pushRes.kind === 'direct') {
+      expect(pushRes.actionType).toBe('ATTEMPT_CHECK');
+      expect(pushRes.payload.pushed).toBe(true);
+    }
+
+    const advRes = parseSlashCommand('/rc 察觉 优势', 'inv_1');
+    expect(advRes.kind).toBe('direct');
+    if (advRes.kind === 'direct') {
+      expect(advRes.actionType).toBe('ATTEMPT_CHECK');
+      expect(advRes.payload.bonusDice).toBe(1);
+    }
+  });
+
+  it('rolls CoC bouts of madness on >=5 SAN loss, burns luck, and filters seat-scoped handouts', () => {
+    let state = Coc7eSubsetRuleset.createInitialState({
+      investigators: {
+        inv_coc: {
+          id: 'inv_coc',
+          name: '林夏',
+          occupation: '记者',
+          hp: 10,
+          maxHp: 10,
+          san: 55,
+          maxSan: 99,
+          mp: 10,
+          maxMp: 10,
+          luck: 50,
+          skills: { 侦查: 60 },
+          inventory: [],
+          conditions: []
+        }
+      }
+    });
+
+    // SAN check fails with roll 80, loss 6 (>=5 triggers madnessSymptom + condition)
+    const sanRng = new FixedDiceSource({ d100Results: [80], notationTotals: [6, 3] });
+    const sanEvents = Coc7eSubsetRuleset.adjudicate(
+      state,
+      {
+        commandId: 'c_san',
+        campaignId: 'camp1',
+        branchId: 'b1',
+        expectedRevisionId: 'r0',
+        seatId: 's1',
+        actionType: 'SAN_CHECK',
+        payload: { actorId: 'inv_coc', successLoss: '1', failureLoss: '1d10', reason: '深渊凝视' }
+      },
+      sanRng
+    );
+    expect(sanEvents[0].payload.temporaryInsanityTriggered).toBe(true);
+    expect(typeof sanEvents[0].payload.madnessSymptom).toBe('string');
+    state = Coc7eSubsetRuleset.reduce(state, sanEvents[0]);
+    expect(state.investigators.inv_coc.san).toBe(49);
+    expect(state.investigators.inv_coc.conditions).toContain('临时性疯狂');
+
+    // Burn luck deducts luck
+    const burnEvents = Coc7eSubsetRuleset.adjudicate(
+      state,
+      {
+        commandId: 'c_burn',
+        campaignId: 'camp1',
+        branchId: 'b1',
+        expectedRevisionId: 'r1',
+        seatId: 's1',
+        actionType: 'BURN_LUCK',
+        payload: { actorId: 'inv_coc', amount: 12, skillName: '侦查' }
+      },
+      new FixedDiceSource()
+    );
+    state = Coc7eSubsetRuleset.reduce(state, burnEvents[0]);
+    expect(state.investigators.inv_coc.luck).toBe(38);
+
+    // Seat-scoped handout projection isolation
+    const handoutEvents = Coc7eSubsetRuleset.adjudicate(
+      state,
+      {
+        commandId: 'c_handout',
+        campaignId: 'camp1',
+        branchId: 'b1',
+        expectedRevisionId: 'r2',
+        seatId: 'gm',
+        actionType: 'SHARE_HANDOUT',
+        payload: {
+          handoutId: 'h_secret_map',
+          title: '地下室草图',
+          caption: '只有玩家A看到的地图',
+          targetSeatId: 'seat_a'
+        }
+      },
+      new FixedDiceSource()
+    );
+    expect(handoutEvents[0].visibility).toBe('seat_scoped');
+    state = Coc7eSubsetRuleset.reduce(state, handoutEvents[0]);
+    expect(state.handouts).toHaveLength(1);
+
+    const viewA = projectWorldStateForAudience(state, 'player', 'seat_a');
+    const viewB = projectWorldStateForAudience(state, 'player', 'seat_b');
+    expect(viewA.handouts).toHaveLength(1);
+    expect(viewB.handouts).toHaveLength(0);
+  });
+});

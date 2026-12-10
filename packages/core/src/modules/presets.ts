@@ -342,8 +342,164 @@ export const MODULE_LANTERN_TAVERN: ModulePack = {
   }))
 };
 
+export const MODULE_GREYSTONE_RUINS: ModulePack = {
+  id: 'mod_greystone_ruins',
+  version: '1.0.0',
+  title: '灰岩酒馆：哥布林遗迹',
+  subtitle: 'D&D 5e 奇幻开黑短团 · 1-3人地城探索',
+  recommendedPlayers: '1-3人',
+  estimatedDuration: '1.5-2.5小时',
+  tags: ['D&D 5e', '奇幻地城', 'd20 检定', '优势劣势'],
+  rulesetPackId: 'dnd5e-subset',
+  defaultMode: 'ai_gm',
+  synopsis:
+    '商队押送的一枚古代矮人符文匣在灰岩镇北郊被哥布林斥候劫走。橡木酒馆里喝着麦酒的几名初出茅庐冒险者决定接下赏金，趁夜摸进荒废的太阳石废墟。',
+  openingNarration:
+    '橡木酒馆壁炉的火光噼啪作响，酒保把一张沾着泥点的悬赏羊皮纸拍在桌上。北郊林道外的太阳石废墟入口正冒着零星篝火烟气——几名哥布林斥候就在碎石门楼下晃悠，而在那扇刻满失落符文的石门后面，似乎还有更沉重的脚步声。',
+  scene: {
+    location: '灰岩镇 · 橡木酒馆与北郊废墟口',
+    time: '秋夜微雨',
+    tension: '战备探索'
+  },
+  characterCard: {
+    id: 'char_greystone_dm',
+    name: '地下城主 · 太阳石废墟',
+    description: '一座被藤蔓覆盖的前哨地城，外部驻扎着狡猾的哥布林伏击者，内殿封存着矮人先祖留下的机关石室。',
+    personality: '节奏明快、鼓励战术配合与环境互动，熟练运用 d20 DC、优势/劣势与先攻轮。',
+    scenario: '潜入太阳石废墟夺回矮人符文匣。',
+    firstMes:
+      '酒保把悬赏拍在你们桌上：“找到符文匣，一人三十枚金币。趁雨夜哥布林懒得放哨，现在出发正合适。”',
+    mesExample: '',
+    narrativeGuidance: '根据冒险者 d20 检定与战斗先攻轮推进地城探索，在秘密真相解锁前严禁直白剧透幕后反派。'
+  },
+  presetInvestigators: [
+    {
+      id: 'hero_kaelen',
+      name: '凯伦·晨星',
+      occupation: '人类圣武士 (Lv.1)',
+      hp: 12,
+      maxHp: 12,
+      san: 0,
+      maxSan: 0,
+      mp: 0,
+      maxMp: 0,
+      luck: 12,
+      ac: 16,
+      level: 1,
+      attributes: { 力量: 16, 敏捷: 10, 体质: 14, 智力: 10, 感知: 12, 魅力: 15 },
+      skills: { 近战攻击: 5, 运动: 5, 游说: 4, 洞悉: 3, 察觉: 1, 医药: 3, 隐匿: 0 },
+      inventory: ['长剑', '圣徽盾牌 (+2 AC)', '链甲衫', '治疗药水 (2d4+2)'],
+      conditions: []
+    },
+    {
+      id: 'hero_lyra',
+      name: '莱拉·风行',
+      occupation: '半精灵游荡者 (Lv.1)',
+      hp: 10,
+      maxHp: 10,
+      san: 0,
+      maxSan: 0,
+      mp: 0,
+      maxMp: 0,
+      luck: 14,
+      ac: 14,
+      level: 1,
+      attributes: { 力量: 10, 敏捷: 17, 体质: 12, 智力: 14, 感知: 12, 魅力: 14 },
+      skills: { 隐匿: 7, 调查: 4, 察觉: 3, 敏捷豁免: 5, 近战攻击: 5, 魅力欺瞒: 4, 奥秘: 2 },
+      inventory: ['双短剑', '盗贼工具组', '皮甲', '钩爪绳索'],
+      conditions: []
+    },
+    {
+      id: 'hero_elric',
+      name: '艾尔里克',
+      occupation: '精灵塑能法师 (Lv.1)',
+      hp: 8,
+      maxHp: 8,
+      san: 0,
+      maxSan: 0,
+      mp: 0,
+      maxMp: 0,
+      luck: 10,
+      ac: 12,
+      level: 1,
+      attributes: { 力量: 8, 敏捷: 14, 体质: 12, 智力: 17, 感知: 13, 魅力: 11 },
+      skills: { 奥秘: 5, 调查: 5, 察觉: 3, 洞悉: 3, 敏捷豁免: 2, 隐匿: 2 },
+      inventory: ['奥术法杖', '法师护甲卷轴', '火焰箭戏法', '魔导书'],
+      conditions: []
+    }
+  ],
+  aiNpcs: [
+    {
+      id: 'npc_borin',
+      name: '矮人向导博林 (AI 队友)',
+      roleHint: '曾修筑过灰岩矿道的资深矮人铁匠，认识古老矮人机关符文，但绝不主动替人类做抉择。'
+    }
+  ],
+  locations: [
+    {
+      id: 'loc_ruins_gate',
+      name: '太阳石碎石门楼',
+      publicDescription: '两尊风化严重的石像鬼拱卫着拱门，石阶上散落着简陋的骨矛与熄灭了一半的篝火。',
+      gmNotes: '两名哥布林哨兵在树冠阴影中打盹，隐匿 DC 12 可偷袭获得先攻优势。'
+    },
+    {
+      id: 'loc_rune_hall',
+      name: '矮人锻炉密室',
+      publicDescription: '密室中央矗立着半人高的冷铸祭坛，墙壁刻着四盏熄灭的石火盆。',
+      gmNotes: '奥秘或调查 DC 15 可发现暗藏符文开关，直接撬动祭坛会触发落石陷阱。'
+    }
+  ],
+  clues: [
+    {
+      id: 'clue_goblin_trail',
+      title: '哥布林密道脚印',
+      summary: '泥土中除了哥布林足迹，还混杂着一双穿着铁靴的巡林客鞋印通向西侧裂隙。',
+      triggerCondition: '在门楼附近通过【调查】或【察觉】DC 12'
+    },
+    {
+      id: 'clue_rune_order',
+      title: '矮人先祖火盆点火顺序',
+      summary: '石柱铭文记载先点燃代表「铁、火、泉」的三枚符文可安全降下保护屏障。',
+      triggerCondition: '对锻炉壁画通过【奥秘】DC 15 或询问矮人博林'
+    }
+  ],
+  loreEntries: [
+    {
+      title: '太阳石废墟公开传说',
+      keys: ['废墟', '哥布林', '符文匣', '灰岩镇'],
+      content: '百年前矮人曾在此建立矿石圣殿，后来矿脉枯竭便被遗弃在森林边缘。',
+      visibility: 'public',
+      unlockClueId: null,
+      priority: 120,
+      enabled: true,
+      constant: true
+    },
+    {
+      title: '【GM秘密】镇长护卫才是幕后雇主',
+      keys: ['铁靴', '鞋印', '护卫', '真相'],
+      content: 'SECRET_DND_PATRON: 劫走符文匣的幕后指使是灰岩镇镇长护卫队副手，他想借哥布林之手开启矮人锻炉里的秘银库。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_goblin_trail',
+      priority: 145,
+      enabled: true,
+      constant: false
+    },
+    {
+      title: '【GM秘密】矮人机关解锁密语',
+      keys: ['火盆', '铭文', '开关', '屏障'],
+      content: 'SECRET_DND_RUNE: 若按「铁、火、泉」顺序触碰石盆，可直接解除石棺屏障并获得 +1 精工短斧。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_rune_order',
+      priority: 140,
+      enabled: true,
+      constant: false
+    }
+  ]
+};
+
 export const BUILTIN_MODULE_PACKS: ModulePack[] = [
   MODULE_MIDNIGHT_DORM_404,
   MODULE_BLACKWOOD_MANOR,
-  MODULE_LANTERN_TAVERN
+  MODULE_LANTERN_TAVERN,
+  MODULE_GREYSTONE_RUINS
 ];

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Dices, LogIn, Users, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
-import type { RoomPreview } from '../types/api';
+import type { InvestigatorState, RoomPreview } from '../types/api';
 
 const RANDOM_NAMES = ['陆遥', '沈知意', '顾言', '叶岚', '周景行', '林清晏'];
 const RANDOM_OCCUPATIONS = ['私家侦探', '民俗学者', '摄影记者', '法医助理', '古籍修复师', '无线电爱好者'];
@@ -15,12 +15,13 @@ export function JoinRoomModal({
   canDismiss: boolean;
   onClose: () => void;
 }) {
-  const { previewRoom, joinRoom } = useAppStore();
+  const { previewRoom, joinRoom, generateInvestigator } = useAppStore();
   const [code, setCode] = useState(initialCode ?? '');
   const [preview, setPreview] = useState<RoomPreview | null>(null);
   const [playerName, setPlayerName] = useState('');
   const [selectedSeatId, setSelectedSeatId] = useState<string>('');
   const [occupation, setOccupation] = useState('大学生');
+  const [generatedInv, setGeneratedInv] = useState<InvestigatorState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,6 +33,10 @@ export function JoinRoomModal({
     try {
       const info = await previewRoom(clean);
       setPreview(info);
+      setGeneratedInv(null);
+      if (info.rulesetPackId === 'dnd5e-subset') {
+        setOccupation('精灵游侠');
+      }
       const unclaimed = info.seats.find((s) => !s.claimedBy);
       setSelectedSeatId(unclaimed ? unclaimed.id : '__new__');
     } catch (err) {
@@ -58,7 +63,11 @@ export function JoinRoomModal({
         roomCode: preview.roomCode,
         playerName: playerName.trim(),
         seatId: selectedSeatId && selectedSeatId !== '__new__' ? selectedSeatId : undefined,
-        occupation: selectedSeatId === '__new__' ? occupation : undefined
+        occupation: selectedSeatId === '__new__' ? occupation : undefined,
+        investigator:
+          selectedSeatId === '__new__' && generatedInv
+            ? { ...generatedInv, name: playerName.trim(), occupation }
+            : undefined
       });
       onClose();
     } catch (err) {
@@ -196,16 +205,62 @@ export function JoinRoomModal({
                 </div>
               </div>
 
-              {selectedSeatId === '__new__' && preview.rulesetPackId === 'coc7e-subset' && (
-                <label className="space-y-1 block">
-                  <span className="text-xs text-[var(--text-muted)]">新角色职业</span>
+              {selectedSeatId === '__new__' && (
+                <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-[var(--text-muted)]">
+                      {preview.rulesetPackId === 'dnd5e-subset' ? '新角色职业 / 种族' : '新角色职业'}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        try {
+                          const inv = await generateInvestigator(
+                            preview.rulesetPackId,
+                            playerName.trim() || '新角色',
+                            occupation
+                          );
+                          setGeneratedInv(inv);
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] text-[var(--accent)] hover:underline cursor-pointer"
+                    >
+                      <Dices className="w-3 h-3" />
+                      {preview.rulesetPackId === 'dnd5e-subset'
+                        ? '4d6k3 骰子车卡'
+                        : '3d6×5 骰子车卡'}
+                    </button>
+                  </div>
                   <input
                     type="text"
                     value={occupation}
                     onChange={(e) => setOccupation(e.target.value)}
                     className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
                   />
-                </label>
+                  {generatedInv && (
+                    <div className="rounded-lg border border-[var(--accent)]/40 bg-[var(--bg-panel)] p-2 text-[11px] space-y-1">
+                      <div className="font-semibold text-[var(--accent)]">
+                        已生成数值：HP {generatedInv.maxHp}
+                        {preview.rulesetPackId === 'dnd5e-subset'
+                          ? ` · AC ${generatedInv.ac ?? 12} · Lv.${generatedInv.level ?? 1}`
+                          : ` · SAN ${generatedInv.san} · 幸运 ${generatedInv.luck}`}
+                      </div>
+                      {generatedInv.attributes && (
+                        <div className="font-mono text-[10px] text-[var(--text-muted)] flex flex-wrap gap-x-2">
+                          {Object.entries(generatedInv.attributes).map(([k, v]) => (
+                            <span key={k}>
+                              {k}:{v}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
 
               <button

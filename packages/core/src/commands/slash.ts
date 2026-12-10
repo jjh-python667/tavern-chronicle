@@ -33,6 +33,7 @@ export function parseSlashCommand(rawInput: string, actorId: string): SlashParse
     let difficulty: CheckDifficulty = 'regular';
     let bonusDice = 0;
     let penaltyDice = 0;
+    let pushed = false;
     const tokens = rest.split(/\s+/).filter(Boolean);
     const skillParts: string[] = [];
 
@@ -48,14 +49,16 @@ export function parseSlashCommand(rawInput: string, actorId: string): SlashParse
         bonusDice = parseInt(tok.slice(1), 10);
       } else if (/^-[12]$/.test(tok)) {
         penaltyDice = parseInt(tok.slice(1), 10);
-      } else if (lower === 'b' || lower === 'b1' || tok === '奖励' || tok === '奖励骰') {
+      } else if (lower === 'b' || lower === 'b1' || tok === '奖励' || tok === '奖励骰' || tok === '优势' || lower === 'adv') {
         bonusDice = 1;
       } else if (lower === 'b2') {
         bonusDice = 2;
-      } else if (lower === 'p' || lower === 'p1' || tok === '惩罚' || tok === '惩罚骰') {
+      } else if (lower === 'p' || lower === 'p1' || tok === '惩罚' || tok === '惩罚骰' || tok === '劣势' || lower === 'dis') {
         penaltyDice = 1;
       } else if (lower === 'p2') {
         penaltyDice = 2;
+      } else if (tok === '孤注一掷' || lower === 'push' || lower === 'pushed') {
+        pushed = true;
       } else {
         skillParts.push(tok);
       }
@@ -71,7 +74,67 @@ export function parseSlashCommand(rawInput: string, actorId: string): SlashParse
         difficulty,
         bonusDice,
         penaltyDice,
-        pushed: false
+        pushed
+      }
+    };
+  }
+
+  if (cmd === '/st' && rest) {
+    const skills: Record<string, number> = {};
+    const attributes: Record<string, number> = {};
+    const statPatch: Record<string, number> = {};
+    const pairs = Array.from(rest.matchAll(/([\u4e00-\u9fa5a-zA-Z]+)[:=\s]*(\d+)/g));
+    if (pairs.length === 0) {
+      return { kind: 'invalid', error: '录卡格式示例：.st 侦查70 聆听60 hp12 san65 幸运55' };
+    }
+    const statMap: Record<string, string> = {
+      hp: 'hp',
+      生命: 'hp',
+      san: 'san',
+      理智: 'san',
+      mp: 'mp',
+      魔法: 'mp',
+      luck: 'luck',
+      幸运: 'luck'
+    };
+    const attrKeys = new Set(['力量', '体质', '体型', '敏捷', '外貌', '智力', '意志', '教育', 'str', 'dex', 'con', 'int', 'wis', 'cha', 'siz', 'app', 'pow', 'edu']);
+    for (const m of pairs) {
+      const key = m[1];
+      const val = Math.max(0, Math.min(99, parseInt(m[2], 10)));
+      const lower = key.toLowerCase();
+      if (statMap[lower]) {
+        statPatch[statMap[lower]] = val;
+      } else if (attrKeys.has(lower)) {
+        attributes[key] = val;
+      } else {
+        skills[key] = val;
+      }
+    }
+    return {
+      kind: 'direct',
+      actionType: 'UPDATE_INVESTIGATOR',
+      payload: {
+        actorId,
+        ...statPatch,
+        ...(Object.keys(attributes).length > 0 ? { attributes } : {}),
+        ...(Object.keys(skills).length > 0 ? { skills } : {})
+      }
+    };
+  }
+
+  if (cmd === '/burn') {
+    const parts = rest.split(/\s+/).filter(Boolean);
+    const amount = parts[0] ? parseInt(parts[0], 10) : NaN;
+    if (!Number.isFinite(amount) || amount < 1) {
+      return { kind: 'invalid', error: '烧幸运格式：/burn 消耗数值 [技能名]，例如 /burn 5 侦查' };
+    }
+    return {
+      kind: 'direct',
+      actionType: 'BURN_LUCK',
+      payload: {
+        actorId,
+        amount,
+        skillName: parts.slice(1).join(' ') || '技能检定'
       }
     };
   }

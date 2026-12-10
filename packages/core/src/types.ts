@@ -62,7 +62,14 @@ export type ActionType =
   | 'ROLL_DICE'
   | 'WHISPER'
   | 'ADD_INVESTIGATOR'
-  | 'GM_PUBLISH_NARRATION';
+  | 'GM_PUBLISH_NARRATION'
+  | 'UPDATE_INVESTIGATOR'
+  | 'BURN_LUCK'
+  | 'REQUEST_CHECK'
+  | 'SHARE_HANDOUT'
+  | 'CHANGE_SCENE'
+  | 'SET_INITIATIVE'
+  | 'UPDATE_SUMMARY';
 
 export interface Command {
   commandId: string;
@@ -151,9 +158,13 @@ export interface InvestigatorState {
   mp: number;
   maxMp: number;
   luck: number;
+  ac?: number;
+  level?: number;
+  attributes?: Record<string, number>;
   skills: Record<string, number>;
   inventory: string[];
   conditions: string[];
+  notes?: string;
 }
 
 export interface DiscoveredClue {
@@ -161,6 +172,28 @@ export interface DiscoveredClue {
   title: string;
   summary: string;
   visibleSeatId?: string | null;
+}
+
+export interface HandoutRecord {
+  id: string;
+  title: string;
+  caption: string;
+  imageDataUrl?: string | null;
+  visibleSeatId?: string | null;
+}
+
+export interface InitiativeEntry {
+  actorId: string;
+  name: string;
+  score: number;
+  isNpc?: boolean;
+}
+
+export interface InitiativeState {
+  active: boolean;
+  round: number;
+  turnIndex: number;
+  entries: InitiativeEntry[];
 }
 
 export interface SecretNote {
@@ -181,6 +214,9 @@ export interface WorldState {
   };
   investigators: Record<string, InvestigatorState>;
   discoveredClues: DiscoveredClue[];
+  handouts?: HandoutRecord[];
+  initiative?: InitiativeState;
+  rollingSummary?: string;
   secretNotes: SecretNote[];
   facts: string[];
 }
@@ -201,6 +237,19 @@ export interface D100RollRecord {
   penaltyDice: number;
 }
 
+export interface LlmPreset {
+  id: string;
+  name: string;
+  provider: LlmProviderKind;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  gmIntentProvider?: LlmProviderKind;
+  gmIntentBaseUrl?: string;
+  gmIntentApiKey?: string;
+  gmIntentModel?: string;
+}
+
 export interface LlmSettings {
   provider: LlmProviderKind;
   baseUrl: string;
@@ -210,6 +259,9 @@ export interface LlmSettings {
   gmIntentBaseUrl?: string;
   gmIntentApiKey?: string;
   gmIntentModel?: string;
+  savedPresets?: LlmPreset[];
+  customSystemPrompt?: string;
+  autoSummaryInterval?: number;
   contextWindowTokens: number;
   maxOutputTokens: number;
   temperature: number;
@@ -234,6 +286,8 @@ export interface ContextTelemetry {
   totalPromptTokens: number;
   includedLoreIds: string[];
   includedLoreTitles: string[];
+  droppedLoreTitles?: string[];
+  loreTriggerReasons?: Array<{ title: string; reason: string }>;
   excludedSecretCount: number;
   excludedCrossBranchCount: number;
 }

@@ -41,6 +41,7 @@ export interface AssembleContextInput {
   tokenLimit: number;
   maxOutputTokens: number;
   latestUserInput?: string;
+  customSystemPrompt?: string;
   excludedCrossBranchCount?: number;
 }
 
@@ -71,6 +72,20 @@ function summarizeEventForPrompt(ev: GameEvent): string {
       return `[GM 旁白] ${String(p.text ?? '')}`;
     case 'INVESTIGATOR_ADDED':
       return `[新调查员加入] ${String((p.investigator as { name?: string })?.name ?? '新同伴')}`;
+    case 'CHECK_REQUESTED':
+      return `[KP 点名检定] 请 ${String(p.targetName ?? p.targetSeatId)} 进行「${String(p.skillName)}」(${String(p.difficulty)}) 检定：${String(p.reason ?? '')}`;
+    case 'HANDOUT_SHARED':
+      return `[线索物证分发] 「${String(p.title ?? '')}」${p.caption ? `: ${String(p.caption)}` : ''}`;
+    case 'SCENE_CHANGED':
+      return `[场景切换] 地点: ${String(p.location ?? '')} · 时间: ${String(p.time ?? '')} · 氛围: ${String(p.tension ?? '')}`;
+    case 'LUCK_BURNED':
+      return `[消耗幸运] ${String(p.actorName ?? p.actorId)} 消耗 ${String(p.amount)} 点幸运，将「${String(p.skillName)}」改判为成功`;
+    case 'INVESTIGATOR_UPDATED':
+      return `[角色卡更新] ${String(p.summary ?? p.actorId)}`;
+    case 'INITIATIVE_UPDATED':
+      return `[战斗先攻轮更新] 第 ${String((p.initiative as { round?: number })?.round ?? 1)} 轮`;
+    case 'SUMMARY_UPDATED':
+      return `[剧情纪要已更新] ${String(p.summary ?? '').slice(0, 180)}`;
     default:
       return `[事件 ${ev.eventType}] ${JSON.stringify(p)}`;
   }
@@ -94,6 +109,18 @@ function formatAuthoritativeState(state: WorldState, audience: AudienceScope): s
   if (state.discoveredClues.length > 0) {
     lines.push(`已公开线索: ${state.discoveredClues.map((c) => `${c.title}(${c.summary})`).join('; ')}`);
   }
+  if (state.handouts && state.handouts.length > 0) {
+    lines.push(`已分发物证/图片线索: ${state.handouts.map((h) => h.title).join(', ')}`);
+  }
+  if (state.rollingSummary) {
+    lines.push(`[长团剧情纪要]\n${state.rollingSummary}`);
+  }
+  if (state.initiative?.active && state.initiative.entries.length > 0) {
+    const order = state.initiative.entries
+      .map((e, idx) => `${idx === state.initiative!.turnIndex ? '▶' : ''}${e.name}(${e.score})`)
+      .join(' -> ');
+    lines.push(`先攻轮次(第${state.initiative.round}轮): ${order}`);
+  }
   if (state.facts.length > 0) {
     lines.push(`已确认正史事实: ${state.facts.join('; ')}`);
   }
@@ -104,38 +131,51 @@ function formatAuthoritativeState(state: WorldState, audience: AudienceScope): s
 }
 
 export function triggerWorldInfo(visibleLore: LoreEntry[], scanText: string): LoreEntry[] {
+  return triggerWorldInfoDetailed(visibleLore, scanText).map((r) => r.entry);
+}
+
+function triggerWorldInfoDetailed(
+  visibleLore: LoreEntry[],
+  scanText: string
+): Array<{ entry: LoreEntry; reason: string }> {
   const lower = scanText.toLowerCase();
   const hitIds = new Set<string>();
-  const matched: LoreEntry[] = [];
+  const matched: Array<{ entry: LoreEntry; reason: string }> = [];
 
-  const matchesEntry = (entry: LoreEntry, corpus: string): boolean => {
-    if (entry.constant) return true;
-    if (!entry.keys.length) return false;
-    const primaryHit = entry.keys.some((k) => k.trim() && corpus.includes(k.trim().toLowerCase()));
-    if (!primaryHit) return false;
+  const getMatchReason = (entry: LoreEntry, corpus: string, passName: string): string | null => {
+    if (entry.constant) return '常驻设定 (constant)';
+    if (!entry.keys.length) return null;
+    const hitKey = entry.keys.find((k) => k.trim() && corpus.includes(k.trim().toLowerCase()));
+    if (!hitKey) return null;
     if (entry.secondaryKeys && entry.secondaryKeys.length > 0) {
-      return entry.secondaryKeys.some((k) => k.trim() && corpus.includes(k.trim().toLowerCase()));
+      const sec = entry.secondaryKeys.find((k) => k.trim() && corpus.includes(k.trim().toLowerCase()));
+      if (!sec) return null;
+      return `${passName}: 命中主词「${hitKey}」+ 辅词「${sec}」`;
     }
-    return true;
+    return `${passName}: 命中关键词「${hitKey}」`;
   };
 
   for (const entry of visibleLore) {
-    if (matchesEntry(entry, lower)) {
+    const reason = getMatchReason(entry, lower, '直接触发');
+    if (reason) {
       hitIds.add(entry.id);
-      matched.push(entry);
+      matched.push({ entry, reason });
     }
   }
 
   // 1-level recursive WorldInfo scan on already-matched lore text
-  const recursiveText = (lower + '\n' + matched.map((m) => m.content).join('\n')).toLowerCase();
+  const recursiveText = (lower + '\n' + matched.map((m) => m.entry.content).join('\n')).toLowerCase();
   for (const entry of visibleLore) {
-    if (!hitIds.has(entry.id) && matchesEntry(entry, recursiveText)) {
-      hitIds.add(entry.id);
-      matched.push(entry);
+    if (!hitIds.has(entry.id)) {
+      const reason = getMatchReason(entry, recursiveText, '世界书递归联想');
+      if (reason) {
+        hitIds.add(entry.id);
+        matched.push({ entry, reason });
+      }
     }
   }
 
-  return matched.sort((a, b) => b.priority - a.priority);
+  return matched.sort((a, b) => b.entry.priority - a.entry.priority);
 }
 
 /**
@@ -198,10 +238,10 @@ export function assembleContext(input: AssembleContextInput): {
     ...turnMessages.slice(-6).map((m) => m.content),
     input.latestUserInput ?? ''
   ].join('\n');
-  const triggeredLore = triggerWorldInfo(visibleLore, scanCorpus);
+  const triggeredDetailed = triggerWorldInfoDetailed(visibleLore, scanCorpus);
 
   // Stage 4: Token Budgeting
-  const hostSystemPrompt =
+  const baseSystemPrompt =
     input.purpose === 'intent'
       ? [
           `你是战役「${input.campaign.name}」的 AI 主持人（规则包: ${input.campaign.rulesetPackId}）。`,
@@ -218,6 +258,10 @@ export function assembleContext(input: AssembleContextInput): {
             '请严格基于本回合已落库的规则裁决结果与公开线索进行沉浸式描写。',
             '绝对不要泄露或暗示任何未公开秘密，也不要自己编造骰面数字。'
           ].join('\n');
+
+  const hostSystemPrompt = input.customSystemPrompt?.trim()
+    ? `${baseSystemPrompt}\n\n<custom_style_guidance>\n${input.customSystemPrompt.trim()}\n</custom_style_guidance>`
+    : baseSystemPrompt;
 
   const stateSnapshotBlock = formatAuthoritativeState(input.projectedState, input.audience);
   const latestActionBlock = input.latestUserInput ? `当前回合行动：\n${input.latestUserInput}` : '';
@@ -245,13 +289,18 @@ export function assembleContext(input: AssembleContextInput): {
 
   // Select triggered WorldInfo entries (drop lowest priority whole entries when over budget)
   const selectedLore: LoreEntry[] = [];
+  const selectedReasons: Array<{ title: string; reason: string }> = [];
+  const droppedLoreTitles: string[] = [];
   let loreTokens = 0;
-  for (const entry of triggeredLore) {
+  for (const { entry, reason } of triggeredDetailed) {
     const formatted = `[世界书: ${entry.title}${entry.visibility === 'gm_secret' ? ' (GM秘密)' : ''}]\n${entry.content}`;
     const t = estimateTokens(formatted);
     if (loreTokens + t <= loreBudget) {
       selectedLore.push(entry);
+      selectedReasons.push({ title: entry.title, reason });
       loreTokens += t;
+    } else {
+      droppedLoreTitles.push(entry.title);
     }
   }
 
@@ -325,6 +374,8 @@ export function assembleContext(input: AssembleContextInput): {
       totalPromptTokens,
       includedLoreIds: selectedLore.map((e) => e.id),
       includedLoreTitles: selectedLore.map((e) => e.title),
+      droppedLoreTitles,
+      loreTriggerReasons: selectedReasons,
       excludedSecretCount: excludedEventSecrets + excludedLoreSecrets,
       excludedCrossBranchCount: input.excludedCrossBranchCount ?? 0
     }

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { BookOpen, Dices } from 'lucide-react';
+import { CharacterSheetModal } from './components/CharacterSheetModal';
 import { JoinRoomModal } from './components/JoinRoomModal';
 import { LeftSidebar } from './components/LeftSidebar';
 import { CardImportModal, NewCampaignModal, SettingsModal } from './components/Modals';
@@ -10,14 +12,20 @@ import { TopBar } from './components/TopBar';
 import { useAppStore } from './store/useAppStore';
 
 export function App() {
-  const { bootstrap, loading, pendingJoinCode, seatSession, clearPendingJoinCode } = useAppStore();
+  const { bootstrap, loading, pendingJoinCode, seatSession, clearPendingJoinCode, campaignState, viewMode } = useAppStore();
   const [modal, setModal] = useState<'settings' | 'import' | 'new_campaign' | 'modules' | 'room' | 'join' | null>(null);
+  const [mobileDrawer, setMobileDrawer] = useState<'none' | 'left' | 'right'>('none');
+  const [editingSheetInvId, setEditingSheetInvId] = useState<string | null>(null);
 
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
 
   const showJoinModal = modal === 'join' || (Boolean(pendingJoinCode) && !seatSession);
+  const editingInvestigator =
+    editingSheetInvId && campaignState
+      ? campaignState.projectedState.investigators[editingSheetInvId] ?? null
+      : null;
 
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-main)]">
@@ -34,12 +42,67 @@ export function App() {
           正在连接本地引擎与战役时间线...
         </div>
       ) : (
-        <div className="flex-1 flex min-h-0 overflow-hidden">
-          <LeftSidebar />
-          <TimelinePane />
-          <RightInspector />
-        </div>
+        <>
+          {campaignState && (
+            <div className="md:hidden shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)] px-3 py-1.5 flex items-center justify-between gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setMobileDrawer('left')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] cursor-pointer"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-[var(--accent)]" />
+                线索 / 纪要 / 世界书
+              </button>
+              {viewMode !== 'tavern' && (
+                <button
+                  type="button"
+                  onClick={() => setMobileDrawer('right')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] cursor-pointer"
+                >
+                  <Dices className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  角色卡 / 骰盘 / 先攻
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="flex-1 flex min-h-0 overflow-hidden">
+            <LeftSidebar />
+            <TimelinePane />
+            <RightInspector onOpenCharacterSheet={(actorId) => setEditingSheetInvId(actorId)} />
+          </div>
+
+          {mobileDrawer !== 'none' && (
+            <div className="fixed inset-0 z-40 md:hidden flex">
+              {mobileDrawer === 'left' ? (
+                <>
+                  <LeftSidebar isDrawer onCloseDrawer={() => setMobileDrawer('none')} />
+                  <div className="flex-1 bg-black/60 backdrop-blur-xs" onClick={() => setMobileDrawer('none')} />
+                </>
+              ) : (
+                <>
+                  <div className="flex-1 bg-black/60 backdrop-blur-xs" onClick={() => setMobileDrawer('none')} />
+                  <RightInspector
+                    isDrawer
+                    onCloseDrawer={() => setMobileDrawer('none')}
+                    onOpenCharacterSheet={(actorId) => {
+                      setMobileDrawer('none');
+                      setEditingSheetInvId(actorId);
+                    }}
+                  />
+                </>
+              )}
+            </div>
+          )}
+        </>
       )}
+
+      <CharacterSheetModal
+        open={Boolean(editingInvestigator)}
+        onClose={() => setEditingSheetInvId(null)}
+        investigator={editingInvestigator}
+        rulesetPackId={campaignState?.campaign.rulesetPackId ?? 'coc7e-subset'}
+      />
 
       {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} />}
       {modal === 'import' && <CardImportModal onClose={() => setModal(null)} />}

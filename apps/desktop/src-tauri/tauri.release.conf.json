@@ -1,0 +1,11 @@
+{
+  "bundle": {
+    "resources": [
+      "resources/server/server.mjs",
+      "resources/web/**/*"
+    ],
+    "externalBin": [
+      "binaries/tavern-node"
+    ]
+  }
+}

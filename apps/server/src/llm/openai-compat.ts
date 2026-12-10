@@ -57,6 +57,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
     const res = await fetch(this.endpoint('/chat/completions'), {
       method: 'POST',
       headers: this.headers(),
+      signal: input.signal,
       body: JSON.stringify({
         model: this.modelId,
         temperature: input.temperature,
@@ -76,6 +77,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
     let full = '';
 
     while (true) {
+      if (input.signal?.aborted) break;
       const { value, done } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });

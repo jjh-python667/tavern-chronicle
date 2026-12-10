@@ -15,6 +15,8 @@ import type {
   CampaignStateResponse,
   CampaignsListResponse,
   GameEvent,
+  InitiativeState,
+  InvestigatorState,
   LlmSettings,
   ModuleListItem,
   ModulePack,
@@ -26,6 +28,7 @@ import type {
   SeatSession,
   UiViewMode
 } from '../types/api';
+import { getSfxEnabled, playClueChimeSfx, playDiceRollSfx, setSfxEnabled } from '../utils/sfx';
 
 function resolveEffectiveAudience(
   mode: UiViewMode,
@@ -41,6 +44,7 @@ let stateRequestSeq = 0;
 let wsSessionSeq = 0;
 let pendingSync = false;
 let wsCleanup: (() => void) | null = null;
+let activeStreamController: AbortController | null = null;
 
 function sanitizeStateForPlayerView(cs: CampaignStateResponse): CampaignStateResponse {
   return {
@@ -83,8 +87,11 @@ interface AppStore {
     suggestedChecks: string[];
   } | null;
   isDrafting: boolean;
+  sfxEnabled: boolean;
 
   setTheme: (theme: 'dark' | 'light') => void;
+  toggleSfx: () => void;
+  abortActiveStream: () => void;
   setViewMode: (mode: UiViewMode) => Promise<void>;
   clearError: () => void;
   clearPendingJoinCode: () => void;
@@ -121,6 +128,7 @@ interface AppStore {
     rulesetPackId: string;
     investigatorName?: string;
     investigatorOccupation?: string;
+    investigator?: InvestigatorState;
     openingNarration?: string;
   }) => Promise<void>;
 
@@ -137,7 +145,7 @@ interface AppStore {
   // Phase 2 Actions
   loadModules: () => Promise<void>;
   launchModule: (moduleId: string, options?: { name?: string; mode?: CampaignMode }) => Promise<void>;
-  importModule: (payload: { kind: 'module_json' | 'markdown'; payload: unknown; titleHint?: string }) => Promise<ModulePack>;
+  importModule: (payload: { kind: 'module_json' | 'markdown' | 'docx_base64'; payload: unknown; titleHint?: string }) => Promise<ModulePack>;
   exportCurrentModule: () => Promise<ModulePack | null>;
 
   fetchRoomAndNetwork: () => Promise<void>;
@@ -145,7 +153,13 @@ interface AppStore {
   releaseSeat: (seatId: string) => Promise<void>;
   toggleLanMode: (enabled: boolean) => Promise<void>;
   previewRoom: (code: string) => Promise<RoomPreview>;
-  joinRoom: (payload: { roomCode: string; playerName: string; seatId?: string; occupation?: string }) => Promise<void>;
+  joinRoom: (payload: {
+    roomCode: string;
+    playerName: string;
+    seatId?: string;
+    occupation?: string;
+    investigator?: InvestigatorState;
+  }) => Promise<void>;
   leaveRoomSession: () => Promise<void>;
   exportSessionLog: (format: 'html' | 'markdown') => Promise<void>;
 
@@ -153,6 +167,37 @@ interface AppStore {
   publishGmNarration: (text: string, targetSeatId?: string | null) => Promise<boolean>;
   clearGmDraft: () => void;
   triggerAiNpc: (npcSeatId: string, prompt?: string) => Promise<void>;
+
+  // Phase 3 Actions
+  generateInvestigator: (rulesetPackId: string, name?: string, occupation?: string) => Promise<InvestigatorState>;
+  updateInvestigator: (actorId: string, patch: Partial<InvestigatorState>) => Promise<boolean>;
+  requestCheck: (payload: {
+    targetSeatId: string;
+    targetName?: string;
+    actorId?: string;
+    skillName: string;
+    difficulty?: 'regular' | 'hard' | 'extreme';
+    reason?: string;
+  }) => Promise<boolean>;
+  shareHandout: (payload: {
+    title: string;
+    caption: string;
+    imageDataUrl?: string;
+    targetSeatId?: string | null;
+  }) => Promise<boolean>;
+  changeScene: (payload: { location: string; time: string; tension: string }) => Promise<boolean>;
+  updateInitiative: (payload: InitiativeState) => Promise<boolean>;
+  burnLuck: (payload: {
+    actorId: string;
+    amount: number;
+    skillName: string;
+    previousRoll?: number;
+    requiredThreshold?: number;
+    reason?: string;
+  }) => Promise<boolean>;
+  editNarration: (narrationId: string, content: string) => Promise<boolean>;
+  editEventText: (eventId: string, text: string) => Promise<boolean>;
+  refreshRollingSummary: (manualText?: string) => Promise<string | null>;
 }
 
 export const useAppStore = create<AppStore>((set, get) => ({
@@ -177,10 +222,22 @@ export const useAppStore = create<AppStore>((set, get) => ({
   networkInfo: null,
   gmDraft: null,
   isDrafting: false,
+  sfxEnabled: getSfxEnabled(),
 
   setTheme: (theme) => {
     document.documentElement.setAttribute('data-theme', theme);
     set({ theme });
+  },
+
+  toggleSfx: () => {
+    const next = !get().sfxEnabled;
+    setSfxEnabled(next);
+    set({ sfxEnabled: next });
+  },
+
+  abortActiveStream: () => {
+    activeStreamController?.abort();
+    activeStreamController = null;
   },
 
   setViewMode: async (mode) => {
@@ -374,6 +431,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const startBranchId = st.activeBranch.id;
     let resolvedBranchId = startBranchId;
     let hadError = false;
+    const controller = new AbortController();
+    activeStreamController = controller;
     set({ isStreaming: true, streamingText: '', streamingEvents: [], errorBanner: null });
 
     try {
@@ -391,6 +450,16 @@ export const useAppStore = create<AppStore>((set, get) => ({
           onAdjudicated: (data) => {
             if (get().activeCampaignId === startCampaignId) {
               set({ streamingEvents: data.events });
+              if (get().sfxEnabled) {
+                const hasDice = data.events.some((e) =>
+                  ['SKILL_CHECK_RESOLVED', 'SAN_CHECK_RESOLVED', 'DICE_ROLLED', 'LUCK_BURNED'].includes(e.eventType)
+                );
+                const hasChime = data.events.some((e) =>
+                  ['CLUE_REVEALED', 'HANDOUT_SHARED', 'CHECK_REQUESTED'].includes(e.eventType)
+                );
+                if (hasDice) playDiceRollSfx();
+                else if (hasChime) playClueChimeSfx();
+              }
             }
           },
           onDelta: (delta) => {
@@ -406,7 +475,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
             hadError = true;
             set({ errorBanner: msg });
           }
-        }
+        },
+        { signal: controller.signal }
       );
       if (get().activeCampaignId === startCampaignId) {
         const currentBranch = get().campaignState?.activeBranch.id ?? resolvedBranchId;
@@ -417,12 +487,17 @@ export const useAppStore = create<AppStore>((set, get) => ({
       }
       return !hadError;
     } catch (err) {
-      set({ errorBanner: err instanceof Error ? err.message : '发送回合失败' });
+      if (!controller.signal.aborted) {
+        set({ errorBanner: err instanceof Error ? err.message : '发送回合失败' });
+      }
       if (get().activeCampaignId === startCampaignId) {
         void get().loadCampaignState(startCampaignId, get().campaignState?.activeBranch.id);
       }
-      return false;
+      return controller.signal.aborted;
     } finally {
+      if (activeStreamController === controller) {
+        activeStreamController = null;
+      }
       set({ isStreaming: false, streamingText: '', streamingEvents: [] });
       if (pendingSync && get().activeCampaignId === startCampaignId) {
         pendingSync = false;
@@ -436,6 +511,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (!st || get().isStreaming) return;
     const startCampaignId = st.campaign.id;
     const startBranchId = st.activeBranch.id;
+    const controller = new AbortController();
+    activeStreamController = controller;
     set({ isStreaming: true, streamingText: '', errorBanner: null });
     let nextBranchId = startBranchId;
 
@@ -454,14 +531,22 @@ export const useAppStore = create<AppStore>((set, get) => ({
             if (b?.id) nextBranchId = b.id;
           },
           onError: (msg) => set({ errorBanner: msg })
-        }
+        },
+        { signal: controller.signal }
       );
       if (get().activeCampaignId === startCampaignId) {
         await get().loadCampaignState(startCampaignId, nextBranchId);
       }
     } catch (err) {
-      set({ errorBanner: err instanceof Error ? err.message : '重写旁白失败' });
+      if (!controller.signal.aborted) {
+        set({ errorBanner: err instanceof Error ? err.message : '重写旁白失败' });
+      } else if (get().activeCampaignId === startCampaignId) {
+        void get().loadCampaignState(startCampaignId, nextBranchId);
+      }
     } finally {
+      if (activeStreamController === controller) {
+        activeStreamController = null;
+      }
       set({ isStreaming: false, streamingText: '' });
     }
   },
@@ -766,5 +851,159 @@ export const useAppStore = create<AppStore>((set, get) => ({
       })
     });
     await get().loadCampaignState(st.campaign.id, st.activeBranch.id);
+  },
+
+  generateInvestigator: async (rulesetPackId, name, occupation) => {
+    const res = await apiJson<{ investigator: InvestigatorState }>('/api/chargen', {
+      method: 'POST',
+      body: JSON.stringify({ rulesetPackId, name, occupation })
+    });
+    return res.investigator;
+  },
+
+  updateInvestigator: async (actorId, patch) => {
+    return get().sendTurn({
+      directCommand: {
+        actionType: 'UPDATE_INVESTIGATOR',
+        payload: {
+          actorId,
+          ...patch
+        }
+      }
+    });
+  },
+
+  requestCheck: async (payload) => {
+    return get().sendTurn({
+      directCommand: {
+        actionType: 'REQUEST_CHECK',
+        seatRole: 'gm',
+        payload: {
+          targetSeatId: payload.targetSeatId,
+          targetName: payload.targetName,
+          actorId: payload.actorId,
+          skillName: payload.skillName,
+          difficulty: payload.difficulty ?? 'regular',
+          reason: payload.reason ?? '',
+          seatRole: 'gm'
+        }
+      }
+    });
+  },
+
+  shareHandout: async (payload) => {
+    return get().sendTurn({
+      directCommand: {
+        actionType: 'SHARE_HANDOUT',
+        seatRole: 'gm',
+        payload: {
+          handoutId: generateClientId('handout'),
+          title: payload.title,
+          caption: payload.caption,
+          imageDataUrl: payload.imageDataUrl,
+          targetSeatId: payload.targetSeatId ?? null,
+          seatRole: 'gm'
+        }
+      }
+    });
+  },
+
+  changeScene: async (payload) => {
+    return get().sendTurn({
+      directCommand: {
+        actionType: 'CHANGE_SCENE',
+        seatRole: 'gm',
+        payload: {
+          location: payload.location,
+          time: payload.time,
+          tension: payload.tension,
+          seatRole: 'gm'
+        }
+      }
+    });
+  },
+
+  updateInitiative: async (payload) => {
+    return get().sendTurn({
+      directCommand: {
+        actionType: 'SET_INITIATIVE',
+        seatRole: 'gm',
+        payload: {
+          active: payload.active,
+          round: payload.round,
+          turnIndex: payload.turnIndex,
+          entries: payload.entries,
+          seatRole: 'gm'
+        }
+      }
+    });
+  },
+
+  burnLuck: async (payload) => {
+    return get().sendTurn({
+      directCommand: {
+        actionType: 'BURN_LUCK',
+        payload: {
+          actorId: payload.actorId,
+          amount: payload.amount,
+          skillName: payload.skillName,
+          previousRoll: payload.previousRoll,
+          requiredThreshold: payload.requiredThreshold,
+          reason: payload.reason
+        }
+      }
+    });
+  },
+
+  editNarration: async (narrationId, content) => {
+    const st = get().campaignState;
+    if (!st || !content.trim()) return false;
+    try {
+      await apiJson(`/api/campaigns/${st.campaign.id}/narrations/${narrationId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ content: content.trim() })
+      });
+      await get().loadCampaignState(st.campaign.id, st.activeBranch.id);
+      return true;
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : '编辑旁白失败' });
+      return false;
+    }
+  },
+
+  editEventText: async (eventId, text) => {
+    const st = get().campaignState;
+    if (!st || !text.trim()) return false;
+    try {
+      await apiJson(`/api/campaigns/${st.campaign.id}/events/${eventId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ text: text.trim() })
+      });
+      await get().loadCampaignState(st.campaign.id, st.activeBranch.id);
+      return true;
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : '编辑记录失败' });
+      return false;
+    }
+  },
+
+  refreshRollingSummary: async (manualText) => {
+    const st = get().campaignState;
+    if (!st) return null;
+    try {
+      const res = await apiJson<{ summary: string }>(`/api/campaigns/${st.campaign.id}/summary`, {
+        method: 'POST',
+        body: JSON.stringify({
+          branchId: st.activeBranch.id,
+          expectedRevisionId: st.activeBranch.headRevisionId,
+          manualText
+        })
+      });
+      await get().loadCampaignState(st.campaign.id, st.activeBranch.id);
+      return res.summary;
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : '更新剧情纪要失败' });
+      return null;
+    }
   }
 }));

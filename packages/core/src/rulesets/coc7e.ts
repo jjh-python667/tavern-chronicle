@@ -2,17 +2,25 @@ import {
   AddInvestigatorPayloadSchema,
   AdjustStatPayloadSchema,
   AttemptCheckPayloadSchema,
+  BurnLuckPayloadSchema,
+  ChangeScenePayloadSchema,
   EstablishFactPayloadSchema,
   GmPublishNarrationPayloadSchema,
   GmSecretNotePayloadSchema,
   ItemPayloadSchema,
+  RequestCheckPayloadSchema,
   RevealCluePayloadSchema,
   RollDicePayloadSchema,
   SanCheckPayloadSchema,
+  SetInitiativePayloadSchema,
+  ShareHandoutPayloadSchema,
   SpeakPayloadSchema,
+  UpdateInvestigatorPayloadSchema,
+  UpdateSummaryPayloadSchema,
   WhisperPayloadSchema
 } from '../schemas.js';
 import { assertValidDiceNotation, type DiceSource } from '../dice.js';
+import { COC7E_BOUTS_OF_MADNESS } from './chargen.js';
 import type { CheckDifficulty, CheckTier, Command, EventDraft, GameEvent, Seat, WorldState } from '../types.js';
 import type { RulesetPack, ValidationResult } from './interface.js';
 
@@ -66,7 +74,14 @@ export const Coc7eSubsetRuleset: RulesetPack = {
       'ROLL_DICE',
       'WHISPER',
       'ADD_INVESTIGATOR',
-      'GM_PUBLISH_NARRATION'
+      'GM_PUBLISH_NARRATION',
+      'UPDATE_INVESTIGATOR',
+      'BURN_LUCK',
+      'REQUEST_CHECK',
+      'SHARE_HANDOUT',
+      'CHANGE_SCENE',
+      'SET_INITIATIVE',
+      'UPDATE_SUMMARY'
     ]
   },
 
@@ -82,6 +97,9 @@ export const Coc7eSubsetRuleset: RulesetPack = {
       },
       investigators: seed?.investigators ?? {},
       discoveredClues: seed?.discoveredClues ?? [],
+      handouts: seed?.handouts ?? [],
+      initiative: seed?.initiative,
+      rollingSummary: seed?.rollingSummary,
       secretNotes: seed?.secretNotes ?? [],
       facts: seed?.facts ?? []
     };
@@ -180,6 +198,45 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         const res = GmPublishNarrationPayloadSchema.safeParse(command.payload);
         return res.success ? { ok: true } : { ok: false, error: res.error.message };
       }
+      case 'UPDATE_INVESTIGATOR': {
+        const res = UpdateInvestigatorPayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        if (!state.investigators[res.data.actorId]) return { ok: false, error: `找不到调查员: ${res.data.actorId}` };
+        return { ok: true };
+      }
+      case 'BURN_LUCK': {
+        const res = BurnLuckPayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        const inv = state.investigators[res.data.actorId];
+        if (!inv) return { ok: false, error: `找不到调查员: ${res.data.actorId}` };
+        if (inv.luck < res.data.amount) return { ok: false, error: `幸运不足（当前 ${inv.luck}，需消耗 ${res.data.amount}）` };
+        return { ok: true };
+      }
+      case 'REQUEST_CHECK': {
+        if (seat.role !== 'gm') return { ok: false, error: '仅 GM 可点名要求检定' };
+        const res = RequestCheckPayloadSchema.safeParse(command.payload);
+        return res.success ? { ok: true } : { ok: false, error: res.error.message };
+      }
+      case 'SHARE_HANDOUT': {
+        if (seat.role !== 'gm') return { ok: false, error: '仅 GM 可分发物证图片' };
+        const res = ShareHandoutPayloadSchema.safeParse(command.payload);
+        return res.success ? { ok: true } : { ok: false, error: res.error.message };
+      }
+      case 'CHANGE_SCENE': {
+        if (seat.role !== 'gm') return { ok: false, error: '仅 GM 可切换场景' };
+        const res = ChangeScenePayloadSchema.safeParse(command.payload);
+        return res.success ? { ok: true } : { ok: false, error: res.error.message };
+      }
+      case 'SET_INITIATIVE': {
+        if (seat.role !== 'gm') return { ok: false, error: '仅 GM 可维护战斗先攻轮' };
+        const res = SetInitiativePayloadSchema.safeParse(command.payload);
+        return res.success ? { ok: true } : { ok: false, error: res.error.message };
+      }
+      case 'UPDATE_SUMMARY': {
+        if (seat.role !== 'gm') return { ok: false, error: '仅 GM 可更新剧情纪要' };
+        const res = UpdateSummaryPayloadSchema.safeParse(command.payload);
+        return res.success ? { ok: true } : { ok: false, error: res.error.message };
+      }
       default:
         return { ok: false, error: `未知动作类型: ${command.actionType}` };
     }
@@ -239,6 +296,13 @@ export const Coc7eSubsetRuleset: RulesetPack = {
           throw new Error(`理智损失骰值无效: ${lossNotation}`);
         }
         const sanLoss = Math.max(0, Math.floor(lossRoll.total));
+        const temporaryInsanityTriggered = sanLoss >= 5;
+        let madnessSymptom: string | undefined;
+        if (temporaryInsanityTriggered) {
+          const symRoll = rng.roll('1d10').total;
+          madnessSymptom =
+            COC7E_BOUTS_OF_MADNESS[Math.abs(symRoll - 1) % COC7E_BOUTS_OF_MADNESS.length];
+        }
         return [
           {
             visibility: 'public',
@@ -253,7 +317,8 @@ export const Coc7eSubsetRuleset: RulesetPack = {
               lossNotation,
               lossRolls: lossRoll.rolls,
               sanLoss,
-              temporaryInsanityTriggered: sanLoss >= 5
+              temporaryInsanityTriggered,
+              madnessSymptom
             }
           }
         ];
@@ -400,6 +465,67 @@ export const Coc7eSubsetRuleset: RulesetPack = {
           }
         ];
       }
+      case 'UPDATE_INVESTIGATOR': {
+        const p = UpdateInvestigatorPayloadSchema.parse(command.payload);
+        const existing = state.investigators[p.actorId];
+        return [
+          {
+            visibility: 'public',
+            eventType: 'INVESTIGATOR_UPDATED',
+            payload: {
+              ...p,
+              summary: `更新了 ${p.name ?? existing?.name ?? p.actorId} 的角色卡属性/技能`
+            }
+          }
+        ];
+      }
+      case 'BURN_LUCK': {
+        const p = BurnLuckPayloadSchema.parse(command.payload);
+        const inv = state.investigators[p.actorId];
+        return [
+          {
+            visibility: 'public',
+            eventType: 'LUCK_BURNED',
+            payload: {
+              actorId: inv.id,
+              actorName: inv.name,
+              amount: p.amount,
+              skillName: p.skillName,
+              previousRoll: p.previousRoll ?? null,
+              requiredThreshold: p.requiredThreshold ?? null,
+              reason: p.reason ?? ''
+            }
+          }
+        ];
+      }
+      case 'REQUEST_CHECK': {
+        const p = RequestCheckPayloadSchema.parse(command.payload);
+        return [{ visibility: 'public', eventType: 'CHECK_REQUESTED', payload: p }];
+      }
+      case 'SHARE_HANDOUT': {
+        const p = ShareHandoutPayloadSchema.parse(command.payload);
+        const targetSeatId = p.targetSeatId ?? null;
+        return [
+          {
+            visibility: targetSeatId ? 'seat_scoped' : 'public',
+            visibleSeatId: targetSeatId,
+            eventType: 'HANDOUT_SHARED',
+            payload: { ...p, targetSeatId }
+          }
+        ];
+      }
+      case 'CHANGE_SCENE': {
+        const p = ChangeScenePayloadSchema.parse(command.payload);
+        return [{ visibility: 'public', eventType: 'SCENE_CHANGED', payload: p }];
+      }
+      case 'SET_INITIATIVE': {
+        const p = SetInitiativePayloadSchema.parse(command.payload);
+        return [{ visibility: 'public', eventType: 'INITIATIVE_UPDATED', payload: { initiative: p } }];
+      }
+      case 'UPDATE_SUMMARY': {
+        const p = UpdateSummaryPayloadSchema.parse(command.payload);
+        return [{ visibility: 'public', eventType: 'SUMMARY_UPDATED', payload: p }];
+      }
       default:
         return [];
     }
@@ -423,8 +549,14 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         const inv = next.investigators[actorId];
         if (inv) {
           inv.san = Math.max(0, Math.min(inv.maxSan, inv.san - sanLoss));
-          if (event.payload.temporaryInsanityTriggered && !inv.conditions.includes('临时性疯狂')) {
-            inv.conditions.push('临时性疯狂');
+          if (event.payload.temporaryInsanityTriggered) {
+            if (!inv.conditions.includes('临时性疯狂')) {
+              inv.conditions.push('临时性疯狂');
+            }
+            if (typeof event.payload.madnessSymptom === 'string' && event.payload.madnessSymptom) {
+              const tag = `疯狂症状:${event.payload.madnessSymptom}`;
+              if (!inv.conditions.includes(tag)) inv.conditions.push(tag);
+            }
           }
         }
         return next;
@@ -503,6 +635,73 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         if (fact && !next.facts.includes(fact)) {
           next.facts.push(fact);
         }
+        return next;
+      }
+      case 'LUCK_BURNED': {
+        const inv = next.investigators[String(event.payload.actorId ?? '')];
+        const amount = Number(event.payload.amount ?? 0);
+        if (inv && amount > 0) {
+          inv.luck = Math.max(0, inv.luck - amount);
+        }
+        return next;
+      }
+      case 'INVESTIGATOR_UPDATED': {
+        const inv = next.investigators[String(event.payload.actorId ?? '')];
+        if (inv) {
+          const p = event.payload as Record<string, unknown>;
+          if (typeof p.name === 'string') inv.name = p.name;
+          if (typeof p.occupation === 'string') inv.occupation = p.occupation;
+          if (typeof p.maxHp === 'number') inv.maxHp = Math.max(1, p.maxHp);
+          if (typeof p.hp === 'number') inv.hp = Math.max(0, Math.min(inv.maxHp, p.hp));
+          if (typeof p.maxSan === 'number') inv.maxSan = Math.max(0, p.maxSan);
+          if (typeof p.san === 'number') inv.san = Math.max(0, Math.min(inv.maxSan, p.san));
+          if (typeof p.maxMp === 'number') inv.maxMp = Math.max(0, p.maxMp);
+          if (typeof p.mp === 'number') inv.mp = Math.max(0, Math.min(inv.maxMp, p.mp));
+          if (typeof p.luck === 'number') inv.luck = Math.max(0, Math.min(99, p.luck));
+          if (typeof p.notes === 'string') inv.notes = p.notes;
+          if (p.attributes && typeof p.attributes === 'object') {
+            inv.attributes = { ...(inv.attributes ?? {}), ...(p.attributes as Record<string, number>) };
+          }
+          if (p.skills && typeof p.skills === 'object') {
+            inv.skills = { ...inv.skills, ...(p.skills as Record<string, number>) };
+          }
+          if (Array.isArray(p.inventory)) inv.inventory = p.inventory.map(String);
+        }
+        return next;
+      }
+      case 'HANDOUT_SHARED': {
+        const id = String(event.payload.handoutId ?? '');
+        if (!id) return next;
+        const list = (next.handouts = next.handouts ?? []);
+        const rec = {
+          id,
+          title: String(event.payload.title ?? ''),
+          caption: String(event.payload.caption ?? ''),
+          imageDataUrl: typeof event.payload.imageDataUrl === 'string' ? event.payload.imageDataUrl : null,
+          visibleSeatId:
+            typeof event.payload.targetSeatId === 'string' && event.payload.targetSeatId
+              ? event.payload.targetSeatId
+              : null
+        };
+        const idx = list.findIndex((h) => h.id === id);
+        if (idx === -1) list.push(rec);
+        else list[idx] = rec;
+        return next;
+      }
+      case 'SCENE_CHANGED': {
+        next.scene = {
+          location: String(event.payload.location ?? next.scene.location),
+          time: String(event.payload.time ?? next.scene.time),
+          tension: String(event.payload.tension ?? next.scene.tension)
+        };
+        return next;
+      }
+      case 'INITIATIVE_UPDATED': {
+        next.initiative = event.payload.initiative as WorldState['initiative'];
+        return next;
+      }
+      case 'SUMMARY_UPDATED': {
+        next.rollingSummary = String(event.payload.summary ?? '');
         return next;
       }
       default:

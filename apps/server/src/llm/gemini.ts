@@ -62,6 +62,7 @@ export class GeminiAdapter implements LlmAdapter {
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: input.signal,
       body: JSON.stringify({
         ...body,
         generationConfig: { temperature: input.temperature, maxOutputTokens: input.maxTokens }
@@ -74,6 +75,7 @@ export class GeminiAdapter implements LlmAdapter {
     let buffer = '';
     let full = '';
     while (true) {
+      if (input.signal?.aborted) break;
       const { value, done } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });

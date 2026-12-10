@@ -19,6 +19,7 @@ export interface StreamNarrationInput {
   maxTokens: number;
   swipeIndex?: number;
   mode: CampaignMode;
+  signal?: AbortSignal;
 }
 
 export interface LlmAdapter {

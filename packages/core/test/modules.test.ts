@@ -12,8 +12,8 @@ import {
 import type { GameEvent, Seat } from '../src/index.js';
 
 describe('Module Packs & Seat-Scoped Fog-of-War', () => {
-  it('validates all 3 built-in Module Packs cleanly', () => {
-    expect(BUILTIN_MODULE_PACKS).toHaveLength(3);
+  it('validates all 4 built-in Module Packs cleanly', () => {
+    expect(BUILTIN_MODULE_PACKS).toHaveLength(4);
     for (const mod of BUILTIN_MODULE_PACKS) {
       expect(() => ModulePackSchema.parse(mod)).not.toThrow();
     }

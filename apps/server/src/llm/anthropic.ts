@@ -65,6 +65,7 @@ export class AnthropicAdapter implements LlmAdapter {
         'x-api-key': this.apiKey,
         'anthropic-version': '2023-06-01'
       },
+      signal: input.signal,
       body: JSON.stringify({
         model: this.modelId,
         max_tokens: input.maxTokens,
@@ -82,6 +83,7 @@ export class AnthropicAdapter implements LlmAdapter {
     let full = '';
     let sawStop = false;
     while (true) {
+      if (input.signal?.aborted) break;
       const { value, done } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
@@ -107,6 +109,9 @@ export class AnthropicAdapter implements LlmAdapter {
           sawStop = true;
         }
       }
+    }
+    if (input.signal?.aborted) {
+      return full;
     }
     if (!sawStop && !full) {
       throw new Error('Anthropic 流式响应在完成前中断');

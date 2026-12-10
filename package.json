@@ -10,9 +10,12 @@
     "dev": "pnpm --parallel --filter @tavern/server --filter @tavern/web dev",
     "host:lan": "pnpm build && node scripts/host-lan.mjs",
     "dev:desktop": "pnpm --filter @tavern/core build && pnpm --filter @tavern/server build && pnpm --filter @tavern/desktop tauri dev",
-    "build:desktop": "pnpm build && pnpm --filter @tavern/desktop tauri build"
+    "build:desktop": "pnpm build && pnpm --filter @tavern/desktop tauri build",
+    "bundle:sidecar": "pnpm build && node scripts/bundle-sidecar.mjs",
+    "bundle:sidecar:release": "pnpm build && node scripts/bundle-sidecar.mjs --with-node"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "typescript": "^5.7.3"
   }
 }

@@ -167,12 +167,19 @@ export async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   return json as T;
 }
 
-export async function streamPostSse(path: string, body: unknown, handlers: SseHandlers): Promise<void> {
+export async function streamPostSse(
+  path: string,
+  body: unknown,
+  handlers: SseHandlers,
+  options?: { signal?: AbortSignal }
+): Promise<void> {
   const base = await getApiBaseUrl();
+  const signal = options?.signal;
   const res = await fetch(`${base}${path}`, {
     method: 'POST',
     headers: buildAuthHeaders(true),
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    signal
   });
 
   if (!res.ok || !res.body) {
@@ -208,15 +215,25 @@ export async function streamPostSse(path: string, body: unknown, handlers: SseHa
     }
   };
 
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const parts = buffer.split(/\r?\n\r?\n/);
-    buffer = parts.pop() ?? '';
-    for (const part of parts) {
-      if (part.trim()) dispatchBlock(part);
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split(/\r?\n\r?\n/);
+      buffer = parts.pop() ?? '';
+      for (const part of parts) {
+        if (part.trim()) dispatchBlock(part);
+      }
     }
+  } catch (err) {
+    if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+      return;
+    }
+    throw err;
+  }
+  if (signal?.aborted) {
+    return;
   }
   if (buffer.trim()) {
     dispatchBlock(buffer);

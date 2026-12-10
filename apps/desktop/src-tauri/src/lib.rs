@@ -69,14 +69,49 @@ fn set_lan_mode(
     }
 }
 
+fn resolve_node_binary(app: &tauri::AppHandle) -> PathBuf {
+    #[cfg(windows)]
+    let bin_names = [
+        "tavern-node.exe",
+        "tavern-node-x86_64-pc-windows-msvc.exe",
+        "node.exe",
+    ];
+    #[cfg(not(windows))]
+    let bin_names = ["tavern-node", "node"];
+
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            for name in bin_names {
+                let cand = dir.join(name);
+                if cand.exists() {
+                    return cand;
+                }
+            }
+        }
+    }
+    if let Ok(res_dir) = app.path().resource_dir() {
+        for name in bin_names {
+            let cand = res_dir.join("binaries").join(name);
+            if cand.exists() {
+                return cand;
+            }
+        }
+    }
+    PathBuf::from("node")
+}
+
 fn resolve_server_entry(app: &tauri::AppHandle) -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Ok(res_dir) = app.path().resource_dir() {
+        candidates.push(res_dir.join("server").join("server.mjs"));
+        candidates.push(res_dir.join("resources").join("server").join("server.mjs"));
         candidates.push(res_dir.join("server").join("index.js"));
         candidates.push(res_dir.join("dist").join("index.js"));
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("resources").join("server").join("server.mjs"));
+            candidates.push(dir.join("server").join("server.mjs"));
             candidates.push(dir.join("server").join("index.js"));
         }
     }
@@ -96,6 +131,13 @@ fn resolve_static_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Ok(res_dir) = app.path().resource_dir() {
         candidates.push(res_dir.join("web"));
+        candidates.push(res_dir.join("resources").join("web"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("resources").join("web"));
+            candidates.push(dir.join("web"));
+        }
     }
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     candidates.push(manifest_dir.join("..").join("..").join("web").join("dist"));
@@ -110,14 +152,15 @@ fn spawn_local_server(
     port: &str,
 ) -> Result<(String, Child), String> {
     let entry = resolve_server_entry(app)
-        .ok_or_else(|| "找不到后端入口 apps/server/dist/index.js".to_string())?;
+        .ok_or_else(|| "找不到后端入口 (server.mjs 或 apps/server/dist/index.js)".to_string())?;
     let data_dir = app
         .path()
         .app_data_dir()
         .unwrap_or_else(|_| std::env::temp_dir().join("tavern-chronicle"));
     let _ = std::fs::create_dir_all(&data_dir);
 
-    let mut cmd = Command::new("node");
+    let node_bin = resolve_node_binary(app);
+    let mut cmd = Command::new(&node_bin);
     cmd.arg(&entry)
         .env("HOST", host)
         .env("PORT", port)

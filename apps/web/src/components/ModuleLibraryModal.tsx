@@ -83,6 +83,16 @@ function previewMarkdownSplit(raw: string): { publicCount: number; secretCount: 
   return { publicCount, secretCount };
 }
 
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunks: string[] = [];
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    chunks.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
+  }
+  return btoa(chunks.join(''));
+}
+
 export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
   const { modules, activeCampaignId, loadModules, launchModule, importModule, exportCurrentModule } = useAppStore();
   const [tab, setTab] = useState<'browse' | 'import' | 'resources'>('browse');
@@ -116,12 +126,23 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
     setError(null);
     setStatus(null);
     try {
-      const text = await file.text();
-      if (file.name.toLowerCase().endsWith('.json')) {
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith('.docx')) {
+        const buf = await file.arrayBuffer();
+        const saved = await importModule({
+          kind: 'docx_base64',
+          payload: arrayBufferToBase64(buf),
+          titleHint: mdTitle.trim() || file.name.replace(/\.docx$/i, '')
+        });
+        setStatus(`成功解析 Word 剧本「${saved.title}」：自动分离公开地点与 ${saved.clues.length} 条 GM 秘密线索！`);
+        setTab('browse');
+      } else if (lower.endsWith('.json')) {
+        const text = await file.text();
         const saved = await importModule({ kind: 'module_json', payload: JSON.parse(text) });
         setStatus(`成功导入模组包「${saved.title}」（包含 ${saved.loreEntries.length} 条世界书与 ${saved.clues.length} 条线索）`);
         setTab('browse');
       } else {
+        const text = await file.text();
         const saved = await importModule({
           kind: 'markdown',
           payload: text,
@@ -261,6 +282,13 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                       <p className="text-[var(--text-muted)] leading-relaxed line-clamp-3">{mod.synopsis}</p>
 
                       <div className="flex flex-wrap gap-1.5">
+                        <span className="px-2 py-0.5 rounded bg-[var(--info)]/15 text-[var(--info)] border border-[var(--info)]/30 text-[10px] font-semibold">
+                          {mod.rulesetPackId === 'dnd5e-subset'
+                            ? 'D&D 5e'
+                            : mod.rulesetPackId === 'coc7e-subset'
+                              ? 'CoC 7e'
+                              : '自由酒馆'}
+                        </span>
                         {mod.tags.map((t) => (
                           <span key={t} className="px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[10px]">
                             {t}
@@ -312,22 +340,22 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
               <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 space-y-2.5">
                 <div className="font-semibold text-sm flex items-center gap-1.5">
                   <Upload className="w-4 h-4 text-[var(--accent)]" />
-                  方式 A：上传 `module.json` 或 Markdown / TXT 剧本文件
+                  方式 A：上传 `module.json`、Markdown / TXT 或 Word (`.docx`) 剧本文件
                 </div>
                 <p className="text-[var(--text-muted)] leading-relaxed">
-                  解析器会自动识别标题（如 `## 【GM秘密】...`、`## 真相...`、`## KP笔记...`）及其下属三级子标题，将秘密段落加锁为 `gm_secret`，其余场景设为公开世界书；若全篇均为秘密，开场白会自动采用中性安全引导，绝不剧透。
+                  解析器会自动识别标题（包含 Word 的「标题 1 / 标题 2」与 `## 【GM秘密】...`、`## 真相...`、`## KP笔记...`）及其子节，将秘密段落加锁为 `gm_secret`，其余场景设为公开世界书，绝不剧透。
                 </p>
                 <label className="block rounded-lg border-2 border-dashed border-[var(--border-strong)] hover:border-[var(--accent)] p-4 text-center cursor-pointer">
                   <input
                     type="file"
-                    accept=".json,.md,.txt"
+                    accept=".json,.md,.txt,.docx"
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (f) void handleImportFile(f);
                     }}
                   />
-                  <span>点击选择 `.module.json` / `.md` / `.txt` 文件</span>
+                  <span>点击选择 `.module.json` / `.md` / `.txt` / `.docx` 文件</span>
                 </label>
               </div>
 

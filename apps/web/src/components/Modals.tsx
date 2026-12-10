@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { CheckCircle2, FileJson, Image as ImageIcon, Loader2, X } from 'lucide-react';
+import { CheckCircle2, Dices, FileJson, Image as ImageIcon, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
-import type { CampaignMode, LlmProviderKind, LlmSettings } from '../types/api';
+import type { CampaignMode, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings } from '../types/api';
 
 function ModalShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
@@ -22,18 +22,68 @@ function ModalShell({ title, onClose, children }: { title: string; onClose: () =
 export function SettingsModal({ onClose }: { onClose: () => void }) {
   const { settings, saveSettings, testSettings } = useAppStore();
   const [form, setForm] = useState<LlmSettings>(
-    settings ?? {
-      provider: 'mock',
-      baseUrl: 'https://api.openai.com/v1',
-      apiKey: '',
-      model: 'gpt-4o-mini',
-      contextWindowTokens: 32768,
-      maxOutputTokens: 1024,
-      temperature: 0.8
-    }
+    settings
+      ? {
+          ...settings,
+          savedPresets: settings.savedPresets ?? [],
+          customSystemPrompt: settings.customSystemPrompt ?? '',
+          autoSummaryInterval: settings.autoSummaryInterval ?? 12
+        }
+      : {
+          provider: 'mock',
+          baseUrl: 'https://api.openai.com/v1',
+          apiKey: '',
+          model: 'gpt-4o-mini',
+          savedPresets: [],
+          customSystemPrompt: '',
+          autoSummaryInterval: 12,
+          contextWindowTokens: 32768,
+          maxOutputTokens: 1024,
+          temperature: 0.8
+        }
+  );
+  const [presetName, setPresetName] = useState('');
+  const [showDualModel, setShowDualModel] = useState(
+    Boolean(settings?.gmIntentProvider || settings?.gmIntentModel || settings?.gmIntentBaseUrl)
   );
   const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const handleSavePreset = () => {
+    const cleanName = presetName.trim() || `${form.provider}:${form.model}`;
+    const entry: LlmPreset = {
+      id: `preset_${Date.now()}`,
+      name: cleanName,
+      provider: form.provider,
+      baseUrl: form.baseUrl,
+      apiKey: form.apiKey,
+      model: form.model,
+      ...(form.gmIntentProvider ? { gmIntentProvider: form.gmIntentProvider } : {}),
+      ...(form.gmIntentBaseUrl ? { gmIntentBaseUrl: form.gmIntentBaseUrl } : {}),
+      ...(form.gmIntentApiKey ? { gmIntentApiKey: form.gmIntentApiKey } : {}),
+      ...(form.gmIntentModel ? { gmIntentModel: form.gmIntentModel } : {})
+    };
+    setForm((prev) => ({
+      ...prev,
+      savedPresets: [...(prev.savedPresets ?? []), entry]
+    }));
+    setPresetName('');
+  };
+
+  const applySavedPreset = (p: LlmPreset) => {
+    setShowDualModel(Boolean(p.gmIntentProvider || p.gmIntentModel || p.gmIntentBaseUrl));
+    setForm((prev) => ({
+      ...prev,
+      provider: p.provider,
+      baseUrl: p.baseUrl,
+      apiKey: p.apiKey,
+      model: p.model,
+      gmIntentProvider: p.gmIntentProvider,
+      gmIntentBaseUrl: p.gmIntentBaseUrl,
+      gmIntentApiKey: p.gmIntentApiKey,
+      gmIntentModel: p.gmIntentModel
+    }));
+  };
 
   const presets: Array<{ label: string; provider: LlmProviderKind; baseUrl: string; model: string }> = [
     { label: '本地演示 Mock (免 Key)', provider: 'mock', baseUrl: '', model: 'local-mock-chronicle-v1' },
@@ -132,6 +182,175 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             </label>
           </div>
         )}
+
+        {/* Saved API Presets */}
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-[var(--text-main)]">我的已存 API 预设 ({form.savedPresets?.length ?? 0})</span>
+            <span className="text-[11px] text-[var(--text-muted)]">保存多套 Key / 模型一键切换</span>
+          </div>
+          {(form.savedPresets?.length ?? 0) > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {form.savedPresets!.map((p) => (
+                <div
+                  key={p.id}
+                  className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] overflow-hidden text-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => applySavedPreset(p)}
+                    className="px-2.5 py-1 hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] cursor-pointer"
+                    title={`${p.provider} · ${p.model}`}
+                  >
+                    {p.name}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        savedPresets: (prev.savedPresets ?? []).filter((item) => item.id !== p.id)
+                      }))
+                    }
+                    className="px-1.5 py-1 border-l border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                    title="删除预设"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex gap-2">
+            <input
+              type="text"
+              placeholder="预设别名（如：DeepSeek 跑团主用）"
+              value={presetName}
+              onChange={(e) => setPresetName(e.target.value)}
+              className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
+            />
+            <button
+              type="button"
+              onClick={handleSavePreset}
+              className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-xs inline-flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              存为预设
+            </button>
+          </div>
+        </div>
+
+        {/* Dual-model GM Intent Override */}
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2.5">
+          <label className="flex items-center justify-between gap-2 text-xs cursor-pointer">
+            <span className="font-semibold text-[var(--text-main)]">双模型拆分：单独配置 GM 意图判官模型（可选）</span>
+            <input
+              type="checkbox"
+              checked={showDualModel}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setShowDualModel(checked);
+                if (!checked) {
+                  setForm((prev) => ({
+                    ...prev,
+                    gmIntentProvider: undefined,
+                    gmIntentBaseUrl: undefined,
+                    gmIntentApiKey: undefined,
+                    gmIntentModel: undefined
+                  }));
+                }
+              }}
+              className="accent-[var(--accent)]"
+            />
+          </label>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            开启后，可用更快的轻量模型解析意图与骰点触发（可读 GM 秘密），主模型专注于公屏叙事文笔。
+          </p>
+          {showDualModel && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <label className="space-y-1 block">
+                <span className="text-[11px] text-[var(--text-muted)]">意图模型 Provider</span>
+                <select
+                  value={form.gmIntentProvider ?? ''}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      gmIntentProvider: (e.target.value || undefined) as LlmProviderKind | undefined
+                    })
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
+                >
+                  <option value="">跟随主模型</option>
+                  <option value="mock">Mock</option>
+                  <option value="openai-compat">OpenAI 兼容</option>
+                  <option value="anthropic">Anthropic Claude</option>
+                  <option value="gemini">Google Gemini</option>
+                </select>
+              </label>
+              <label className="space-y-1 block">
+                <span className="text-[11px] text-[var(--text-muted)]">意图模型名称</span>
+                <input
+                  type="text"
+                  placeholder="留空跟随主模型（如 gpt-4o-mini）"
+                  value={form.gmIntentModel ?? ''}
+                  onChange={(e) => setForm({ ...form, gmIntentModel: e.target.value || undefined })}
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
+                />
+              </label>
+              <label className="space-y-1 block">
+                <span className="text-[11px] text-[var(--text-muted)]">意图 Base URL</span>
+                <input
+                  type="text"
+                  placeholder="留空跟随主模型"
+                  value={form.gmIntentBaseUrl ?? ''}
+                  onChange={(e) => setForm({ ...form, gmIntentBaseUrl: e.target.value || undefined })}
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
+                />
+              </label>
+              <label className="space-y-1 block">
+                <span className="text-[11px] text-[var(--text-muted)]">意图 API Key</span>
+                <input
+                  type="password"
+                  placeholder="留空跟随主模型"
+                  value={form.gmIntentApiKey ?? ''}
+                  onChange={(e) => setForm({ ...form, gmIntentApiKey: e.target.value || undefined })}
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
+                />
+              </label>
+            </div>
+          )}
+        </div>
+
+        {/* Custom System Prompt & Auto Summary */}
+        <div className="space-y-2.5">
+          <label className="space-y-1 block">
+            <span className="text-xs text-[var(--text-muted)]">自定义叙事文风 / 系统提示词（追加至旁白 System Prompt）</span>
+            <textarea
+              rows={2}
+              maxLength={4000}
+              placeholder="例如：请采用克苏鲁阴郁写实文风，每段描写控制在 150-250 字，注重感官细节与悬念留白。"
+              value={form.customSystemPrompt ?? ''}
+              onChange={(e) => setForm({ ...form, customSystemPrompt: e.target.value })}
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs resize-none"
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-xs">
+            <span className="text-[var(--text-muted)]">长团自动更新剧情纪要间隔（每 N 回合自动总结，0 = 仅手动）</span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={form.autoSummaryInterval ?? 12}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  autoSummaryInterval: Math.max(0, Math.min(100, Number(e.target.value) || 0))
+                })
+              }
+              className="w-16 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-right font-mono"
+            />
+          </label>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="space-y-1 block">
@@ -308,11 +527,14 @@ export function CardImportModal({ onClose }: { onClose: () => void }) {
 }
 
 export function NewCampaignModal({ onClose }: { onClose: () => void }) {
-  const { createCampaign } = useAppStore();
+  const { createCampaign, generateInvestigator } = useAppStore();
   const [name, setName] = useState('');
   const [mode, setMode] = useState<CampaignMode>('ai_gm');
+  const [rulesetPackId, setRulesetPackId] = useState<'coc7e-subset' | 'dnd5e-subset'>('coc7e-subset');
   const [investigatorName, setInvestigatorName] = useState('沈砚');
   const [investigatorOccupation, setInvestigatorOccupation] = useState('考古学者');
+  const [generatedInv, setGeneratedInv] = useState<InvestigatorState | null>(null);
+  const [genBusy, setGenBusy] = useState(false);
   const [openingNarration, setOpeningNarration] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -321,9 +543,17 @@ export function NewCampaignModal({ onClose }: { onClose: () => void }) {
     await createCampaign({
       name: name.trim(),
       mode,
-      rulesetPackId: mode === 'tavern' ? 'freeform-tavern' : 'coc7e-subset',
+      rulesetPackId: mode === 'tavern' ? 'freeform-tavern' : rulesetPackId,
       investigatorName,
       investigatorOccupation,
+      investigator:
+        mode !== 'tavern' && generatedInv
+          ? {
+              ...generatedInv,
+              name: investigatorName.trim() || generatedInv.name,
+              occupation: investigatorOccupation.trim() || generatedInv.occupation
+            }
+          : undefined,
       openingNarration: openingNarration.trim() || undefined
     });
     onClose();
@@ -344,39 +574,111 @@ export function NewCampaignModal({ onClose }: { onClose: () => void }) {
           />
         </label>
 
-        <label className="space-y-1 block">
-          <span className="text-xs text-[var(--text-muted)]">开团主持模式</span>
-          <select
-            value={mode}
-            onChange={(e) => setMode(e.target.value as CampaignMode)}
-            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
-          >
-            <option value="ai_gm">CoC 7e · AI-GM 全自动主持</option>
-            <option value="human_gm">CoC 7e · 真人 KP + AI 副手辅助 (适合好友网团)</option>
-            <option value="tavern">自由酒馆模式 (沉浸角色扮演 + 可选事实记录)</option>
-          </select>
-        </label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="space-y-1 block">
+            <span className="text-xs text-[var(--text-muted)]">开团主持模式</span>
+            <select
+              value={mode}
+              onChange={(e) => setMode(e.target.value as CampaignMode)}
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
+            >
+              <option value="ai_gm">AI-GM 全自动主持</option>
+              <option value="human_gm">真人 KP / DM + AI 副手 (好友联机推荐)</option>
+              <option value="tavern">自由酒馆模式 (沉浸角色扮演)</option>
+            </select>
+          </label>
+
+          {mode !== 'tavern' && (
+            <label className="space-y-1 block">
+              <span className="text-xs text-[var(--text-muted)]">跑团规则体系</span>
+              <select
+                value={rulesetPackId}
+                onChange={(e) => {
+                  const nextRule = e.target.value as 'coc7e-subset' | 'dnd5e-subset';
+                  setRulesetPackId(nextRule);
+                  setGeneratedInv(null);
+                  if (nextRule === 'dnd5e-subset' && investigatorOccupation === '考古学者') {
+                    setInvestigatorOccupation('人类战士');
+                  } else if (nextRule === 'coc7e-subset' && investigatorOccupation === '人类战士') {
+                    setInvestigatorOccupation('考古学者');
+                  }
+                }}
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
+              >
+                <option value="coc7e-subset">CoC 7e 子集 (d100 + SAN 狂气)</option>
+                <option value="dnd5e-subset">D&D 5e 子集 (d20 + 调整值 + 优劣势)</option>
+              </select>
+            </label>
+          )}
+        </div>
 
         {mode !== 'tavern' && (
-          <div className="grid grid-cols-2 gap-3">
-            <label className="space-y-1 block">
-              <span className="text-xs text-[var(--text-muted)]">调查员姓名</span>
-              <input
-                type="text"
-                value={investigatorName}
-                onChange={(e) => setInvestigatorName(e.target.value)}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
-              />
-            </label>
-            <label className="space-y-1 block">
-              <span className="text-xs text-[var(--text-muted)]">职业</span>
-              <input
-                type="text"
-                value={investigatorOccupation}
-                onChange={(e) => setInvestigatorOccupation(e.target.value)}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
-              />
-            </label>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2.5">
+            <div className="grid grid-cols-2 gap-3">
+              <label className="space-y-1 block">
+                <span className="text-xs text-[var(--text-muted)]">
+                  {rulesetPackId === 'dnd5e-subset' ? '冒险者姓名' : '调查员姓名'}
+                </span>
+                <input
+                  type="text"
+                  value={investigatorName}
+                  onChange={(e) => setInvestigatorName(e.target.value)}
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
+                />
+              </label>
+              <label className="space-y-1 block">
+                <span className="text-xs text-[var(--text-muted)]">
+                  {rulesetPackId === 'dnd5e-subset' ? '职业 / 种族' : '职业'}
+                </span>
+                <input
+                  type="text"
+                  value={investigatorOccupation}
+                  onChange={(e) => setInvestigatorOccupation(e.target.value)}
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={genBusy}
+                onClick={async () => {
+                  setGenBusy(true);
+                  try {
+                    const inv = await generateInvestigator(
+                      rulesetPackId,
+                      investigatorName.trim() || '主角',
+                      investigatorOccupation.trim() || '冒险者'
+                    );
+                    setGeneratedInv(inv);
+                  } finally {
+                    setGenBusy(false);
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+              >
+                <Dices className="w-3.5 h-3.5" />
+                {rulesetPackId === 'dnd5e-subset' ? '4d6k3 骰子车卡预览' : '3d6×5 骰子车卡预览'}
+              </button>
+              {generatedInv && (
+                <span className="text-[11px] font-mono text-[var(--success)]">
+                  HP {generatedInv.maxHp}
+                  {rulesetPackId === 'dnd5e-subset'
+                    ? ` · AC ${generatedInv.ac ?? 12} · Lv.${generatedInv.level ?? 1}`
+                    : ` · SAN ${generatedInv.san} · 幸运 ${generatedInv.luck}`}
+                </span>
+              )}
+            </div>
+            {generatedInv?.attributes && (
+              <div className="text-[11px] font-mono text-[var(--text-muted)] flex flex-wrap gap-x-2.5 gap-y-1">
+                {Object.entries(generatedInv.attributes).map(([k, v]) => (
+                  <span key={k}>
+                    {k}:{v}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

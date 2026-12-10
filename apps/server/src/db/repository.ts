@@ -10,6 +10,8 @@ import {
   LiveDiceSource,
   LlmSettingsSchema,
   ModulePackSchema,
+  generateCoc7eInvestigator,
+  generateDnd5eHero,
   getRulesetPack,
   replayState
 } from '@tavern/core';
@@ -718,6 +720,56 @@ export class Repository {
     });
   }
 
+  updateNarrationContent(campaignId: string, narrationId: string, content: string): Narration {
+    const clean = content.trim();
+    if (!clean) throw new ValidationFailedError('叙事文本不能为空');
+    const row = this.db
+      .prepare('SELECT * FROM narrations WHERE id = ? AND campaign_id = ?')
+      .get(narrationId, campaignId) as RawRow | undefined;
+    if (!row) throw new NotFoundError(`找不到叙事记录: ${narrationId}`);
+    this.db.prepare('UPDATE narrations SET content = ? WHERE id = ? AND campaign_id = ?').run(clean, narrationId, campaignId);
+    return {
+      id: String(row.id),
+      campaignId: String(row.campaign_id),
+      revisionId: String(row.revision_id),
+      audience: row.audience as Narration['audience'],
+      swipeIndex: Number(row.swipe_index),
+      isActive: false,
+      content: clean,
+      modelId: String(row.model_id),
+      createdAt: String(row.created_at)
+    };
+  }
+
+  updateDialogueEventText(campaignId: string, eventId: string, text: string): GameEvent {
+    const clean = text.trim();
+    if (!clean) throw new ValidationFailedError('消息文本不能为空');
+    const row = this.db
+      .prepare('SELECT * FROM events WHERE id = ? AND campaign_id = ?')
+      .get(eventId, campaignId) as RawRow | undefined;
+    if (!row) throw new NotFoundError(`找不到事件记录: ${eventId}`);
+    const evType = String(row.event_type);
+    if (evType !== 'DIALOGUE_SPOKEN' && evType !== 'GM_NARRATION_PUBLISHED') {
+      throw new ValidationFailedError('仅允许编辑角色对话或主持人叙事文本，不可篡改检定骰点记录');
+    }
+    const payload = JSON.parse(String(row.payload_json)) as Record<string, unknown>;
+    payload.text = clean;
+    this.db
+      .prepare('UPDATE events SET payload_json = ? WHERE id = ? AND campaign_id = ?')
+      .run(JSON.stringify(payload), eventId, campaignId);
+    return {
+      id: String(row.id),
+      campaignId: String(row.campaign_id),
+      revisionId: String(row.revision_id),
+      seqInRev: Number(row.seq_in_rev),
+      visibility: row.visibility as GameEvent['visibility'],
+      visibleSeatId: row.visible_seat_id ? String(row.visible_seat_id) : null,
+      eventType: evType,
+      payload,
+      createdAt: String(row.created_at)
+    };
+  }
+
   selectNarrationChoice(params: {
     campaignId: string;
     branchId: string;
@@ -1041,6 +1093,7 @@ export class Repository {
     playerName: string;
     seatId?: string;
     occupation?: string;
+    investigator?: InvestigatorState;
   }): {
     token: string;
     campaignId: string;
@@ -1080,24 +1133,28 @@ export class Repository {
         }
         targetSeat = { ...targetSeat, claimedBy: playerName };
       } else {
-        // Create a fresh player seat (and investigator if CoC campaign) atomically
+        // Create a fresh player seat (and investigator/hero if CoC or D&D campaign) atomically
         const newSeatId = `seat_guest_${randomUUID().slice(0, 8)}`;
         let newActorId: string | null = null;
 
-        if (campaign.rulesetPackId === 'coc7e-subset') {
-          newActorId = `inv_guest_${randomUUID().slice(0, 8)}`;
-          const inv: InvestigatorState = {
-            ...structuredClone(DEMO_COC_INVESTIGATOR),
-            id: newActorId,
-            name: playerName,
-            occupation: params.occupation?.trim() || '同行同学'
-          };
+        if (campaign.rulesetPackId === 'coc7e-subset' || campaign.rulesetPackId === 'dnd5e-subset') {
+          newActorId = `${campaign.rulesetPackId === 'dnd5e-subset' ? 'hero' : 'inv'}_guest_${randomUUID().slice(0, 8)}`;
+          const inv: InvestigatorState = params.investigator
+            ? {
+                ...structuredClone(params.investigator),
+                id: newActorId,
+                name: params.investigator.name.trim() || playerName,
+                occupation: params.investigator.occupation.trim() || params.occupation?.trim() || '同行成员'
+              }
+            : campaign.rulesetPackId === 'dnd5e-subset'
+              ? generateDnd5eHero(playerName, params.occupation?.trim() || '人类战士 (Lv.1)', this.defaultRng, newActorId)
+              : generateCoc7eInvestigator(playerName, params.occupation?.trim() || '同行同学', this.defaultRng, newActorId);
           const branch = this.getBranch(campaign.activeBranchId)!;
           this.db
             .prepare(
               'INSERT INTO seats (id, campaign_id, name, role, controller_type, actor_id, claimed_by) VALUES (?, ?, ?, ?, ?, ?, ?)'
             )
-            .run(newSeatId, campaignId, playerName, 'player', 'human', newActorId, playerName);
+            .run(newSeatId, campaignId, inv.name, 'player', 'human', newActorId, playerName);
 
           this.commitCommandWithinTx({
             commandId: `cmd_join_${randomUUID().slice(0, 10)}`,
@@ -1283,8 +1340,20 @@ export class Repository {
       subtitle: '从当前战役导出的模组包',
       recommendedPlayers: `${Math.max(1, Object.keys(state.investigators).length)}-4人`,
       estimatedDuration: '2小时',
-      tags: [camp.rulesetPackId === 'freeform-tavern' ? '自由酒馆' : 'CoC 7e', '导出副本'],
-      rulesetPackId: camp.rulesetPackId === 'freeform-tavern' ? 'freeform-tavern' : 'coc7e-subset',
+      tags: [
+        camp.rulesetPackId === 'freeform-tavern'
+          ? '自由酒馆'
+          : camp.rulesetPackId === 'dnd5e-subset'
+            ? 'D&D 5e'
+            : 'CoC 7e',
+        '导出副本'
+      ],
+      rulesetPackId:
+        camp.rulesetPackId === 'freeform-tavern'
+          ? 'freeform-tavern'
+          : camp.rulesetPackId === 'dnd5e-subset'
+            ? 'dnd5e-subset'
+            : 'coc7e-subset',
       defaultMode: camp.mode,
       synopsis: char?.description || camp.name,
       openingNarration: firstNar ? String(firstNar.content) : char?.firstMes || '故事从这里开始。',

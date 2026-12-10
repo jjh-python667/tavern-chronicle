@@ -5,13 +5,18 @@ import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import mammoth from 'mammoth';
 import {
   ActionTypeSchema,
   CampaignModeSchema,
   DEMO_COC_INVESTIGATOR,
+  InvestigatorStateSchema,
+  LiveDiceSource,
   LlmSettingsSchema,
   LoreEntryInputSchema,
   ModulePackSchema,
+  generateCoc7eInvestigator,
+  generateDnd5eHero,
   importCharacterCard,
   importWorldInfoJson,
   listRulesetPacks,
@@ -91,6 +96,30 @@ function isAllowedOrigin(origin: string | undefined, hostHeader: string | undefi
     return false;
   }
   return false;
+}
+
+function decodeHtmlEntities(raw: string): string {
+  return raw
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'");
+}
+
+function htmlToScenarioMarkdown(html: string): string {
+  const withHeadings = html
+    .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, (_, t) => `\n# ${t.replace(/<[^>]+>/g, '').trim()}\n`)
+    .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, (_, t) => `\n## ${t.replace(/<[^>]+>/g, '').trim()}\n`)
+    .replace(/<h[3-6][^>]*>([\s\S]*?)<\/h[3-6]>/gi, (_, t) => `\n### ${t.replace(/<[^>]+>/g, '').trim()}\n`)
+    .replace(/<\/(p|div|li|tr|blockquote)>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '');
+
+  return decodeHtmlEntities(withHeadings)
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 function isTailscaleCgnat(ip: string): boolean {
@@ -266,12 +295,28 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return repo.getRoomPreviewByCode(q.code);
   });
 
+  app.post('/api/chargen', async (req) => {
+    const Body = z.object({
+      rulesetPackId: z.string().default('coc7e-subset'),
+      name: z.string().default('新成员'),
+      occupation: z.string().default('调查员')
+    });
+    const b = Body.parse(req.body ?? {});
+    const rng = new LiveDiceSource();
+    const investigator =
+      b.rulesetPackId === 'dnd5e-subset'
+        ? generateDnd5eHero(b.name, b.occupation, rng)
+        : generateCoc7eInvestigator(b.name, b.occupation, rng);
+    return { investigator };
+  });
+
   app.post('/api/rooms/join', async (req) => {
     const Body = z.object({
       roomCode: z.string().min(1),
       playerName: z.string().min(1),
       seatId: z.string().optional(),
-      occupation: z.string().optional()
+      occupation: z.string().optional(),
+      investigator: InvestigatorStateSchema.optional()
     });
     const b = Body.parse(req.body);
     const joined = repo.joinRoom(b);
@@ -330,17 +375,22 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       rulesetPackId: z.string().min(1),
       investigatorName: z.string().optional(),
       investigatorOccupation: z.string().optional(),
+      investigator: InvestigatorStateSchema.optional(),
       openingNarration: z.string().optional()
     });
     const b = Body.parse(req.body);
     let investigator: InvestigatorState | undefined;
-    if (b.rulesetPackId === 'coc7e-subset') {
-      investigator = {
-        ...structuredClone(DEMO_COC_INVESTIGATOR),
-        id: 'inv_player',
-        name: b.investigatorName?.trim() || '新调查员',
-        occupation: b.investigatorOccupation?.trim() || '自由调查员'
-      };
+    if (b.rulesetPackId === 'coc7e-subset' || b.rulesetPackId === 'dnd5e-subset') {
+      investigator = b.investigator
+        ? { ...structuredClone(b.investigator), id: 'inv_player' }
+        : b.rulesetPackId === 'dnd5e-subset'
+          ? generateDnd5eHero(b.investigatorName?.trim() || '冒险者', b.investigatorOccupation?.trim() || '人类战士', new LiveDiceSource(), 'inv_player')
+          : {
+              ...structuredClone(DEMO_COC_INVESTIGATOR),
+              id: 'inv_player',
+              name: b.investigatorName?.trim() || '新调查员',
+              occupation: b.investigatorOccupation?.trim() || '自由调查员'
+            };
     }
     const campaign = repo.createCampaign({
       name: b.name,
@@ -461,9 +511,17 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       caller.kind === 'seat' &&
       !caller.isGmAuthorized &&
       body.directCommand &&
-      ['ADD_INVESTIGATOR', 'GM_SECRET_NOTE', 'REVEAL_CLUE', 'GM_PUBLISH_NARRATION'].includes(
-        body.directCommand.actionType
-      )
+      [
+        'ADD_INVESTIGATOR',
+        'GM_SECRET_NOTE',
+        'REVEAL_CLUE',
+        'GM_PUBLISH_NARRATION',
+        'REQUEST_CHECK',
+        'SHARE_HANDOUT',
+        'CHANGE_SCENE',
+        'SET_INITIATIVE',
+        'UPDATE_SUMMARY'
+      ].includes(body.directCommand.actionType)
     ) {
       throw new AuthError(403, `玩家无权执行 ${body.directCommand.actionType}`);
     }
@@ -480,11 +538,22 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     }
     reply.raw.writeHead(200, sseHeaders);
 
+    const abortController = new AbortController();
+    req.raw.on('close', () => abortController.abort());
+
     try {
       await orchestrator.executeTurn(
-        { campaignId: id, callerSeatId: caller.seatId, isGmAuthorized: caller.isGmAuthorized, ...body },
+        {
+          campaignId: id,
+          callerSeatId: caller.seatId,
+          isGmAuthorized: caller.isGmAuthorized,
+          signal: abortController.signal,
+          ...body
+        },
         (pkt) => {
-          reply.raw.write(formatSse(pkt));
+          if (!reply.raw.writableEnded) {
+            reply.raw.write(formatSse(pkt));
+          }
         }
       );
     } catch (err) {
@@ -566,10 +635,18 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     }
     reply.raw.writeHead(200, sseHeaders);
 
+    const abortController = new AbortController();
+    req.raw.on('close', () => abortController.abort());
+
     try {
-      await orchestrator.swipeRevision({ campaignId: id, branchId: body.branchId, revisionId: revId }, (pkt) => {
-        reply.raw.write(formatSse(pkt));
-      });
+      await orchestrator.swipeRevision(
+        { campaignId: id, branchId: body.branchId, revisionId: revId, signal: abortController.signal },
+        (pkt) => {
+          if (!reply.raw.writableEnded) {
+            reply.raw.write(formatSse(pkt));
+          }
+        }
+      );
     } catch (err) {
       reply.raw.write(
         formatSse({
@@ -580,6 +657,49 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     } finally {
       reply.raw.end();
     }
+  });
+
+  app.patch('/api/campaigns/:id/narrations/:narrationId', async (req) => {
+    const { id, narrationId } = req.params as { id: string; narrationId: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) {
+      throw new AuthError(403, '仅房主或 GM 可编辑叙事文本');
+    }
+    const Body = z.object({ content: z.string().min(1) });
+    const b = Body.parse(req.body);
+    const updated = repo.updateNarrationContent(id, narrationId, b.content);
+    const camp = repo.getCampaign(id);
+    if (camp) hub.broadcastRefresh(id, camp.activeBranchId);
+    return { narration: updated };
+  });
+
+  app.patch('/api/campaigns/:id/events/:eventId', async (req) => {
+    const { id, eventId } = req.params as { id: string; eventId: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) {
+      throw new AuthError(403, '仅房主或 GM 可编辑对话文本');
+    }
+    const Body = z.object({ text: z.string().min(1) });
+    const b = Body.parse(req.body);
+    const updated = repo.updateDialogueEventText(id, eventId, b.text);
+    const camp = repo.getCampaign(id);
+    if (camp) hub.broadcastRefresh(id, camp.activeBranchId);
+    return { event: updated };
+  });
+
+  app.post('/api/campaigns/:id/summary', async (req) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) {
+      throw new AuthError(403, '仅房主或 GM 可更新剧情纪要');
+    }
+    const Body = z.object({
+      branchId: z.string().min(1),
+      expectedRevisionId: z.string().min(1),
+      manualText: z.string().optional()
+    });
+    const b = Body.parse(req.body);
+    return orchestrator.generateRollingSummary({ campaignId: id, ...b });
   });
 
   app.post('/api/campaigns/:id/revisions/:revId/select-narration', async (req) => {
@@ -677,7 +797,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   app.post('/api/modules/import', async (req) => {
     assertHost(req);
     const Body = z.object({
-      kind: z.enum(['module_json', 'markdown']),
+      kind: z.enum(['module_json', 'markdown', 'docx_base64']),
       payload: z.unknown(),
       titleHint: z.string().optional()
     });
@@ -685,6 +805,14 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     let pack: ModulePack;
     if (b.kind === 'module_json') {
       pack = ModulePackSchema.parse(b.payload);
+    } else if (b.kind === 'docx_base64') {
+      const b64 = String(b.payload ?? '').replace(/^data:[^;]+;base64,/, '').trim();
+      if (!b64) throw new ValidationFailedError('DOCX 文件内容不能为空');
+      const buf = Buffer.from(b64, 'base64');
+      const result = await mammoth.convertToHtml({ buffer: buf });
+      const md = htmlToScenarioMarkdown(result.value);
+      if (!md.trim()) throw new ValidationFailedError('未能从 DOCX 文档中提取出可读正文');
+      pack = parseMarkdownScenario(md, b.titleHint);
     } else {
       const rawText = String(b.payload ?? '');
       if (!rawText.trim()) throw new ValidationFailedError('剧本文本不能为空');

@@ -40,7 +40,7 @@ export const ModulePackSchema = z.object({
   recommendedPlayers: z.string().default('1-4人'),
   estimatedDuration: z.string().default('2-3小时'),
   tags: z.array(z.string()).default([]),
-  rulesetPackId: z.enum(['coc7e-subset', 'freeform-tavern']).default('coc7e-subset'),
+  rulesetPackId: z.enum(['coc7e-subset', 'dnd5e-subset', 'freeform-tavern']).default('coc7e-subset'),
   defaultMode: CampaignModeSchema.default('ai_gm'),
   synopsis: z.string().default(''),
   openingNarration: z.string().min(1),

@@ -97,6 +97,11 @@ export function projectWorldStateForAudience(
     secretNotes: [],
     discoveredClues: state.discoveredClues.filter(
       (c) => !c.visibleSeatId || (audience === 'player' && Boolean(seatId) && c.visibleSeatId === seatId)
-    )
+    ),
+    handouts: state.handouts
+      ? state.handouts.filter(
+          (h) => !h.visibleSeatId || (audience === 'player' && Boolean(seatId) && h.visibleSeatId === seatId)
+        )
+      : undefined
   };
 }
