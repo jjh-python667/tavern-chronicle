@@ -1,0 +1,41 @@
+import type { CampaignMode, ChatMessage, LlmSettings } from '@tavern/core';
+import type { z } from 'zod';
+import type { IntentProposalSchema } from '@tavern/core';
+
+export type IntentProposal = z.infer<typeof IntentProposalSchema>;
+
+export interface ProposeIntentInput {
+  messages: ChatMessage[];
+  actorId: string;
+  availableSkills: string[];
+  userInput: string;
+  temperature: number;
+  maxTokens: number;
+}
+
+export interface StreamNarrationInput {
+  messages: ChatMessage[];
+  temperature: number;
+  maxTokens: number;
+  swipeIndex?: number;
+  mode: CampaignMode;
+}
+
+export interface LlmAdapter {
+  readonly modelId: string;
+  proposeIntent(input: ProposeIntentInput): Promise<IntentProposal>;
+  streamNarration(input: StreamNarrationInput, onDelta: (chunk: string) => void): Promise<string>;
+  testConnection(settings: LlmSettings): Promise<{ ok: boolean; detail: string }>;
+}
+
+export function extractJsonObject(raw: string): Record<string, unknown> {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenced ? fenced[1].trim() : trimmed;
+  const start = candidate.indexOf('{');
+  const end = candidate.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error('模型未返回有效 JSON 对象');
+  }
+  return JSON.parse(candidate.slice(start, end + 1)) as Record<string, unknown>;
+}

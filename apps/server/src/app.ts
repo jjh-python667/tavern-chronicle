@@ -1,0 +1,823 @@
+import { existsSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
+import { join } from 'node:path';
+import cors from '@fastify/cors';
+import fastifyStatic from '@fastify/static';
+import websocket from '@fastify/websocket';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import {
+  ActionTypeSchema,
+  CampaignModeSchema,
+  DEMO_COC_INVESTIGATOR,
+  LlmSettingsSchema,
+  LoreEntryInputSchema,
+  ModulePackSchema,
+  importCharacterCard,
+  importWorldInfoJson,
+  listRulesetPacks,
+  parseMarkdownScenario
+} from '@tavern/core';
+import type { AudienceScope, DiceSource, InvestigatorState, ModulePack } from '@tavern/core';
+import { z } from 'zod';
+import { openSqlite } from './db/connection.js';
+import { NotFoundError, Repository, RevisionConflictError, ValidationFailedError, ForbiddenError } from './db/repository.js';
+import { initSchema } from './db/schema.js';
+import { TurnOrchestrator, type SsePacket } from './engine/orchestrator.js';
+import type { LlmAdapter } from './llm/adapter.js';
+import { buildAdapter } from './llm/factory.js';
+import { RealtimeHub } from './realtime/hub.js';
+
+export interface RuntimeNetworkState {
+  host: string;
+  port: number;
+  staticUiReady: boolean;
+}
+
+export interface CreateAppOptions {
+  dbPath: string;
+  staticDir?: string;
+  rng?: DiceSource;
+  adapterOverride?: { narrator: LlmAdapter; gmIntent: LlmAdapter };
+  gmToken?: string;
+  runtimeInfo?: RuntimeNetworkState;
+}
+
+class AuthError extends Error {
+  constructor(
+    public readonly statusCode: 401 | 403,
+    message: string
+  ) {
+    super(message);
+    this.name = 'AuthError';
+  }
+}
+
+interface CallerContext {
+  kind: 'host' | 'gm' | 'seat';
+  isHost: boolean;
+  isGmAuthorized: boolean;
+  seatId?: string;
+  playerName: string;
+  campaignId?: string;
+}
+
+function isLoopbackIp(ip?: string): boolean {
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+}
+
+function hasProxyHeaders(req: FastifyRequest): boolean {
+  return Boolean(
+    req.headers['x-forwarded-for'] ||
+      req.headers.forwarded ||
+      req.headers['cf-connecting-ip'] ||
+      req.headers['x-real-ip']
+  );
+}
+
+function isAllowedOrigin(origin: string | undefined, hostHeader: string | undefined): boolean {
+  if (!origin) return true;
+  if (origin === 'tauri://localhost' || origin === 'http://tauri.localhost' || origin === 'https://tauri.localhost') {
+    return true;
+  }
+  try {
+    const parsed = new URL(origin);
+    if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]') {
+      return true;
+    }
+    if (hostHeader && parsed.host.toLowerCase() === hostHeader.toLowerCase()) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function isTailscaleCgnat(ip: string): boolean {
+  const parts = ip.split('.').map(Number);
+  return parts.length === 4 && parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127;
+}
+
+function collectNetworkUrls(host: string, port: number) {
+  const lanUrls: string[] = [];
+  const virtualLanUrls: string[] = [];
+  const interfaces = networkInterfaces();
+  for (const entries of Object.values(interfaces)) {
+    for (const info of entries ?? []) {
+      if (info.family !== 'IPv4' || info.internal) continue;
+      const url = `http://${info.address}:${port}`;
+      if (isTailscaleCgnat(info.address)) {
+        virtualLanUrls.push(url);
+      } else {
+        lanUrls.push(url);
+      }
+    }
+  }
+  return {
+    host,
+    port,
+    isLanEnabled: host === '0.0.0.0' || host === '::',
+    lanUrls,
+    virtualLanUrls
+  };
+}
+
+function formatSse(pkt: SsePacket): string {
+  return `event: ${pkt.event}\ndata: ${JSON.stringify(pkt.data)}\n\n`;
+}
+
+export async function createServerApp(options: CreateAppOptions): Promise<{
+  app: FastifyInstance;
+  repo: Repository;
+  orchestrator: TurnOrchestrator;
+  hub: RealtimeHub;
+}> {
+  const db = openSqlite(options.dbPath);
+  initSchema(db);
+
+  const repo = new Repository(db, options.rng);
+  repo.ensureDemoSeed();
+
+  const hub = new RealtimeHub();
+  const orchestrator = new TurnOrchestrator(repo, options.rng, options.adapterOverride, hub);
+  const app = Fastify({ logger: false, bodyLimit: 12 * 1024 * 1024 });
+
+  const staticUiReady = Boolean(options.staticDir && existsSync(join(options.staticDir, 'index.html')));
+  const runtimeInfo: RuntimeNetworkState = options.runtimeInfo ?? {
+    host: '127.0.0.1',
+    port: 3456,
+    staticUiReady
+  };
+  runtimeInfo.staticUiReady = staticUiReady;
+
+  await app.register(cors, {
+    delegator: (req, cb) => {
+      const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+      const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+      cb(null, { origin: isAllowedOrigin(origin, hostHeader) });
+    }
+  });
+  await app.register(websocket);
+
+  app.addHook('onRequest', async (req, reply) => {
+    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+    const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+    if (origin && !isAllowedOrigin(origin, hostHeader)) {
+      return reply.status(403).send({ error: `拒绝未授权跨域请求 Origin: ${origin}` });
+    }
+  });
+
+  function resolveCaller(
+    req: FastifyRequest,
+    campaignId?: string,
+    queryOverride?: { token?: string; gmToken?: string }
+  ): CallerContext {
+    const seatToken =
+      (typeof req.headers['x-seat-token'] === 'string' ? req.headers['x-seat-token'] : undefined) ??
+      queryOverride?.token;
+    const gmTokenHeader =
+      (typeof req.headers['x-gm-token'] === 'string' ? req.headers['x-gm-token'] : undefined) ??
+      queryOverride?.gmToken;
+
+    if (seatToken) {
+      const resolved = repo.resolveSeatToken(seatToken);
+      if (!resolved || (campaignId && resolved.campaignId !== campaignId)) {
+        throw new AuthError(401, '无效或与当前战役不匹配的席位令牌');
+      }
+      return {
+        kind: 'seat',
+        isHost: false,
+        isGmAuthorized: resolved.seat.role === 'gm',
+        seatId: resolved.seatId,
+        playerName: resolved.playerName,
+        campaignId: resolved.campaignId
+      };
+    }
+
+    if (gmTokenHeader) {
+      if (options.gmToken && gmTokenHeader === options.gmToken) {
+        return { kind: 'gm', isHost: true, isGmAuthorized: true, playerName: '守密人 (KP)', campaignId };
+      }
+      if (campaignId && repo.getCampaignRoom(campaignId).gmToken === gmTokenHeader) {
+        return { kind: 'gm', isHost: false, isGmAuthorized: true, playerName: '守密人 (KP)', campaignId };
+      }
+      throw new AuthError(401, '无效的 GM 口令');
+    }
+
+    if (isLoopbackIp(req.ip) && !hasProxyHeaders(req)) {
+      return {
+        kind: 'host',
+        isHost: true,
+        isGmAuthorized: !options.gmToken,
+        playerName: '房主'
+      };
+    }
+
+    throw new AuthError(401, '远程访客请先通过房间邀请码加入');
+  }
+
+  function assertHost(req: FastifyRequest): CallerContext {
+    const caller = resolveCaller(req);
+    if (!caller.isHost) {
+      throw new AuthError(403, '仅本机房主可执行该操作');
+    }
+    return caller;
+  }
+
+  app.setErrorHandler((err, _req, reply) => {
+    if (
+      err instanceof AuthError ||
+      err instanceof ForbiddenError ||
+      err instanceof RevisionConflictError ||
+      err instanceof ValidationFailedError ||
+      err instanceof NotFoundError
+    ) {
+      return reply.status(err.statusCode).send({ error: err.message });
+    }
+    if (err instanceof z.ZodError) {
+      return reply.status(400).send({ error: err.issues.map((i) => i.message).join('; ') });
+    }
+    const status = (err as { statusCode?: number }).statusCode ?? 500;
+    return reply.status(status).send({ error: err instanceof Error ? err.message : '未知服务端错误' });
+  });
+
+  app.get('/api/health', async () => ({
+    ok: true,
+    version: '0.2.0',
+    sqliteWal: true,
+    rulesets: listRulesetPacks().map((r) => r.manifest)
+  }));
+
+  app.get('/api/network-info', async (req) => {
+    assertHost(req);
+    const reqHost = req.headers.host;
+    const headerPort = reqHost && reqHost.includes(':') ? Number(reqHost.split(':')[1]) : NaN;
+    const effectivePort = Number.isFinite(headerPort) && headerPort > 0 ? headerPort : runtimeInfo.port;
+    return {
+      ...collectNetworkUrls(runtimeInfo.host, effectivePort),
+      staticUiReady: runtimeInfo.staticUiReady
+    };
+  });
+
+  // Public room preview & join endpoints for classmates on LAN / Virtual LAN
+  app.get('/api/rooms/preview', async (req) => {
+    const q = req.query as { code?: string };
+    if (!q.code) throw new ValidationFailedError('缺少房间邀请码 code');
+    return repo.getRoomPreviewByCode(q.code);
+  });
+
+  app.post('/api/rooms/join', async (req) => {
+    const Body = z.object({
+      roomCode: z.string().min(1),
+      playerName: z.string().min(1),
+      seatId: z.string().optional(),
+      occupation: z.string().optional()
+    });
+    const b = Body.parse(req.body);
+    const joined = repo.joinRoom(b);
+    const camp = repo.getCampaign(joined.campaignId)!;
+    const branch = repo.getBranch(camp.activeBranchId);
+    if (branch) {
+      hub.broadcastHeadUpdated(joined.campaignId, branch.id, branch.headRevisionId);
+    }
+    hub.broadcastRefresh(joined.campaignId, camp.activeBranchId);
+    return joined;
+  });
+
+  app.post('/api/rooms/leave', async (req) => {
+    const token = typeof req.headers['x-seat-token'] === 'string' ? req.headers['x-seat-token'] : '';
+    if (!token) throw new AuthError(401, '缺少席位令牌');
+    const released = repo.revokeSeatToken(token);
+    if (released) {
+      hub.disconnectSeat(released.campaignId, released.seatId);
+      const camp = repo.getCampaign(released.campaignId);
+      if (camp) {
+        hub.broadcastRefresh(released.campaignId, camp.activeBranchId);
+      }
+    }
+    return { ok: true };
+  });
+
+  app.post('/api/campaigns/:id/seats/:seatId/release', async (req) => {
+    const { id, seatId } = req.params as { id: string; seatId: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isGmAuthorized) {
+      throw new AuthError(403, '仅房主或 GM 可释放玩家席位');
+    }
+    repo.releaseSeat(id, seatId);
+    hub.disconnectSeat(id, seatId);
+    const camp = repo.getCampaign(id);
+    if (camp) {
+      hub.broadcastRefresh(id, camp.activeBranchId);
+    }
+    return { ok: true, seats: repo.getSeats(id) };
+  });
+
+  app.get('/api/campaigns', async (req) => {
+    const caller = resolveCaller(req);
+    const all = repo.listCampaigns();
+    return {
+      campaigns: caller.kind === 'seat' ? all.filter((c) => c.id === caller.campaignId) : all,
+      rulesets: listRulesetPacks().map((r) => r.manifest)
+    };
+  });
+
+  app.post('/api/campaigns', async (req) => {
+    assertHost(req);
+    const Body = z.object({
+      name: z.string().min(1),
+      mode: CampaignModeSchema,
+      rulesetPackId: z.string().min(1),
+      investigatorName: z.string().optional(),
+      investigatorOccupation: z.string().optional(),
+      openingNarration: z.string().optional()
+    });
+    const b = Body.parse(req.body);
+    let investigator: InvestigatorState | undefined;
+    if (b.rulesetPackId === 'coc7e-subset') {
+      investigator = {
+        ...structuredClone(DEMO_COC_INVESTIGATOR),
+        id: 'inv_player',
+        name: b.investigatorName?.trim() || '新调查员',
+        occupation: b.investigatorOccupation?.trim() || '自由调查员'
+      };
+    }
+    const campaign = repo.createCampaign({
+      name: b.name,
+      mode: b.mode,
+      rulesetPackId: b.rulesetPackId,
+      investigator,
+      openingNarration: b.openingNarration
+    });
+    return { campaign };
+  });
+
+  app.delete('/api/campaigns/:id', async (req) => {
+    assertHost(req);
+    const { id } = req.params as { id: string };
+    repo.deleteCampaign(id);
+    return { ok: true };
+  });
+
+  app.get('/api/campaigns/:id/room', async (req) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isGmAuthorized) {
+      throw new AuthError(403, '仅房主或 GM 可查看房间管理口令');
+    }
+    const room = repo.getCampaignRoom(id);
+    const seats = repo.getSeats(id);
+    return {
+      roomCode: room.roomCode,
+      gmToken: room.gmToken,
+      seats,
+      onlineMembers: hub.getOnlineMembers(id)
+    };
+  });
+
+  app.post('/api/campaigns/:id/room/rotate', async (req) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isGmAuthorized) throw new AuthError(403, '仅房主或 GM 可重置邀请码');
+    const room = repo.rotateRoomCode(id);
+    return { roomCode: room.roomCode };
+  });
+
+  app.get('/api/campaigns/:id/state', async (req) => {
+    const { id } = req.params as { id: string };
+    const query = req.query as { branchId?: string; audience?: string };
+    const caller = resolveCaller(req, id);
+    const requestedGm = query.audience === 'gm';
+    if (requestedGm && !caller.isGmAuthorized) {
+      throw new AuthError(403, '无权访问 GM 幕后视图');
+    }
+    const audience: AudienceScope =
+      caller.kind === 'seat' ? (caller.isGmAuthorized && requestedGm ? 'gm' : 'player') : requestedGm ? 'gm' : 'player';
+    return orchestrator.getCampaignView(id, query.branchId, audience, caller.seatId);
+  });
+
+  // Realtime WebSocket endpoint with per-seat audience isolation
+  app.get('/api/campaigns/:id/ws', { websocket: true }, (socket, req) => {
+    const { id } = req.params as { id: string };
+    const q = req.query as { token?: string; gmToken?: string; audience?: string };
+    let caller: CallerContext;
+    try {
+      caller = resolveCaller(req, id, { token: q.token, gmToken: q.gmToken });
+    } catch (err) {
+      socket.send(JSON.stringify({ type: 'error', error: err instanceof Error ? err.message : '未授权连接' }));
+      socket.close(4001, 'Unauthorized');
+      return;
+    }
+
+    const seats = repo.getSeats(id);
+    const requestedGm = q.audience === 'gm';
+    const audience: 'gm' | 'player' = requestedGm && caller.isGmAuthorized ? 'gm' : 'player';
+    const gmSeat = seats.find((s) => s.role === 'gm');
+    const fallbackSeat = seats.find((s) => s.role === 'player') ?? seats[0];
+
+    const detach = hub.addConnection({
+      socket,
+      campaignId: id,
+      seatId: audience === 'gm' ? (gmSeat?.id ?? 'gm') : (caller.seatId ?? fallbackSeat?.id ?? 'host'),
+      playerName: caller.playerName,
+      audience
+    });
+
+    socket.on('message', (raw: Buffer | string) => {
+      try {
+        const msg = JSON.parse(raw.toString()) as { type?: string };
+        if (msg.type === 'ping') {
+          socket.send(JSON.stringify({ type: 'pong' }));
+        }
+      } catch {
+        // ignore malformed ping frames
+      }
+    });
+
+    socket.on('close', detach);
+  });
+
+  app.post('/api/campaigns/:id/turns', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    const Body = z.object({
+      branchId: z.string().min(1),
+      expectedRevisionId: z.string().min(1),
+      commandId: z.string().optional(),
+      input: z.string().optional(),
+      directCommand: z
+        .object({
+          actionType: ActionTypeSchema,
+          payload: z.record(z.string(), z.unknown()),
+          seatRole: z.enum(['player', 'gm']).optional()
+        })
+        .optional()
+    });
+    const body = Body.parse(req.body);
+    if (body.directCommand?.seatRole === 'gm' && !caller.isGmAuthorized) {
+      throw new AuthError(403, '无权以 GM 身份提交命令');
+    }
+    if (
+      caller.kind === 'seat' &&
+      !caller.isGmAuthorized &&
+      body.directCommand &&
+      ['ADD_INVESTIGATOR', 'GM_SECRET_NOTE', 'REVEAL_CLUE', 'GM_PUBLISH_NARRATION'].includes(
+        body.directCommand.actionType
+      )
+    ) {
+      throw new AuthError(403, `玩家无权执行 ${body.directCommand.actionType}`);
+    }
+
+    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+    const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+    const sseHeaders: Record<string, string> = {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive'
+    };
+    if (origin && isAllowedOrigin(origin, hostHeader)) {
+      sseHeaders['Access-Control-Allow-Origin'] = origin;
+    }
+    reply.raw.writeHead(200, sseHeaders);
+
+    try {
+      await orchestrator.executeTurn(
+        { campaignId: id, callerSeatId: caller.seatId, isGmAuthorized: caller.isGmAuthorized, ...body },
+        (pkt) => {
+          reply.raw.write(formatSse(pkt));
+        }
+      );
+    } catch (err) {
+      reply.raw.write(
+        formatSse({
+          event: 'error',
+          data: {
+            statusCode: (err as { statusCode?: number }).statusCode ?? 500,
+            error: err instanceof Error ? err.message : '执行回合失败'
+          }
+        })
+      );
+    } finally {
+      reply.raw.end();
+    }
+  });
+
+  // Human GM + AI Co-Pilot endpoints
+  app.post('/api/campaigns/:id/gm/assist', async (req) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isGmAuthorized) throw new AuthError(403, '仅 GM 可调用 AI 副手起草');
+    const Body = z.object({
+      branchId: z.string().min(1),
+      instruction: z.string().default(''),
+      includeSecrets: z.boolean().default(true)
+    });
+    const b = Body.parse(req.body);
+    return orchestrator.generateGmAssistDraft({ campaignId: id, ...b });
+  });
+
+  app.post('/api/campaigns/:id/gm/publish', async (req) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isGmAuthorized) throw new AuthError(403, '仅 GM 可发布正式主持人旁白');
+    const Body = z.object({
+      branchId: z.string().min(1),
+      expectedRevisionId: z.string().min(1),
+      text: z.string().min(1),
+      targetSeatId: z.string().nullable().optional(),
+      authorName: z.string().optional()
+    });
+    const b = Body.parse(req.body);
+    return orchestrator.publishGmNarration({ campaignId: id, ...b });
+  });
+
+  app.post('/api/campaigns/:id/ai-npc/act', async (req) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) throw new AuthError(403, '仅房主或 GM 可触发 AI 队友行动');
+    const Body = z.object({
+      branchId: z.string().min(1),
+      expectedRevisionId: z.string().min(1),
+      npcSeatId: z.string().min(1),
+      prompt: z.string().optional()
+    });
+    const b = Body.parse(req.body);
+    return orchestrator.runAiNpcTurn({ campaignId: id, ...b });
+  });
+
+  app.post('/api/campaigns/:id/revisions/:revId/swipe', async (req, reply) => {
+    const { id, revId } = req.params as { id: string; revId: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) {
+      throw new AuthError(403, '仅房主或 GM 可重写时间线旁白');
+    }
+    const Body = z.object({ branchId: z.string().min(1) });
+    const body = Body.parse(req.body);
+
+    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+    const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+    const sseHeaders: Record<string, string> = {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive'
+    };
+    if (origin && isAllowedOrigin(origin, hostHeader)) {
+      sseHeaders['Access-Control-Allow-Origin'] = origin;
+    }
+    reply.raw.writeHead(200, sseHeaders);
+
+    try {
+      await orchestrator.swipeRevision({ campaignId: id, branchId: body.branchId, revisionId: revId }, (pkt) => {
+        reply.raw.write(formatSse(pkt));
+      });
+    } catch (err) {
+      reply.raw.write(
+        formatSse({
+          event: 'error',
+          data: { error: err instanceof Error ? err.message : '重写旁白失败' }
+        })
+      );
+    } finally {
+      reply.raw.end();
+    }
+  });
+
+  app.post('/api/campaigns/:id/revisions/:revId/select-narration', async (req) => {
+    const { id, revId } = req.params as { id: string; revId: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) {
+      throw new AuthError(403, '仅房主或 GM 可切换叙事候选版本');
+    }
+    const Body = z.object({ branchId: z.string().min(1), narrationId: z.string().min(1) });
+    const b = Body.parse(req.body);
+    const res = repo.selectNarrationChoice({
+      campaignId: id,
+      branchId: b.branchId,
+      revisionId: revId,
+      narrationId: b.narrationId
+    });
+    hub.broadcastRefresh(id, res.activeBranch.id);
+    return res;
+  });
+
+  app.post('/api/campaigns/:id/fork', async (req) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) {
+      throw new AuthError(403, '仅房主或 GM 可分叉时间线');
+    }
+    const Body = z.object({
+      sourceBranchId: z.string().min(1),
+      fromRevisionId: z.string().min(1),
+      name: z.string().optional()
+    });
+    const b = Body.parse(req.body);
+    const branch = repo.forkBranch({
+      campaignId: id,
+      sourceBranchId: b.sourceBranchId,
+      fromRevisionId: b.fromRevisionId,
+      name: b.name
+    });
+    hub.broadcastRefresh(id, branch.id);
+    return { branch };
+  });
+
+  app.post('/api/campaigns/:id/switch-branch', async (req) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) {
+      throw new AuthError(403, '仅房主或 GM 可切换全局活跃分支');
+    }
+    const Body = z.object({ branchId: z.string().min(1) });
+    const b = Body.parse(req.body);
+    const branch = repo.switchBranch(id, b.branchId);
+    hub.broadcastRefresh(id, branch.id);
+    return { branch };
+  });
+
+  app.post('/api/campaigns/:id/lore', async (req) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) {
+      throw new AuthError(403, '仅房主或 GM 可添加世界书设定');
+    }
+    const parsed = LoreEntryInputSchema.parse(req.body);
+    const entry = repo.addLoreEntry(id, parsed);
+    return { entry };
+  });
+
+  app.patch('/api/campaigns/:id/lore/:loreId', async (req) => {
+    const { id, loreId } = req.params as { id: string; loreId: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) throw new AuthError(403, '仅房主或 GM 可修改世界书');
+    const Body = z.object({
+      enabled: z.boolean().optional(),
+      visibility: z.enum(['public', 'gm_secret']).optional(),
+      title: z.string().optional(),
+      content: z.string().optional()
+    });
+    repo.updateLoreEntry(id, loreId, Body.parse(req.body));
+    return { ok: true };
+  });
+
+  app.delete('/api/campaigns/:id/lore/:loreId', async (req) => {
+    const { id, loreId } = req.params as { id: string; loreId: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) throw new AuthError(403, '仅房主或 GM 可删除世界书');
+    repo.deleteLoreEntry(id, loreId);
+    return { ok: true };
+  });
+
+  // Preset & Custom Module Packs
+  app.get('/api/modules', async (req) => {
+    assertHost(req);
+    return { modules: repo.listModulePacks() };
+  });
+
+  app.post('/api/modules/import', async (req) => {
+    assertHost(req);
+    const Body = z.object({
+      kind: z.enum(['module_json', 'markdown']),
+      payload: z.unknown(),
+      titleHint: z.string().optional()
+    });
+    const b = Body.parse(req.body);
+    let pack: ModulePack;
+    if (b.kind === 'module_json') {
+      pack = ModulePackSchema.parse(b.payload);
+    } else {
+      const rawText = String(b.payload ?? '');
+      if (!rawText.trim()) throw new ValidationFailedError('剧本文本不能为空');
+      pack = parseMarkdownScenario(rawText, b.titleHint);
+    }
+    const saved = repo.saveCustomModulePack(pack);
+    return { module: saved };
+  });
+
+  app.post('/api/modules/:moduleId/launch', async (req) => {
+    assertHost(req);
+    const { moduleId } = req.params as { moduleId: string };
+    const Body = z.object({
+      name: z.string().optional(),
+      mode: CampaignModeSchema.optional()
+    });
+    const b = Body.parse(req.body ?? {});
+    const mod = repo.getModulePack(moduleId);
+    if (!mod) throw new NotFoundError(`找不到模组包: ${moduleId}`);
+    const campaign = repo.createCampaignFromModule({ modulePack: mod, name: b.name, mode: b.mode });
+    return { campaign };
+  });
+
+  app.get('/api/campaigns/:id/export-module', async (req) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isGmAuthorized) throw new AuthError(403, '仅 GM 可导出完整模组包');
+    return { module: repo.exportCampaignAsModule(id) };
+  });
+
+  app.get('/api/campaigns/:id/export-log', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const query = req.query as { branchId?: string; audience?: string; format?: string };
+    const caller = resolveCaller(req, id);
+    const requestedGm = query.audience === 'gm';
+    if (requestedGm && !caller.isGmAuthorized) {
+      throw new AuthError(403, '无权导出 GM 视角完整战报');
+    }
+    const audience: AudienceScope =
+      caller.kind === 'seat' ? (caller.isGmAuthorized && requestedGm ? 'gm' : 'player') : requestedGm ? 'gm' : 'player';
+    const format: 'markdown' | 'html' = query.format === 'markdown' ? 'markdown' : 'html';
+    const out = orchestrator.exportSessionLog(id, query.branchId, audience, caller.seatId, format);
+    return reply
+      .header('Content-Type', out.contentType)
+      .header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(out.filename)}`)
+      .send(out.body);
+  });
+
+  app.post('/api/cards/import', async (req) => {
+    assertHost(req);
+    const Body = z.object({
+      kind: z.enum(['png_base64', 'card_json', 'worldinfo_json']),
+      payload: z.unknown(),
+      targetCampaignId: z.string().optional(),
+      createCampaign: z.boolean().default(true)
+    });
+    const b = Body.parse(req.body);
+
+    if (b.kind === 'worldinfo_json') {
+      if (!b.targetCampaignId) throw new ValidationFailedError('导入世界书需要指定目标战役');
+      const drafts = importWorldInfoJson(b.payload);
+      const created = repo.addLoreEntriesBatch(b.targetCampaignId, drafts);
+      return { importedLoreCount: created.length, loreEntries: created };
+    }
+
+    const parsed =
+      b.kind === 'png_base64'
+        ? importCharacterCard({
+            kind: 'png',
+            bytes: Buffer.from(String(b.payload).replace(/^data:image\/png;base64,/, ''), 'base64')
+          })
+        : importCharacterCard({ kind: 'json', data: b.payload });
+
+    if (b.createCampaign) {
+      const campaign = repo.createCampaign({
+        name: `${parsed.character.name} · 酒馆剧场`,
+        mode: 'tavern',
+        rulesetPackId: 'freeform-tavern',
+        characterCard: parsed.character,
+        loreEntries: parsed.loreEntries,
+        openingNarration: parsed.character.firstMes
+      });
+      return {
+        character: parsed.character,
+        importedLoreCount: parsed.loreEntries.length,
+        campaign
+      };
+    }
+
+    if (b.targetCampaignId) {
+      repo.addLoreEntriesBatch(b.targetCampaignId, parsed.loreEntries);
+    }
+    repo.saveCharacter(parsed.character);
+    return {
+      character: parsed.character,
+      importedLoreCount: parsed.loreEntries.length
+    };
+  });
+
+  app.get('/api/settings', async (req) => {
+    assertHost(req);
+    return { settings: repo.getSettings() };
+  });
+
+  app.put('/api/settings', async (req) => {
+    assertHost(req);
+    const next = LlmSettingsSchema.parse(req.body);
+    return { settings: repo.saveSettings(next) };
+  });
+
+  app.post('/api/settings/test', async (req) => {
+    assertHost(req);
+    const cfg = LlmSettingsSchema.parse(req.body);
+    const adapter = buildAdapter(cfg.provider, cfg.baseUrl, cfg.apiKey, cfg.model);
+    return adapter.testConnection(cfg);
+  });
+
+  if (options.staticDir && existsSync(options.staticDir)) {
+    await app.register(fastifyStatic, {
+      root: options.staticDir,
+      prefix: '/'
+    });
+    app.setNotFoundHandler((req, reply) => {
+      if (req.url.startsWith('/api/')) {
+        return reply.status(404).send({ error: `Not Found: ${req.url}` });
+      }
+      return reply.sendFile('index.html', join(options.staticDir!));
+    });
+  }
+
+  app.addHook('onClose', async () => {
+    db.close();
+  });
+
+  return { app, repo, orchestrator, hub };
+}

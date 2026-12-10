@@ -1,0 +1,239 @@
+export type CampaignMode = 'tavern' | 'ai_gm' | 'human_gm';
+export type SeatRole = 'gm' | 'player' | 'ai_npc';
+export type ControllerType = 'human' | 'llm';
+export type EventVisibility = 'public' | 'gm_only' | 'seat_scoped';
+export type LoreVisibility = 'public' | 'gm_secret';
+export type AudienceScope = 'gm' | 'player' | 'public_narrator';
+export type CheckDifficulty = 'regular' | 'hard' | 'extreme';
+export type CheckTier = 'critical' | 'extreme' | 'hard' | 'regular' | 'failure' | 'fumble';
+export type LlmProviderKind = 'mock' | 'openai-compat' | 'anthropic' | 'gemini';
+
+export interface Campaign {
+  id: string;
+  name: string;
+  mode: CampaignMode;
+  rulesetPackId: string;
+  rulesetVersion: string;
+  activeBranchId: string;
+  characterId: string | null;
+  createdAt: string;
+}
+
+export interface Seat {
+  id: string;
+  campaignId: string;
+  name: string;
+  role: SeatRole;
+  controllerType: ControllerType;
+  actorId?: string | null;
+  claimedBy?: string | null;
+  roleHint?: string | null;
+}
+
+export interface Branch {
+  id: string;
+  campaignId: string;
+  name: string;
+  headRevisionId: string;
+  parentBranchId: string | null;
+  forkedFromRevisionId: string | null;
+  createdAt: string;
+}
+
+export interface Revision {
+  id: string;
+  campaignId: string;
+  parentRevisionId: string | null;
+  seqNo: number;
+  commandId: string | null;
+  createdAt: string;
+}
+
+export type ActionType =
+  | 'SPEAK'
+  | 'ATTEMPT_CHECK'
+  | 'SAN_CHECK'
+  | 'ADJUST_STAT'
+  | 'ADD_ITEM'
+  | 'REMOVE_ITEM'
+  | 'REVEAL_CLUE'
+  | 'GM_SECRET_NOTE'
+  | 'ESTABLISH_FACT'
+  | 'ROLL_DICE'
+  | 'WHISPER'
+  | 'ADD_INVESTIGATOR'
+  | 'GM_PUBLISH_NARRATION';
+
+export interface Command {
+  commandId: string;
+  campaignId: string;
+  branchId: string;
+  expectedRevisionId: string;
+  seatId: string;
+  actionType: ActionType;
+  payload: Record<string, unknown>;
+}
+
+export interface GameEvent {
+  id: string;
+  campaignId: string;
+  revisionId: string;
+  seqInRev: number;
+  visibility: EventVisibility;
+  visibleSeatId?: string | null;
+  eventType: string;
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface EventDraft {
+  visibility: EventVisibility;
+  visibleSeatId?: string | null;
+  eventType: string;
+  payload: Record<string, unknown>;
+}
+
+export interface Narration {
+  id: string;
+  campaignId: string;
+  revisionId: string;
+  audience: 'public' | 'gm';
+  swipeIndex: number;
+  isActive: boolean;
+  content: string;
+  modelId: string;
+  createdAt: string;
+}
+
+export interface Snapshot {
+  revisionId: string;
+  campaignId: string;
+  state: WorldState;
+}
+
+export interface LoreEntry {
+  id: string;
+  campaignId: string;
+  title: string;
+  keys: string[];
+  secondaryKeys?: string[];
+  content: string;
+  visibility: LoreVisibility;
+  unlockClueId?: string | null;
+  priority: number;
+  enabled: boolean;
+  constant?: boolean;
+}
+
+export interface CharacterCard {
+  id: string;
+  name: string;
+  avatarDataUrl?: string | null;
+  description: string;
+  personality: string;
+  scenario: string;
+  firstMes: string;
+  mesExample: string;
+  /** Sandboxed card prompt — never overrides host security/ruleset invariants */
+  narrativeGuidance: string;
+  rawExtensions: Record<string, unknown>;
+  specVersion: 'v1' | 'v2' | 'v3' | 'custom';
+}
+
+export interface InvestigatorState {
+  id: string;
+  name: string;
+  occupation: string;
+  hp: number;
+  maxHp: number;
+  san: number;
+  maxSan: number;
+  mp: number;
+  maxMp: number;
+  luck: number;
+  skills: Record<string, number>;
+  inventory: string[];
+  conditions: string[];
+}
+
+export interface DiscoveredClue {
+  id: string;
+  title: string;
+  summary: string;
+  visibleSeatId?: string | null;
+}
+
+export interface SecretNote {
+  id: string;
+  title: string;
+  content: string;
+  rollSummary?: string;
+}
+
+export interface WorldState {
+  rulesetPackId: string;
+  rulesetVersion: string;
+  round: number;
+  scene: {
+    location: string;
+    time: string;
+    tension: string;
+  };
+  investigators: Record<string, InvestigatorState>;
+  discoveredClues: DiscoveredClue[];
+  secretNotes: SecretNote[];
+  facts: string[];
+}
+
+export interface DiceRollRecord {
+  notation: string;
+  rolls: number[];
+  total: number;
+  detail?: string;
+}
+
+export interface D100RollRecord {
+  total: number;
+  unitsDie: number;
+  tensDice: number[];
+  chosenTens: number;
+  bonusDice: number;
+  penaltyDice: number;
+}
+
+export interface LlmSettings {
+  provider: LlmProviderKind;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  gmIntentProvider?: LlmProviderKind;
+  gmIntentBaseUrl?: string;
+  gmIntentApiKey?: string;
+  gmIntentModel?: string;
+  contextWindowTokens: number;
+  maxOutputTokens: number;
+  temperature: number;
+}
+
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface ContextTelemetry {
+  campaignId: string;
+  revisionId: string;
+  audience: AudienceScope;
+  purpose: 'intent' | 'narrate';
+  tokenLimit: number;
+  maxOutputTokens: number;
+  reservedTokens: number;
+  recentTurnsTokens: number;
+  loreTokens: number;
+  personaTokens: number;
+  totalPromptTokens: number;
+  includedLoreIds: string[];
+  includedLoreTitles: string[];
+  excludedSecretCount: number;
+  excludedCrossBranchCount: number;
+}

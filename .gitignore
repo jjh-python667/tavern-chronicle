@@ -1,0 +1,15 @@
+node_modules/
+dist/
+**/dist/
+target/
+apps/desktop/src-tauri/target/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+.env
+.env.*
+*.log
+.vite/
+.DS_Store
+Thumbs.db

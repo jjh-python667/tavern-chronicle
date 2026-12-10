@@ -1,0 +1,18 @@
+{
+  "name": "tavern-chronicle",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Unified AI Tavern & TRPG standalone desktop client",
+  "scripts": {
+    "build": "pnpm --filter @tavern/core build && pnpm --filter @tavern/server build && pnpm --filter @tavern/web build",
+    "test": "pnpm --filter @tavern/core test && pnpm --filter @tavern/server test",
+    "typecheck": "pnpm --filter @tavern/core typecheck && pnpm --filter @tavern/server typecheck && pnpm --filter @tavern/web typecheck",
+    "dev": "pnpm --parallel --filter @tavern/server --filter @tavern/web dev",
+    "host:lan": "pnpm build && node scripts/host-lan.mjs",
+    "dev:desktop": "pnpm --filter @tavern/core build && pnpm --filter @tavern/server build && pnpm --filter @tavern/desktop tauri dev",
+    "build:desktop": "pnpm build && pnpm --filter @tavern/desktop tauri build"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

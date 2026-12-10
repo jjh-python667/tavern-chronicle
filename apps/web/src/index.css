@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+:root,
+html[data-theme="dark"] {
+  --bg-app: #111014;
+  --bg-panel: #19181f;
+  --bg-elevated: #22202a;
+  --bg-input: #15141b;
+  --border: #2e2c3a;
+  --border-strong: #433f54;
+  --text-main: #edeae4;
+  --text-muted: #9f99ac;
+  --accent: #d4a459;
+  --accent-fg: #181410;
+  --accent-soft: rgba(212, 164, 89, 0.14);
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --info: #60a5fa;
+}
+
+html[data-theme="light"] {
+  --bg-app: #f5f1e8;
+  --bg-panel: #fcf9f2;
+  --bg-elevated: #efe9dc;
+  --bg-input: #ffffff;
+  --border: #dfd6c3;
+  --border-strong: #c5b89d;
+  --text-main: #231f1b;
+  --text-muted: #695e53;
+  --accent: #9f671e;
+  --accent-fg: #fffaf2;
+  --accent-soft: rgba(159, 103, 30, 0.12);
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #b91c1c;
+  --info: #1d4ed8;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+}
+
+.font-chronicle {
+  font-family: 'Georgia', 'Noto Serif SC', 'Songti SC', serif;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}

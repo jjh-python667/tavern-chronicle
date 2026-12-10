@@ -1,0 +1,1366 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import {
+  BUILTIN_MODULE_PACKS,
+  DEMO_COC_CHARACTER,
+  DEMO_COC_INVESTIGATOR,
+  DEMO_COC_LORE,
+  DEMO_TAVERN_CHARACTER,
+  DEMO_TAVERN_LORE,
+  LiveDiceSource,
+  LlmSettingsSchema,
+  ModulePackSchema,
+  getRulesetPack,
+  replayState
+} from '@tavern/core';
+import type {
+  Branch,
+  Campaign,
+  CampaignMode,
+  CharacterCard,
+  Command,
+  DiceSource,
+  GameEvent,
+  InvestigatorState,
+  LlmSettings,
+  LoreEntry,
+  ModulePack,
+  Narration,
+  Revision,
+  Seat,
+  WorldState
+} from '@tavern/core';
+import { withTransaction } from './connection.js';
+
+export class ForbiddenError extends Error {
+  readonly statusCode = 403;
+  constructor(message: string) {
+    super(message);
+    this.name = 'ForbiddenError';
+  }
+}
+
+export class RevisionConflictError extends Error {
+  readonly statusCode = 409;
+  constructor(message: string) {
+    super(message);
+    this.name = 'RevisionConflictError';
+  }
+}
+
+export class ValidationFailedError extends Error {
+  readonly statusCode = 400;
+  constructor(message: string) {
+    super(message);
+    this.name = 'ValidationFailedError';
+  }
+}
+
+export class NotFoundError extends Error {
+  readonly statusCode = 404;
+  constructor(message: string) {
+    super(message);
+    this.name = 'NotFoundError';
+  }
+}
+
+interface RawRow {
+  [key: string]: unknown;
+}
+
+export class Repository {
+  constructor(
+    public readonly db: DatabaseSync,
+    private readonly defaultRng: DiceSource = new LiveDiceSource()
+  ) {}
+
+  listCampaigns(): Campaign[] {
+    const rows = this.db
+      .prepare('SELECT * FROM campaigns ORDER BY created_at DESC')
+      .all() as RawRow[];
+    return rows.map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      mode: r.mode as CampaignMode,
+      rulesetPackId: String(r.ruleset_pack_id),
+      rulesetVersion: String(r.ruleset_version),
+      activeBranchId: String(r.active_branch_id),
+      characterId: r.character_id ? String(r.character_id) : null,
+      createdAt: String(r.created_at)
+    }));
+  }
+
+  getCampaign(campaignId: string): Campaign | null {
+    const r = this.db.prepare('SELECT * FROM campaigns WHERE id = ?').get(campaignId) as RawRow | undefined;
+    if (!r) return null;
+    return {
+      id: String(r.id),
+      name: String(r.name),
+      mode: r.mode as CampaignMode,
+      rulesetPackId: String(r.ruleset_pack_id),
+      rulesetVersion: String(r.ruleset_version),
+      activeBranchId: String(r.active_branch_id),
+      characterId: r.character_id ? String(r.character_id) : null,
+      createdAt: String(r.created_at)
+    };
+  }
+
+  deleteCampaign(campaignId: string): void {
+    this.db.prepare('DELETE FROM campaigns WHERE id = ?').run(campaignId);
+  }
+
+  getSeats(campaignId: string): Seat[] {
+    const rows = this.db.prepare('SELECT * FROM seats WHERE campaign_id = ?').all(campaignId) as RawRow[];
+    return rows.map((r) => ({
+      id: String(r.id),
+      campaignId: String(r.campaign_id),
+      name: String(r.name),
+      role: r.role as Seat['role'],
+      controllerType: r.controller_type as Seat['controllerType'],
+      actorId: r.actor_id ? String(r.actor_id) : null,
+      claimedBy: r.claimed_by ? String(r.claimed_by) : null,
+      roleHint: r.role_hint ? String(r.role_hint) : null
+    }));
+  }
+
+  getBranches(campaignId: string): Branch[] {
+    const rows = this.db
+      .prepare('SELECT * FROM branches WHERE campaign_id = ? ORDER BY created_at ASC')
+      .all(campaignId) as RawRow[];
+    return rows.map((r) => ({
+      id: String(r.id),
+      campaignId: String(r.campaign_id),
+      name: String(r.name),
+      headRevisionId: String(r.head_revision_id),
+      parentBranchId: r.parent_branch_id ? String(r.parent_branch_id) : null,
+      forkedFromRevisionId: r.forked_from_revision_id ? String(r.forked_from_revision_id) : null,
+      createdAt: String(r.created_at)
+    }));
+  }
+
+  getBranch(branchId: string): Branch | null {
+    const r = this.db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as RawRow | undefined;
+    if (!r) return null;
+    return {
+      id: String(r.id),
+      campaignId: String(r.campaign_id),
+      name: String(r.name),
+      headRevisionId: String(r.head_revision_id),
+      parentBranchId: r.parent_branch_id ? String(r.parent_branch_id) : null,
+      forkedFromRevisionId: r.forked_from_revision_id ? String(r.forked_from_revision_id) : null,
+      createdAt: String(r.created_at)
+    };
+  }
+
+  getCharacter(characterId: string | null): CharacterCard | null {
+    if (!characterId) return null;
+    const r = this.db.prepare('SELECT * FROM characters WHERE id = ?').get(characterId) as RawRow | undefined;
+    if (!r) return null;
+    return {
+      id: String(r.id),
+      name: String(r.name),
+      avatarDataUrl: r.avatar_data_url ? String(r.avatar_data_url) : null,
+      description: String(r.description),
+      personality: String(r.personality),
+      scenario: String(r.scenario),
+      firstMes: String(r.first_mes),
+      mesExample: String(r.mes_example),
+      narrativeGuidance: String(r.narrative_guidance),
+      rawExtensions: JSON.parse(String(r.raw_extensions_json || '{}')),
+      specVersion: r.spec_version as CharacterCard['specVersion']
+    };
+  }
+
+  saveCharacter(card: CharacterCard): CharacterCard {
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO characters
+        (id, name, avatar_data_url, description, personality, scenario, first_mes, mes_example, narrative_guidance, raw_extensions_json, spec_version)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        card.id,
+        card.name,
+        card.avatarDataUrl ?? null,
+        card.description,
+        card.personality,
+        card.scenario,
+        card.firstMes,
+        card.mesExample,
+        card.narrativeGuidance,
+        JSON.stringify(card.rawExtensions ?? {}),
+        card.specVersion
+      );
+    return card;
+  }
+
+  getLoreEntries(campaignId: string): LoreEntry[] {
+    const rows = this.db
+      .prepare('SELECT * FROM lore_entries WHERE campaign_id = ? ORDER BY priority DESC')
+      .all(campaignId) as RawRow[];
+    return rows.map((r) => ({
+      id: String(r.id),
+      campaignId: String(r.campaign_id),
+      title: String(r.title),
+      keys: JSON.parse(String(r.keys_json)),
+      secondaryKeys: JSON.parse(String(r.secondary_keys_json)),
+      content: String(r.content),
+      visibility: r.visibility as LoreEntry['visibility'],
+      unlockClueId: r.unlock_clue_id ? String(r.unlock_clue_id) : null,
+      priority: Number(r.priority),
+      enabled: Boolean(r.enabled),
+      constant: Boolean(r.constant)
+    }));
+  }
+
+  addLoreEntry(campaignId: string, entry: Omit<LoreEntry, 'id' | 'campaignId'>): LoreEntry {
+    const id = `lore_${randomUUID().slice(0, 8)}`;
+    this.db
+      .prepare(
+        `INSERT INTO lore_entries
+        (id, campaign_id, title, keys_json, secondary_keys_json, content, visibility, unlock_clue_id, priority, enabled, constant)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        campaignId,
+        entry.title,
+        JSON.stringify(entry.keys ?? []),
+        JSON.stringify(entry.secondaryKeys ?? []),
+        entry.content,
+        entry.visibility ?? 'public',
+        entry.unlockClueId ?? null,
+        entry.priority ?? 100,
+        entry.enabled === false ? 0 : 1,
+        entry.constant ? 1 : 0
+      );
+    return { ...entry, id, campaignId };
+  }
+
+  addLoreEntriesBatch(campaignId: string, entries: Array<Omit<LoreEntry, 'id' | 'campaignId'>>): LoreEntry[] {
+    return withTransaction(this.db, () => entries.map((e) => this.addLoreEntry(campaignId, e)));
+  }
+
+  getCommandRecord(commandId: string): {
+    commandId: string;
+    campaignId: string;
+    branchId: string;
+    expectedRevisionId: string;
+    seatId: string;
+    actionType: string;
+    revisionId: string;
+  } | null {
+    const row = this.db.prepare('SELECT * FROM commands WHERE command_id = ?').get(commandId) as RawRow | undefined;
+    if (!row) return null;
+    return {
+      commandId: String(row.command_id),
+      campaignId: String(row.campaign_id),
+      branchId: String(row.branch_id),
+      expectedRevisionId: String(row.expected_revision_id),
+      seatId: String(row.seat_id),
+      actionType: String(row.action_type),
+      revisionId: String(row.revision_id)
+    };
+  }
+
+  assertRevisionInBranchAncestry(campaignId: string, branchId: string, revisionId: string): Branch {
+    const branch = this.getBranch(branchId);
+    if (!branch || branch.campaignId !== campaignId) {
+      throw new NotFoundError(`找不到分支: ${branchId}`);
+    }
+    const ancestry = this.getRevisionAncestry(campaignId, branch.headRevisionId);
+    if (!ancestry.some((r) => r.id === revisionId)) {
+      throw new ValidationFailedError(`版本 ${revisionId} 不属于分支 ${branchId} 的祖先链`);
+    }
+    return branch;
+  }
+
+  updateLoreEntry(campaignId: string, loreId: string, patch: Partial<Pick<LoreEntry, 'enabled' | 'visibility' | 'content' | 'title'>>): void {
+    const existing = this.db
+      .prepare('SELECT * FROM lore_entries WHERE id = ? AND campaign_id = ?')
+      .get(loreId, campaignId) as RawRow | undefined;
+    if (!existing) throw new NotFoundError(`找不到世界书条目: ${loreId}`);
+    this.db
+      .prepare(
+        `UPDATE lore_entries
+         SET enabled = ?, visibility = ?, content = ?, title = ?
+         WHERE id = ? AND campaign_id = ?`
+      )
+      .run(
+        patch.enabled !== undefined ? (patch.enabled ? 1 : 0) : Number(existing.enabled),
+        patch.visibility ?? String(existing.visibility),
+        patch.content ?? String(existing.content),
+        patch.title ?? String(existing.title),
+        loreId,
+        campaignId
+      );
+  }
+
+  deleteLoreEntry(campaignId: string, loreId: string): void {
+    this.db.prepare('DELETE FROM lore_entries WHERE id = ? AND campaign_id = ?').run(loreId, campaignId);
+  }
+
+  getRevisionAncestry(campaignId: string, headRevisionId: string): Revision[] {
+    const rows = this.db
+      .prepare(
+        `WITH RECURSIVE anc AS (
+           SELECT id, campaign_id, parent_revision_id, seq_no, command_id, created_at
+           FROM revisions
+           WHERE id = ? AND campaign_id = ?
+           UNION ALL
+           SELECT r.id, r.campaign_id, r.parent_revision_id, r.seq_no, r.command_id, r.created_at
+           FROM revisions r
+           JOIN anc a ON r.id = a.parent_revision_id
+         )
+         SELECT * FROM anc ORDER BY seq_no ASC`
+      )
+      .all(headRevisionId, campaignId) as RawRow[];
+
+    return rows.map((r) => ({
+      id: String(r.id),
+      campaignId: String(r.campaign_id),
+      parentRevisionId: r.parent_revision_id ? String(r.parent_revision_id) : null,
+      seqNo: Number(r.seq_no),
+      commandId: r.command_id ? String(r.command_id) : null,
+      createdAt: String(r.created_at)
+    }));
+  }
+
+  getRevision(revisionId: string): Revision | null {
+    const r = this.db.prepare('SELECT * FROM revisions WHERE id = ?').get(revisionId) as RawRow | undefined;
+    if (!r) return null;
+    return {
+      id: String(r.id),
+      campaignId: String(r.campaign_id),
+      parentRevisionId: r.parent_revision_id ? String(r.parent_revision_id) : null,
+      seqNo: Number(r.seq_no),
+      commandId: r.command_id ? String(r.command_id) : null,
+      createdAt: String(r.created_at)
+    };
+  }
+
+  getAllCampaignRevisionsCount(campaignId: string): number {
+    const row = this.db.prepare('SELECT COUNT(*) as cnt FROM revisions WHERE campaign_id = ?').get(campaignId) as { cnt: number };
+    return Number(row.cnt);
+  }
+
+  getEventsForRevisions(revisionIds: string[]): GameEvent[] {
+    if (revisionIds.length === 0) return [];
+    const placeholders = revisionIds.map(() => '?').join(',');
+    const rows = this.db
+      .prepare(
+        `SELECT e.*, r.seq_no
+         FROM events e
+         JOIN revisions r ON r.id = e.revision_id
+         WHERE e.revision_id IN (${placeholders})
+         ORDER BY r.seq_no ASC, e.seq_in_rev ASC`
+      )
+      .all(...revisionIds) as RawRow[];
+
+    return rows.map((r) => ({
+      id: String(r.id),
+      campaignId: String(r.campaign_id),
+      revisionId: String(r.revision_id),
+      seqInRev: Number(r.seq_in_rev),
+      visibility: r.visibility as GameEvent['visibility'],
+      visibleSeatId: r.visible_seat_id ? String(r.visible_seat_id) : null,
+      eventType: String(r.event_type),
+      payload: JSON.parse(String(r.payload_json)),
+      createdAt: String(r.created_at)
+    }));
+  }
+
+  reconstructStateAtRevision(campaign: Campaign, headRevisionId: string): {
+    ancestry: Revision[];
+    state: WorldState;
+    allEvents: GameEvent[];
+  } {
+    const ruleset = getRulesetPack(campaign.rulesetPackId);
+    const ancestry = this.getRevisionAncestry(campaign.id, headRevisionId);
+    if (ancestry.length === 0) {
+      throw new NotFoundError(`找不到版本链头节点: ${headRevisionId}`);
+    }
+    const revIds = ancestry.map((r) => r.id);
+    const placeholders = revIds.map(() => '?').join(',');
+    const snapRows = this.db
+      .prepare(
+        `SELECT s.revision_id, s.state_json, r.seq_no
+         FROM snapshots s
+         JOIN revisions r ON r.id = s.revision_id
+         WHERE s.revision_id IN (${placeholders})
+         ORDER BY r.seq_no DESC
+         LIMIT 1`
+      )
+      .all(...revIds) as RawRow[];
+
+    const allEvents = this.getEventsForRevisions(revIds);
+    let baseState: WorldState;
+    let suffixEvents: GameEvent[];
+
+    if (snapRows.length > 0) {
+      const snapSeq = Number(snapRows[0].seq_no);
+      baseState = JSON.parse(String(snapRows[0].state_json)) as WorldState;
+      const suffixRevIds = new Set(ancestry.filter((r) => r.seqNo > snapSeq).map((r) => r.id));
+      suffixEvents = allEvents.filter((e) => suffixRevIds.has(e.revisionId));
+    } else {
+      baseState = ruleset.createInitialState();
+      suffixEvents = allEvents;
+    }
+
+    const state = replayState(ruleset, baseState, suffixEvents);
+    return { ancestry, state, allEvents };
+  }
+
+  getNarrationsForRevision(revisionId: string): Narration[] {
+    const rows = this.db
+      .prepare('SELECT * FROM narrations WHERE revision_id = ? ORDER BY swipe_index ASC')
+      .all(revisionId) as RawRow[];
+    return rows.map((r) => ({
+      id: String(r.id),
+      campaignId: String(r.campaign_id),
+      revisionId: String(r.revision_id),
+      audience: r.audience as Narration['audience'],
+      swipeIndex: Number(r.swipe_index),
+      isActive: false,
+      content: String(r.content),
+      modelId: String(r.model_id),
+      createdAt: String(r.created_at)
+    }));
+  }
+
+  getBranchNarrationChoices(branchId: string): Record<string, string> {
+    const rows = this.db
+      .prepare('SELECT revision_id, narration_id FROM branch_narration_choices WHERE branch_id = ?')
+      .all(branchId) as RawRow[];
+    const map: Record<string, string> = {};
+    for (const r of rows) {
+      map[String(r.revision_id)] = String(r.narration_id);
+    }
+    return map;
+  }
+
+  commitCommandAtomic(
+    cmd: Command,
+    rng: DiceSource = this.defaultRng
+  ): {
+    idempotentHit: boolean;
+    revision: Revision;
+    events: GameEvent[];
+    state: WorldState;
+  } {
+    return withTransaction(this.db, () => this.commitCommandWithinTx(cmd, rng));
+  }
+
+  private commitCommandWithinTx(
+    cmd: Command,
+    rng: DiceSource = this.defaultRng
+  ): {
+    idempotentHit: boolean;
+    revision: Revision;
+    events: GameEvent[];
+    state: WorldState;
+  } {
+    const existingCmd = this.db
+        .prepare('SELECT * FROM commands WHERE command_id = ?')
+        .get(cmd.commandId) as RawRow | undefined;
+
+      const campaign = this.getCampaign(cmd.campaignId);
+      if (!campaign) throw new NotFoundError(`找不到战役: ${cmd.campaignId}`);
+
+      if (existingCmd) {
+        if (
+          String(existingCmd.campaign_id) !== cmd.campaignId ||
+          String(existingCmd.branch_id) !== cmd.branchId ||
+          String(existingCmd.expected_revision_id) !== cmd.expectedRevisionId ||
+          String(existingCmd.seat_id) !== cmd.seatId ||
+          String(existingCmd.action_type) !== cmd.actionType
+        ) {
+          throw new RevisionConflictError(`commandId ${cmd.commandId} 与已提交命令上下文不一致`);
+        }
+        const revId = String(existingCmd.revision_id);
+        const rev = this.getRevision(revId)!;
+        const events = this.getEventsForRevisions([revId]);
+        const { state } = this.reconstructStateAtRevision(campaign, revId);
+        return { idempotentHit: true, revision: rev, events, state };
+      }
+
+      const branch = this.getBranch(cmd.branchId);
+      if (!branch || branch.campaignId !== cmd.campaignId) {
+        throw new NotFoundError(`找不到分支: ${cmd.branchId}`);
+      }
+      if (branch.headRevisionId !== cmd.expectedRevisionId) {
+        throw new RevisionConflictError(
+          `版本冲突: 期望 ${cmd.expectedRevisionId}，但分支当前头版本为 ${branch.headRevisionId}`
+        );
+      }
+
+      const seats = this.getSeats(cmd.campaignId);
+      const seat = seats.find((s) => s.id === cmd.seatId);
+      if (!seat) {
+        throw new ValidationFailedError(`无效席位: ${cmd.seatId}`);
+      }
+
+      const { ancestry, state: currentState } = this.reconstructStateAtRevision(campaign, branch.headRevisionId);
+      const headRev = ancestry[ancestry.length - 1];
+      const ruleset = getRulesetPack(campaign.rulesetPackId);
+
+      const validation = ruleset.validate(currentState, cmd, seat);
+      if (!validation.ok) {
+        throw new ValidationFailedError(validation.error);
+      }
+
+      const drafts = ruleset.adjudicate(currentState, cmd, rng);
+      const now = new Date().toISOString();
+      const newRevId = `rev_${randomUUID().slice(0, 12)}`;
+      const newSeqNo = headRev.seqNo + 1;
+
+      this.db
+        .prepare(
+          'INSERT INTO revisions (id, campaign_id, parent_revision_id, seq_no, command_id, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+        )
+        .run(newRevId, cmd.campaignId, headRev.id, newSeqNo, cmd.commandId, now);
+
+      this.db
+        .prepare(
+          'INSERT INTO commands (command_id, campaign_id, branch_id, expected_revision_id, seat_id, action_type, payload_json, revision_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        )
+        .run(
+          cmd.commandId,
+          cmd.campaignId,
+          cmd.branchId,
+          cmd.expectedRevisionId,
+          cmd.seatId,
+          cmd.actionType,
+          JSON.stringify(cmd.payload),
+          newRevId,
+          now
+        );
+
+      const committedEvents: GameEvent[] = [];
+      let nextState = currentState;
+
+      drafts.forEach((draft, idx) => {
+        const evId = `ev_${randomUUID().slice(0, 12)}`;
+        const payloadJson = JSON.stringify(draft.payload);
+        const normalizedPayload = JSON.parse(payloadJson) as Record<string, unknown>;
+        this.db
+          .prepare(
+            'INSERT INTO events (id, campaign_id, revision_id, seq_in_rev, visibility, visible_seat_id, event_type, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+          )
+          .run(
+            evId,
+            cmd.campaignId,
+            newRevId,
+            idx,
+            draft.visibility,
+            draft.visibleSeatId ?? null,
+            draft.eventType,
+            payloadJson,
+            now
+          );
+        const ev: GameEvent = {
+          id: evId,
+          campaignId: cmd.campaignId,
+          revisionId: newRevId,
+          seqInRev: idx,
+          visibility: draft.visibility,
+          visibleSeatId: draft.visibleSeatId ?? null,
+          eventType: draft.eventType,
+          payload: normalizedPayload,
+          createdAt: now
+        };
+        committedEvents.push(ev);
+        nextState = ruleset.reduce(nextState, ev);
+      });
+
+      this.db.prepare('UPDATE branches SET head_revision_id = ? WHERE id = ?').run(newRevId, cmd.branchId);
+      this.db.prepare('UPDATE campaigns SET active_branch_id = ? WHERE id = ?').run(cmd.branchId, cmd.campaignId);
+
+      // Save periodic or clue-boundary snapshot
+      const hasClue = committedEvents.some((e) => e.eventType === 'CLUE_REVEALED');
+      if (newSeqNo % 8 === 0 || hasClue) {
+        this.db
+          .prepare('INSERT OR REPLACE INTO snapshots (revision_id, campaign_id, state_json, created_at) VALUES (?, ?, ?, ?)')
+          .run(newRevId, cmd.campaignId, JSON.stringify(nextState), now);
+      }
+
+      const revision: Revision = {
+        id: newRevId,
+        campaignId: cmd.campaignId,
+        parentRevisionId: headRev.id,
+        seqNo: newSeqNo,
+        commandId: cmd.commandId,
+        createdAt: now
+      };
+
+      return { idempotentHit: false, revision, events: committedEvents, state: nextState };
+  }
+
+  /**
+   * Saves the initial (swipeIndex=0) narration for a newly committed turn on its originating branch.
+   * Never auto-forks or mutates active_branch_id even if another turn advanced headRevisionId while streaming.
+   */
+  saveInitialNarration(params: {
+    campaignId: string;
+    branchId: string;
+    revisionId: string;
+    content: string;
+    modelId: string;
+    audience?: 'public' | 'gm';
+  }): Narration {
+    return withTransaction(this.db, () => {
+      this.assertRevisionInBranchAncestry(params.campaignId, params.branchId, params.revisionId);
+      const existing = this.getNarrationsForRevision(params.revisionId);
+      if (existing.length > 0) {
+        const first = existing.find((n) => n.swipeIndex === 0) ?? existing[0];
+        this.db
+          .prepare('INSERT OR IGNORE INTO branch_narration_choices (branch_id, revision_id, narration_id) VALUES (?, ?, ?)')
+          .run(params.branchId, params.revisionId, first.id);
+        return { ...first, isActive: true };
+      }
+      const now = new Date().toISOString();
+      const narId = `nar_${randomUUID().slice(0, 12)}`;
+      this.db
+        .prepare(
+          'INSERT INTO narrations (id, campaign_id, revision_id, audience, swipe_index, content, model_id, created_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?)'
+        )
+        .run(narId, params.campaignId, params.revisionId, params.audience ?? 'public', params.content, params.modelId, now);
+      this.db
+        .prepare('INSERT OR IGNORE INTO branch_narration_choices (branch_id, revision_id, narration_id) VALUES (?, ?, ?)')
+        .run(params.branchId, params.revisionId, narId);
+      return {
+        id: narId,
+        campaignId: params.campaignId,
+        revisionId: params.revisionId,
+        audience: params.audience ?? 'public',
+        swipeIndex: 0,
+        isActive: true,
+        content: params.content,
+        modelId: params.modelId,
+        createdAt: now
+      };
+    });
+  }
+
+  /**
+   * Attaches a newly generated Swipe narration to a revision.
+   * If `revisionId` already has downstream turns on `branchId`, automatically forks a branch
+   * anchored at `revisionId` so existing downstream history on the original branch stays intact!
+   */
+  attachSwipeNarration(params: {
+    campaignId: string;
+    branchId: string;
+    revisionId: string;
+    content: string;
+    modelId: string;
+    audience?: 'public' | 'gm';
+  }): {
+    narration: Narration;
+    activeBranch: Branch;
+    autoForked: boolean;
+  } {
+    return withTransaction(this.db, () => {
+      const branch = this.assertRevisionInBranchAncestry(params.campaignId, params.branchId, params.revisionId);
+      const existing = this.getNarrationsForRevision(params.revisionId);
+      const nextSwipeIndex = existing.length;
+      const now = new Date().toISOString();
+      const narId = `nar_${randomUUID().slice(0, 12)}`;
+
+      this.db
+        .prepare(
+          'INSERT INTO narrations (id, campaign_id, revision_id, audience, swipe_index, content, model_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        )
+        .run(
+          narId,
+          params.campaignId,
+          params.revisionId,
+          params.audience ?? 'public',
+          nextSwipeIndex,
+          params.content,
+          params.modelId,
+          now
+        );
+
+      let targetBranch = branch;
+      let autoForked = false;
+
+      if (branch.headRevisionId !== params.revisionId) {
+        autoForked = true;
+        targetBranch = this.createForkInternal(
+          params.campaignId,
+          branch.id,
+          params.revisionId,
+          `旁白分支 #${this.getBranches(params.campaignId).length + 1}`
+        );
+      }
+
+      this.db
+        .prepare('INSERT OR REPLACE INTO branch_narration_choices (branch_id, revision_id, narration_id) VALUES (?, ?, ?)')
+        .run(targetBranch.id, params.revisionId, narId);
+
+      this.db.prepare('UPDATE campaigns SET active_branch_id = ? WHERE id = ?').run(targetBranch.id, params.campaignId);
+
+      return {
+        narration: {
+          id: narId,
+          campaignId: params.campaignId,
+          revisionId: params.revisionId,
+          audience: params.audience ?? 'public',
+          swipeIndex: nextSwipeIndex,
+          isActive: true,
+          content: params.content,
+          modelId: params.modelId,
+          createdAt: now
+        },
+        activeBranch: targetBranch,
+        autoForked
+      };
+    });
+  }
+
+  selectNarrationChoice(params: {
+    campaignId: string;
+    branchId: string;
+    revisionId: string;
+    narrationId: string;
+  }): { activeBranch: Branch; autoForked: boolean } {
+    return withTransaction(this.db, () => {
+      const branch = this.assertRevisionInBranchAncestry(params.campaignId, params.branchId, params.revisionId);
+      const nar = this.db
+        .prepare('SELECT * FROM narrations WHERE id = ? AND revision_id = ?')
+        .get(params.narrationId, params.revisionId) as RawRow | undefined;
+      if (!nar) {
+        throw new NotFoundError(`找不到叙事候选: ${params.narrationId}`);
+      }
+
+      let targetBranch = branch;
+      let autoForked = false;
+      if (branch.headRevisionId !== params.revisionId) {
+        autoForked = true;
+        targetBranch = this.createForkInternal(
+          params.campaignId,
+          branch.id,
+          params.revisionId,
+          `旁白分支 #${this.getBranches(params.campaignId).length + 1}`
+        );
+      }
+
+      this.db
+        .prepare('INSERT OR REPLACE INTO branch_narration_choices (branch_id, revision_id, narration_id) VALUES (?, ?, ?)')
+        .run(targetBranch.id, params.revisionId, params.narrationId);
+
+      this.db.prepare('UPDATE campaigns SET active_branch_id = ? WHERE id = ?').run(targetBranch.id, params.campaignId);
+      return { activeBranch: targetBranch, autoForked };
+    });
+  }
+
+  private createForkInternal(
+    campaignId: string,
+    parentBranchId: string,
+    fromRevisionId: string,
+    name: string
+  ): Branch {
+    const rev = this.getRevision(fromRevisionId);
+    if (!rev || rev.campaignId !== campaignId) {
+      throw new NotFoundError(`找不到分叉锚点版本: ${fromRevisionId}`);
+    }
+    const ancestry = this.getRevisionAncestry(campaignId, fromRevisionId);
+    const parentChoices = this.getBranchNarrationChoices(parentBranchId);
+    const newBranchId = `br_${randomUUID().slice(0, 10)}`;
+    const now = new Date().toISOString();
+
+    this.db
+      .prepare(
+        'INSERT INTO branches (id, campaign_id, name, head_revision_id, parent_branch_id, forked_from_revision_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      )
+      .run(newBranchId, campaignId, name, fromRevisionId, parentBranchId, fromRevisionId, now);
+
+    for (const ancRev of ancestry) {
+      const chosenNarId = parentChoices[ancRev.id];
+      if (chosenNarId) {
+        this.db
+          .prepare('INSERT OR IGNORE INTO branch_narration_choices (branch_id, revision_id, narration_id) VALUES (?, ?, ?)')
+          .run(newBranchId, ancRev.id, chosenNarId);
+      }
+    }
+
+    return {
+      id: newBranchId,
+      campaignId,
+      name,
+      headRevisionId: fromRevisionId,
+      parentBranchId,
+      forkedFromRevisionId: fromRevisionId,
+      createdAt: now
+    };
+  }
+
+  forkBranch(params: {
+    campaignId: string;
+    sourceBranchId: string;
+    fromRevisionId: string;
+    name?: string;
+  }): Branch {
+    return withTransaction(this.db, () => {
+      this.assertRevisionInBranchAncestry(params.campaignId, params.sourceBranchId, params.fromRevisionId);
+      const branches = this.getBranches(params.campaignId);
+      const branchName = params.name?.trim() || `分支 #${branches.length + 1}`;
+      const newBranch = this.createForkInternal(
+        params.campaignId,
+        params.sourceBranchId,
+        params.fromRevisionId,
+        branchName
+      );
+      this.db.prepare('UPDATE campaigns SET active_branch_id = ? WHERE id = ?').run(newBranch.id, params.campaignId);
+      return newBranch;
+    });
+  }
+
+  switchBranch(campaignId: string, branchId: string): Branch {
+    const branch = this.getBranch(branchId);
+    if (!branch || branch.campaignId !== campaignId) {
+      throw new NotFoundError(`找不到分支: ${branchId}`);
+    }
+    this.db.prepare('UPDATE campaigns SET active_branch_id = ? WHERE id = ?').run(branchId, campaignId);
+    return branch;
+  }
+
+  createCampaign(input: {
+    name: string;
+    mode: CampaignMode;
+    rulesetPackId: string;
+    characterCard?: CharacterCard;
+    investigator?: InvestigatorState;
+    presetInvestigators?: InvestigatorState[];
+    aiNpcs?: Array<{ id: string; name: string; roleHint?: string }>;
+    loreEntries?: Array<Omit<LoreEntry, 'id' | 'campaignId'>>;
+    openingNarration?: string;
+    sceneOverride?: WorldState['scene'];
+  }): Campaign {
+    return withTransaction(this.db, () => {
+      const ruleset = getRulesetPack(input.rulesetPackId);
+      const campaignId = `camp_${randomUUID().slice(0, 8)}`;
+      const branchId = `br_${randomUUID().slice(0, 8)}`;
+      const rootRevId = `rev_${randomUUID().slice(0, 10)}`;
+      const now = new Date().toISOString();
+
+      let charId: string | null = null;
+      if (input.characterCard) {
+        this.saveCharacter(input.characterCard);
+        charId = input.characterCard.id;
+      }
+
+      this.db
+        .prepare(
+          'INSERT INTO campaigns (id, name, mode, ruleset_pack_id, ruleset_version, active_branch_id, character_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        )
+        .run(
+          campaignId,
+          input.name,
+          input.mode,
+          ruleset.manifest.packId,
+          ruleset.manifest.version,
+          branchId,
+          charId,
+          now
+        );
+
+      const investigatorsList: InvestigatorState[] =
+        input.presetInvestigators && input.presetInvestigators.length > 0
+          ? input.presetInvestigators
+          : input.investigator
+            ? [input.investigator]
+            : [];
+
+      if (investigatorsList.length > 0) {
+        investigatorsList.forEach((inv, idx) => {
+          const seatId = idx === 0 ? `seat_player_${campaignId}` : `seat_p${idx + 1}_${campaignId}`;
+          this.db
+            .prepare(
+              'INSERT INTO seats (id, campaign_id, name, role, controller_type, actor_id, claimed_by) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            )
+            .run(seatId, campaignId, inv.name, 'player', 'human', inv.id, idx === 0 ? '房主' : null);
+        });
+      } else {
+        this.db
+          .prepare(
+            'INSERT INTO seats (id, campaign_id, name, role, controller_type, actor_id, claimed_by) VALUES (?, ?, ?, ?, ?, ?, ?)'
+          )
+          .run(`seat_player_${campaignId}`, campaignId, '房主', 'player', 'human', null, '房主');
+      }
+
+      this.db
+        .prepare(
+          'INSERT INTO seats (id, campaign_id, name, role, controller_type, actor_id, claimed_by) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        )
+        .run(
+          `seat_gm_${campaignId}`,
+          campaignId,
+          input.mode === 'human_gm' ? '真人守密人 (KP)' : input.mode === 'ai_gm' ? 'AI 守密人' : '叙事主持人',
+          'gm',
+          input.mode === 'human_gm' ? 'human' : 'llm',
+          null,
+          input.mode === 'human_gm' ? '房主' : null
+        );
+
+      for (const npc of input.aiNpcs ?? []) {
+        this.db
+          .prepare(
+            'INSERT INTO seats (id, campaign_id, name, role, controller_type, actor_id, claimed_by, role_hint) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+          )
+          .run(`seat_npc_${npc.id}_${campaignId}`, campaignId, npc.name, 'ai_npc', 'llm', npc.id, null, npc.roleHint ?? null);
+      }
+
+      this.db
+        .prepare(
+          'INSERT INTO revisions (id, campaign_id, parent_revision_id, seq_no, command_id, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+        )
+        .run(rootRevId, campaignId, null, 0, null, now);
+
+      this.db
+        .prepare(
+          'INSERT INTO branches (id, campaign_id, name, head_revision_id, parent_branch_id, forked_from_revision_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        )
+        .run(branchId, campaignId, '主时间线', rootRevId, null, null, now);
+
+      const invMap: Record<string, InvestigatorState> = {};
+      for (const inv of investigatorsList) {
+        invMap[inv.id] = inv;
+      }
+      const initialState = ruleset.createInitialState({
+        investigators: invMap,
+        scene: input.sceneOverride
+      });
+      this.db
+        .prepare('INSERT INTO snapshots (revision_id, campaign_id, state_json, created_at) VALUES (?, ?, ?, ?)')
+        .run(rootRevId, campaignId, JSON.stringify(initialState), now);
+
+      const opening =
+        input.openingNarration ||
+        input.characterCard?.firstMes ||
+        (input.mode === 'tavern'
+          ? '酒馆壁炉里的火星轻轻跳动，新的故事正在等待开篇。'
+          : '夜幕垂落，调查刚刚开始。你可以直接描述你的行动，或使用 `/rc 侦查` 进行技能检定。');
+
+      const narId = `nar_${randomUUID().slice(0, 10)}`;
+      this.db
+        .prepare(
+          'INSERT INTO narrations (id, campaign_id, revision_id, audience, swipe_index, content, model_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        )
+        .run(narId, campaignId, rootRevId, 'public', 0, opening, 'opening-scene', now);
+      this.db
+        .prepare('INSERT INTO branch_narration_choices (branch_id, revision_id, narration_id) VALUES (?, ?, ?)')
+        .run(branchId, rootRevId, narId);
+
+      for (const entry of input.loreEntries ?? []) {
+        this.addLoreEntry(campaignId, entry);
+      }
+
+      this.ensureRoomInternal(campaignId, now);
+      return this.getCampaign(campaignId)!;
+    });
+  }
+
+  private generateRoomCode(): string {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = randomBytes(6);
+    let out = '';
+    for (let i = 0; i < 6; i++) {
+      out += alphabet[bytes[i] % alphabet.length];
+    }
+    return out;
+  }
+
+  private ensureRoomInternal(campaignId: string, now = new Date().toISOString()): {
+    campaignId: string;
+    roomCode: string;
+    gmToken: string;
+    allowJoin: boolean;
+  } {
+    const existing = this.db
+      .prepare('SELECT * FROM campaign_rooms WHERE campaign_id = ?')
+      .get(campaignId) as RawRow | undefined;
+    if (existing) {
+      return {
+        campaignId: String(existing.campaign_id),
+        roomCode: String(existing.room_code),
+        gmToken: String(existing.gm_token),
+        allowJoin: Boolean(existing.allow_join)
+      };
+    }
+
+    let roomCode = this.generateRoomCode();
+    while (this.db.prepare('SELECT 1 FROM campaign_rooms WHERE room_code = ?').get(roomCode)) {
+      roomCode = this.generateRoomCode();
+    }
+    const gmToken = `gm_${randomBytes(12).toString('hex')}`;
+    this.db
+      .prepare('INSERT INTO campaign_rooms (campaign_id, room_code, gm_token, allow_join, created_at) VALUES (?, ?, ?, 1, ?)')
+      .run(campaignId, roomCode, gmToken, now);
+    return { campaignId, roomCode, gmToken, allowJoin: true };
+  }
+
+  getCampaignRoom(campaignId: string) {
+    const camp = this.getCampaign(campaignId);
+    if (!camp) throw new NotFoundError(`找不到战役: ${campaignId}`);
+    return this.ensureRoomInternal(campaignId);
+  }
+
+  rotateRoomCode(campaignId: string) {
+    const camp = this.getCampaign(campaignId);
+    if (!camp) throw new NotFoundError(`找不到战役: ${campaignId}`);
+    let roomCode = this.generateRoomCode();
+    while (this.db.prepare('SELECT 1 FROM campaign_rooms WHERE room_code = ?').get(roomCode)) {
+      roomCode = this.generateRoomCode();
+    }
+    this.db.prepare('UPDATE campaign_rooms SET room_code = ? WHERE campaign_id = ?').run(roomCode, campaignId);
+    return this.ensureRoomInternal(campaignId);
+  }
+
+  getRoomPreviewByCode(roomCode: string) {
+    const code = roomCode.trim().toUpperCase();
+    const row = this.db.prepare('SELECT * FROM campaign_rooms WHERE room_code = ?').get(code) as RawRow | undefined;
+    if (!row || !row.allow_join) {
+      throw new NotFoundError(`找不到或未开放房间邀请码: ${code}`);
+    }
+    const campaign = this.getCampaign(String(row.campaign_id));
+    if (!campaign) throw new NotFoundError('战役不存在');
+    const seats = this.getSeats(campaign.id).filter((s) => s.role === 'player');
+    return {
+      campaignId: campaign.id,
+      campaignName: campaign.name,
+      mode: campaign.mode,
+      rulesetPackId: campaign.rulesetPackId,
+      roomCode: String(row.room_code),
+      seats
+    };
+  }
+
+  joinRoom(params: {
+    roomCode: string;
+    playerName: string;
+    seatId?: string;
+    occupation?: string;
+  }): {
+    token: string;
+    campaignId: string;
+    roomCode: string;
+    seat: Seat;
+    playerName: string;
+  } {
+    const code = params.roomCode.trim().toUpperCase();
+    const playerName = params.playerName.trim();
+    if (!playerName) throw new ValidationFailedError('玩家昵称不能为空');
+
+    return withTransaction(this.db, () => {
+      const roomRow = this.db.prepare('SELECT * FROM campaign_rooms WHERE room_code = ?').get(code) as RawRow | undefined;
+      if (!roomRow || !roomRow.allow_join) {
+        throw new NotFoundError(`邀请码无效或房间已关闭: ${code}`);
+      }
+      const campaignId = String(roomRow.campaign_id);
+      const campaign = this.getCampaign(campaignId);
+      if (!campaign) throw new NotFoundError('战役不存在');
+
+      let targetSeat: Seat | undefined;
+      const seats = this.getSeats(campaignId);
+
+      if (params.seatId) {
+        targetSeat = seats.find((s) => s.id === params.seatId && s.role === 'player');
+        if (!targetSeat) throw new NotFoundError('指定的玩家席位不存在');
+        if (targetSeat.claimedBy) {
+          throw new RevisionConflictError(`该席位已被「${targetSeat.claimedBy}」认领，请选择其他角色或联系房主释放席位`);
+        }
+        const upd = this.db
+          .prepare(
+            "UPDATE seats SET claimed_by = ? WHERE id = ? AND campaign_id = ? AND role = 'player' AND claimed_by IS NULL"
+          )
+          .run(playerName, targetSeat.id, campaignId);
+        if (Number(upd.changes) === 0) {
+          throw new RevisionConflictError('该席位已被抢先认领，请选择其他角色');
+        }
+        targetSeat = { ...targetSeat, claimedBy: playerName };
+      } else {
+        // Create a fresh player seat (and investigator if CoC campaign) atomically
+        const newSeatId = `seat_guest_${randomUUID().slice(0, 8)}`;
+        let newActorId: string | null = null;
+
+        if (campaign.rulesetPackId === 'coc7e-subset') {
+          newActorId = `inv_guest_${randomUUID().slice(0, 8)}`;
+          const inv: InvestigatorState = {
+            ...structuredClone(DEMO_COC_INVESTIGATOR),
+            id: newActorId,
+            name: playerName,
+            occupation: params.occupation?.trim() || '同行同学'
+          };
+          const branch = this.getBranch(campaign.activeBranchId)!;
+          this.db
+            .prepare(
+              'INSERT INTO seats (id, campaign_id, name, role, controller_type, actor_id, claimed_by) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            )
+            .run(newSeatId, campaignId, playerName, 'player', 'human', newActorId, playerName);
+
+          this.commitCommandWithinTx({
+            commandId: `cmd_join_${randomUUID().slice(0, 10)}`,
+            campaignId,
+            branchId: branch.id,
+            expectedRevisionId: branch.headRevisionId,
+            seatId: newSeatId,
+            actionType: 'ADD_INVESTIGATOR',
+            payload: { investigator: inv }
+          });
+        } else {
+          this.db
+            .prepare(
+              'INSERT INTO seats (id, campaign_id, name, role, controller_type, actor_id, claimed_by) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            )
+            .run(newSeatId, campaignId, playerName, 'player', 'human', null, playerName);
+        }
+
+        targetSeat = this.getSeats(campaignId).find((s) => s.id === newSeatId)!;
+      }
+
+      const token = `tok_${randomBytes(16).toString('hex')}`;
+      const now = new Date().toISOString();
+      this.db
+        .prepare('INSERT INTO seat_tokens (token, campaign_id, seat_id, player_name, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run(token, campaignId, targetSeat.id, playerName, now);
+
+      return {
+        token,
+        campaignId,
+        roomCode: code,
+        seat: targetSeat,
+        playerName
+      };
+    });
+  }
+
+  releaseSeat(campaignId: string, seatId: string): void {
+    withTransaction(this.db, () => {
+      const seat = this.getSeats(campaignId).find((s) => s.id === seatId);
+      if (!seat) throw new NotFoundError(`找不到席位: ${seatId}`);
+      if (seat.role === 'gm') throw new ValidationFailedError('不能释放 GM 席位');
+      this.db.prepare('DELETE FROM seat_tokens WHERE campaign_id = ? AND seat_id = ?').run(campaignId, seatId);
+      this.db
+        .prepare('UPDATE seats SET claimed_by = NULL WHERE id = ? AND campaign_id = ?')
+        .run(seatId, campaignId);
+    });
+  }
+
+  revokeSeatToken(token: string): { campaignId: string; seatId: string } | null {
+    return withTransaction(this.db, () => {
+      const row = this.db
+        .prepare('SELECT campaign_id, seat_id FROM seat_tokens WHERE token = ?')
+        .get(token) as RawRow | undefined;
+      if (!row) return null;
+      const campaignId = String(row.campaign_id);
+      const seatId = String(row.seat_id);
+      this.db.prepare('DELETE FROM seat_tokens WHERE token = ?').run(token);
+      const remaining = this.db
+        .prepare('SELECT COUNT(*) AS cnt FROM seat_tokens WHERE campaign_id = ? AND seat_id = ?')
+        .get(campaignId, seatId) as RawRow;
+      if (Number(remaining.cnt) === 0) {
+        this.db
+          .prepare("UPDATE seats SET claimed_by = NULL WHERE id = ? AND campaign_id = ? AND role = 'player'")
+          .run(seatId, campaignId);
+      }
+      return { campaignId, seatId };
+    });
+  }
+
+  resolveSeatToken(token: string): {
+    token: string;
+    campaignId: string;
+    seatId: string;
+    playerName: string;
+    seat: Seat;
+  } | null {
+    const row = this.db.prepare('SELECT * FROM seat_tokens WHERE token = ?').get(token) as RawRow | undefined;
+    if (!row) return null;
+    const campaignId = String(row.campaign_id);
+    const seatId = String(row.seat_id);
+    const seat = this.getSeats(campaignId).find((s) => s.id === seatId);
+    if (!seat) return null;
+    return {
+      token: String(row.token),
+      campaignId,
+      seatId,
+      playerName: String(row.player_name),
+      seat
+    };
+  }
+
+  listModulePacks(): Array<ModulePack & { isBuiltin: boolean }> {
+    const builtins = BUILTIN_MODULE_PACKS.map((m) => ({ ...m, isBuiltin: true }));
+    const rows = this.db
+      .prepare('SELECT pack_json FROM module_packs ORDER BY created_at DESC')
+      .all() as RawRow[];
+    const custom = rows.map((r) => ({
+      ...(JSON.parse(String(r.pack_json)) as ModulePack),
+      isBuiltin: false
+    }));
+    return [...builtins, ...custom];
+  }
+
+  getModulePack(moduleId: string): ModulePack | null {
+    const builtin = BUILTIN_MODULE_PACKS.find((m) => m.id === moduleId);
+    if (builtin) return builtin;
+    const row = this.db.prepare('SELECT pack_json FROM module_packs WHERE id = ?').get(moduleId) as RawRow | undefined;
+    if (!row) return null;
+    return JSON.parse(String(row.pack_json)) as ModulePack;
+  }
+
+  saveCustomModulePack(packInput: unknown): ModulePack {
+    const pack = ModulePackSchema.parse(packInput);
+    const now = new Date().toISOString();
+    this.db
+      .prepare('INSERT OR REPLACE INTO module_packs (id, title, pack_json, is_builtin, created_at) VALUES (?, ?, ?, 0, ?)')
+      .run(pack.id, pack.title, JSON.stringify(pack), now);
+    return pack;
+  }
+
+  createCampaignFromModule(params: {
+    modulePack: ModulePack;
+    name?: string;
+    mode?: CampaignMode;
+  }): Campaign {
+    const mod = params.modulePack;
+    const charCard: CharacterCard = {
+      id: `char_${mod.characterCard.id}_${randomUUID().slice(0, 6)}`,
+      name: mod.characterCard.name,
+      avatarDataUrl: null,
+      description: mod.characterCard.description,
+      personality: mod.characterCard.personality,
+      scenario: mod.characterCard.scenario,
+      firstMes: mod.characterCard.firstMes || mod.openingNarration,
+      mesExample: mod.characterCard.mesExample,
+      narrativeGuidance: mod.characterCard.narrativeGuidance,
+      rawExtensions: { moduleId: mod.id, clues: mod.clues, locations: mod.locations },
+      specVersion: 'custom'
+    };
+
+    const mode: CampaignMode = params.mode ?? mod.defaultMode;
+    return this.createCampaign({
+      name: params.name?.trim() || mod.title,
+      mode,
+      rulesetPackId: mod.rulesetPackId,
+      characterCard: charCard,
+      presetInvestigators: mod.presetInvestigators.map((inv) => structuredClone(inv)),
+      aiNpcs: mod.aiNpcs,
+      loreEntries: mod.loreEntries,
+      openingNarration: mod.openingNarration,
+      sceneOverride: mod.scene
+    });
+  }
+
+  exportCampaignAsModule(campaignId: string): ModulePack {
+    const camp = this.getCampaign(campaignId);
+    if (!camp) throw new NotFoundError(`找不到战役: ${campaignId}`);
+    const char = this.getCharacter(camp.characterId);
+    const lore = this.getLoreEntries(campaignId);
+    const { state } = this.reconstructStateAtRevision(camp, camp.activeBranchId ? this.getBranch(camp.activeBranchId)!.headRevisionId : '');
+    const firstNar = this.db
+      .prepare(
+        `SELECT n.content FROM narrations n
+         JOIN revisions r ON r.id = n.revision_id
+         WHERE n.campaign_id = ? ORDER BY r.seq_no ASC, n.swipe_index ASC LIMIT 1`
+      )
+      .get(campaignId) as RawRow | undefined;
+
+    const clues = lore
+      .filter((l) => l.visibility === 'gm_secret' && l.unlockClueId)
+      .map((l) => ({
+        id: l.unlockClueId!,
+        title: l.title.replace(/^【GM秘密】/, ''),
+        summary: l.content.slice(0, 100),
+        triggerCondition: `关键词: ${l.keys.join('、')}`
+      }));
+
+    return {
+      id: `mod_export_${camp.id}`,
+      version: '1.0.0',
+      title: camp.name,
+      subtitle: '从当前战役导出的模组包',
+      recommendedPlayers: `${Math.max(1, Object.keys(state.investigators).length)}-4人`,
+      estimatedDuration: '2小时',
+      tags: [camp.rulesetPackId === 'freeform-tavern' ? '自由酒馆' : 'CoC 7e', '导出副本'],
+      rulesetPackId: camp.rulesetPackId === 'freeform-tavern' ? 'freeform-tavern' : 'coc7e-subset',
+      defaultMode: camp.mode,
+      synopsis: char?.description || camp.name,
+      openingNarration: firstNar ? String(firstNar.content) : char?.firstMes || '故事从这里开始。',
+      scene: state.scene,
+      characterCard: {
+        id: char?.id ?? `char_${camp.id}`,
+        name: char?.name ?? camp.name,
+        description: char?.description ?? '',
+        personality: char?.personality ?? '',
+        scenario: char?.scenario ?? '',
+        firstMes: char?.firstMes ?? '',
+        mesExample: char?.mesExample ?? '',
+        narrativeGuidance: char?.narrativeGuidance ?? ''
+      },
+      presetInvestigators: Object.values(state.investigators),
+      aiNpcs: this.getSeats(campaignId)
+        .filter((s) => s.role === 'ai_npc')
+        .map((s) => ({ id: s.actorId ?? s.id, name: s.name, roleHint: s.roleHint ?? '' })),
+      locations: [],
+      clues,
+      loreEntries: lore.map((l) => ({
+        title: l.title,
+        keys: l.keys,
+        secondaryKeys: l.secondaryKeys,
+        content: l.content,
+        visibility: l.visibility,
+        unlockClueId: l.unlockClueId ?? null,
+        priority: l.priority,
+        enabled: l.enabled,
+        constant: Boolean(l.constant)
+      }))
+    };
+  }
+
+  getSettings(): LlmSettings {
+    const row = this.db.prepare('SELECT value_json FROM settings WHERE key = ?').get('llm') as RawRow | undefined;
+    if (!row) {
+      return LlmSettingsSchema.parse({});
+    }
+    return LlmSettingsSchema.parse(JSON.parse(String(row.value_json)));
+  }
+
+  saveSettings(settings: LlmSettings): LlmSettings {
+    const parsed = LlmSettingsSchema.parse(settings);
+    this.db
+      .prepare('INSERT OR REPLACE INTO settings (key, value_json) VALUES (?, ?)')
+      .run('llm', JSON.stringify(parsed));
+    return parsed;
+  }
+
+  ensureDemoSeed(): void {
+    const existing = this.listCampaigns();
+    if (existing.length > 0) {
+      for (const c of existing) {
+        this.ensureRoomInternal(c.id);
+      }
+      return;
+    }
+
+    this.createCampaign({
+      name: '布莱克伍德庄园的回声 (CoC 7e)',
+      mode: 'ai_gm',
+      rulesetPackId: 'coc7e-subset',
+      characterCard: DEMO_COC_CHARACTER,
+      investigator: structuredClone(DEMO_COC_INVESTIGATOR),
+      loreEntries: DEMO_COC_LORE,
+      openingNarration: DEMO_COC_CHARACTER.firstMes
+    });
+
+    this.createCampaign({
+      name: '雾都夜色 · 提灯者酒馆',
+      mode: 'tavern',
+      rulesetPackId: 'freeform-tavern',
+      characterCard: DEMO_TAVERN_CHARACTER,
+      loreEntries: DEMO_TAVERN_LORE,
+      openingNarration: DEMO_TAVERN_CHARACTER.firstMes
+    });
+  }
+}

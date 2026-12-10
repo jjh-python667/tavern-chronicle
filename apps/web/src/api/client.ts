@@ -1,0 +1,305 @@
+import type { LlmSettings, SeatSession, SseHandlers } from '../types/api';
+
+declare global {
+  interface Window {
+    __TAURI__?: {
+      core?: {
+        invoke: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+      };
+    };
+    __TAURI_INTERNALS__?: {
+      invoke: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+    };
+  }
+}
+
+const SEAT_SESSION_KEY = 'tavern_chronicle_seat_session_v1';
+let cachedBaseUrl: string | null = null;
+
+function getTauriInvoke() {
+  return window.__TAURI__?.core?.invoke ?? window.__TAURI_INTERNALS__?.invoke ?? null;
+}
+
+export function generateClientId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(6);
+    crypto.getRandomValues(bytes);
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${prefix}_${hex}`;
+  }
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export async function copyTextSafe(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to execCommand fallback for plain-HTTP LAN URLs
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function downloadFromApi(path: string, fallbackFilename: string): Promise<void> {
+  const base = await getApiBaseUrl();
+  const res = await fetch(`${base}${path}`, {
+    method: 'GET',
+    headers: buildAuthHeaders(false)
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(text || `下载失败 (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fallbackFilename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function isTauriDesktop(): boolean {
+  return getTauriInvoke() !== null;
+}
+
+export function getStoredSeatSession(): SeatSession | null {
+  try {
+    const raw = sessionStorage.getItem(SEAT_SESSION_KEY);
+    return raw ? (JSON.parse(raw) as SeatSession) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function storeSeatSession(session: SeatSession | null): void {
+  try {
+    if (session) {
+      sessionStorage.setItem(SEAT_SESSION_KEY, JSON.stringify(session));
+    } else {
+      sessionStorage.removeItem(SEAT_SESSION_KEY);
+    }
+  } catch {
+    // ignore storage failures
+  }
+}
+
+export async function getApiBaseUrl(): Promise<string> {
+  if (cachedBaseUrl !== null) return cachedBaseUrl;
+  const invoke = getTauriInvoke();
+  if (invoke) {
+    const serverUrl = await invoke<string>('get_server_url');
+    if (serverUrl && serverUrl.startsWith('http')) {
+      cachedBaseUrl = serverUrl.replace(/\/+$/, '');
+      return cachedBaseUrl;
+    }
+    throw new Error('桌面端本地服务返回了无效地址');
+  }
+  cachedBaseUrl = '';
+  return cachedBaseUrl;
+}
+
+export async function setDesktopLanMode(enabled: boolean): Promise<string> {
+  const invoke = getTauriInvoke();
+  if (!invoke) {
+    throw new Error('仅独立桌面客户端支持一键切换局域网监听');
+  }
+  cachedBaseUrl = null;
+  try {
+    const url = await invoke<string>('set_lan_mode', { enabled });
+    cachedBaseUrl = url.replace(/\/+$/, '');
+    return cachedBaseUrl;
+  } catch (err) {
+    cachedBaseUrl = null;
+    throw err;
+  }
+}
+
+function buildAuthHeaders(hasJsonBody: boolean): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (hasJsonBody) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const seat = getStoredSeatSession();
+  if (seat?.token) {
+    headers['x-seat-token'] = seat.token;
+  }
+  return headers;
+}
+
+export async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const base = await getApiBaseUrl();
+  const res = await fetch(`${base}${path}`, {
+    ...init,
+    headers: {
+      ...buildAuthHeaders(init?.body !== undefined),
+      ...(init?.headers ?? {})
+    }
+  });
+  const text = await res.text();
+  let json: unknown = {};
+  try {
+    json = text ? JSON.parse(text) : {};
+  } catch {
+    throw new Error(text || `HTTP ${res.status}`);
+  }
+  if (!res.ok) {
+    const msg = (json as { error?: string })?.error || `请求失败 (${res.status})`;
+    throw new Error(msg);
+  }
+  return json as T;
+}
+
+export async function streamPostSse(path: string, body: unknown, handlers: SseHandlers): Promise<void> {
+  const base = await getApiBaseUrl();
+  const res = await fetch(`${base}${path}`, {
+    method: 'POST',
+    headers: buildAuthHeaders(true),
+    body: JSON.stringify(body)
+  });
+
+  if (!res.ok || !res.body) {
+    const errText = await res.text();
+    throw new Error(errText || `SSE 连接失败 (${res.status})`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder('utf8');
+  let buffer = '';
+  let sawDone = false;
+  let sawError = false;
+
+  const dispatchBlock = (block: string) => {
+    let eventName = 'message';
+    let dataLine = '';
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith('event:')) eventName = line.slice(6).trim();
+      else if (line.startsWith('data:')) dataLine += line.slice(5).trim();
+    }
+    if (!dataLine) return;
+    const data = JSON.parse(dataLine) as Record<string, unknown>;
+    if (eventName === 'adjudicated') {
+      handlers.onAdjudicated?.(data as Parameters<NonNullable<SseHandlers['onAdjudicated']>>[0]);
+    } else if (eventName === 'narration_delta') {
+      handlers.onDelta?.(String(data.delta ?? ''));
+    } else if (eventName === 'done') {
+      sawDone = true;
+      handlers.onDone?.(data);
+    } else if (eventName === 'error') {
+      sawError = true;
+      handlers.onError?.(String(data.error ?? '发生未知错误'));
+    }
+  };
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split(/\r?\n\r?\n/);
+    buffer = parts.pop() ?? '';
+    for (const part of parts) {
+      if (part.trim()) dispatchBlock(part);
+    }
+  }
+  if (buffer.trim()) {
+    dispatchBlock(buffer);
+  }
+  if (!sawDone && !sawError) {
+    const errMsg = '流式连接在完成前意外中断';
+    handlers.onError?.(errMsg);
+    throw new Error(errMsg);
+  }
+}
+
+export async function connectCampaignWebSocket(
+  campaignId: string,
+  audience: 'gm' | 'player',
+  onMessage: (msg: Record<string, unknown>) => void,
+  hooks?: {
+    onReconnect?: () => void;
+    onAuthRevoked?: () => void;
+  }
+): Promise<() => void> {
+  const base = await getApiBaseUrl();
+  const origin = base || window.location.origin;
+  const wsOrigin = origin.replace(/^http/i, 'ws');
+  const qs = new URLSearchParams({ audience });
+  const seat = getStoredSeatSession();
+  if (seat?.token) {
+    qs.set('token', seat.token);
+  }
+
+  let closed = false;
+  let openedOnce = false;
+  let ws: WebSocket | null = null;
+  let timer: number | null = null;
+  let pingTimer: number | null = null;
+
+  const open = () => {
+    if (closed) return;
+    ws = new WebSocket(`${wsOrigin}/api/campaigns/${campaignId}/ws?${qs.toString()}`);
+    ws.onopen = () => {
+      if (openedOnce) {
+        hooks?.onReconnect?.();
+      }
+      openedOnce = true;
+      pingTimer = window.setInterval(() => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'ping' }));
+        }
+      }, 20000);
+    };
+    ws.onmessage = (ev) => {
+      try {
+        const parsed = JSON.parse(String(ev.data)) as Record<string, unknown>;
+        onMessage(parsed);
+      } catch {
+        // ignore invalid frames
+      }
+    };
+    ws.onclose = (ev) => {
+      if (pingTimer !== null) {
+        clearInterval(pingTimer);
+        pingTimer = null;
+      }
+      if (ev.code === 4001 || ev.code === 4003) {
+        closed = true;
+        hooks?.onAuthRevoked?.();
+        return;
+      }
+      if (!closed) {
+        timer = window.setTimeout(open, 2500);
+      }
+    };
+  };
+
+  open();
+
+  return () => {
+    closed = true;
+    if (timer !== null) clearTimeout(timer);
+    if (pingTimer !== null) clearInterval(pingTimer);
+    if (ws) ws.close();
+  };
+}
+
+export function fetchSettings(): Promise<{ settings: LlmSettings }> {
+  return apiJson('/api/settings');
+}
