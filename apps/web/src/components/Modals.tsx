@@ -20,7 +20,7 @@ function ModalShell({ title, onClose, children }: { title: string; onClose: () =
 }
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
-  const { settings, saveSettings, testSettings, detectLocalModels } = useAppStore();
+  const { settings, saveSettings, testSettings, detectLocalModels, fetchRemoteModels } = useAppStore();
   const [form, setForm] = useState<LlmSettings>(
     settings
       ? {
@@ -61,6 +61,15 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const [scanBusy, setScanBusy] = useState(false);
   const [localRuntimes, setLocalRuntimes] = useState<LocalRuntimeDiscovery[] | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
+  const [remoteBusy, setRemoteBusy] = useState(false);
+  const [remoteModels, setRemoteModels] = useState<string[]>([]);
+  const [remoteFilter, setRemoteFilter] = useState('');
+  const [remoteStatus, setRemoteStatus] = useState<{
+    ok: boolean;
+    detail: string;
+    suggestedBaseUrl?: string;
+  } | null>(null);
+  const [remoteTarget, setRemoteTarget] = useState<'primary' | 'gmIntent'>('primary');
 
   const handleSavePreset = () => {
     const cleanName = presetName.trim() || `${form.provider}:${form.model}`;
@@ -101,12 +110,49 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const presets: Array<{ label: string; provider: LlmProviderKind; baseUrl: string; model: string; clearKey?: boolean }> = [
     { label: '本地演示 Mock (免 Key)', provider: 'mock', baseUrl: '', model: 'local-mock-chronicle-v1', clearKey: true },
     { label: 'OpenAI / DeepSeek', provider: 'openai-compat', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+    {
+      label: 'OpenRouter / 中转站',
+      provider: 'openai-compat',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      model: 'deepseek/deepseek-chat-v3-0324'
+    },
     { label: 'Ollama 本地', provider: 'openai-compat', baseUrl: 'http://127.0.0.1:11434/v1', model: 'qwen2.5:14b', clearKey: true },
     { label: 'LM Studio 本地', provider: 'openai-compat', baseUrl: 'http://127.0.0.1:1234/v1', model: 'local-model', clearKey: true },
     { label: 'KoboldCPP 本地', provider: 'openai-compat', baseUrl: 'http://127.0.0.1:5001/v1', model: 'koboldcpp', clearKey: true },
     { label: 'Anthropic Claude', provider: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-20250514' },
     { label: 'Google Gemini', provider: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash' }
   ];
+
+  const handleFetchRemoteModels = async () => {
+    if (form.provider === 'mock' || !form.baseUrl.trim()) {
+      setRemoteStatus({ ok: false, detail: '请先选择非 Mock 接口并填写 Base URL' });
+      return;
+    }
+    setRemoteBusy(true);
+    setRemoteStatus(null);
+    try {
+      const res = await fetchRemoteModels({
+        provider: form.provider,
+        baseUrl: form.baseUrl.trim(),
+        apiKey: form.apiKey
+      });
+      setRemoteModels(res.models);
+      setRemoteFilter('');
+      setRemoteStatus({
+        ok: res.ok,
+        detail: res.detail,
+        suggestedBaseUrl: res.suggestedBaseUrl
+      });
+    } catch (err) {
+      setRemoteModels([]);
+      setRemoteStatus({
+        ok: false,
+        detail: err instanceof Error ? err.message : '拉取模型列表失败'
+      });
+    } finally {
+      setRemoteBusy(false);
+    }
+  };
 
   const handleScanLocal = async () => {
     setScanBusy(true);
@@ -152,15 +198,19 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               <button
                 key={p.label}
                 type="button"
-                onClick={() =>
+                onClick={() => {
                   setForm({
                     ...form,
                     provider: p.provider,
                     baseUrl: p.baseUrl,
                     model: p.model,
                     ...(p.clearKey ? { apiKey: '' } : {})
-                  })
-                }
+                  });
+                  setRemoteModels([]);
+                  setRemoteStatus(null);
+                  setRemoteFilter('');
+                  setTestResult(null);
+                }}
                 className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-xs cursor-pointer"
               >
                 {p.label}
@@ -246,11 +296,16 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             <span className="text-xs text-[var(--text-muted)]">Provider 类型</span>
             <select
               value={form.provider}
-              onChange={(e) => setForm({ ...form, provider: e.target.value as LlmProviderKind })}
+              onChange={(e) => {
+                setForm({ ...form, provider: e.target.value as LlmProviderKind });
+                setRemoteModels([]);
+                setRemoteStatus(null);
+                setRemoteFilter('');
+              }}
               className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
             >
               <option value="mock">本地演示 Mock（无需 Key）</option>
-              <option value="openai-compat">OpenAI 兼容 (DeepSeek / Ollama / KoboldCPP)</option>
+              <option value="openai-compat">OpenAI 兼容 (DeepSeek / 中转站 / OpenRouter / Ollama)</option>
               <option value="anthropic">Anthropic Claude</option>
               <option value="gemini">Google Gemini</option>
             </select>
@@ -267,26 +322,151 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
         </div>
 
         {form.provider !== 'mock' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="space-y-1 block">
-              <span className="text-xs text-[var(--text-muted)]">Base URL</span>
-              <input
-                type="text"
-                value={form.baseUrl}
-                onChange={(e) => setForm({ ...form, baseUrl: e.target.value })}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
-              />
-            </label>
-            <label className="space-y-1 block">
-              <span className="text-xs text-[var(--text-muted)]">API Key</span>
-              <input
-                type="password"
-                value={form.apiKey}
-                onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
-                placeholder="sk-..."
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
-              />
-            </label>
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="space-y-1 block">
+                <span className="text-xs text-[var(--text-muted)]">Base URL</span>
+                <input
+                  type="text"
+                  value={form.baseUrl}
+                  onChange={(e) => setForm({ ...form, baseUrl: e.target.value })}
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
+                />
+              </label>
+              <label className="space-y-1 block">
+                <span className="text-xs text-[var(--text-muted)]">API Key</span>
+                <input
+                  type="password"
+                  value={form.apiKey}
+                  onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
+                  placeholder="sk-..."
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
+                />
+              </label>
+            </div>
+
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="font-semibold text-[var(--text-main)]">一键拉取中转站 / 远程模型列表</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    OpenAI 中转通常以 <code className="font-mono">/v1</code> 结尾；Anthropic 原生不带{' '}
+                    <code className="font-mono">/v1</code>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={remoteBusy}
+                  onClick={() => void handleFetchRemoteModels()}
+                  className="px-2.5 py-1 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                >
+                  {remoteBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                  {remoteBusy ? '拉取中...' : '拉取模型列表'}
+                </button>
+              </div>
+
+              {remoteStatus && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className={remoteStatus.ok ? 'text-[var(--success)]' : 'text-[var(--danger)]'}>
+                    {remoteStatus.detail}
+                  </span>
+                  {remoteStatus.suggestedBaseUrl && remoteStatus.suggestedBaseUrl !== form.baseUrl.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, baseUrl: remoteStatus.suggestedBaseUrl! })}
+                      className="px-2 py-0.5 rounded border border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 cursor-pointer font-medium"
+                    >
+                      自动补全 /v1
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {remoteModels.length > 0 && (() => {
+                const needle = remoteFilter.trim().toLowerCase();
+                const filtered = needle
+                  ? remoteModels.filter((m) => m.toLowerCase().includes(needle))
+                  : remoteModels;
+                const visible = filtered.slice(0, 80);
+                return (
+                  <div className="space-y-2 pt-1 border-t border-[var(--border)]/60">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={remoteFilter}
+                        onChange={(e) => setRemoteFilter(e.target.value)}
+                        placeholder={`筛选模型（共 ${remoteModels.length} 个），例如 deepseek / claude / gemini...`}
+                        className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1 text-xs outline-none focus:border-[var(--accent)]"
+                      />
+                      {showDualModel && (
+                        <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11px] shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setRemoteTarget('primary')}
+                            className={`px-2 py-1 cursor-pointer ${
+                              remoteTarget === 'primary'
+                                ? 'bg-[var(--accent)] text-[var(--bg-main)] font-semibold'
+                                : 'bg-[var(--bg-panel)] text-[var(--text-muted)]'
+                            }`}
+                          >
+                            填入主模型
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRemoteTarget('gmIntent')}
+                            className={`px-2 py-1 cursor-pointer ${
+                              remoteTarget === 'gmIntent'
+                                ? 'bg-[var(--accent)] text-[var(--bg-main)] font-semibold'
+                                : 'bg-[var(--bg-panel)] text-[var(--text-muted)]'
+                            }`}
+                          >
+                            填入意图模型
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {filtered.length === 0 ? (
+                      <div className="text-[11px] text-[var(--text-muted)]">没有匹配“{remoteFilter}”的模型</div>
+                    ) : (
+                      <div className="max-h-36 overflow-y-auto flex flex-wrap gap-1.5 pr-1">
+                        {visible.map((m) => {
+                          const isSelected =
+                            showDualModel && remoteTarget === 'gmIntent' ? form.gmIntentModel === m : form.model === m;
+                          return (
+                            <button
+                              key={m}
+                              type="button"
+                              onClick={() => {
+                                if (showDualModel && remoteTarget === 'gmIntent') {
+                                  setForm((prev) => ({ ...prev, gmIntentModel: m }));
+                                } else {
+                                  setForm((prev) => ({ ...prev, model: m }));
+                                }
+                                setTestResult(null);
+                              }}
+                              className={`px-2 py-0.5 rounded-md border font-mono text-[11px] cursor-pointer transition-colors ${
+                                isSelected
+                                  ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--bg-main)] font-semibold'
+                                  : 'border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-main)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
+                              }`}
+                            >
+                              {m}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {filtered.length > visible.length && (
+                      <div className="text-[10px] text-[var(--text-muted)]">
+                        仅展示前 {visible.length} / 共 {filtered.length} 个匹配，请继续输入关键词缩小范围
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
           </div>
         )}
 

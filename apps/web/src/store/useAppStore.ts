@@ -153,6 +153,11 @@ interface AppStore {
   saveSettings: (next: LlmSettings) => Promise<void>;
   testSettings: (cfg: LlmSettings) => Promise<{ ok: boolean; detail: string }>;
   detectLocalModels: () => Promise<LocalRuntimeDiscovery[]>;
+  fetchRemoteModels: (payload: {
+    provider: 'openai-compat' | 'anthropic' | 'gemini';
+    baseUrl: string;
+    apiKey: string;
+  }) => Promise<{ ok: boolean; models: string[]; detail: string; suggestedBaseUrl?: string }>;
 
   // Phase 2 Actions
   loadModules: () => Promise<void>;
@@ -725,6 +730,16 @@ export const useAppStore = create<AppStore>((set, get) => ({
   detectLocalModels: async () => {
     const res = await apiJson<{ runtimes: LocalRuntimeDiscovery[] }>('/api/settings/local-models');
     return res.runtimes;
+  },
+
+  fetchRemoteModels: async (payload) => {
+    return apiJson<{ ok: boolean; models: string[]; detail: string; suggestedBaseUrl?: string }>(
+      '/api/settings/fetch-models',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      }
+    );
   },
 
   loadModules: async () => {

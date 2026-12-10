@@ -1262,4 +1262,152 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       await srv.app.close();
     }
   });
+
+  it('fetches remote relay models across openai-compat (/v1 fallback), anthropic, gemini, and rejects invalid URLs / guest tokens', async () => {
+    const srv = await createServerApp({ dbPath: makeTempDb() });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const headers = new Headers(init?.headers);
+
+      if (url === 'https://relay.example.com/v1/models') {
+        expect(headers.get('authorization')).toBe('Bearer sk-test-relay');
+        return new Response(
+          JSON.stringify({
+            data: [{ id: 'gpt-4o' }, { id: 'deepseek-chat' }, { id: 'gpt-4o' }, { id: ' ' }]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === 'https://no-v1.example.com/models') {
+        return new Response('Not Found', { status: 404 });
+      }
+      if (url === 'https://no-v1.example.com/v1/models') {
+        return new Response(
+          JSON.stringify({ data: [{ id: 'claude-3-7-sonnet' }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === 'https://ant-relay.example.com/v1/models') {
+        expect(headers.get('x-api-key')).toBe('ant-secret');
+        expect(headers.get('anthropic-version')).toBe('2023-06-01');
+        return new Response(
+          JSON.stringify({ data: [{ id: 'claude-sonnet-4-20250514' }, { id: 'claude-opus-4-20250514' }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.startsWith('https://gem-relay.example.com/v1beta/models?key=gem-secret')) {
+        return new Response(
+          JSON.stringify({
+            models: [
+              { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
+              { name: 'models/embedding-001', supportedGenerationMethods: ['embedContent'] },
+              { name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] }
+            ]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('Unexpected fetch URL: ' + url, { status: 500 });
+    });
+
+    try {
+      const oaiRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/settings/fetch-models',
+        payload: {
+          provider: 'openai-compat',
+          baseUrl: 'https://relay.example.com/v1/',
+          apiKey: 'sk-test-relay'
+        }
+      });
+      expect(oaiRes.statusCode).toBe(200);
+      expect(oaiRes.json()).toMatchObject({
+        ok: true,
+        models: ['deepseek-chat', 'gpt-4o']
+      });
+
+      const fallbackRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/settings/fetch-models',
+        payload: {
+          provider: 'openai-compat',
+          baseUrl: 'https://no-v1.example.com',
+          apiKey: 'sk-test-relay'
+        }
+      });
+      expect(fallbackRes.statusCode).toBe(200);
+      expect(fallbackRes.json()).toMatchObject({
+        ok: true,
+        models: ['claude-3-7-sonnet'],
+        suggestedBaseUrl: 'https://no-v1.example.com/v1'
+      });
+
+      const antRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/settings/fetch-models',
+        payload: {
+          provider: 'anthropic',
+          baseUrl: 'https://ant-relay.example.com',
+          apiKey: 'ant-secret'
+        }
+      });
+      expect(antRes.statusCode).toBe(200);
+      expect(antRes.json()).toMatchObject({
+        ok: true,
+        models: ['claude-opus-4-20250514', 'claude-sonnet-4-20250514']
+      });
+
+      const gemRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/settings/fetch-models',
+        payload: {
+          provider: 'gemini',
+          baseUrl: 'https://gem-relay.example.com/v1beta',
+          apiKey: 'gem-secret'
+        }
+      });
+      expect(gemRes.statusCode).toBe(200);
+      expect(gemRes.json()).toMatchObject({
+        ok: true,
+        models: ['gemini-2.5-flash', 'gemini-2.5-pro']
+      });
+
+      const invalidUrlRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/settings/fetch-models',
+        payload: {
+          provider: 'openai-compat',
+          baseUrl: 'file:///etc/passwd',
+          apiKey: ''
+        }
+      });
+      expect(invalidUrlRes.statusCode).toBe(400);
+
+      const campRes = await srv.app.inject({ method: 'GET', url: '/api/campaigns' });
+      const seededId = (campRes.json().campaigns as Array<{ id: string }>)[0].id;
+      const roomRes = await srv.app.inject({ method: 'GET', url: `/api/campaigns/${seededId}/room` });
+      const { roomCode } = roomRes.json() as { roomCode: string };
+      const joinRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/rooms/join',
+        payload: { roomCode, playerName: '访客玩家' }
+      });
+      const guestToken = (joinRes.json() as { token: string }).token;
+
+      const guestRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/settings/fetch-models',
+        headers: { 'x-seat-token': guestToken },
+        payload: {
+          provider: 'openai-compat',
+          baseUrl: 'https://relay.example.com/v1',
+          apiKey: 'sk-test'
+        }
+      });
+      expect(guestRes.statusCode).toBe(403);
+    } finally {
+      fetchSpy.mockRestore();
+      await srv.app.close();
+    }
+  });
 });

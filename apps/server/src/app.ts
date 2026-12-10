@@ -1044,6 +1044,169 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return { runtimes };
   });
 
+  app.post('/api/settings/fetch-models', async (req) => {
+    assertHost(req);
+    const Body = z.object({
+      provider: z.enum(['openai-compat', 'anthropic', 'gemini']),
+      baseUrl: z.string().trim().min(1).max(500),
+      apiKey: z.string().max(500).default('')
+    });
+    const b = Body.parse(req.body);
+
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(b.baseUrl);
+    } catch {
+      throw new ValidationFailedError('Base URL 格式无效，仅支持 http:// 或 https://');
+    }
+    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+      throw new ValidationFailedError('Base URL 格式无效，仅支持 http:// 或 https://');
+    }
+
+    const cleanBase = b.baseUrl.replace(/\/+$/, '');
+    const cleanKey = b.apiKey.trim();
+
+    const extractOpenAiStyleModels = (json: unknown): string[] => {
+      const obj = json && typeof json === 'object' ? (json as Record<string, unknown>) : {};
+      const list = Array.isArray(obj.data)
+        ? obj.data
+        : Array.isArray(obj.models)
+          ? obj.models
+          : Array.isArray(json)
+            ? json
+            : [];
+      const unique = new Set<string>();
+      for (const item of list) {
+        const id =
+          typeof item === 'string'
+            ? item.trim()
+            : item && typeof item === 'object'
+              ? String((item as { id?: unknown; name?: unknown }).id ?? (item as { name?: unknown }).name ?? '').trim()
+              : '';
+        if (id) unique.add(id);
+      }
+      return Array.from(unique).sort((a, b) => a.localeCompare(b));
+    };
+
+    const extractErrorSnippet = async (res: Response): Promise<string> => {
+      try {
+        const raw = (await res.text()).replace(/\s+/g, ' ').trim();
+        const sanitized = cleanKey ? raw.split(cleanKey).join('***') : raw;
+        return sanitized.slice(0, 240);
+      } catch {
+        return '';
+      }
+    };
+
+    try {
+      let models: string[] = [];
+      let suggestedBaseUrl: string | undefined;
+
+      if (b.provider === 'openai-compat') {
+        const headers: Record<string, string> = { Accept: 'application/json' };
+        if (cleanKey) headers.Authorization = `Bearer ${cleanKey}`;
+
+        let res = await fetch(`${cleanBase}/models`, {
+          headers,
+          signal: AbortSignal.timeout(10_000)
+        });
+        if (res.status === 404 && !/\/v\d+$/i.test(cleanBase)) {
+          const fallbackUrl = `${cleanBase}/v1`;
+          const retry = await fetch(`${fallbackUrl}/models`, {
+            headers,
+            signal: AbortSignal.timeout(10_000)
+          });
+          if (retry.ok) {
+            res = retry;
+            suggestedBaseUrl = fallbackUrl;
+          }
+        }
+        if (!res.ok) {
+          const snippet = await extractErrorSnippet(res);
+          return {
+            ok: false,
+            models: [],
+            detail: `拉取失败 (HTTP ${res.status})${snippet ? `: ${snippet}` : ''}`
+          };
+        }
+        models = extractOpenAiStyleModels(await res.json());
+      } else if (b.provider === 'anthropic') {
+        const url = /\/v\d+$/i.test(cleanBase) ? `${cleanBase}/models` : `${cleanBase}/v1/models`;
+        const headers: Record<string, string> = {
+          Accept: 'application/json',
+          'anthropic-version': '2023-06-01'
+        };
+        if (cleanKey) headers['x-api-key'] = cleanKey;
+
+        const res = await fetch(url, {
+          headers,
+          signal: AbortSignal.timeout(10_000)
+        });
+        if (!res.ok) {
+          const snippet = await extractErrorSnippet(res);
+          return {
+            ok: false,
+            models: [],
+            detail: `拉取失败 (HTTP ${res.status})${snippet ? `: ${snippet}` : ''}`
+          };
+        }
+        models = extractOpenAiStyleModels(await res.json());
+      } else {
+        const url = `${cleanBase}/models${cleanKey ? `?key=${encodeURIComponent(cleanKey)}` : ''}`;
+        const res = await fetch(url, {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(10_000)
+        });
+        if (!res.ok) {
+          const snippet = await extractErrorSnippet(res);
+          return {
+            ok: false,
+            models: [],
+            detail: `拉取失败 (HTTP ${res.status})${snippet ? `: ${snippet}` : ''}`
+          };
+        }
+        const json = (await res.json()) as {
+          models?: Array<{ name?: string; supportedGenerationMethods?: unknown }>;
+        };
+        const unique = new Set<string>();
+        for (const m of json.models ?? []) {
+          if (
+            Array.isArray(m.supportedGenerationMethods) &&
+            !m.supportedGenerationMethods.includes('generateContent')
+          ) {
+            continue;
+          }
+          const cleanName = String(m.name ?? '')
+            .replace(/^models\//i, '')
+            .trim();
+          if (cleanName) unique.add(cleanName);
+        }
+        models = Array.from(unique).sort((a, b) => a.localeCompare(b));
+      }
+
+      if (models.length === 0) {
+        return {
+          ok: true,
+          models: [],
+          detail: '接口已连通，但未返回可用模型（请直接手动输入模型 ID）',
+          ...(suggestedBaseUrl ? { suggestedBaseUrl } : {})
+        };
+      }
+      return {
+        ok: true,
+        models,
+        detail: `成功拉取 ${models.length} 个可用模型`,
+        ...(suggestedBaseUrl ? { suggestedBaseUrl } : {})
+      };
+    } catch {
+      return {
+        ok: false,
+        models: [],
+        detail: '连接超时或无法访问该地址，请检查 Base URL、API Key 与网络环境'
+      };
+    }
+  });
+
   if (options.staticDir && existsSync(options.staticDir)) {
     await app.register(fastifyStatic, {
       root: options.staticDir,
