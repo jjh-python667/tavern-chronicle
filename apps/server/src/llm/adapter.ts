@@ -17,6 +17,9 @@ export interface StreamNarrationInput {
   messages: ChatMessage[];
   temperature: number;
   maxTokens: number;
+  topP?: number;
+  frequencyPenalty?: number;
+  presencePenalty?: number;
   swipeIndex?: number;
   mode: CampaignMode;
   signal?: AbortSignal;
@@ -29,8 +32,15 @@ export interface LlmAdapter {
   testConnection(settings: LlmSettings): Promise<{ ok: boolean; detail: string }>;
 }
 
+export function stripThinkTags(raw: string): string {
+  return raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<think>[\s\S]*$/gi, '')
+    .trim();
+}
+
 export function extractJsonObject(raw: string): Record<string, unknown> {
-  const trimmed = raw.trim();
+  const trimmed = stripThinkTags(raw);
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = fenced ? fenced[1].trim() : trimmed;
   const start = candidate.indexOf('{');

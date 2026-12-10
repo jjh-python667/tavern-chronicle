@@ -221,6 +221,11 @@ export const LlmSettingsSchema = z.object({
   savedPresets: z.array(LlmPresetSchema).default([]),
   customSystemPrompt: z.string().max(4000).default(''),
   autoSummaryInterval: z.number().int().min(0).max(100).default(12),
+  topP: z.number().min(0.05).max(1).default(0.95),
+  frequencyPenalty: z.number().min(-2).max(2).default(0),
+  presencePenalty: z.number().min(-2).max(2).default(0),
+  userPersonaName: z.string().max(60).default('旅者'),
+  userPersonaDesc: z.string().max(1500).default(''),
   contextWindowTokens: z.number().int().min(4096).max(200000).default(32768),
   maxOutputTokens: z.number().int().min(128).max(8192).default(1024),
   temperature: z.number().min(0).max(2).default(0.8)

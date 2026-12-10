@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   BookOpenCheck,
+  Check,
   Cpu,
   Download,
+  Edit3,
   Flame,
   HelpCircle,
   LogOut,
@@ -12,8 +14,10 @@ import {
   Plus,
   ShieldAlert,
   Sun,
+  Trash2,
   Upload,
-  Users
+  Users,
+  X
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { UiViewMode } from '../types/api';
@@ -48,14 +52,24 @@ export function TopBar({
     setViewMode,
     setTheme,
     leaveRoomSession,
-    exportSessionLog
+    exportSessionLog,
+    renameCampaign,
+    deleteCampaign
   } = useAppStore();
 
   const [moreOpen, setMoreOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [draftName, setDraftName] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [menuBusy, setMenuBusy] = useState(false);
   const moreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!moreOpen) return;
+    if (!moreOpen) {
+      setRenaming(false);
+      setConfirmDelete(false);
+      return;
+    }
     const onPointerDown = (e: MouseEvent) => {
       if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
         setMoreOpen(false);
@@ -320,6 +334,111 @@ export function TopBar({
                         导出 Markdown 战报
                       </button>
                     </>
+                  )}
+                  <div className="my-1 border-t border-[var(--border)]" />
+                  {!seatSession && campaignState && (
+                    <div className="px-2 py-1 space-y-1">
+                      {renaming ? (
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const clean = draftName.trim();
+                            if (!clean || menuBusy) return;
+                            setMenuBusy(true);
+                            try {
+                              await renameCampaign(clean);
+                              setRenaming(false);
+                              setMoreOpen(false);
+                            } finally {
+                              setMenuBusy(false);
+                            }
+                          }}
+                          className="flex items-center gap-1 px-1 py-1"
+                        >
+                          <input
+                            value={draftName}
+                            onChange={(e) => setDraftName(e.target.value)}
+                            placeholder="战役名称"
+                            autoFocus
+                            className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-xs outline-none focus:border-[var(--accent)]"
+                          />
+                          <button
+                            type="submit"
+                            disabled={menuBusy || !draftName.trim()}
+                            className="p-1 rounded bg-[var(--accent)] text-[var(--bg-main)] disabled:opacity-50 cursor-pointer"
+                            title="保存名称"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRenaming(false)}
+                            className="p-1 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-pointer"
+                            title="取消"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDraftName(campaignState.campaign.name);
+                            setConfirmDelete(false);
+                            setRenaming(true);
+                          }}
+                          className="w-full text-left px-2 py-1.5 rounded hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 text-[var(--accent)]" />
+                          重命名当前战役
+                        </button>
+                      )}
+
+                      {confirmDelete ? (
+                        <div className="flex items-center justify-between gap-1.5 rounded border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-2 py-1.5">
+                          <span className="text-[11px] text-[var(--danger)] truncate">确认永久删除？</span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={menuBusy}
+                              onClick={async () => {
+                                setMenuBusy(true);
+                                try {
+                                  await deleteCampaign(campaignState.campaign.id);
+                                  setConfirmDelete(false);
+                                  setMoreOpen(false);
+                                } finally {
+                                  setMenuBusy(false);
+                                }
+                              }}
+                              className="rounded bg-[var(--danger)] text-white px-2 py-0.5 text-[11px] font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                            >
+                              删除
+                            </button>
+                            <button
+                              type="button"
+                              disabled={menuBusy}
+                              onClick={() => setConfirmDelete(false)}
+                              className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                            >
+                              取消
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRenaming(false);
+                            setConfirmDelete(true);
+                          }}
+                          className="w-full text-left px-2 py-1.5 rounded hover:bg-[var(--danger)]/10 text-[var(--danger)] flex items-center gap-2 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          删除当前战役
+                        </button>
+                      )}
+                    </div>
                   )}
                   <div className="my-1 border-t border-[var(--border)]" />
                   <button

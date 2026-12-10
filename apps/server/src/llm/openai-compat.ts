@@ -54,17 +54,26 @@ export class OpenAiCompatAdapter implements LlmAdapter {
   }
 
   async streamNarration(input: StreamNarrationInput, onDelta: (chunk: string) => void): Promise<string> {
+    const bodyObj: Record<string, unknown> = {
+      model: this.modelId,
+      temperature: input.temperature,
+      max_tokens: input.maxTokens,
+      stream: true,
+      messages: input.messages
+    };
+    if (input.topP !== undefined) bodyObj.top_p = input.topP;
+    if (input.frequencyPenalty !== undefined && input.frequencyPenalty !== 0) {
+      bodyObj.frequency_penalty = input.frequencyPenalty;
+    }
+    if (input.presencePenalty !== undefined && input.presencePenalty !== 0) {
+      bodyObj.presence_penalty = input.presencePenalty;
+    }
+
     const res = await fetch(this.endpoint('/chat/completions'), {
       method: 'POST',
       headers: this.headers(),
       signal: input.signal,
-      body: JSON.stringify({
-        model: this.modelId,
-        temperature: input.temperature,
-        max_tokens: input.maxTokens,
-        stream: true,
-        messages: input.messages
-      })
+      body: JSON.stringify(bodyObj)
     });
 
     if (!res.ok || !res.body) {
@@ -75,6 +84,14 @@ export class OpenAiCompatAdapter implements LlmAdapter {
     const decoder = new TextDecoder('utf8');
     let buffer = '';
     let full = '';
+    let inThink = false;
+    let closedThink = false;
+
+    const emitChunk = (chunk: string) => {
+      if (!chunk) return;
+      full += chunk;
+      onDelta(chunk);
+    };
 
     while (true) {
       if (input.signal?.aborted) break;
@@ -90,7 +107,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
         const data = trimmed.slice(5).trim();
         if (data === '[DONE]') continue;
         let parsed: {
-          choices?: Array<{ delta?: { content?: string } }>;
+          choices?: Array<{ delta?: { content?: string; reasoning_content?: string } }>;
           error?: { message?: string };
         };
         try {
@@ -101,12 +118,28 @@ export class OpenAiCompatAdapter implements LlmAdapter {
         if (parsed.error) {
           throw new Error(parsed.error.message || 'OpenAI 兼容流式返回错误');
         }
-        const delta = parsed.choices?.[0]?.delta?.content;
+        const deltaObj = parsed.choices?.[0]?.delta;
+        const reasoning = deltaObj?.reasoning_content;
+        if (reasoning && !closedThink) {
+          if (!inThink) {
+            emitChunk('<think>\n');
+            inThink = true;
+          }
+          emitChunk(reasoning);
+        }
+        const delta = deltaObj?.content;
         if (delta) {
-          full += delta;
-          onDelta(delta);
+          if (inThink) {
+            emitChunk('\n</think>\n\n');
+            inThink = false;
+            closedThink = true;
+          }
+          emitChunk(delta);
         }
       }
+    }
+    if (inThink) {
+      emitChunk('\n</think>');
     }
     return full;
   }

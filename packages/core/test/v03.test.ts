@@ -4,11 +4,15 @@ import {
   Coc7eSubsetRuleset,
   Dnd5eSubsetRuleset,
   FixedDiceSource,
+  expandRoleplayMacros,
   generateCoc7eInvestigator,
   generateDnd5eHero,
+  importCharacterCard,
   parseSlashCommand,
-  projectWorldStateForAudience
+  projectWorldStateForAudience,
+  summarizeEventForPrompt
 } from '../src/index.js';
+import type { GameEvent } from '../src/index.js';
 
 describe('Phase 3 v0.3 rulesets, chargen, slash commands & fog-of-war', () => {
   it('generates valid CoC 7e and D&D 5e characters and exposes 4 builtin modules', () => {
@@ -234,5 +238,60 @@ describe('Phase 3 v0.3 rulesets, chargen, slash commands & fog-of-war', () => {
     const viewB = projectWorldStateForAudience(state, 'player', 'seat_b');
     expect(viewA.handouts).toHaveLength(1);
     expect(viewB.handouts).toHaveLength(0);
+  });
+
+  it('expands roleplay macros, formats d20 prompt events, and imports alternate_greetings', () => {
+    const expanded = expandRoleplayMacros(
+      '{{char}} 对 {{user}} 点点头，然后翻开 {{CHAR}} 的笔记本看向 {{USER}}。',
+      { charName: '艾琳', userName: '陈默' }
+    );
+    expect(expanded).toBe('艾琳 对 陈默 点点头，然后翻开 艾琳 的笔记本看向 陈默。');
+
+    const d20Event: GameEvent = {
+      id: 'ev_dnd_1',
+      campaignId: 'camp_dnd',
+      revisionId: 'rev_1',
+      seqInRev: 1,
+      visibility: 'public',
+      visibleSeatId: null,
+      eventType: 'SKILL_CHECK_RESOLVED',
+      payload: {
+        actorId: 'hero_1',
+        actorName: '艾拉',
+        skillName: '察觉',
+        dieType: 'd20',
+        requiredThreshold: 15,
+        difficulty: 'regular',
+        roll: 14,
+        modifier: 4,
+        total: 18,
+        tier: 'regular',
+        success: true
+      }
+    };
+    const promptLine = summarizeEventForPrompt(d20Event);
+    expect(promptLine).toContain('DC 15');
+    expect(promptLine).toContain('1d20=14');
+    expect(promptLine).not.toContain('d100');
+
+    const imported = importCharacterCard({
+      kind: 'json',
+      data: {
+        data: {
+          name: 'Lyra',
+          description: '钟楼守望者',
+          personality: '沉着',
+          scenario: '雨夜钟楼',
+          first_mes: '欢迎来到这里，{{user}}。',
+          alternate_greetings: ['第一条备选开场：{{char}}看着{{user}}。', '   ', '第二条备选开场']
+        }
+      }
+    });
+    expect(imported.character.name).toBe('Lyra');
+    expect(imported.character.firstMes).toBe('欢迎来到这里，{{user}}。');
+    expect((imported.character.rawExtensions as Record<string, unknown> | undefined)?.alternate_greetings).toEqual([
+      '第一条备选开场：{{char}}看着{{user}}。',
+      '第二条备选开场'
+    ]);
   });
 });

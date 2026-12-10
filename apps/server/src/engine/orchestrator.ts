@@ -21,6 +21,7 @@ import type {
 } from '@tavern/core';
 import { ForbiddenError, NotFoundError, Repository, RevisionConflictError, ValidationFailedError } from '../db/repository.js';
 import type { IntentProposal, LlmAdapter } from '../llm/adapter.js';
+import { stripThinkTags } from '../llm/adapter.js';
 import { resolveAdapters } from '../llm/factory.js';
 import type { RealtimeHub } from '../realtime/hub.js';
 
@@ -315,6 +316,8 @@ export class TurnOrchestrator {
           tokenLimit: settings.contextWindowTokens,
           maxOutputTokens: settings.maxOutputTokens,
           latestUserInput: parsed.text,
+          userPersonaName: settings.userPersonaName,
+          userPersonaDesc: settings.userPersonaDesc,
           excludedCrossBranchCount
         });
 
@@ -479,6 +482,8 @@ export class TurnOrchestrator {
       tokenLimit: settings.contextWindowTokens,
       maxOutputTokens: settings.maxOutputTokens,
       customSystemPrompt: settings.customSystemPrompt,
+      userPersonaName: settings.userPersonaName,
+      userPersonaDesc: settings.userPersonaDesc,
       excludedCrossBranchCount
     });
     this.lastTelemetryByCampaign.set(campaign.id, narratorCtx.telemetry);
@@ -491,6 +496,9 @@ export class TurnOrchestrator {
             messages: narratorCtx.messages,
             temperature: settings.temperature,
             maxTokens: settings.maxOutputTokens,
+            topP: settings.topP,
+            frequencyPenalty: settings.frequencyPenalty,
+            presencePenalty: settings.presencePenalty,
             swipeIndex: 0,
             mode: campaign.mode,
             signal: params.signal
@@ -592,6 +600,8 @@ export class TurnOrchestrator {
       tokenLimit: settings.contextWindowTokens,
       maxOutputTokens: settings.maxOutputTokens,
       customSystemPrompt: settings.customSystemPrompt,
+      userPersonaName: settings.userPersonaName,
+      userPersonaDesc: settings.userPersonaDesc,
       excludedCrossBranchCount: Math.max(0, totalCampaignRevs - ancestry.length)
     });
     this.lastTelemetryByCampaign.set(campaign.id, narratorCtx.telemetry);
@@ -603,6 +613,9 @@ export class TurnOrchestrator {
           messages: narratorCtx.messages,
           temperature: settings.temperature,
           maxTokens: settings.maxOutputTokens,
+          topP: settings.topP,
+          frequencyPenalty: settings.frequencyPenalty,
+          presencePenalty: settings.presencePenalty,
           swipeIndex: existingNarrations.length,
           mode: campaign.mode,
           signal: params.signal
@@ -1080,7 +1093,7 @@ export class TurnOrchestrator {
           }
         }
         if (item.activeNarration) {
-          lines.push('', item.activeNarration.content);
+          lines.push('', stripThinkTags(item.activeNarration.content) || item.activeNarration.content);
         }
         lines.push('');
       }
@@ -1144,7 +1157,7 @@ export class TurnOrchestrator {
         .join('\n');
 
       const narHtml = item.activeNarration
-        ? `<div class="narration"><div class="kp-tag">${view.campaign.mode === 'tavern' ? '角色旁白' : '守密人叙事'} · Rev #${item.revision.seqNo}</div><div>${escapeHtml(item.activeNarration.content).replace(/\n/g, '<br/>')}</div></div>`
+        ? `<div class="narration"><div class="kp-tag">${view.campaign.mode === 'tavern' ? '角色旁白' : '守密人叙事'} · Rev #${item.revision.seqNo}</div><div>${escapeHtml(stripThinkTags(item.activeNarration.content) || item.activeNarration.content).replace(/\n/g, '<br/>')}</div></div>`
         : '';
 
       if (evHtml || narHtml) {

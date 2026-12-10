@@ -132,6 +132,16 @@ interface AppStore {
     investigator?: InvestigatorState;
     openingNarration?: string;
   }) => Promise<void>;
+  renameCampaign: (name: string) => Promise<boolean>;
+  deleteCampaign: (campaignId: string) => Promise<boolean>;
+  updateCharacterCard: (patch: {
+    name?: string;
+    description?: string;
+    personality?: string;
+    scenario?: string;
+    narrativeGuidance?: string;
+    avatarDataUrl?: string | null;
+  }) => Promise<boolean>;
 
   importCardOrWorldInfo: (payload: {
     kind: 'png_base64' | 'card_json' | 'worldinfo_json';
@@ -627,6 +637,58 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ viewMode: nextMode, activeCampaignId: res.campaign.id, gmDraft: null });
     await get().loadCampaignState(res.campaign.id, res.campaign.activeBranchId, nextMode);
     await get().connectRealtime(res.campaign.id, nextMode);
+  },
+
+  renameCampaign: async (name) => {
+    const st = get().campaignState;
+    if (!st || !name.trim()) return false;
+    try {
+      await apiJson<{ campaign: Campaign }>(`/api/campaigns/${st.campaign.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name: name.trim() })
+      });
+      await get().refreshCampaignList();
+      await get().loadCampaignState(st.campaign.id, st.activeBranch.id);
+      return true;
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : '重命名战役失败' });
+      return false;
+    }
+  },
+
+  deleteCampaign: async (campaignId) => {
+    try {
+      await apiJson(`/api/campaigns/${campaignId}`, { method: 'DELETE' });
+      await get().refreshCampaignList();
+      const remaining = get().campaigns;
+      if (get().activeCampaignId === campaignId) {
+        if (remaining.length > 0) {
+          await get().selectCampaign(remaining[0].id);
+        } else {
+          set({ activeCampaignId: null, campaignState: null, gmDraft: null });
+        }
+      }
+      return true;
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : '删除战役失败' });
+      return false;
+    }
+  },
+
+  updateCharacterCard: async (patch) => {
+    const st = get().campaignState;
+    if (!st) return false;
+    try {
+      await apiJson(`/api/campaigns/${st.campaign.id}/character`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch)
+      });
+      await get().loadCampaignState(st.campaign.id, st.activeBranch.id);
+      return true;
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : '更新角色卡失败' });
+      return false;
+    }
   },
 
   importCardOrWorldInfo: async (payload) => {

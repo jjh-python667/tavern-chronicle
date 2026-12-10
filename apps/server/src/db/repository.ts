@@ -111,6 +111,42 @@ export class Repository {
     this.db.prepare('DELETE FROM campaigns WHERE id = ?').run(campaignId);
   }
 
+  renameCampaign(campaignId: string, name: string): Campaign {
+    const clean = name.trim();
+    if (!clean) throw new ValidationFailedError('战役名称不能为空');
+    const camp = this.getCampaign(campaignId);
+    if (!camp) throw new NotFoundError(`找不到战役: ${campaignId}`);
+    this.db.prepare('UPDATE campaigns SET name = ? WHERE id = ?').run(clean, campaignId);
+    return { ...camp, name: clean };
+  }
+
+  updateCharacterCard(
+    campaignId: string,
+    patch: {
+      name?: string;
+      description?: string;
+      personality?: string;
+      scenario?: string;
+      narrativeGuidance?: string;
+      avatarDataUrl?: string | null;
+    }
+  ): CharacterCard {
+    const camp = this.getCampaign(campaignId);
+    if (!camp) throw new NotFoundError(`找不到战役: ${campaignId}`);
+    const existing = this.getCharacter(camp.characterId);
+    if (!existing) throw new NotFoundError('当前战役未关联角色卡');
+    const next: CharacterCard = {
+      ...existing,
+      ...(patch.name !== undefined ? { name: patch.name.trim() || existing.name } : {}),
+      ...(patch.description !== undefined ? { description: patch.description } : {}),
+      ...(patch.personality !== undefined ? { personality: patch.personality } : {}),
+      ...(patch.scenario !== undefined ? { scenario: patch.scenario } : {}),
+      ...(patch.narrativeGuidance !== undefined ? { narrativeGuidance: patch.narrativeGuidance } : {}),
+      ...(patch.avatarDataUrl !== undefined ? { avatarDataUrl: patch.avatarDataUrl } : {})
+    };
+    return this.saveCharacter(next);
+  }
+
   getSeats(campaignId: string): Seat[] {
     const rows = this.db.prepare('SELECT * FROM seats WHERE campaign_id = ?').all(campaignId) as RawRow[];
     return rows.map((r) => ({
@@ -887,6 +923,7 @@ export class Repository {
     aiNpcs?: Array<{ id: string; name: string; roleHint?: string }>;
     loreEntries?: Array<Omit<LoreEntry, 'id' | 'campaignId'>>;
     openingNarration?: string;
+    alternateGreetings?: string[];
     sceneOverride?: WorldState['scene'];
   }): Campaign {
     return withTransaction(this.db, () => {
@@ -1003,6 +1040,16 @@ export class Repository {
       this.db
         .prepare('INSERT INTO branch_narration_choices (branch_id, revision_id, narration_id) VALUES (?, ?, ?)')
         .run(branchId, rootRevId, narId);
+
+      const altList = (input.alternateGreetings ?? []).map((g) => g.trim()).filter(Boolean);
+      altList.forEach((altText, idx) => {
+        const altNarId = `nar_${randomUUID().slice(0, 10)}`;
+        this.db
+          .prepare(
+            'INSERT INTO narrations (id, campaign_id, revision_id, audience, swipe_index, content, model_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+          )
+          .run(altNarId, campaignId, rootRevId, 'public', idx + 1, altText, 'opening-scene', now);
+      });
 
       for (const entry of input.loreEntries ?? []) {
         this.addLoreEntry(campaignId, entry);

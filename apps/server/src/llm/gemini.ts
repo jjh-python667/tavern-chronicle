@@ -65,7 +65,11 @@ export class GeminiAdapter implements LlmAdapter {
       signal: input.signal,
       body: JSON.stringify({
         ...body,
-        generationConfig: { temperature: input.temperature, maxOutputTokens: input.maxTokens }
+        generationConfig: {
+          temperature: input.temperature,
+          maxOutputTokens: input.maxTokens,
+          ...(input.topP !== undefined ? { topP: input.topP } : {})
+        }
       })
     });
     if (!res.ok || !res.body) throw new Error(`Gemini 流式失败 (${res.status}): ${await res.text()}`);

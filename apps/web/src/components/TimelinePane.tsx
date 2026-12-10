@@ -33,6 +33,7 @@ import {
   Zap
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
+import { ChronicleProse } from './ChronicleProse';
 import type { GameEvent, InvestigatorState } from '../types/api';
 
 function EventBadgeCard({
@@ -880,6 +881,17 @@ export function TimelinePane({
                 <div className="group rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] px-4 sm:px-5 py-3.5 sm:py-4 shadow-sm space-y-2.5">
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]/50 text-xs text-[var(--text-muted)]">
                     <div className="flex items-center gap-2 min-w-0">
+                      {campaignState.character?.avatarDataUrl ? (
+                        <img
+                          src={campaignState.character.avatarDataUrl}
+                          alt={campaignState.character.name}
+                          className="w-6 h-6 rounded-md object-cover border border-[var(--border)] shrink-0"
+                        />
+                      ) : (
+                        <div className="w-6 h-6 rounded-md bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center text-[11px] font-semibold text-[var(--accent)] shrink-0">
+                          {(campaign.mode === 'tavern' ? campaignState.character?.name : 'KP')?.slice(0, 1) ?? '叙'}
+                        </div>
+                      )}
                       <span className="font-semibold text-[var(--accent)] text-xs sm:text-sm truncate">
                         {campaign.mode === 'tavern'
                           ? campaignState.character?.name ?? '角色旁白'
@@ -1009,8 +1021,24 @@ export function TimelinePane({
                       </div>
                     </div>
                   ) : (
-                    <div className="font-chronicle text-[15.5px] sm:text-[16px] leading-[1.8] whitespace-pre-wrap text-[var(--text-main)]">
-                      {activeNarration.content}
+                    <div className="space-y-3">
+                      <ChronicleProse content={activeNarration.content} />
+                      {revision.id === activeBranch.headRevisionId && !seatSession && !isStreaming && (
+                        <div className="flex items-center justify-end">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void sendTurn({
+                                input: '（请紧接上文画面继续推进描写，保持文风一致，不要重复前文）'
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors"
+                            title="紧接当前段落继续生成下一段剧情（Continue）"
+                          >
+                            <span>✨ 续写</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1052,9 +1080,10 @@ export function TimelinePane({
                   停止生成
                 </button>
               </div>
-              <div className="font-chronicle text-[15.5px] sm:text-[16px] leading-[1.8] whitespace-pre-wrap">
-                {streamingText || '正在等待服务端裁决与模型首字...'}
-              </div>
+              <ChronicleProse
+                content={streamingText || '正在等待服务端裁决与模型首字...'}
+                isStreaming={true}
+              />
             </div>
           </div>
         )}

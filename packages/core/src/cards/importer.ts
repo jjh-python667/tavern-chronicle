@@ -89,6 +89,17 @@ export function importCharacterCard(
     .filter(Boolean)
     .join('\n');
 
+  const baseExtensions =
+    dataObj.extensions && typeof dataObj.extensions === 'object'
+      ? { ...(dataObj.extensions as Record<string, unknown>) }
+      : {};
+  const altGreetings = Array.isArray(dataObj.alternate_greetings)
+    ? dataObj.alternate_greetings.map((s) => String(s ?? '').trim()).filter(Boolean)
+    : [];
+  if (altGreetings.length > 0 && !baseExtensions.alternate_greetings) {
+    baseExtensions.alternate_greetings = altGreetings;
+  }
+
   const character: CharacterCard = {
     id: `char_${randomUUID().slice(0, 8)}`,
     name: String(dataObj.name ?? '未命名角色'),
@@ -99,10 +110,7 @@ export function importCharacterCard(
     firstMes: String(dataObj.first_mes ?? ''),
     mesExample: String(dataObj.mes_example ?? ''),
     narrativeGuidance,
-    rawExtensions:
-      dataObj.extensions && typeof dataObj.extensions === 'object'
-        ? (dataObj.extensions as Record<string, unknown>)
-        : {},
+    rawExtensions: baseExtensions,
     specVersion
   };
 

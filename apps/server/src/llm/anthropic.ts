@@ -70,6 +70,7 @@ export class AnthropicAdapter implements LlmAdapter {
         model: this.modelId,
         max_tokens: input.maxTokens,
         temperature: input.temperature,
+        ...(input.topP !== undefined ? { top_p: input.topP } : {}),
         stream: true,
         system,
         messages: rest

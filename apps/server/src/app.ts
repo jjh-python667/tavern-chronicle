@@ -15,6 +15,7 @@ import {
   LlmSettingsSchema,
   LoreEntryInputSchema,
   ModulePackSchema,
+  expandRoleplayMacros,
   generateCoc7eInvestigator,
   generateDnd5eHero,
   importCharacterCard,
@@ -407,6 +408,37 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const { id } = req.params as { id: string };
     repo.deleteCampaign(id);
     return { ok: true };
+  });
+
+  app.patch('/api/campaigns/:id', async (req) => {
+    assertHost(req);
+    const { id } = req.params as { id: string };
+    const Body = z.object({ name: z.string().min(1).max(120) });
+    const b = Body.parse(req.body);
+    return { campaign: repo.renameCampaign(id, b.name) };
+  });
+
+  app.patch('/api/campaigns/:id/character', async (req) => {
+    assertHost(req);
+    const { id } = req.params as { id: string };
+    const Body = z.object({
+      name: z.string().min(1).max(120).optional(),
+      description: z.string().max(12000).optional(),
+      personality: z.string().max(8000).optional(),
+      scenario: z.string().max(8000).optional(),
+      narrativeGuidance: z.string().max(8000).optional(),
+      avatarDataUrl: z.string().max(3_500_000).nullable().optional()
+    });
+    const b = Body.parse(req.body);
+    if (typeof b.avatarDataUrl === 'string' && !b.avatarDataUrl.startsWith('data:image/')) {
+      throw new ValidationFailedError('角色头像仅支持 base64 图片格式 (data:image/...)');
+    }
+    const character = repo.updateCharacterCard(id, b);
+    const camp = repo.getCampaign(id);
+    if (camp) {
+      hub.broadcastRefresh(id, camp.activeBranchId);
+    }
+    return { character };
   });
 
   app.get('/api/campaigns/:id/room', async (req) => {
@@ -887,13 +919,20 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         : importCharacterCard({ kind: 'json', data: b.payload });
 
     if (b.createCampaign) {
+      const userName = repo.getSettings().userPersonaName?.trim() || '旅者';
+      const macroVars = { charName: parsed.character.name, userName };
+      const rawAlt = parsed.character.rawExtensions?.alternate_greetings;
+      const alternateGreetings = Array.isArray(rawAlt)
+        ? rawAlt.map((g) => expandRoleplayMacros(String(g ?? ''), macroVars)).filter(Boolean)
+        : [];
       const campaign = repo.createCampaign({
         name: `${parsed.character.name} · 酒馆剧场`,
         mode: 'tavern',
         rulesetPackId: 'freeform-tavern',
         characterCard: parsed.character,
         loreEntries: parsed.loreEntries,
-        openingNarration: parsed.character.firstMes
+        openingNarration: expandRoleplayMacros(parsed.character.firstMes, macroVars),
+        alternateGreetings
       });
       return {
         character: parsed.character,

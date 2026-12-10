@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FixedDiceSource } from '@tavern/core';
 import { createServerApp } from '../src/app.js';
+import { extractJsonObject } from '../src/llm/adapter.js';
 
 interface RecordedWs {
   ws: WebSocket;
@@ -996,6 +997,117 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
         headers: { 'x-seat-token': pA.token }
       });
       expect(guestLocalRes.statusCode).toBe(403);
+    } finally {
+      await srv.app.close();
+    }
+  });
+
+  it('v0.4: strips <think> tags, persists sampling/persona settings, patches campaign/card, and imports alternate greetings', async () => {
+    const parsed = extractJsonObject(
+      '<think>思考草稿里的干扰JSON {"bad": true}</think>\n```json\n{"ok": true, "n": 42}\n```'
+    );
+    expect(parsed).toEqual({ ok: true, n: 42 });
+
+    const srv = await createServerApp({ dbPath: makeTempDb() });
+    try {
+      const saveSettingsRes = await srv.app.inject({
+        method: 'PUT',
+        url: '/api/settings',
+        payload: {
+          provider: 'mock',
+          baseUrl: 'https://api.openai.com/v1',
+          apiKey: '',
+          model: 'local-mock-chronicle-v1',
+          contextWindowTokens: 32768,
+          maxOutputTokens: 1024,
+          temperature: 0.72,
+          topP: 0.91,
+          frequencyPenalty: 0.2,
+          presencePenalty: 0.15,
+          userPersonaName: '艾伦',
+          userPersonaDesc: '携带黄铜怀表的民俗学者'
+        }
+      });
+      expect(saveSettingsRes.statusCode).toBe(200);
+      expect(saveSettingsRes.json().settings).toMatchObject({
+        topP: 0.91,
+        frequencyPenalty: 0.2,
+        presencePenalty: 0.15,
+        userPersonaName: '艾伦',
+        userPersonaDesc: '携带黄铜怀表的民俗学者'
+      });
+
+      const importCardRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/cards/import',
+        payload: {
+          kind: 'card_json',
+          createCampaign: true,
+          payload: {
+            data: {
+              name: '薇薇安',
+              description: '守望钟楼的机关师',
+              personality: '敏锐',
+              scenario: '暴雨夜',
+              first_mes: '欢迎，{{user}}。我是{{char}}。',
+              alternate_greetings: ['备选开场：{{char}}把伞递给{{user}}。']
+            }
+          }
+        }
+      });
+      expect(importCardRes.statusCode).toBe(200);
+      const campaignId = (importCardRes.json().campaign as { id: string }).id;
+      expect(campaignId).toBeTruthy();
+
+      const stateRes = await srv.app.inject({
+        method: 'GET',
+        url: `/api/campaigns/${campaignId}/state`
+      });
+      expect(stateRes.statusCode).toBe(200);
+      const stateJson = stateRes.json() as {
+        timeline: Array<{ narrations: Array<{ content: string; isActive: boolean }> }>;
+      };
+      expect(stateJson.timeline[0].narrations.length).toBeGreaterThanOrEqual(2);
+      expect(stateJson.timeline[0].narrations[0].content).toContain('欢迎，艾伦。我是薇薇安。');
+      expect(stateJson.timeline[0].narrations[1].content).toContain('备选开场：薇薇安把伞递给艾伦。');
+
+      const renameRes = await srv.app.inject({
+        method: 'PATCH',
+        url: `/api/campaigns/${campaignId}`,
+        payload: { name: '钟楼暴雨夜·精修版' }
+      });
+      expect(renameRes.statusCode).toBe(200);
+
+      const patchCharRes = await srv.app.inject({
+        method: 'PATCH',
+        url: `/api/campaigns/${campaignId}/character`,
+        payload: {
+          name: '薇薇安·改',
+          description: '维修百年座钟的秘密学者',
+          personality: '冷静且细心',
+          scenario: '钟楼顶层齿轮室',
+          narrativeGuidance: '保持第二人称沉浸叙事'
+        }
+      });
+      expect(patchCharRes.statusCode).toBe(200);
+
+      const listRes = await srv.app.inject({ method: 'GET', url: '/api/campaigns' });
+      expect(listRes.statusCode).toBe(200);
+      const campaigns = listRes.json().campaigns as Array<{ id: string; name: string }>;
+      expect(campaigns.find((c) => c.id === campaignId)?.name).toBe('钟楼暴雨夜·精修版');
+
+      const afterStateRes = await srv.app.inject({
+        method: 'GET',
+        url: `/api/campaigns/${campaignId}/state`
+      });
+      expect(afterStateRes.statusCode).toBe(200);
+      expect(afterStateRes.json().character).toMatchObject({
+        name: '薇薇安·改',
+        description: '维修百年座钟的秘密学者',
+        personality: '冷静且细心',
+        scenario: '钟楼顶层齿轮室',
+        narrativeGuidance: '保持第二人称沉浸叙事'
+      });
     } finally {
       await srv.app.close();
     }

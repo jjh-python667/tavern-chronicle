@@ -27,7 +27,12 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           ...settings,
           savedPresets: settings.savedPresets ?? [],
           customSystemPrompt: settings.customSystemPrompt ?? '',
-          autoSummaryInterval: settings.autoSummaryInterval ?? 12
+          autoSummaryInterval: settings.autoSummaryInterval ?? 12,
+          topP: settings.topP ?? 0.95,
+          frequencyPenalty: settings.frequencyPenalty ?? 0,
+          presencePenalty: settings.presencePenalty ?? 0,
+          userPersonaName: settings.userPersonaName ?? '旅者',
+          userPersonaDesc: settings.userPersonaDesc ?? ''
         }
       : {
           provider: 'mock',
@@ -39,7 +44,12 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           autoSummaryInterval: 12,
           contextWindowTokens: 32768,
           maxOutputTokens: 1024,
-          temperature: 0.8
+          temperature: 0.8,
+          topP: 0.95,
+          frequencyPenalty: 0,
+          presencePenalty: 0,
+          userPersonaName: '旅者',
+          userPersonaDesc: ''
         }
   );
   const [presetName, setPresetName] = useState('');
@@ -472,6 +482,128 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               value={form.maxOutputTokens}
               onChange={(e) => setForm({ ...form, maxOutputTokens: Number(e.target.value) })}
               className="w-full accent-[var(--accent)]"
+            />
+          </label>
+        </div>
+
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-semibold">生成采样参数精调</div>
+              <div className="text-[11px] text-[var(--text-muted)]">
+                调节温度、核采样与防复读惩罚（支持一键切换风格预设）
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { label: '跑团严谨', temperature: 0.65, topP: 0.9, frequencyPenalty: 0.1, presencePenalty: 0.05 },
+                { label: '均衡沉浸', temperature: 0.85, topP: 0.95, frequencyPenalty: 0.15, presencePenalty: 0.15 },
+                { label: '创意小说', temperature: 1.05, topP: 0.98, frequencyPenalty: 0.25, presencePenalty: 0.2 }
+              ].map((sp) => (
+                <button
+                  key={sp.label}
+                  type="button"
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      temperature: sp.temperature,
+                      topP: sp.topP,
+                      frequencyPenalty: sp.frequencyPenalty,
+                      presencePenalty: sp.presencePenalty
+                    })
+                  }
+                  className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors"
+                >
+                  {sp.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="space-y-1 block">
+              <span className="text-xs text-[var(--text-muted)]">
+                Temperature 创意温度 ({(form.temperature ?? 0.8).toFixed(2)})
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={1.5}
+                step={0.05}
+                value={form.temperature ?? 0.8}
+                onChange={(e) => setForm({ ...form, temperature: Number(e.target.value) })}
+                className="w-full accent-[var(--accent)]"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-xs text-[var(--text-muted)]">
+                Top-P 核采样 ({(form.topP ?? 0.95).toFixed(2)})
+              </span>
+              <input
+                type="range"
+                min={0.1}
+                max={1}
+                step={0.01}
+                value={form.topP ?? 0.95}
+                onChange={(e) => setForm({ ...form, topP: Number(e.target.value) })}
+                className="w-full accent-[var(--accent)]"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-xs text-[var(--text-muted)]">
+                防复读 Frequency Penalty ({(form.frequencyPenalty ?? 0).toFixed(2)})
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={1.5}
+                step={0.05}
+                value={form.frequencyPenalty ?? 0}
+                onChange={(e) => setForm({ ...form, frequencyPenalty: Number(e.target.value) })}
+                className="w-full accent-[var(--accent)]"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-xs text-[var(--text-muted)]">
+                话题延展 Presence Penalty ({(form.presencePenalty ?? 0).toFixed(2)})
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={1.5}
+                step={0.05}
+                value={form.presencePenalty ?? 0}
+                onChange={(e) => setForm({ ...form, presencePenalty: Number(e.target.value) })}
+                className="w-full accent-[var(--accent)]"
+              />
+            </label>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold">玩家人设卡（我的酒馆身份）</span>
+            <span className="text-[10px] font-mono text-[var(--text-muted)]">
+              {'自动替换角色卡与世界书中的 {{user}} 宏'}
+            </span>
+          </div>
+          <label className="block space-y-1">
+            <span className="text-xs text-[var(--text-muted)]">称呼 / 名字</span>
+            <input
+              value={form.userPersonaName ?? '旅者'}
+              onChange={(e) => setForm({ ...form, userPersonaName: e.target.value })}
+              placeholder="旅者"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-1.5 text-sm outline-none focus:border-[var(--accent)]"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs text-[var(--text-muted)]">外貌 / 身份 / 性格描述（可选）</span>
+            <textarea
+              rows={2}
+              value={form.userPersonaDesc ?? ''}
+              onChange={(e) => setForm({ ...form, userPersonaDesc: e.target.value })}
+              placeholder="例如：身穿深灰风衣的调查员，随身带着铜壳怀表与左轮手枪，说话冷静但重视同伴。"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs leading-relaxed outline-none focus:border-[var(--accent)]"
             />
           </label>
         </div>

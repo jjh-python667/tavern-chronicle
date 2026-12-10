@@ -262,6 +262,11 @@ export interface LlmSettings {
   savedPresets?: LlmPreset[];
   customSystemPrompt?: string;
   autoSummaryInterval?: number;
+  topP?: number;
+  frequencyPenalty?: number;
+  presencePenalty?: number;
+  userPersonaName?: string;
+  userPersonaDesc?: string;
   contextWindowTokens: number;
   maxOutputTokens: number;
   temperature: number;

@@ -4,6 +4,7 @@ import {
   Bot,
   ChevronDown,
   ChevronRight,
+  Edit3,
   Eye,
   EyeOff,
   Image as ImageIcon,
@@ -36,7 +37,8 @@ export function LeftSidebar({
     deleteLore,
     sendTurn,
     triggerAiNpc,
-    refreshRollingSummary
+    refreshRollingSummary,
+    updateCharacterCard
   } = useAppStore();
   const [tab, setTab] = useState<LeftSidebarTab>('lore');
   const [expandedLore, setExpandedLore] = useState<Record<string, boolean>>({});
@@ -48,6 +50,24 @@ export function LeftSidebar({
   const [targetSeatByClue, setTargetSeatByClue] = useState<Record<string, string>>({});
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [lightboxHandout, setLightboxHandout] = useState<HandoutRecord | null>(null);
+  const [showCardEditor, setShowCardEditor] = useState(false);
+  const [cardBusy, setCardBusy] = useState(false);
+  const [cardError, setCardError] = useState<string | null>(null);
+  const [cardForm, setCardForm] = useState<{
+    name: string;
+    description: string;
+    personality: string;
+    scenario: string;
+    narrativeGuidance: string;
+    avatarDataUrl: string | null;
+  }>({
+    name: '',
+    description: '',
+    personality: '',
+    scenario: '',
+    narrativeGuidance: '',
+    avatarDataUrl: null
+  });
 
   if (!campaignState) return null;
   const { character, loreEntries, projectedState, campaign, seats } = campaignState;
@@ -75,6 +95,66 @@ export function LeftSidebar({
     setKeys('');
     setContent('');
     setShowAdd(false);
+  };
+
+  const openCardEditor = () => {
+    if (!character) return;
+    setCardForm({
+      name: character.name ?? '',
+      description: character.description ?? '',
+      personality: character.personality ?? '',
+      scenario: character.scenario ?? '',
+      narrativeGuidance: character.narrativeGuidance ?? '',
+      avatarDataUrl: character.avatarDataUrl ?? null
+    });
+    setCardError(null);
+    setShowCardEditor(true);
+  };
+
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setCardError('请选择图片文件（PNG / JPG / WebP）');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setCardError('头像图片大小不能超过 2 MB');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCardError(null);
+        setCardForm((prev) => ({ ...prev, avatarDataUrl: reader.result as string }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveCard = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cardForm.name.trim()) {
+      setCardError('角色名称不能为空');
+      return;
+    }
+    setCardBusy(true);
+    setCardError(null);
+    try {
+      await updateCharacterCard({
+        name: cardForm.name.trim(),
+        description: cardForm.description,
+        personality: cardForm.personality,
+        scenario: cardForm.scenario,
+        narrativeGuidance: cardForm.narrativeGuidance,
+        avatarDataUrl: cardForm.avatarDataUrl
+      });
+      setShowCardEditor(false);
+    } catch (err) {
+      setCardError(err instanceof Error ? err.message : '保存角色卡失败');
+    } finally {
+      setCardBusy(false);
+    }
   };
 
   return (
@@ -105,16 +185,28 @@ export function LeftSidebar({
               {campaign.mode === 'human_gm' ? '真人 KP + 副手' : campaign.mode === 'ai_gm' ? 'AI-GM 跑团' : '自由酒馆'} · {campaign.rulesetPackId}
             </div>
           </div>
-          {isDrawer && onCloseDrawer && (
-            <button
-              type="button"
-              onClick={onCloseDrawer}
-              className="p-1 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-pointer shrink-0"
-              title="关闭侧栏"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+          <div className="flex items-center gap-1 shrink-0">
+            {!seatSession && character && (
+              <button
+                type="button"
+                onClick={openCardEditor}
+                className="p-1 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--accent)] cursor-pointer"
+                title="编辑角色卡设定与头像"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {isDrawer && onCloseDrawer && (
+              <button
+                type="button"
+                onClick={onCloseDrawer}
+                className="p-1 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-pointer"
+                title="关闭侧栏"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
         {character?.description && (
           <p className="text-[11px] text-[var(--text-muted)] line-clamp-2 leading-relaxed">{character.description}</p>
@@ -522,6 +614,144 @@ export function LeftSidebar({
               </p>
             )}
           </div>
+        </div>
+      )}
+
+      {showCardEditor && character && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !cardBusy && setShowCardEditor(false)}
+        >
+          <form
+            onSubmit={handleSaveCard}
+            className="w-full max-w-xl max-h-[88vh] overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] p-5 space-y-3.5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+              <div>
+                <h3 className="text-sm font-semibold">编辑角色卡设定</h3>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {'支持头像替换，及 {{char}} / {{user}} 角色扮演宏文本'}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={cardBusy}
+                onClick={() => setShowCardEditor(false)}
+                className="p-1 rounded hover:bg-[var(--bg-elevated)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3">
+              {cardForm.avatarDataUrl ? (
+                <img
+                  src={cardForm.avatarDataUrl}
+                  alt={cardForm.name}
+                  className="w-14 h-14 rounded-xl object-cover border border-[var(--border)] shrink-0"
+                />
+              ) : (
+                <div className="w-14 h-14 rounded-xl bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center text-[var(--accent)] font-bold text-lg shrink-0">
+                  {cardForm.name.slice(0, 1) || '?'}
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <label className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1.5 hover:border-[var(--accent)]">
+                  上传新头像 (≤ 2MB)
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleAvatarUpload}
+                    className="hidden"
+                  />
+                </label>
+                {cardForm.avatarDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setCardForm((prev) => ({ ...prev, avatarDataUrl: null }))}
+                    className="rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                  >
+                    移除头像
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <label className="block space-y-1">
+              <span className="text-xs text-[var(--text-muted)]">角色名 ({'{{char}}'})</span>
+              <input
+                value={cardForm.name}
+                onChange={(e) => setCardForm((prev) => ({ ...prev, name: e.target.value }))}
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-1.5 text-sm outline-none focus:border-[var(--accent)]"
+                required
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs text-[var(--text-muted)]">角色外貌 / 背景介绍 (Description)</span>
+              <textarea
+                rows={3}
+                value={cardForm.description}
+                onChange={(e) => setCardForm((prev) => ({ ...prev, description: e.target.value }))}
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs leading-relaxed outline-none focus:border-[var(--accent)]"
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs text-[var(--text-muted)]">性格特征 (Personality)</span>
+              <textarea
+                rows={2}
+                value={cardForm.personality}
+                onChange={(e) => setCardForm((prev) => ({ ...prev, personality: e.target.value }))}
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs leading-relaxed outline-none focus:border-[var(--accent)]"
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs text-[var(--text-muted)]">所处情景 (Scenario)</span>
+              <textarea
+                rows={2}
+                value={cardForm.scenario}
+                onChange={(e) => setCardForm((prev) => ({ ...prev, scenario: e.target.value }))}
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs leading-relaxed outline-none focus:border-[var(--accent)]"
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs text-[var(--text-muted)]">叙事文风 / 扮演指导 (System Prompt)</span>
+              <textarea
+                rows={3}
+                value={cardForm.narrativeGuidance}
+                onChange={(e) => setCardForm((prev) => ({ ...prev, narrativeGuidance: e.target.value }))}
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs leading-relaxed outline-none focus:border-[var(--accent)]"
+              />
+            </label>
+
+            {cardError && (
+              <div className="rounded-lg border border-[var(--danger)]/50 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger)]">
+                {cardError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+              <button
+                type="button"
+                disabled={cardBusy}
+                onClick={() => setShowCardEditor(false)}
+                className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs hover:bg-[var(--bg-elevated)] cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                disabled={cardBusy}
+                className="rounded-lg bg-[var(--accent)] text-[var(--bg-main)] font-semibold px-4 py-1.5 text-xs hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              >
+                {cardBusy ? '保存中...' : '保存修改'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </aside>
