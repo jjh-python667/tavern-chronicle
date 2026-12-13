@@ -20,13 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: pnpm
+          node-version: 26
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test
@@ -46,14 +45,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
-
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: pnpm
+          node-version: 26
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
 
       - name: Install Rust stable toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -81,12 +78,21 @@ jobs:
           prerelease: false
           args: ${{ matrix.args }}
 
-      - name: Generate SHA256SUMS for built artifacts
+  checksums:
+    name: Publish checksums for uploaded installers
+    needs: publish-tauri
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Hash release assets using their published filenames
         shell: bash
         run: |
-          shopt -s globstar nullglob
-          files=(apps/desktop/src-tauri/target/release/bundle/**/*.{exe,msi,dmg,app.tar.gz})
-          if [ ${#files[@]} -gt 0 ]; then
-            sha256sum "${files[@]}" > "SHA256SUMS-${{ matrix.platform }}.txt"
-            cat "SHA256SUMS-${{ matrix.platform }}.txt"
-          fi
+          gh release download "$RELEASE_TAG" --pattern '*.exe' --pattern '*.msi' --pattern '*.dmg' --pattern '*.app.tar.gz'
+          shopt -s nullglob
+          files=(*.exe *.msi *.dmg *.app.tar.gz)
+          test "${#files[@]}" -gt 0
+          sha256sum -- "${files[@]}" > SHA256SUMS.txt
+          gh release upload "$RELEASE_TAG" SHA256SUMS.txt --clobber
