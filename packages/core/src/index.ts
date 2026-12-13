@@ -7,6 +7,7 @@ export * from './rulesets/coc7e.js';
 export * from './rulesets/dnd5e.js';
 export * from './rulesets/chargen.js';
 export * from './rulesets/registry.js';
+export * from './rulesets/sdk.js';
 export * from './commands/slash.js';
 export * from './projection.js';
 export * from './tactical-map.js';

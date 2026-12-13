@@ -31,6 +31,7 @@ import { z } from 'zod';
 import { openSqlite } from './db/connection.js';
 import { NotFoundError, Repository, RevisionConflictError, ValidationFailedError, ForbiddenError } from './db/repository.js';
 import { initSchema } from './db/schema.js';
+import { ARCHIVE_MAX_COMPRESSED_BYTES, exportCampaignArchive, importCampaignArchive } from './db/archive.js';
 import { TurnOrchestrator, type SsePacket } from './engine/orchestrator.js';
 import type { LlmAdapter } from './llm/adapter.js';
 import { resolveAdapters } from './llm/factory.js';
@@ -493,6 +494,9 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   const assetLimit = 6 * 1024 * 1024;
   app.addContentTypeParser(['image/png', 'image/jpeg', 'image/webp'], {
     parseAs: 'buffer', bodyLimit: assetLimit
+  }, (_req, bytes, done) => done(null, bytes));
+  app.addContentTypeParser(['application/octet-stream', 'application/gzip'], {
+    parseAs: 'buffer', bodyLimit: ARCHIVE_MAX_COMPRESSED_BYTES
   }, (_req, bytes, done) => done(null, bytes));
 
   app.post('/api/campaigns/:id/assets', { bodyLimit: assetLimit }, async req => {
@@ -979,6 +983,33 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       return { module: mod, markdown: serializeModuleToMarkdown(mod) };
     }
     return { module: mod };
+  });
+
+  app.get('/api/campaigns/:id/archive', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) {
+      throw new AuthError(403, '仅房主或 GM 可导出完整战役存档');
+    }
+    const archive = exportCampaignArchive(repo, id);
+    return reply
+      .header('Content-Type', 'application/octet-stream')
+      .header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(archive.filename)}`)
+      .send(archive.bytes);
+  });
+
+  app.post('/api/campaigns/import-archive', { bodyLimit: ARCHIVE_MAX_COMPRESSED_BYTES }, async (req) => {
+    assertHost(req);
+    let bytes: Buffer;
+    if (Buffer.isBuffer(req.body)) {
+      bytes = req.body;
+    } else {
+      const Body = z.object({ archiveBase64: z.string().min(1) });
+      const b = Body.parse(req.body);
+      bytes = Buffer.from(b.archiveBase64, 'base64');
+    }
+    const campaign = importCampaignArchive(repo, bytes);
+    return { campaign };
   });
 
   app.get('/api/campaigns/:id/export-log', async (req, reply) => {

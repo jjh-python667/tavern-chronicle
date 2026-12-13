@@ -1,7 +1,7 @@
 [package]
 name = "tavern-chronicle"
-version = "0.1.0"
-description = "酒馆编年史 · AI Tavern & TRPG Standalone Desktop Client"
+version = "1.0.0"
+description = "跑团编年史 · TRPG Chronicle Standalone Desktop Client"
 authors = ["Tavern Chronicle"]
 edition = "2021"
 

@@ -171,6 +171,8 @@ interface AppStore {
   }) => Promise<void>;
   leaveRoomSession: () => Promise<void>;
   exportSessionLog: (format: 'html' | 'markdown') => Promise<void>;
+  exportCampaignArchive: () => Promise<void>;
+  importCampaignArchiveFile: (file: File) => Promise<boolean>;
 
   requestGmDraft: (instruction: string, includeSecrets?: boolean) => Promise<void>;
   publishGmNarration: (text: string, targetSeatId?: string | null) => Promise<boolean>;
@@ -825,6 +827,31 @@ export const useAppStore = create<AppStore>((set, get) => ({
       `/api/campaigns/${st.campaign.id}/export-log?${qs.toString()}`,
       `${st.campaign.name}-战报.${ext}`
     );
+  },
+
+  exportCampaignArchive: async () => {
+    const st = get().campaignState;
+    if (!st) return;
+    await downloadFromApi(
+      `/api/campaigns/${st.campaign.id}/archive`,
+      `${st.campaign.name}.trpgarchive`
+    );
+  },
+
+  importCampaignArchiveFile: async (file) => {
+    try {
+      const res = await apiJson<{ campaign: Campaign }>('/api/campaigns/import-archive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: file
+      });
+      await get().refreshCampaignList();
+      await get().selectCampaign(res.campaign.id);
+      return true;
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : '导入 .trpgarchive 存档失败' });
+      return false;
+    }
   },
 
   requestGmDraft: async (instruction, includeSecrets = true) => {

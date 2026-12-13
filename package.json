@@ -1,6 +1,6 @@
 {
   "name": "tavern-chronicle",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "TRPG Chronicle · CoC 7e and D&D 5e desktop and LAN tabletop",
   "scripts": {

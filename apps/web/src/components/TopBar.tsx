@@ -14,6 +14,7 @@ import {
   ShieldAlert,
   Sun,
   Trash2,
+  Upload,
   Users,
   X
 } from 'lucide-react';
@@ -49,6 +50,8 @@ export function TopBar({
     setTheme,
     leaveRoomSession,
     exportSessionLog,
+    exportCampaignArchive,
+    importCampaignArchiveFile,
     renameCampaign,
     deleteCampaign
   } = useAppStore();
@@ -59,6 +62,7 @@ export function TopBar({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [menuBusy, setMenuBusy] = useState(false);
   const moreRef = useRef<HTMLDivElement | null>(null);
+  const archiveInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!moreOpen) {
@@ -314,8 +318,44 @@ export function TopBar({
                         <Download className="w-3.5 h-3.5" />
                         导出 Markdown 战报
                       </button>
+                      {!seatSession && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMoreOpen(false);
+                              void exportCampaignArchive();
+                            }}
+                            className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5 text-[var(--accent)]" />
+                            导出完整存档 (.trpgarchive)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => archiveInputRef.current?.click()}
+                            className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                          >
+                            <Upload className="w-3.5 h-3.5" />
+                            从存档恢复战役
+                          </button>
+                        </>
+                      )}
                     </>
                   )}
+                  <input
+                    ref={archiveInputRef}
+                    type="file"
+                    accept=".trpgarchive,.gz,application/octet-stream"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setMoreOpen(false);
+                      await importCampaignArchiveFile(file);
+                    }}
+                  />
                   <div className="my-1 border-t border-[var(--border)]" />
                   {!seatSession && campaignState && (
                     <div className="px-2 py-1 space-y-1">

@@ -131,14 +131,24 @@ interface LocalInferenceRuntime {
 
 ---
 
-## 五、目录结构
+## 五、v0.7–v1.0 战斗深化、剧本图与全量归档
+
+- **v0.7 确定性战斗与规则**：CoC 7e（`RESOLVE_COC_COMBAT`、`APPLY_HEALING`、`GROW_SKILLS`、`UPDATE_CONDITION`）与 D&D 5e（`RESOLVE_DND_ATTACK`、`SAVING_THROW`、`CAST_SPELL`、`DEATH_SAVE`、`TAKE_REST`、`APPLY_HEALING`、`UPDATE_CONDITION`）全部通过注入的 `DiceSource` 在纯函数 Ruleset 中执行，玩家席位越权操作他人 `actorId` 在 `validate` 与仓库层返回 `403`。
+- **v0.8 地点图、线索 DAG 与时钟/NPC**：`prepareIntent` 强制校验地点 `connectedTo` 连通性与 `lockedByClueId` 公开解锁状态，并支持 `requiresAll` / `requiresAny` 多前置公开线索；`validateModulePack` 静态检测环依赖与悬空引用；`projection.ts` 对 `player` 与 `public_narrator` 剔除 `gm_only` 时钟与 NPC `gmAgenda`。
+- **v1.0 `.trpgarchive` 与规则包 SDK**：`apps/server/src/db/archive.ts` 以 `gzip + SHA-256` 打包战役全表与地图资源（限制 32 MiB 压缩 / 64 MiB 解压），导入时单事务全量重映射主键/外键及 `TACTICAL_MAP_SET` 资产引用，清空旧席位令牌并立即校验重放一致性；`packages/core/src/rulesets/sdk.ts` 提供 `verifyRulesetContract()` 与动态规则包注册接口（详见 [RULESET_SDK.md](./RULESET_SDK.md)）。
+
+---
+
+## 六、目录结构
 
 ```text
 trpg-chronicle/
-├── packages/core/       # 零 I/O 确定性规则内核、词条世界书触发、上下文预算、剧本拆解器
-├── apps/server/         # Fastify + SQLite WAL + SSE/WS + LLM 适配与双阶段编排器
+├── packages/core/       # 零 I/O 确定性规则内核、战术地图/剧本状态、DAG 校验器与 Ruleset SDK
+├── apps/server/         # Fastify + SQLite WAL + SSE/WS + .trpgarchive 归档 + LLM 双阶段编排器
 ├── apps/web/            # React 19 + Vite + Tailwind CSS v4 + Zustand 桌面/移动端适配前端
-├── apps/desktop/        # Tauri v2 Windows 独立桌面壳与 Node Sidecar 启动器
-├── docs/                # ARCHITECTURE.md、OPEN_SOURCE_SCENARIOS.md
-└── ROADMAP.md           # v0.5 -> v1.0 产品与 AI 架构演进路线图
+├── apps/desktop/        # Tauri v2 独立桌面壳与 Node Sidecar 启动器
+├── .github/workflows/   # ci.yml（构建测试）与 release.yml（多平台桌面打包）
+├── docs/                # ARCHITECTURE.md、RULESET_SDK.md、OPEN_SOURCE_SCENARIOS.md
+├── CONTRIBUTING.md      # 开源贡献与四条架构不变量说明
+└── ROADMAP.md           # v0.5 -> v1.0 演进路线图
 ```

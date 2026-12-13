@@ -1,44 +1,92 @@
-name: Desktop Release
+name: Release Desktop Installers
 
 on:
   push:
     tags:
-      - 'v*'
+      - 'v*.*.*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
 
 permissions:
   contents: write
 
 jobs:
-  build-desktop-windows:
-    runs-on: windows-latest
+  verify:
+    name: Pre-release Build & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+
+  publish-tauri:
+    name: Build Tauri Bundle (${{ matrix.platform }})
+    needs: verify
+    runs-on: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: '--config src-tauri/tauri.release.conf.json'
+          - platform: macos-latest
+            args: '--config src-tauri/tauri.release.conf.json'
     steps:
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
+        with:
+          version: 9
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-          cache: 'pnpm'
+          node-version: 22
+          cache: pnpm
 
-      - name: Setup Rust stable toolchain
+      - name: Install Rust stable toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Install dependencies
+      - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build packages & stage sidecar binary
+      - name: Build web, server, and release sidecar bundle
         run: pnpm bundle:sidecar:release
 
-      - name: Build Tauri Windows bundle
+      - name: Build Tauri application and upload release assets
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: apps/desktop
-          args: --config src-tauri/tauri.release.conf.json
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.3.0' }}
-          releaseName: Tavern Chronicle ${{ github.ref_type == 'tag' && github.ref_name || 'v0.3.0' }}
+          tagName: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          releaseName: 'TRPG Chronicle ${{ github.event_name == ''workflow_dispatch'' && inputs.tag || github.ref_name }}'
+          releaseBody: |
+            ## 跑团编年史 · TRPG Chronicle
+
+            - 支持 CoC 7e 与 D&D 5e 确定性规则引擎、Owlbear 式 2D 战术地图、长团地点图与线索 DAG、以及 `.trpgarchive` 完整存档备份恢复。
+            - **说明**：如未配置代码签名证书，安装包为开源社区未签名构建，首次打开时请在系统安全提示中选择允许运行，并可核对 `SHA256SUMS.txt`。
           releaseDraft: true
           prerelease: false
+          args: ${{ matrix.args }}
+
+      - name: Generate SHA256SUMS for built artifacts
+        shell: bash
+        run: |
+          shopt -s globstar nullglob
+          files=(apps/desktop/src-tauri/target/release/bundle/**/*.{exe,msi,dmg,app.tar.gz})
+          if [ ${#files[@]} -gt 0 ]; then
+            sha256sum "${files[@]}" > "SHA256SUMS-${{ matrix.platform }}.txt"
+            cat "SHA256SUMS-${{ matrix.platform }}.txt"
+          fi
