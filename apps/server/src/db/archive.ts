@@ -303,7 +303,14 @@ function prepareHistory(data: ArchiveData, seatMap: Map<string, string>, assetMa
     events.sort((a, b) => a.seq_in_rev - b.seq_in_rev);
     for (const [index, e] of events.entries()) {
       if (id === rootId || e.seq_in_rev !== index) throw new ValidationFailedError('事件序列无效');
-      state = pack.reduce(state, { eventType: e.event_type, payload: JSON.parse(e.payload_json) });
+      const payload = JSON.parse(e.payload_json);
+      if (e.event_type === 'CLOCK_ADVANCED') {
+        const clock = state.clocks?.find(c => c.id === payload.clockId);
+        if (clock?.visibility === 'gm_only' && e.visibility !== 'gm_only') {
+          throw new ValidationFailedError('存档中的私有时钟被公开');
+        }
+      }
+      state = pack.reduce(state, { eventType: e.event_type, payload });
     }
     const snap = snapshots.get(id);
     if (snap && !isDeepStrictEqual(JSON.parse(JSON.stringify(state)), snap)) {

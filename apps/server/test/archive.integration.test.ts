@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
-import { FixedDiceSource, MODULE_MIDNIGHT_DORM_404 } from '@tavern/core';
+import { FixedDiceSource, MODULE_GREYSTONE_RUINS, MODULE_MIDNIGHT_DORM_404, type WorldState } from '@tavern/core';
 import { exportCampaignArchive, importCampaignArchive } from '../src/db/archive.js';
 import { createServerApp } from '../src/app.js';
 
@@ -81,6 +81,35 @@ describe('v1.0 .trpgarchive full campaign export & restore', () => {
     }
   });
 
+  it('replays a legacy D&D snapshot without map, scenario tracks, spell slots or temporary HP', async () => {
+    const { app, repo, orchestrator } = await createServerApp({ dbPath: ':memory:' });
+    try {
+      const camp = repo.createCampaignFromModule({ modulePack: MODULE_GREYSTONE_RUINS, mode: 'human_gm' });
+      const root = repo.getBranch(camp.activeBranchId)!.headRevisionId;
+      const state: WorldState = repo.reconstructStateAtRevision(camp, root).state;
+      delete state.tacticalMap;
+      delete state.clocks;
+      delete state.npcTracks;
+      for (const actor of Object.values(state.investigators)) {
+        delete actor.spellSlots;
+        delete actor.tempHp;
+      }
+      repo.db.prepare('UPDATE snapshots SET state_json = ? WHERE revision_id = ?').run(JSON.stringify(state), root);
+      const result = await app.inject({
+        method: 'POST', url: `/api/campaigns/${camp.id}/turns`,
+        payload: { branchId: camp.activeBranchId, expectedRevisionId: root, input: '/rest long' }
+      });
+      expect(result.body).toContain('REST_TAKEN');
+      const restored = importCampaignArchive(repo, exportCampaignArchive(repo, camp.id).bytes);
+      const view = orchestrator.getCampaignView(restored.id).projectedState;
+      expect(view).toEqual(orchestrator.getCampaignView(camp.id).projectedState);
+      expect(view.clocks).toBeUndefined();
+      expect(Object.values(view.investigators)[0].spellSlots).toBeUndefined();
+    } finally {
+      await app.close();
+    }
+  });
+
   it('rejects broken links, mismatched snapshots and late uniqueness failures atomically', async () => {
     const { app, repo } = await createServerApp({ dbPath: ':memory:' });
     try {
@@ -89,10 +118,17 @@ describe('v1.0 .trpgarchive full campaign export & restore', () => {
       const original = JSON.parse(envelope.payloadJson);
       const root = original.revisions[0];
       const branch = original.branches[0];
+      const child = { ...root, id: 'child', parent_revision_id: root.id, seq_no: 1 };
+      const advance = {
+        id: 'advance', revision_id: child.id, seq_in_rev: 0, event_type: 'CLOCK_ADVANCED',
+        visibility: 'public', visible_seat_id: null, created_at: root.created_at,
+        payload_json: JSON.stringify({ clockId: 'clk_campus_patrol', visibility: 'public', current: 1, max: 6 })
+      };
       const count = () => ['campaigns', 'characters', 'seats', 'revisions', 'branches', 'snapshots', 'narrations', 'lore_entries']
         .map(table => repo.db.prepare(`SELECT count(*) AS count FROM ${table}`).get()!.count);
       const before = count();
       for (const change of [
+        { branches: [{ ...branch, head_revision_id: child.id }], revisions: [root, child], events: [advance] },
         { branches: [{ ...branch, parent_branch_id: 'missing' }] },
         { revisions: [root, { ...root, id: 'orphan', parent_revision_id: root.id, seq_no: 1 }] },
         { revisions: [{ ...root, parent_revision_id: root.id }] },
