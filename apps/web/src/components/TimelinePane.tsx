@@ -17,6 +17,7 @@ import {
   Lock,
   MapPin,
   Map as MapIcon,
+  Megaphone,
   MoreHorizontal,
   PanelLeft,
   PanelRight,
@@ -30,6 +31,7 @@ import {
   UserCheck,
   UserPlus,
   Vote,
+  WifiOff,
   X,
   Zap
 } from 'lucide-react';
@@ -809,6 +811,11 @@ export function TimelinePane({
     isStreaming,
     streamingText,
     streamingEvents,
+    remoteStreamingText,
+    wsStatus,
+    turnSpotlight,
+    tableReactions,
+    setTurnSpotlight,
     errorBanner,
     gmDraft,
     isDrafting,
@@ -1258,6 +1265,16 @@ export function TimelinePane({
       {mapOpen && <TacticalTable key={activeBranch.id} state={campaignState} />}
       <DiceStageOverlay />
 
+      {/* Reconnecting Network Banner */}
+      {wsStatus === 'reconnecting' && (
+        <div className="mx-auto w-full max-w-[780px] px-3 sm:px-6 pt-2">
+          <div className="rounded-lg border border-[var(--warning)]/55 bg-[var(--warning)]/12 px-3 py-1.5 text-xs text-[var(--warning)] flex items-center gap-2">
+            <WifiOff className="w-3.5 h-3.5 shrink-0 animate-pulse" />
+            <span>联机连接暂时中断，正在自动指数退避重连并同步最新时间线...</span>
+          </div>
+        </div>
+      )}
+
       {/* Error Banner */}
       {errorBanner && (
         <div className="mx-auto w-full max-w-[780px] px-3 sm:px-6 pt-3">
@@ -1511,8 +1528,8 @@ export function TimelinePane({
           );
         })}
 
-        {/* Live Streaming Preview */}
-        {isStreaming && (
+        {/* Live Streaming Preview (Self or Remote Teammate's AI Narration) */}
+        {isStreaming ? (
           <div className="space-y-2.5 max-w-[780px] mx-auto">
             {streamingEvents.map((ev) => (
               <EventBadgeCard
@@ -1551,7 +1568,17 @@ export function TimelinePane({
               />
             </div>
           </div>
-        )}
+        ) : remoteStreamingText ? (
+          <div className="max-w-[780px] mx-auto">
+            <div className="rounded-2xl border border-[var(--info)]/55 bg-[var(--bg-panel)] px-4 sm:px-5 py-3.5 space-y-2">
+              <div className="text-xs text-[var(--info)] font-medium flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[var(--info)] animate-pulse" />
+                <span>AI 主持人正在为全桌实时流式叙事...</span>
+              </div>
+              <ChronicleProse content={remoteStreamingText} isStreaming={true} />
+            </div>
+          </div>
+        ) : null}
         <div ref={bottomRef} />
       </div>
 
@@ -1572,6 +1599,64 @@ export function TimelinePane({
       {/* Input Composer */}
       <div className="shrink-0 max-h-[46dvh] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg-panel)] px-3 sm:px-5 py-2">
         <div className="max-w-[780px] mx-auto space-y-1.5">
+          {/* Live Tabletop Reactions & Turn Spotlight Bar */}
+          {tableReactions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              {tableReactions.map((r) => (
+                <span
+                  key={r.id}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--accent)]/45 bg-[var(--accent-soft)] text-[var(--text-main)] shadow-xs"
+                >
+                  <span>{r.emoji}</span>
+                  <span className="font-semibold text-[var(--accent)]">{r.playerName}</span>
+                  {r.label && <span className="text-[var(--text-muted)]">{r.label}</span>}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {(() => {
+            const selfSeatId = seatSession?.seat.id ?? seats.find((s) => s.role === 'player')?.id;
+            const init = projectedState.initiative;
+            const activeInitEntry = init?.active ? init.entries[init.turnIndex] : null;
+            const isMyInitTurn = Boolean(
+              activeInitEntry &&
+                ((seatSession?.seat.actorId && activeInitEntry.actorId === seatSession.seat.actorId) ||
+                  (!seatSession && activeInitEntry.actorId === selfActorId))
+            );
+            const isMySpotlight = Boolean(turnSpotlight && selfSeatId && turnSpotlight.targetSeatId === selfSeatId);
+            if (!turnSpotlight && !isMyInitTurn) return null;
+            return (
+              <div
+                className={`rounded-lg border px-2.5 py-1 text-[11px] flex items-center justify-between gap-2 ${
+                  isMySpotlight || isMyInitTurn
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'border-[var(--info)]/45 bg-[var(--info)]/10 text-[var(--info)]'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                  <Megaphone className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {isMySpotlight
+                      ? `⚡ 主持人点名：现在轮到你行动了！${turnSpotlight?.note ? `（${turnSpotlight.note}）` : ''}`
+                      : turnSpotlight
+                        ? `当前行动焦点：${turnSpotlight.targetName}${turnSpotlight.note ? ` · ${turnSpotlight.note}` : ''}`
+                        : `⚡ 先攻第 ${init?.round ?? 1} 轮：现在轮到「${activeInitEntry?.name}」行动！`}
+                  </span>
+                </span>
+                {turnSpotlight && !seatSession && (
+                  <button
+                    type="button"
+                    onClick={() => setTurnSpotlight(null)}
+                    className="text-[10px] underline shrink-0 cursor-pointer opacity-80 hover:opacity-100"
+                  >
+                    取消点名
+                  </button>
+                )}
+              </div>
+            );
+          })()}
+
           {showHumanGmCopilot && (
             <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/5 overflow-hidden">
               <button

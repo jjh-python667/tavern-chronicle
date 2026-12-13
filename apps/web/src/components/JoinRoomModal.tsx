@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, Dices, LogIn, MapPin, Shield, Sparkles, Users, X } from 'lucide-react';
+import { getPlayStyleMeta } from '@tavern/core/browser';
+import { BookOpen, Dices, LogIn, MapPin, RotateCcw, Shield, Sparkles, Users, X } from 'lucide-react';
+import { getRecoverableSeatSession } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
-import type { InvestigatorState, RoomPreview } from '../types/api';
+import type { InvestigatorState, RoomPreview, SeatSession } from '../types/api';
 import { COC_BEGINNER_ARCHETYPES, DND_BEGINNER_ARCHETYPES, MODE_EXPLAINERS } from '../utils/beginnerGuide';
 
 const RANDOM_NAMES = ['陆遥', '沈知意', '顾言', '叶岚', '周景行', '林清晏'];
@@ -16,8 +18,11 @@ export function JoinRoomModal({
   canDismiss: boolean;
   onClose: () => void;
 }) {
-  const { previewRoom, joinRoom, generateInvestigator } = useAppStore();
+  const { previewRoom, joinRoom, restoreSeatSession, generateInvestigator, seatSession } = useAppStore();
   const [code, setCode] = useState(initialCode ?? '');
+  const [recoverable, setRecoverable] = useState<SeatSession | null>(() =>
+    seatSession ? null : getRecoverableSeatSession()
+  );
   const [preview, setPreview] = useState<RoomPreview | null>(null);
   const [playerName, setPlayerName] = useState('');
   const [selectedSeatId, setSelectedSeatId] = useState<string>('');
@@ -131,6 +136,39 @@ export function JoinRoomModal({
         </div>
 
         <div className="p-4 sm:p-5 space-y-4 text-xs sm:text-sm">
+          {recoverable && !seatSession && (
+            <div className="rounded-xl border border-[var(--success)]/45 bg-[var(--success)]/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-semibold text-[var(--success)]">
+                  检测到上次未退出的联机席位（{recoverable.roomCode} · {recoverable.playerName}）
+                </div>
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  浏览器切后台或误关标签页？可直接免重新车卡无缝恢复原席位！
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setError(null);
+                  const ok = await restoreSeatSession(recoverable);
+                  setBusy(false);
+                  if (ok) {
+                    onClose();
+                  } else {
+                    setRecoverable(null);
+                    setError('上次席位令牌已被房主释放或过期，请重新输入邀请码加入。');
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--success)] text-slate-950 font-semibold text-xs cursor-pointer shrink-0 disabled:opacity-50"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                一键无缝重连
+              </button>
+            </div>
+          )}
+
           <div className="flex gap-2">
             <input
               type="text"
@@ -175,6 +213,14 @@ export function JoinRoomModal({
                     <span className="px-2 py-0.5 rounded-full bg-[var(--bg-panel)] border border-[var(--border)] text-[var(--text-muted)]">
                       {preview.mode === 'human_gm' ? '真人 KP 主持' : 'AI-GM 主持'}
                     </span>
+                    {preview.playStyle && (() => {
+                      const style = getPlayStyleMeta(preview.playStyle);
+                      return (
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/40 text-[var(--accent)] font-medium">
+                          {style.badge} {style.name}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
 

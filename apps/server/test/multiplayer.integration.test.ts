@@ -2847,4 +2847,173 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       await srv.app.close();
     }
   });
+
+  it('supports room join lock, WS ping RTT echo, OOC chat isolation from AI prompt, reactions, turn spotlight, ready reset, and live peer narration_delta', async () => {
+    const narration = vi.fn(async (_req, onDelta: (delta: string) => void) => {
+      onDelta('车厢灯光闪烁，');
+      onDelta('远方汽笛长鸣。');
+      return '车厢灯光闪烁，远方汽笛长鸣。';
+    });
+    const fakeAdapter = {
+      modelId: 'multiplayer-stream-v1',
+      streamNarration: narration,
+      proposeIntent: vi.fn(async () => ({ actionType: 'SPEAK' as const, payload: { text: '检查车门' } })),
+      testConnection: vi.fn(async () => ({ ok: true, detail: 'ok' }))
+    };
+
+    const dbPath = makeTempDb();
+    const srv = await createServerApp({
+      dbPath,
+      rng: new FixedDiceSource({ d100Results: [25] }),
+      adapterOverride: { narrator: fakeAdapter, gmIntent: fakeAdapter }
+    });
+    const sockets: RecordedWs[] = [];
+
+    try {
+      const address = await srv.app.listen({ host: '127.0.0.1', port: 0 });
+      const wsBase = address.replace(/^http/i, 'ws');
+
+      const launchRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/modules/mod_mist_harbor_express/launch',
+        payload: { mode: 'ai_gm' }
+      });
+      expect(launchRes.statusCode).toBe(200);
+      const camp = launchRes.json().campaign as { id: string; activeBranchId: string };
+
+      const roomRes = await srv.app.inject({ method: 'GET', url: `/api/campaigns/${camp.id}/room` });
+      expect(roomRes.statusCode).toBe(200);
+      expect(roomRes.json().allowJoin).toBe(true);
+      const roomCode = roomRes.json().roomCode as string;
+
+      // 1. Host locks room -> preview & join rejected; Host unlocks -> Guest joins cleanly
+      const lockRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/room/toggle-join`,
+        payload: { allowJoin: false }
+      });
+      expect(lockRes.statusCode).toBe(200);
+      expect(lockRes.json().allowJoin).toBe(false);
+
+      const blockedPreview = await srv.app.inject({ method: 'GET', url: `/api/rooms/preview?code=${roomCode}` });
+      expect(blockedPreview.statusCode).toBe(404);
+      const blockedJoin = await srv.app.inject({
+        method: 'POST',
+        url: '/api/rooms/join',
+        payload: { roomCode, playerName: '迟到队友' }
+      });
+      expect(blockedJoin.statusCode).toBe(404);
+
+      const unlockRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/room/toggle-join`,
+        payload: { allowJoin: true }
+      });
+      expect(unlockRes.statusCode).toBe(200);
+      expect(unlockRes.json().allowJoin).toBe(true);
+
+      const joinRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/rooms/join',
+        payload: { roomCode, playerName: '队友小夏' }
+      });
+      expect(joinRes.statusCode).toBe(200);
+      const guest = joinRes.json() as { token: string; seat: { id: string } };
+
+      // Guest cannot lock room
+      const guestLock = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/room/toggle-join`,
+        headers: { 'x-seat-token': guest.token },
+        payload: { allowJoin: false }
+      });
+      expect(guestLock.statusCode).toBe(403);
+
+      // 2. Connect Host & Guest WebSockets
+      const wsHost = await connectWs(`${wsBase}/api/campaigns/${camp.id}/ws?audience=player`);
+      const wsGuest = await connectWs(`${wsBase}/api/campaigns/${camp.id}/ws?audience=player&token=${guest.token}`);
+      sockets.push(wsHost, wsGuest);
+      await wsHost.waitFor((m) => m.type === 'presence' && Array.isArray(m.members) && m.members.length === 2);
+
+      // Ping echoes ts for RTT measurement
+      const ts = 1700000123456;
+      wsGuest.ws.send(JSON.stringify({ type: 'ping', ts }));
+      const pongMsg = await wsGuest.waitFor((m) => m.type === 'pong' && m.ts === ts);
+      expect(pongMsg.ts).toBe(ts);
+
+      // 3. OOC Chat syncs live & persists in state, but NEVER enters AI narrator prompt
+      wsGuest.ws.send(JSON.stringify({ type: 'ooc_chat', text: 'OOC_SECRET_TAKTIK_等我接杯水' }));
+      const oocOnHost = await wsHost.waitFor(
+        (m) => m.type === 'ooc_message' && JSON.stringify(m.message).includes('OOC_SECRET_TAKTIK')
+      );
+      expect(oocOnHost).toBeTruthy();
+
+      // 4. Tabletop Reaction broadcasts to peers
+      wsGuest.ws.send(JSON.stringify({ type: 'table_reaction', emoji: '👏', label: '精彩' }));
+      const reactOnHost = await wsHost.waitFor((m) => m.type === 'table_reaction' && m.label === '精彩');
+      expect(reactOnHost.playerName).toBe('队友小夏');
+
+      // 5. Turn Spotlight & Ready Reset (Host authorized; Guest ignored)
+      wsGuest.ws.send(JSON.stringify({ type: 'set_ready', ready: true }));
+      await wsHost.waitFor(
+        (m) =>
+          m.type === 'presence' &&
+          Array.isArray(m.members) &&
+          (m.members as Array<{ playerName: string; ready?: boolean }>).some(
+            (x) => x.playerName === '队友小夏' && x.ready === true
+          )
+      );
+
+      wsHost.ws.send(JSON.stringify({ type: 'turn_spotlight', targetSeatId: guest.seat.id, targetName: '队友小夏' }));
+      const spotOnGuest = await wsGuest.waitFor(
+        (m) => m.type === 'turn_spotlight' && Boolean(m.spotlight)
+      );
+      expect((spotOnGuest.spotlight as { targetSeatId: string }).targetSeatId).toBe(guest.seat.id);
+
+      wsHost.ws.send(JSON.stringify({ type: 'reset_ready' }));
+      await wsGuest.waitFor((m) => m.type === 'ready_reset');
+      await wsHost.waitFor(
+        (m) =>
+          m.type === 'presence' &&
+          Array.isArray(m.members) &&
+          (m.members as Array<{ ready?: boolean }>).every((x) => !x.ready)
+      );
+
+      // State endpoint hydrates oocMessages and turnSpotlight for newly joining/reloading clients
+      const hydrated = (
+        await srv.app.inject({
+          method: 'GET',
+          url: `/api/campaigns/${camp.id}/state?audience=player`,
+          headers: { 'x-seat-token': guest.token }
+        })
+      ).json() as {
+        oocMessages: Array<{ text: string }>;
+        turnSpotlight: { targetSeatId: string } | null;
+      };
+      expect(hydrated.oocMessages.some((m) => m.text.includes('OOC_SECRET_TAKTIK'))).toBe(true);
+      expect(hydrated.turnSpotlight?.targetSeatId).toBe(guest.seat.id);
+
+      // 6. Live peer narration_delta carries branchId & OOC text never leaks to AI prompt
+      const head0 = srv.repo.getBranch(camp.activeBranchId)!.headRevisionId;
+      const turnPromise = srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        payload: {
+          branchId: camp.activeBranchId,
+          expectedRevisionId: head0,
+          input: '我推开餐车连接门查看走廊。'
+        }
+      });
+      const deltaOnGuest = await wsGuest.waitFor(
+        (m) => m.type === 'narration_delta' && m.branchId === camp.activeBranchId && typeof m.delta === 'string'
+      );
+      expect(deltaOnGuest.delta).toBeTruthy();
+      const turnRes = await turnPromise;
+      expect(turnRes.statusCode).toBe(200);
+      expect(JSON.stringify(narration.mock.calls[0][0].messages)).not.toContain('OOC_SECRET_TAKTIK');
+    } finally {
+      for (const s of sockets) s.close();
+      await srv.app.close();
+    }
+  });
 });

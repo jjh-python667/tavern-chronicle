@@ -36,10 +36,32 @@ export interface TableAssist {
   createdAt: number;
 }
 
+export interface OocChatMessage {
+  id: string;
+  seatId: string;
+  playerName: string;
+  audience: 'gm' | 'player';
+  text: string;
+  createdAt: number;
+}
+
+export interface TurnSpotlight {
+  branchId: string;
+  targetSeatId: string;
+  targetName: string;
+  note?: string;
+  setBy: string;
+  updatedAt: number;
+}
+
 export class RealtimeHub {
   private readonly rooms = new Map<string, Set<RoomConnection>>();
   private readonly polls = new Map<string, TablePoll>();
   private readonly assists = new Map<string, TableAssist[]>();
+  private readonly oocMessages = new Map<string, OocChatMessage[]>();
+  private readonly spotlights = new Map<string, TurnSpotlight>();
+  private readonly lastChatByConn = new WeakMap<RoomConnection, number>();
+  private readonly lastReactionByConn = new WeakMap<RoomConnection, number>();
 
   private scopeKey(campaignId: string, branchId: string): string {
     return `${campaignId}:${branchId}`;
@@ -51,6 +73,14 @@ export class RealtimeHub {
 
   getAssists(campaignId: string, branchId: string): TableAssist[] {
     return [...(this.assists.get(this.scopeKey(campaignId, branchId)) ?? [])];
+  }
+
+  getOocMessages(campaignId: string): OocChatMessage[] {
+    return [...(this.oocMessages.get(campaignId) ?? [])];
+  }
+
+  getTurnSpotlight(campaignId: string, branchId: string): TurnSpotlight | null {
+    return this.spotlights.get(this.scopeKey(campaignId, branchId)) ?? null;
   }
 
   addConnection(conn: RoomConnection): () => void {
@@ -119,6 +149,111 @@ export class RealtimeHub {
       }
     }
     this.broadcastPresence(sender.campaignId);
+  }
+
+  resetAllReady(sender: RoomConnection, isHostOrGm: boolean): void {
+    if (!isHostOrGm) return;
+    const room = this.rooms.get(sender.campaignId);
+    if (!room?.has(sender)) return;
+    for (const conn of room) {
+      conn.ready = false;
+    }
+    this.broadcastPresence(sender.campaignId);
+    for (const conn of room) {
+      this.sendJson(conn, {
+        type: 'ready_reset',
+        by: sender.playerName,
+        ts: Date.now()
+      });
+    }
+  }
+
+  sendOocChat(sender: RoomConnection, msg: Record<string, unknown>): void {
+    const room = this.rooms.get(sender.campaignId);
+    if (!room?.has(sender)) return;
+    const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 240) : '';
+    if (!text) return;
+    const now = performance.now();
+    const last = this.lastChatByConn.get(sender);
+    if (last !== undefined && now - last < 300) return;
+    this.lastChatByConn.set(sender, now);
+
+    const entry: OocChatMessage = {
+      id: `ooc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      seatId: sender.seatId,
+      playerName: sender.playerName,
+      audience: sender.audience,
+      text,
+      createdAt: Date.now()
+    };
+    const prev = this.oocMessages.get(sender.campaignId) ?? [];
+    const next = [...prev, entry].slice(-40);
+    this.oocMessages.set(sender.campaignId, next);
+    for (const conn of room) {
+      this.sendJson(conn, { type: 'ooc_message', message: entry });
+    }
+  }
+
+  sendReaction(sender: RoomConnection, msg: Record<string, unknown>): void {
+    const room = this.rooms.get(sender.campaignId);
+    if (!room?.has(sender)) return;
+    const emoji = typeof msg.emoji === 'string' ? msg.emoji.trim().slice(0, 8) : '';
+    const label = typeof msg.label === 'string' ? msg.label.trim().slice(0, 24) : '';
+    if (!emoji && !label) return;
+    const now = performance.now();
+    const last = this.lastReactionByConn.get(sender);
+    if (last !== undefined && now - last < 600) return;
+    this.lastReactionByConn.set(sender, now);
+
+    for (const conn of room) {
+      if (conn.branchId === sender.branchId) {
+        this.sendJson(conn, {
+          type: 'table_reaction',
+          branchId: sender.branchId,
+          seatId: sender.seatId,
+          playerName: sender.playerName,
+          emoji: emoji || '✨',
+          label: label || '',
+          ts: Date.now()
+        });
+      }
+    }
+  }
+
+  setTurnSpotlight(sender: RoomConnection, msg: Record<string, unknown>, isHostOrGm: boolean): void {
+    if (!isHostOrGm) return;
+    const room = this.rooms.get(sender.campaignId);
+    if (!room?.has(sender)) return;
+    const key = this.scopeKey(sender.campaignId, sender.branchId);
+    const targetSeatId = typeof msg.targetSeatId === 'string' ? msg.targetSeatId.trim().slice(0, 96) : '';
+    if (!targetSeatId) {
+      this.spotlights.delete(key);
+      for (const conn of room) {
+        if (conn.branchId === sender.branchId) {
+          this.sendJson(conn, { type: 'turn_spotlight', branchId: sender.branchId, spotlight: null });
+        }
+      }
+      return;
+    }
+    const targetName =
+      typeof msg.targetName === 'string' && msg.targetName.trim()
+        ? msg.targetName.trim().slice(0, 48)
+        : targetSeatId;
+    const note = typeof msg.note === 'string' ? msg.note.trim().slice(0, 120) : '';
+    const spotlight: TurnSpotlight = {
+      branchId: sender.branchId,
+      targetSeatId,
+      targetName,
+      ...(note ? { note } : {}),
+      setBy: sender.playerName,
+      updatedAt: Date.now()
+    };
+    this.spotlights.set(key, spotlight);
+    for (const conn of room) {
+      if (conn.branchId === sender.branchId) {
+        this.sendJson(conn, { type: 'turn_spotlight', branchId: sender.branchId, spotlight });
+      }
+    }
   }
 
   typing(sender: RoomConnection, msg: Record<string, unknown>): void {
@@ -359,6 +494,7 @@ export class RealtimeHub {
       }
       this.sendJson(conn, {
         type: 'narration_delta',
+        branchId,
         revisionId,
         delta
       });

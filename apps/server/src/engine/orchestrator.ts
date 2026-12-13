@@ -1047,6 +1047,8 @@ export class TurnOrchestrator {
       isTutorial,
       activePoll: this.hub?.getPoll(campaign.id, activeBranch.id) ?? null,
       pendingAssists: this.hub?.getAssists(campaign.id, activeBranch.id) ?? [],
+      oocMessages: this.hub?.getOocMessages(campaign.id) ?? [],
+      turnSpotlight: this.hub?.getTurnSpotlight(campaign.id, activeBranch.id) ?? null,
       onlineMembers: this.hub?.getOnlineMembers(campaign.id) ?? [],
       lastTelemetry: audience === 'gm' ? this.getLastTelemetry(campaign.id) : null
     };

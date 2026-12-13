@@ -1204,6 +1204,16 @@ export class Repository {
     return this.ensureRoomInternal(campaignId);
   }
 
+  setRoomAllowJoin(campaignId: string, allowJoin: boolean) {
+    const camp = this.getCampaign(campaignId);
+    if (!camp) throw new NotFoundError(`找不到战役: ${campaignId}`);
+    this.ensureRoomInternal(campaignId);
+    this.db
+      .prepare('UPDATE campaign_rooms SET allow_join = ? WHERE campaign_id = ?')
+      .run(allowJoin ? 1 : 0, campaignId);
+    return this.ensureRoomInternal(campaignId);
+  }
+
   getRoomPreviewByCode(roomCode: string) {
     const code = roomCode.trim().toUpperCase();
     const row = this.db.prepare('SELECT * FROM campaign_rooms WHERE room_code = ?').get(code) as RawRow | undefined;

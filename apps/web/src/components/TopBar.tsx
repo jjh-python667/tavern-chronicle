@@ -51,6 +51,8 @@ export function TopBar({
     settings,
     seatSession,
     onlineMembers,
+    wsStatus,
+    wsLatencyMs,
     beginnerMode,
     selectCampaign,
     setViewMode,
@@ -130,8 +132,20 @@ export function TopBar({
             <span className="font-semibold truncate max-w-[120px] sm:max-w-[180px]">
               {campaignState?.campaign.name ?? '联机房间'}
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] font-medium max-w-[24vw] truncate">
-              {seatSession.playerName}
+            <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] font-medium max-w-[28vw] truncate inline-flex items-center gap-1">
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  wsStatus === 'connected'
+                    ? 'bg-[var(--success)]'
+                    : wsStatus === 'reconnecting'
+                      ? 'bg-[var(--warning)] animate-pulse'
+                      : 'bg-[var(--text-muted)]'
+                }`}
+              />
+              <span className="truncate">{seatSession.playerName}</span>
+              {wsStatus === 'connected' && wsLatencyMs !== null && (
+                <span className="hidden sm:inline font-mono text-[9px] opacity-75">{wsLatencyMs}ms</span>
+              )}
             </span>
           </div>
         ) : (
@@ -280,8 +294,17 @@ export function TopBar({
               type="button"
               onClick={onOpenRoom}
               className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2 sm:px-2.5 py-1 text-xs font-medium cursor-pointer"
-              title="查看房间邀请码与局域网联机链接"
+              title={`房间邀请码、扫码联机与局域网设置${wsStatus === 'connected' && wsLatencyMs ? `（延迟 ${wsLatencyMs}ms）` : ''}`}
             >
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  wsStatus === 'connected'
+                    ? 'bg-[var(--success)]'
+                    : wsStatus === 'reconnecting'
+                      ? 'bg-[var(--warning)] animate-pulse'
+                      : 'bg-[var(--text-muted)]'
+                }`}
+              />
               <Users className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span className="hidden md:inline">联机</span>
               {onlineMembers.length > 0 && (

@@ -1,4 +1,4 @@
-import type { LlmSettings, SeatSession, SseHandlers } from '../types/api';
+import type { LlmSettings, SeatSession, SseHandlers, WsConnectionStatus } from '../types/api';
 
 declare global {
   interface Window {
@@ -14,6 +14,7 @@ declare global {
 }
 
 const SEAT_SESSION_KEY = 'tavern_chronicle_seat_session_v1';
+const LAST_SEAT_SESSION_KEY = 'tavern_chronicle_last_seat_v1';
 let cachedBaseUrl: string | null = null;
 
 function getTauriInvoke() {
@@ -89,12 +90,24 @@ export function getStoredSeatSession(): SeatSession | null {
   }
 }
 
+export function getRecoverableSeatSession(): SeatSession | null {
+  try {
+    const raw = localStorage.getItem(LAST_SEAT_SESSION_KEY);
+    return raw ? (JSON.parse(raw) as SeatSession) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function storeSeatSession(session: SeatSession | null): void {
   try {
     if (session) {
-      sessionStorage.setItem(SEAT_SESSION_KEY, JSON.stringify(session));
+      const encoded = JSON.stringify(session);
+      sessionStorage.setItem(SEAT_SESSION_KEY, encoded);
+      localStorage.setItem(LAST_SEAT_SESSION_KEY, encoded);
     } else {
       sessionStorage.removeItem(SEAT_SESSION_KEY);
+      localStorage.removeItem(LAST_SEAT_SESSION_KEY);
     }
   } catch {
     // ignore storage failures
@@ -253,6 +266,7 @@ export async function connectCampaignWebSocket(
   hooks?: {
     onReconnect?: () => void;
     onAuthRevoked?: () => void;
+    onStatusChange?: (status: WsConnectionStatus, latencyMs?: number | null) => void;
   }
 ): Promise<{ close: () => void; send: (msg: object) => boolean }> {
   const base = await getApiBaseUrl();
@@ -266,27 +280,56 @@ export async function connectCampaignWebSocket(
 
   let closed = false;
   let openedOnce = false;
+  let retryAttempt = 0;
   let ws: WebSocket | null = null;
   let timer: number | null = null;
   let pingTimer: number | null = null;
 
+  const sendPing = () => {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
+    }
+  };
+
+  const scheduleReconnect = (immediate = false) => {
+    if (closed) return;
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    const backoff = immediate ? 150 : Math.min(6000, 1200 * Math.pow(1.6, retryAttempt));
+    retryAttempt = Math.min(6, retryAttempt + 1);
+    hooks?.onStatusChange?.('reconnecting', null);
+    timer = window.setTimeout(open, backoff);
+  };
+
   const open = () => {
     if (closed) return;
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+    hooks?.onStatusChange?.(openedOnce ? 'reconnecting' : 'connecting', null);
     ws = new WebSocket(`${wsOrigin}/api/campaigns/${campaignId}/ws?${qs.toString()}`);
     ws.onopen = () => {
+      retryAttempt = 0;
+      hooks?.onStatusChange?.('connected');
       if (openedOnce) {
         hooks?.onReconnect?.();
       }
       openedOnce = true;
-      pingTimer = window.setInterval(() => {
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'ping' }));
-        }
-      }, 20000);
+      sendPing();
+      pingTimer = window.setInterval(sendPing, 15000);
     };
     ws.onmessage = (ev) => {
       try {
         const parsed = JSON.parse(String(ev.data)) as Record<string, unknown>;
+        if (parsed.type === 'pong') {
+          if (typeof parsed.ts === 'number') {
+            const rtt = Math.max(1, Math.min(9999, Date.now() - parsed.ts));
+            hooks?.onStatusChange?.('connected', rtt);
+          }
+          return;
+        }
         onMessage(parsed);
       } catch {
         // ignore invalid frames
@@ -299,28 +342,51 @@ export async function connectCampaignWebSocket(
       }
       if (ev.code === 4001 || ev.code === 4003) {
         closed = true;
+        hooks?.onStatusChange?.('disconnected', null);
         hooks?.onAuthRevoked?.();
         return;
       }
       if (!closed) {
-        timer = window.setTimeout(open, 2500);
+        scheduleReconnect(false);
       }
     };
   };
+
+  const handleNetworkResume = () => {
+    if (closed) return;
+    if (!ws || ws.readyState === WebSocket.CLOSED) {
+      scheduleReconnect(true);
+    } else if (ws.readyState === WebSocket.OPEN) {
+      sendPing();
+    }
+  };
+  const handleVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      handleNetworkResume();
+    }
+  };
+  window.addEventListener('online', handleNetworkResume);
+  document.addEventListener('visibilitychange', handleVisibility);
 
   open();
 
   const close = () => {
     closed = true;
+    window.removeEventListener('online', handleNetworkResume);
+    document.removeEventListener('visibilitychange', handleVisibility);
     if (timer !== null) clearTimeout(timer);
     if (pingTimer !== null) clearInterval(pingTimer);
     if (ws) ws.close();
+    hooks?.onStatusChange?.('disconnected', null);
   };
-  return { close, send(msg) {
-    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
-    ws.send(JSON.stringify(msg));
-    return true;
-  } };
+  return {
+    close,
+    send(msg) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+      ws.send(JSON.stringify(msg));
+      return true;
+    }
+  };
 }
 
 export function fetchSettings(): Promise<{ settings: LlmSettings }> {

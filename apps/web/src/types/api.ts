@@ -40,9 +40,39 @@ export interface SeatSession {
   playerName: string;
 }
 
+export type WsConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+
+export interface OocChatMessage {
+  id: string;
+  seatId: string;
+  playerName: string;
+  audience: 'gm' | 'player';
+  text: string;
+  createdAt: number;
+}
+
+export interface TurnSpotlight {
+  branchId: string;
+  targetSeatId: string;
+  targetName: string;
+  note?: string;
+  setBy: string;
+  updatedAt: number;
+}
+
+export interface TableReaction {
+  id: string;
+  seatId: string;
+  playerName: string;
+  emoji: string;
+  label: string;
+  ts: number;
+}
+
 export interface RoomInfo {
   roomCode: string;
   gmToken: string;
+  allowJoin?: boolean;
   seats: Seat[];
   onlineMembers: OnlineMember[];
 }
@@ -165,6 +195,8 @@ export interface CampaignStateResponse {
   isTutorial?: boolean;
   activePoll?: TablePoll | null;
   pendingAssists?: TableAssist[];
+  oocMessages?: OocChatMessage[];
+  turnSpotlight?: TurnSpotlight | null;
   onlineMembers: OnlineMember[];
   lastTelemetry: ContextTelemetry | null;
 }

@@ -488,6 +488,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return {
       roomCode: room.roomCode,
       gmToken: room.gmToken,
+      allowJoin: room.allowJoin,
       seats,
       onlineMembers: hub.getOnlineMembers(id)
     };
@@ -499,6 +500,18 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     if (!caller.isGmAuthorized) throw new AuthError(403, '仅房主或 GM 可重置邀请码');
     const room = repo.rotateRoomCode(id);
     return { roomCode: room.roomCode };
+  });
+
+  app.post('/api/campaigns/:id/room/toggle-join', async (req) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) {
+      throw new AuthError(403, '仅房主或 GM 可锁定或开放房间加入');
+    }
+    const Body = z.object({ allowJoin: z.boolean() });
+    const b = Body.parse(req.body);
+    const room = repo.setRoomAllowJoin(id, b.allowJoin);
+    return { allowJoin: room.allowJoin };
   });
 
   app.get('/api/campaigns/:id/state', async (req) => {
@@ -589,14 +602,18 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         const msg = JSON.parse(raw.toString()) as Record<string, unknown>;
         if (msg.type === 'map_ping') hub.ping(connection, msg);
         if (msg.type === 'set_ready') hub.setReady(connection, Boolean(msg.ready));
+        if (msg.type === 'reset_ready') hub.resetAllReady(connection, caller.isHost || caller.isGmAuthorized);
         if (msg.type === 'typing') hub.typing(connection, msg);
         if (msg.type === 'poll_create') hub.createPoll(connection, msg);
         if (msg.type === 'poll_vote') hub.votePoll(connection, msg);
         if (msg.type === 'poll_close') hub.closePoll(connection);
         if (msg.type === 'offer_assist') hub.offerAssist(connection, msg);
         if (msg.type === 'consume_assist') hub.consumeAssist(connection, msg);
+        if (msg.type === 'ooc_chat') hub.sendOocChat(connection, msg);
+        if (msg.type === 'table_reaction') hub.sendReaction(connection, msg);
+        if (msg.type === 'turn_spotlight') hub.setTurnSpotlight(connection, msg, caller.isHost || caller.isGmAuthorized);
         if (msg.type === 'ping') {
-          socket.send(JSON.stringify({ type: 'pong' }));
+          socket.send(JSON.stringify({ type: 'pong', ...(typeof msg.ts === 'number' ? { ts: msg.ts } : {}) }));
         }
       } catch {
         // ignore malformed ping frames

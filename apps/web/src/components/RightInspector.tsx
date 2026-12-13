@@ -8,8 +8,12 @@ import {
   Flame,
   GitBranch,
   Handshake,
+  Megaphone,
+  MessageCircle,
   Minus,
   Plus,
+  RotateCcw,
+  Send,
   ShieldCheck,
   Skull,
   Sparkles,
@@ -50,12 +54,23 @@ export function RightInspector({
     viewMode,
     seatSession,
     onlineMembers,
+    wsStatus,
+    wsLatencyMs,
+    oocMessages,
+    oocUnreadCount,
+    oocOpen,
+    turnSpotlight,
     isStreaming,
     beginnerMode,
     selfReady,
     pendingAssists,
     customBestiary,
     toggleReady,
+    resetAllReady,
+    sendOocMessage,
+    setOocOpen,
+    sendTableReaction,
+    setTurnSpotlight,
     offerAssist,
     consumeAssist,
     sendTurn,
@@ -77,6 +92,7 @@ export function RightInspector({
   const [showBestiary, setShowBestiary] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [attackPreset, setAttackPreset] = useState<QuickAttackPreset | null>(null);
+  const [oocDraft, setOocDraft] = useState('');
 
   if (!campaignState) return null;
 
@@ -272,51 +288,202 @@ export function RightInspector({
         </div>
       )}
 
-      {/* Compact Online Members Strip */}
-      {(onlineMembers.length > 0 || seats.length > 1) && (
+      {/* Compact Online Members Strip + OOC Chat & Quick Reactions */}
+      {(onlineMembers.length > 0 || seats.length > 1 || wsStatus === 'connected') && (
         <div className="px-3 py-2 border-b border-[var(--border)] space-y-1.5 shrink-0">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
-              <Users className="w-3 h-3 text-[var(--accent)]" />
-              同桌在线 ({onlineMembers.length})
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5 min-w-0">
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  wsStatus === 'connected'
+                    ? 'bg-[var(--success)]'
+                    : wsStatus === 'reconnecting'
+                      ? 'bg-[var(--warning)] animate-pulse'
+                      : 'bg-[var(--text-muted)]'
+                }`}
+                title={
+                  wsStatus === 'connected'
+                    ? `实时联机正常${wsLatencyMs ? ` (${wsLatencyMs}ms)` : ''}`
+                    : wsStatus === 'reconnecting'
+                      ? '联机断开，正在自动重连...'
+                      : '连接未建立'
+                }
+              />
+              <Users className="w-3 h-3 text-[var(--accent)] shrink-0" />
+              <span className="truncate">同桌 ({onlineMembers.length})</span>
+              {wsStatus === 'connected' && wsLatencyMs !== null && (
+                <span className="font-mono text-[9px] text-[var(--text-muted)] opacity-80 shrink-0">
+                  {wsLatencyMs}ms
+                </span>
+              )}
+              {wsStatus === 'reconnecting' && (
+                <span className="text-[9px] text-[var(--warning)] shrink-0">重连中</span>
+              )}
             </span>
-            {onlineMembers.length > 0 && (
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
-                onClick={toggleReady}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-medium cursor-pointer transition-colors ${
-                  selfReady
-                    ? 'border-[var(--success)] bg-[var(--success)]/15 text-[var(--success)]'
+                onClick={() => setOocOpen(!oocOpen)}
+                aria-expanded={oocOpen}
+                className={`relative inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10px] font-medium cursor-pointer transition-colors ${
+                  oocOpen
+                    ? 'border-[var(--info)] bg-[var(--info)]/15 text-[var(--info)]'
                     : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text-main)]'
                 }`}
-                title="向全桌同步你的准备状态，方便多人协商开团或推进回合"
+                title="打开/收起桌外频道（OOC 闲聊与全桌快捷表情，不消耗 AI Token，不污染剧情）"
               >
-                <CheckCircle2 className="w-3 h-3" />
-                {selfReady ? '已准备' : '点击准备'}
+                <MessageCircle className="w-3 h-3" />
+                <span>桌外</span>
+                {oocUnreadCount > 0 && !oocOpen && (
+                  <span className="px-1 rounded-full bg-[var(--danger)] text-white font-mono text-[9px] leading-tight">
+                    {oocUnreadCount > 9 ? '9+' : oocUnreadCount}
+                  </span>
+                )}
               </button>
-            )}
+              {onlineMembers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={toggleReady}
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10px] font-medium cursor-pointer transition-colors ${
+                    selfReady
+                      ? 'border-[var(--success)] bg-[var(--success)]/15 text-[var(--success)]'
+                      : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text-main)]'
+                  }`}
+                  title="向全桌同步你的准备状态，方便多人协商开团或推进回合"
+                >
+                  <CheckCircle2 className="w-3 h-3" />
+                  {selfReady ? '已准备' : '准备'}
+                </button>
+              )}
+              {!seatSession && onlineMembers.some((m) => m.ready) && (
+                <button
+                  type="button"
+                  onClick={() => resetAllReady()}
+                  className="p-0.5 rounded border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--warning)] cursor-pointer"
+                  title="重置全员准备状态"
+                >
+                  <RotateCcw className="w-2.5 h-2.5" />
+                </button>
+              )}
+            </div>
           </div>
+
           {onlineMembers.length > 0 ? (
             <div className="flex flex-wrap gap-1">
-              {onlineMembers.map((m, idx) => (
-                <span
-                  key={`${m.seatId}-${idx}`}
-                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10px] ${
-                    m.audience === 'gm'
-                      ? 'border-[var(--warning)]/50 bg-[var(--warning)]/10 text-[var(--warning)]'
-                      : m.ready
-                        ? 'border-[var(--success)] bg-[var(--success)]/15 text-[var(--success)] font-medium'
-                        : 'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success)]'
-                  }`}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                  {m.playerName}
-                  {m.ready && <span className="text-[9px]">✓已准备</span>}
-                </span>
-              ))}
+              {onlineMembers.map((m, idx) => {
+                const isSpot = turnSpotlight?.targetSeatId === m.seatId;
+                return (
+                  <span
+                    key={`${m.seatId}-${idx}`}
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10px] ${
+                      isSpot
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                        : m.audience === 'gm'
+                          ? 'border-[var(--warning)]/50 bg-[var(--warning)]/10 text-[var(--warning)]'
+                          : m.ready
+                            ? 'border-[var(--success)] bg-[var(--success)]/15 text-[var(--success)] font-medium'
+                            : 'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success)]'
+                    }`}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                    <span>{m.playerName}</span>
+                    {m.ready && <span className="text-[9px]">✓</span>}
+                    {!seatSession && m.audience !== 'gm' && (
+                      <button
+                        type="button"
+                        onClick={() => setTurnSpotlight(isSpot ? null : m.seatId, m.playerName)}
+                        className="ml-0.5 opacity-75 hover:opacity-100 cursor-pointer"
+                        title={isSpot ? '取消行动点名' : `点名轮到「${m.playerName}」行动`}
+                      >
+                        <Megaphone className="w-2.5 h-2.5" />
+                      </button>
+                    )}
+                  </span>
+                );
+              })}
             </div>
           ) : (
-            <div className="text-[10px] text-[var(--text-muted)]">暂无远程连接（顶部「联机」分享）</div>
+            <div className="text-[10px] text-[var(--text-muted)]">暂无远程连接（顶部「联机」扫码分享）</div>
+          )}
+
+          {/* Collapsible OOC Chat & Tabletop Quick Reactions */}
+          {oocOpen && (
+            <div className="rounded-xl border border-[var(--info)]/35 bg-[var(--bg-elevated)] p-2 space-y-1.5 text-[11px]">
+              <div className="flex items-center justify-between gap-1 text-[10px] text-[var(--text-muted)]">
+                <span className="font-semibold text-[var(--info)]">💬 桌外频道 (OOC · 不进剧情)</span>
+                <button
+                  type="button"
+                  onClick={() => setOocOpen(false)}
+                  className="hover:text-[var(--text-main)] cursor-pointer"
+                >
+                  收起
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {[
+                  { emoji: '👏', label: '精彩' },
+                  { emoji: '😱', label: '危！' },
+                  { emoji: '🤔', label: '商量下' },
+                  { emoji: '🎲', label: '接好运' },
+                  { emoji: '✅', label: '我好了' }
+                ].map((r) => (
+                  <button
+                    key={r.label}
+                    type="button"
+                    onClick={() => sendTableReaction(r.emoji, r.label)}
+                    className="px-1.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[10px] cursor-pointer"
+                  >
+                    {r.emoji} {r.label}
+                  </button>
+                ))}
+              </div>
+              <div className="max-h-28 overflow-y-auto space-y-1 rounded-lg bg-[var(--bg-input)] p-1.5 border border-[var(--border)]">
+                {oocMessages.length === 0 ? (
+                  <div className="text-[10px] text-[var(--text-muted)] text-center py-2">
+                    在这里和队友战术沟通或闲聊，不会消耗 AI 额度，也不会写入正史。
+                  </div>
+                ) : (
+                  oocMessages.map((msg) => (
+                    <div key={msg.id} className="leading-snug text-[11px] break-words">
+                      <span
+                        className={`font-semibold mr-1 ${
+                          msg.audience === 'gm' ? 'text-[var(--warning)]' : 'text-[var(--accent)]'
+                        }`}
+                      >
+                        {msg.playerName}:
+                      </span>
+                      <span className="text-[var(--text-main)]">{msg.text}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!oocDraft.trim()) return;
+                  if (sendOocMessage(oocDraft)) {
+                    setOocDraft('');
+                  }
+                }}
+                className="flex gap-1"
+              >
+                <input
+                  type="text"
+                  maxLength={240}
+                  value={oocDraft}
+                  onChange={(e) => setOocDraft(e.target.value)}
+                  placeholder="发条桌外消息（Enter 发送）"
+                  className="flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px]"
+                />
+                <button
+                  type="submit"
+                  disabled={!oocDraft.trim()}
+                  className="px-2 py-1 rounded bg-[var(--info)] text-white text-[10px] font-semibold inline-flex items-center gap-0.5 cursor-pointer disabled:opacity-40"
+                >
+                  <Send className="w-2.5 h-2.5" />
+                </button>
+              </form>
+            </div>
           )}
         </div>
       )}

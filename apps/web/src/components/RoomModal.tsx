@@ -1,5 +1,26 @@
 import { useEffect, useState } from 'react';
-import { Check, CheckCircle2, Copy, Download, Globe, HelpCircle, Laptop, RefreshCw, Sparkles, Users, Wifi, X } from 'lucide-react';
+import QRCode from 'qrcode';
+import { getPlayStyleMeta } from '@tavern/core/browser';
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  Globe,
+  HelpCircle,
+  Laptop,
+  Lock,
+  Megaphone,
+  QrCode,
+  RefreshCw,
+  RotateCcw,
+  Share2,
+  Sparkles,
+  Unlock,
+  Users,
+  Wifi,
+  X
+} from 'lucide-react';
 import { copyTextSafe, isTauriDesktop } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 
@@ -17,17 +38,26 @@ export function RoomModal({
     roomInfo,
     networkInfo,
     onlineMembers,
+    wsStatus,
+    wsLatencyMs,
     selfReady,
+    turnSpotlight,
     toggleReady,
+    resetAllReady,
+    setTurnSpotlight,
     fetchRoomAndNetwork,
     rotateRoomCode,
+    toggleRoomAllowJoin,
     releaseSeat,
     toggleLanMode,
     exportSessionLog
   } = useAppStore();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lockBusy, setLockBusy] = useState(false);
   const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [selectedUrlIdx, setSelectedUrlIdx] = useState(0);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
   useEffect(() => {
     void fetchRoomAndNetwork().catch((e) => {
@@ -58,10 +88,60 @@ export function RoomModal({
   };
 
   const roomCode = roomInfo?.roomCode ?? '------';
+  const allowJoin = roomInfo?.allowJoin ?? true;
   const allJoinUrls = [
     ...(networkInfo?.virtualLanUrls ?? []).map((u) => ({ label: '异地组网 (Tailscale / 虚拟局域网)', url: `${u}/?join=${roomCode}` })),
     ...(networkInfo?.lanUrls ?? []).map((u) => ({ label: '同 Wi-Fi / 宿舍局域网', url: `${u}/?join=${roomCode}` }))
   ];
+  const fallbackJoinUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/?join=${roomCode}` : `http://127.0.0.1:3456/?join=${roomCode}`;
+  const activeShareUrl = allJoinUrls[selectedUrlIdx]?.url ?? allJoinUrls[0]?.url ?? fallbackJoinUrl;
+
+  useEffect(() => {
+    if (!roomCode || roomCode === '------') return;
+    let alive = true;
+    QRCode.toDataURL(activeShareUrl, {
+      width: 144,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#111827', light: '#ffffff' }
+    })
+      .then((url) => {
+        if (alive) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (alive) setQrDataUrl('');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [activeShareUrl, roomCode]);
+
+  const handleToggleAllowJoin = async () => {
+    setLockBusy(true);
+    setErrMsg(null);
+    try {
+      await toggleRoomAllowJoin(!allowJoin);
+    } catch (e) {
+      setErrMsg(e instanceof Error ? e.message : '更新房间加入权限失败');
+    } finally {
+      setLockBusy(false);
+    }
+  };
+
+  const buildInviteText = () => {
+    const camp = campaignState?.campaign;
+    const style = getPlayStyleMeta(camp?.playStyle);
+    const rulesetLabel = camp?.rulesetPackId === 'dnd5e-subset' ? 'D&D 5e' : 'CoC 7e';
+    const hostMode = camp?.mode === 'human_gm' ? '真人 KP 主持' : 'AI-GM 主持';
+    return [
+      `🎲 快来一起跑团！《${camp?.name ?? '跑团编年史'}》`,
+      `规则与模式：${rulesetLabel} · ${hostMode} · ${style.badge} ${style.name}`,
+      `房间邀请码：${roomCode}`,
+      `手机 / 电脑浏览器直连（免安装）：${activeShareUrl}`
+    ].join('\n');
+  };
+
   const allSeats = roomInfo?.seats ?? campaignState?.seats ?? [];
   const playerSeatCount = allSeats.filter((s) => s.role === 'player').length;
   const readyCount = onlineMembers.filter((m) => m.ready).length;
@@ -73,6 +153,15 @@ export function RoomModal({
           <div className="flex items-center gap-2">
             <Wifi className="w-5 h-5 text-[var(--accent)]" />
             <h2 className="text-base font-semibold">跑团房间与局域网联机</h2>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
+                wsStatus === 'connected'
+                  ? 'border-[var(--success)]/45 bg-[var(--success)]/12 text-[var(--success)]'
+                  : 'border-[var(--warning)]/45 bg-[var(--warning)]/12 text-[var(--warning)]'
+              }`}
+            >
+              {wsStatus === 'connected' ? `已连${wsLatencyMs ? ` · ${wsLatencyMs}ms` : ''}` : '重连中'}
+            </span>
           </div>
           <div className="flex items-center gap-2">
             {onOpenGuide && (
@@ -125,7 +214,23 @@ export function RoomModal({
           {/* Room Code + LAN Switch */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 space-y-2">
-              <div className="text-[var(--text-muted)]">当前战役邀请码（{campaignState?.campaign.name}）</div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-muted)] truncate">当前战役邀请码（{campaignState?.campaign.name}）</span>
+                <button
+                  type="button"
+                  disabled={lockBusy}
+                  onClick={() => void handleToggleAllowJoin()}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold cursor-pointer shrink-0 disabled:opacity-50 ${
+                    allowJoin
+                      ? 'border-[var(--success)]/50 bg-[var(--success)]/12 text-[var(--success)]'
+                      : 'border-[var(--danger)]/50 bg-[var(--danger)]/12 text-[var(--danger)]'
+                  }`}
+                  title={allowJoin ? '当前允许新好友通过邀请码加入（点击锁定房间）' : '房间已锁定，禁止新访客加入（点击重新开放）'}
+                >
+                  {allowJoin ? <Unlock className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                  {allowJoin ? '开放加入' : '已锁定'}
+                </button>
+              </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-2xl font-bold tracking-widest text-[var(--accent)]">{roomCode}</span>
                 <div className="flex gap-1.5">
@@ -147,6 +252,23 @@ export function RoomModal({
                   </button>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() => void copyText('invite_card', buildInviteText())}
+                className="w-full py-1.5 rounded-lg border border-[var(--accent)]/45 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 font-semibold text-[11px] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {copiedKey === 'invite_card' ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[var(--success)]" />
+                    已复制开黑邀请文案（可直接发微信 / QQ）
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="w-3.5 h-3.5" />
+                    一键复制微信 / QQ 开黑邀请文案
+                  </>
+                )}
+              </button>
             </div>
 
             <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 space-y-2">
@@ -194,45 +316,81 @@ export function RoomModal({
             </div>
           </div>
 
-          {/* Share Links */}
+          {/* Share Links + Offline QR Code */}
           <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 space-y-2.5">
-            <div className="font-semibold flex items-center gap-1.5">
-              <Globe className="w-4 h-4 text-[var(--accent)]" />
-              发给同学的浏览器直连链接（同学无需安装任何软件）
+            <div className="font-semibold flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5">
+                <Globe className="w-4 h-4 text-[var(--accent)]" />
+                发给同学的浏览器直连链接 & 手机扫码直连
+              </span>
+              <span className="text-[10px] font-normal text-[var(--text-muted)] inline-flex items-center gap-1">
+                <QrCode className="w-3.5 h-3.5 text-[var(--accent)]" />
+                离线生成 · 扫码即进房
+              </span>
             </div>
             {!networkInfo?.isLanEnabled && (
               <div className="text-[11px] text-[var(--warning)]">
-                提示：当前仅监听 `127.0.0.1`，开启上方「局域网联机」或运行 `pnpm host:lan` 后，下方链接即可从外部设备直接访问。
+                提示：当前仅监听 `127.0.0.1`，开启上方「局域网联机」或运行 `pnpm host:lan` 后，下方链接与二维码即可从外部手机/电脑直接访问。
               </div>
             )}
-            {allJoinUrls.length === 0 ? (
-              <div className="text-[var(--text-muted)]">未检测到可用外部 IPv4 网卡地址。</div>
-            ) : (
-              <div className="space-y-2">
-                {allJoinUrls.map((item, idx) => (
-                  <div
-                    key={item.url}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-[11px] text-[var(--text-muted)]">{item.label}</div>
-                      <div className="font-mono text-[var(--text-main)] truncate">{item.url}</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => copyText(`url_${idx}`, item.url)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border)] hover:border-[var(--accent)] shrink-0 cursor-pointer"
-                    >
-                      {copiedKey === `url_${idx}` ? <Check className="w-3.5 h-3.5 text-[var(--success)]" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>复制链接</span>
-                    </button>
+            <div className="flex flex-col sm:flex-row gap-3 items-start">
+              <div className="flex-1 min-w-0 w-full space-y-2">
+                {allJoinUrls.length === 0 ? (
+                  <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-[var(--text-muted)] space-y-1">
+                    <div>未检测到可用外部 IPv4 网卡地址，当前二维码指向本机演示链接：</div>
+                    <div className="font-mono text-[11px] text-[var(--text-main)] truncate">{fallbackJoinUrl}</div>
                   </div>
-                ))}
+                ) : (
+                  allJoinUrls.map((item, idx) => {
+                    const active = idx === selectedUrlIdx;
+                    return (
+                      <div
+                        key={item.url}
+                        onClick={() => setSelectedUrlIdx(idx)}
+                        className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 cursor-pointer transition-colors ${
+                          active
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)]/40'
+                            : 'border-[var(--border)] bg-[var(--bg-input)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+                            <span>{item.label}</span>
+                            {active && <span className="text-[10px] text-[var(--accent)] font-semibold">· 二维码当前地址</span>}
+                          </div>
+                          <div className="font-mono text-[var(--text-main)] truncate">{item.url}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void copyText(`url_${idx}`, item.url);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border)] hover:border-[var(--accent)] shrink-0 cursor-pointer"
+                        >
+                          {copiedKey === `url_${idx}` ? <Check className="w-3.5 h-3.5 text-[var(--success)]" /> : <Copy className="w-3.5 h-3.5" />}
+                          <span>复制</span>
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
               </div>
-            )}
+
+              {qrDataUrl && (
+                <div className="shrink-0 self-center sm:self-start flex flex-col items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] p-2">
+                  <img
+                    src={qrDataUrl}
+                    alt="手机扫码直连跑团房间二维码"
+                    className="w-28 h-28 rounded-md bg-white p-1"
+                  />
+                  <span className="text-[10px] text-[var(--text-muted)]">手机扫码免输地址</span>
+                </div>
+              )}
+            </div>
             <div className="text-[11px] text-[var(--text-muted)] leading-relaxed pt-1">
               • 宿舍同 Wi-Fi 若连不通，请确认 Windows 防火墙允许 <code>node.exe</code> 在“专用网络”放行端口，或改用手机热点 / <strong>Tailscale / EasyTier / ZeroTier</strong> 虚拟局域网。<br />
-              • 建议仅与信任的好友通过局域网或虚拟局域网联机，不要将未加密的本地服务直接暴露给陌生公网。
+              • 全部好友入座后，可点击上方「开放加入 → 已锁定」防止无关访客误入。
             </div>
           </div>
 
@@ -255,6 +413,15 @@ export function RoomModal({
                 >
                   <CheckCircle2 className="w-3 h-3" />
                   {selfReady ? '我已准备 ✓' : '标记我已准备'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resetAllReady()}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg-input)] hover:border-[var(--warning)] text-[11px] cursor-pointer"
+                  title="清空全桌准备状态，发起新一轮集合确认"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  重置准备
                 </button>
                 <button
                   type="button"
@@ -305,6 +472,24 @@ export function RoomModal({
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <div className="flex items-center gap-1">
+                        {s.role === 'player' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const isSpot = turnSpotlight?.targetSeatId === s.id;
+                              setTurnSpotlight(isSpot ? null : s.id, s.claimedBy || s.name);
+                            }}
+                            className={`px-1.5 py-0.5 rounded border text-[10px] inline-flex items-center gap-0.5 cursor-pointer ${
+                              turnSpotlight?.targetSeatId === s.id
+                                ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
+                                : 'border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
+                            }`}
+                            title={turnSpotlight?.targetSeatId === s.id ? '取消当前行动点名' : '全桌高亮提醒：轮到该玩家行动'}
+                          >
+                            <Megaphone className="w-2.5 h-2.5" />
+                            {turnSpotlight?.targetSeatId === s.id ? '行动中' : '点名'}
+                          </button>
+                        )}
                         {s.role === 'player' && s.claimedBy && (
                           <button
                             type="button"

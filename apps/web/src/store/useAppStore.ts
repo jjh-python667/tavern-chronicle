@@ -28,14 +28,18 @@ import type {
   ModulePack,
   NetworkInfo,
   OnlineMember,
+  OocChatMessage,
   RoomInfo,
   RoomPreview,
   RulesetManifestSummary,
   SeatSession,
   TableAssist,
   TablePoll,
+  TableReaction,
+  TurnSpotlight,
   UiViewMode,
-  VfxBurst
+  VfxBurst,
+  WsConnectionStatus
 } from '../types/api';
 import {
   getSfxEnabled,
@@ -267,12 +271,21 @@ interface AppStore {
   isStreaming: boolean;
   streamingText: string;
   streamingEvents: GameEvent[];
+  remoteStreamingText: string;
+  remoteStreamingRevisionId: string | null;
   errorBanner: string | null;
 
   // Phase 2 Multiplayer & Module state
+  wsStatus: WsConnectionStatus;
+  wsLatencyMs: number | null;
   seatSession: SeatSession | null;
   pendingJoinCode: string | null;
   onlineMembers: OnlineMember[];
+  oocMessages: OocChatMessage[];
+  oocUnreadCount: number;
+  oocOpen: boolean;
+  turnSpotlight: TurnSpotlight | null;
+  tableReactions: TableReaction[];
   modules: ModuleListItem[];
   roomInfo: RoomInfo | null;
   networkInfo: NetworkInfo | null;
@@ -317,7 +330,12 @@ interface AppStore {
   offerAssist: (targetActorId: string, note?: string, helperName?: string) => boolean;
   consumeAssist: (targetActorId?: string, assistId?: string) => void;
   toggleReady: () => void;
+  resetAllReady: () => boolean;
   sendTyping: (active: boolean) => void;
+  sendOocMessage: (text: string) => boolean;
+  setOocOpen: (open: boolean) => void;
+  sendTableReaction: (emoji: string, label: string) => boolean;
+  setTurnSpotlight: (targetSeatId: string | null, targetName?: string, note?: string) => boolean;
   abortActiveStream: () => void;
   setViewMode: (mode: UiViewMode) => Promise<void>;
   clearError: () => void;
@@ -391,6 +409,7 @@ interface AppStore {
 
   fetchRoomAndNetwork: () => Promise<void>;
   rotateRoomCode: () => Promise<void>;
+  toggleRoomAllowJoin: (allowJoin: boolean) => Promise<void>;
   releaseSeat: (seatId: string) => Promise<void>;
   toggleLanMode: (enabled: boolean) => Promise<void>;
   previewRoom: (code: string) => Promise<RoomPreview>;
@@ -401,6 +420,7 @@ interface AppStore {
     occupation?: string;
     investigator?: InvestigatorState;
   }) => Promise<void>;
+  restoreSeatSession: (session: SeatSession) => Promise<boolean>;
   leaveRoomSession: () => Promise<void>;
   exportSessionLog: (format: 'html' | 'markdown') => Promise<void>;
   exportCampaignArchive: () => Promise<void>;
@@ -457,11 +477,20 @@ export const useAppStore = create<AppStore>((set, get) => ({
   isStreaming: false,
   streamingText: '',
   streamingEvents: [],
+  remoteStreamingText: '',
+  remoteStreamingRevisionId: null,
   errorBanner: null,
 
+  wsStatus: 'disconnected',
+  wsLatencyMs: null,
   seatSession: getStoredSeatSession(),
   pendingJoinCode: null,
   onlineMembers: [],
+  oocMessages: [],
+  oocUnreadCount: 0,
+  oocOpen: false,
+  turnSpotlight: null,
+  tableReactions: [],
   modules: [],
   roomInfo: null,
   networkInfo: null,
@@ -769,8 +798,41 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
+  resetAllReady: () => {
+    const sent = realtime?.send({ type: 'reset_ready' });
+    if (sent) set({ selfReady: false });
+    return Boolean(sent);
+  },
+
   sendTyping: (active) => {
     realtime?.send({ type: 'typing', active });
+  },
+
+  sendOocMessage: (text) => {
+    const clean = text.trim();
+    if (!clean) return false;
+    const sent = realtime?.send({ type: 'ooc_chat', text: clean });
+    if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法发送桌外消息。' });
+    return Boolean(sent);
+  },
+
+  setOocOpen: (open) => {
+    set((s) => ({ oocOpen: open, ...(open ? { oocUnreadCount: 0 } : { oocUnreadCount: s.oocUnreadCount }) }));
+  },
+
+  sendTableReaction: (emoji, label) => {
+    return Boolean(realtime?.send({ type: 'table_reaction', emoji, label }));
+  },
+
+  setTurnSpotlight: (targetSeatId, targetName, note) => {
+    return Boolean(
+      realtime?.send({
+        type: 'turn_spotlight',
+        targetSeatId: targetSeatId ?? '',
+        ...(targetName ? { targetName } : {}),
+        ...(note ? { note } : {})
+      })
+    );
   },
 
   abortActiveStream: () => {
@@ -798,7 +860,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const mySeq = ++wsSessionSeq;
     realtime?.close();
     realtime = null;
-    set({ selfReady: false, typingMembers: [] });
+    set({
+      selfReady: false,
+      typingMembers: [],
+      remoteStreamingText: '',
+      remoteStreamingRevisionId: null,
+      wsStatus: 'connecting',
+      wsLatencyMs: null
+    });
     const mode = modeOverride ?? get().viewMode;
     const audience = resolveEffectiveAudience(mode, Boolean(get().seatSession));
     try {
@@ -810,6 +879,59 @@ export const useAppStore = create<AppStore>((set, get) => ({
           if (get().viewMode !== mode) return;
           if (msg.type === 'map_ping') {
             set({ mapPing: { ...msg, time: Date.now() } as MapPing });
+          } else if (msg.type === 'ooc_message' && msg.message && typeof msg.message === 'object') {
+            const incoming = msg.message as OocChatMessage;
+            set((s) => {
+              if (s.oocMessages.some((m) => m.id === incoming.id)) return s;
+              return {
+                oocMessages: [...s.oocMessages, incoming].slice(-40),
+                oocUnreadCount: s.oocOpen ? 0 : s.oocUnreadCount + 1
+              };
+            });
+          } else if (msg.type === 'table_reaction') {
+            const st = get().campaignState;
+            if (!st || !msg.branchId || msg.branchId === st.activeBranch.id) {
+              const id = generateClientId('react');
+              const reaction: TableReaction = {
+                id,
+                seatId: String(msg.seatId ?? ''),
+                playerName: String(msg.playerName ?? '队友'),
+                emoji: String(msg.emoji ?? '✨'),
+                label: String(msg.label ?? ''),
+                ts: typeof msg.ts === 'number' ? msg.ts : Date.now()
+              };
+              set((s) => ({ tableReactions: [...s.tableReactions.slice(-5), reaction] }));
+              window.setTimeout(() => {
+                set((s) => ({ tableReactions: s.tableReactions.filter((r) => r.id !== id) }));
+              }, 3200);
+            }
+          } else if (msg.type === 'turn_spotlight') {
+            const st = get().campaignState;
+            if (!st || msg.branchId === st.activeBranch.id) {
+              const spot = (msg.spotlight as TurnSpotlight | null) ?? null;
+              set({ turnSpotlight: spot });
+              if (spot && get().sfxEnabled) {
+                const selfSeatId =
+                  get().seatSession?.seat.id ?? st?.seats.find((s) => s.role === 'player')?.id;
+                if (selfSeatId && spot.targetSeatId === selfSeatId) {
+                  playClueChimeSfx();
+                }
+              }
+            }
+          } else if (msg.type === 'ready_reset') {
+            set({ selfReady: false });
+          } else if (msg.type === 'narration_delta' && typeof msg.delta === 'string') {
+            const st = get().campaignState;
+            if (!get().isStreaming && (!st || !msg.branchId || msg.branchId === st.activeBranch.id)) {
+              const revId = typeof msg.revisionId === 'string' ? msg.revisionId : null;
+              set((s) => ({
+                remoteStreamingRevisionId: revId,
+                remoteStreamingText:
+                  revId && s.remoteStreamingRevisionId === revId
+                    ? s.remoteStreamingText + msg.delta
+                    : String(msg.delta)
+              }));
+            }
           } else if (msg.type === 'poll_updated') {
             const st = get().campaignState;
             if (!st || msg.branchId === st.activeBranch.id) {
@@ -855,12 +977,22 @@ export const useAppStore = create<AppStore>((set, get) => ({
             if (msg.type === 'turn_adjudicated' && Array.isArray(msg.events)) {
               get().triggerTableEventsFeedback(msg.events as GameEvent[]);
             }
+            if (msg.type === 'state_sync') {
+              set({ remoteStreamingText: '', remoteStreamingRevisionId: null });
+            }
             if (!get().isStreaming) {
               void get().loadCampaignState(campaignId);
             }
           }
         },
         {
+          onStatusChange: (wsStatus, latencyMs) => {
+            if (mySeq !== wsSessionSeq) return;
+            set((s) => ({
+              wsStatus,
+              wsLatencyMs: latencyMs === undefined ? s.wsLatencyMs : latencyMs
+            }));
+          },
           onReconnect: () => {
             if (mySeq === wsSessionSeq && get().activeCampaignId === campaignId) {
               void get().loadCampaignState(campaignId);
@@ -955,6 +1087,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
       activeCampaignId: campaignId,
       activePoll: data.activePoll ?? null,
       pendingAssists: data.pendingAssists ?? [],
+      oocMessages: data.oocMessages ?? get().oocMessages,
+      turnSpotlight: data.turnSpotlight ?? null,
       onlineMembers: data.onlineMembers ?? get().onlineMembers
     });
   },
@@ -1031,40 +1165,77 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const controller = new AbortController();
     activeStreamController = controller;
     get().sendTyping(false);
-    set({ isStreaming: true, streamingText: '', streamingEvents: [], errorBanner: null });
+    set({
+      isStreaming: true,
+      streamingText: '',
+      streamingEvents: [],
+      remoteStreamingText: '',
+      remoteStreamingRevisionId: null,
+      errorBanner: null
+    });
+
+    const executeAttempt = async (expectedRevisionId: string): Promise<{ conflict: boolean }> => {
+      let conflict = false;
+      hadError = false;
+      const commandId = generateClientId('cmd');
+      try {
+        await streamPostSse(
+          `/api/campaigns/${startCampaignId}/turns`,
+          {
+            branchId: startBranchId,
+            expectedRevisionId,
+            commandId,
+            input,
+            beginnerMode: get().beginnerMode,
+            directCommand
+          },
+          {
+            onAdjudicated: (data) => {
+              adjudicated = true;
+              if (get().activeCampaignId === startCampaignId) {
+                set({ streamingEvents: data.events });
+                get().triggerTableEventsFeedback(data.events);
+              }
+            },
+            onDelta: (delta) => {
+              if (get().activeCampaignId === startCampaignId) {
+                set((s) => ({ streamingText: s.streamingText + delta }));
+              }
+            },
+            onError: (msg) => {
+              if (!adjudicated && msg.includes('版本冲突')) {
+                conflict = true;
+                return;
+              }
+              hadError = true;
+              set({ errorBanner: msg });
+            }
+          },
+          { signal: controller.signal }
+        );
+      } catch (err) {
+        if (!adjudicated && err instanceof Error && err.message.includes('版本冲突')) {
+          return { conflict: true };
+        }
+        throw err;
+      }
+      return { conflict };
+    };
 
     try {
-      const commandId = generateClientId('cmd');
-      await streamPostSse(
-        `/api/campaigns/${startCampaignId}/turns`,
-        {
-          branchId: startBranchId,
-          expectedRevisionId: st.activeBranch.headRevisionId,
-          commandId,
-          input,
-          beginnerMode: get().beginnerMode,
-          directCommand
-        },
-        {
-          onAdjudicated: (data) => {
-            adjudicated = true;
-            if (get().activeCampaignId === startCampaignId) {
-              set({ streamingEvents: data.events });
-              get().triggerTableEventsFeedback(data.events);
-            }
-          },
-          onDelta: (delta) => {
-            if (get().activeCampaignId === startCampaignId) {
-              set((s) => ({ streamingText: s.streamingText + delta }));
-            }
-          },
-          onError: (msg) => {
+      const first = await executeAttempt(st.activeBranch.headRevisionId);
+      if (first.conflict && !adjudicated && !controller.signal.aborted) {
+        // Multi-player simultaneous action conflict: refresh head revision once and transparently retry
+        await get().loadCampaignState(startCampaignId, startBranchId);
+        const refreshed = get().campaignState;
+        if (refreshed && refreshed.campaign.id === startCampaignId && refreshed.activeBranch.id === startBranchId) {
+          const second = await executeAttempt(refreshed.activeBranch.headRevisionId);
+          if (second.conflict) {
             hadError = true;
-            set({ errorBanner: msg });
+            set({ errorBanner: '队友正在同时提交行动，请稍候半秒再试一次。' });
           }
-        },
-        { signal: controller.signal }
-      );
+        }
+      }
       return !hadError;
     } catch (err) {
       if (!controller.signal.aborted) {
@@ -1407,6 +1578,16 @@ export const useAppStore = create<AppStore>((set, get) => ({
     await get().fetchRoomAndNetwork();
   },
 
+  toggleRoomAllowJoin: async (allowJoin) => {
+    const id = get().activeCampaignId;
+    if (!id) return;
+    const res = await apiJson<{ allowJoin: boolean }>(`/api/campaigns/${id}/room/toggle-join`, {
+      method: 'POST',
+      body: JSON.stringify({ allowJoin })
+    });
+    set((s) => (s.roomInfo ? { roomInfo: { ...s.roomInfo, allowJoin: res.allowJoin } } : s));
+  },
+
   releaseSeat: async (seatId) => {
     const id = get().activeCampaignId;
     if (!id) return;
@@ -1444,6 +1625,22 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ viewMode: nextMode });
     await get().loadCampaignState(res.campaignId, camp?.activeBranchId, nextMode);
     await get().connectRealtime(res.campaignId, nextMode);
+  },
+
+  restoreSeatSession: async (session) => {
+    storeSeatSession(session);
+    set({ seatSession: session, pendingJoinCode: null, activeCampaignId: session.campaignId, errorBanner: null, viewMode: 'trpg' });
+    try {
+      await get().refreshCampaignList();
+      const camp = get().campaigns.find((c) => c.id === session.campaignId);
+      await get().loadCampaignState(session.campaignId, camp?.activeBranchId, 'trpg');
+      await get().connectRealtime(session.campaignId, 'trpg');
+      return true;
+    } catch {
+      storeSeatSession(null);
+      set({ seatSession: null, activeCampaignId: null, campaignState: null });
+      return false;
+    }
   },
 
   leaveRoomSession: async () => {
