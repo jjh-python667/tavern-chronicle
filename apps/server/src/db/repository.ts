@@ -1435,12 +1435,17 @@ export class Repository {
     };
 
     const mode: CampaignMode = params.mode ?? mod.defaultMode;
+    const presets = structuredClone(mod.presetInvestigators);
+    if (presets.length === 0) {
+      const generate = mod.rulesetPackId === 'dnd5e-subset' ? generateDnd5eHero : generateCoc7eInvestigator;
+      presets.push(generate('', '', this.defaultRng, 'inv_player'));
+    }
     return this.createCampaign({
       name: params.name?.trim() || mod.title,
       mode,
       rulesetPackId: mod.rulesetPackId,
       characterCard: charCard,
-      presetInvestigators: mod.presetInvestigators.map((inv) => structuredClone(inv)),
+      presetInvestigators: presets,
       aiNpcs: mod.aiNpcs,
       loreEntries: mod.loreEntries,
       openingNarration: mod.openingNarration,

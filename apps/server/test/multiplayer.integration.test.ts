@@ -539,6 +539,24 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
     }
   });
 
+  it('binds an editable starting character when a script has no preset cards', async () => {
+    const { app, repo } = await createServerApp({ dbPath: ':memory:' });
+    try {
+      for (const module of [MODULE_MIDNIGHT_DORM_404, MODULE_GREYSTONE_RUINS]) {
+        const campaign = repo.createCampaignFromModule({ modulePack: { ...module, presetInvestigators: [] } });
+        const seat = repo.getSeats(campaign.id).find(s => s.role === 'player')!;
+        const head = repo.getBranch(campaign.activeBranchId)!.headRevisionId;
+        const read = () => repo.reconstructStateAtRevision(campaign, head).state.investigators[seat.actorId!];
+        const actor = read();
+        expect(actor.id).toBe(seat.actorId);
+        expect(actor.skills).toHaveProperty(module.rulesetPackId === 'dnd5e-subset' ? '近战攻击' : '格斗');
+        expect(read()).toEqual(actor);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
   it('enforces LAN room joining, 401/403 isolation, live WebSocket per-seat Fog-of-War, Human GM Co-Pilot & AI-NPC', async () => {
     const dbPath = makeTempDb();
     const srv = await createServerApp({ dbPath, rng: new FixedDiceSource({ d100Results: [25, 40] }) });
