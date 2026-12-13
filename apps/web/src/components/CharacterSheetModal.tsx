@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { parseSlashCommand } from '@tavern/core/commands/slash';
 import { Dices, Plus, Save, ScrollText, Trash2, UserCheck, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { InvestigatorState } from '../types/api';
@@ -70,10 +71,15 @@ export function CharacterSheetModal({
     const raw = stCommand.trim();
     if (!raw) return;
     const normalized = raw.startsWith('.') || raw.startsWith('/') ? raw : `.st ${raw}`;
+    const parsed = parseSlashCommand(normalized, draft.id, rulesetPackId);
+    if (parsed.kind !== 'direct' || parsed.actionType !== 'UPDATE_INVESTIGATOR') {
+      setNotice(parsed.kind === 'invalid' ? parsed.error : '请使用 .st 录入角色数据');
+      return;
+    }
     setBusy(true);
     setNotice(null);
     try {
-      const ok = await sendTurn({ input: normalized });
+      const ok = await sendTurn({ directCommand: { actionType: parsed.actionType, payload: parsed.payload } });
       if (ok) {
         setStCommand('');
         setNotice('已执行 .st 属性录入指令并同步至服务端');
@@ -160,8 +166,8 @@ export function CharacterSheetModal({
         <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <UserCheck className="w-5 h-5 text-[var(--accent)] shrink-0" />
-            <h2 className="text-base font-semibold truncate">角色卡详情 · {draft.name}</h2>
-            <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border)] text-[10px] text-[var(--text-muted)]">
+            <h2 className="text-sm sm:text-base font-semibold">角色卡 · {draft.name}</h2>
+            <span className="hidden sm:inline px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border)] text-[10px] text-[var(--text-muted)]">
               {isDnd ? 'D&D 5e 子集' : rulesetPackId === 'coc7e-subset' ? 'CoC 7e 子集' : '自由规则'}
             </span>
           </div>
@@ -190,7 +196,7 @@ export function CharacterSheetModal({
 
           {/* SealDice .st quick import */}
           <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5">
                 <ScrollText className="w-3.5 h-3.5 text-[var(--accent)]" />
                 海豹骰 / SealDice `.st` 一键录入
@@ -367,7 +373,7 @@ export function CharacterSheetModal({
                   key={name}
                   className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1.5"
                 >
-                  <span className="flex-1 truncate font-medium" title={name}>
+                  <span className="flex-1 font-medium" title={name}>
                     {name}
                   </span>
                   <input
