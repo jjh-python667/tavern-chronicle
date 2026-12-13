@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FixedDiceSource, MODULE_MIDNIGHT_DORM_404 } from '@tavern/core';
+import { exportCampaignArchive, importCampaignArchive } from '../src/db/archive.js';
 import { createServerApp } from '../src/app.js';
 
 const PNG_1X1 = Buffer.from(
@@ -26,6 +28,97 @@ function makeTempDb(): string {
 }
 
 describe('v1.0 .trpgarchive full campaign export & restore', () => {
+  it('remaps private recipients, snapshots, branch edits and choices on repeated restores', async () => {
+    const { app, repo, orchestrator } = await createServerApp({ dbPath: ':memory:' });
+    try {
+      const camp = repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404, mode: 'human_gm' });
+      const target = repo.getSeats(camp.id).find(s => s.role === 'player' && !s.claimedBy)!;
+      const root = repo.getBranch(camp.activeBranchId)!.headRevisionId;
+      const opening = repo.getNarrationsForRevision(root)[0];
+      repo.forkBranch({ campaignId: camp.id, sourceBranchId: camp.activeBranchId, fromRevisionId: root });
+      repo.updateNarrationContent(camp.id, opening.id, '分支校对');
+      const active = repo.getCampaign(camp.id)!.activeBranchId;
+      for (const [actionType, payload] of [
+        ['WHISPER', { text: '密语' }],
+        ['REQUEST_CHECK', { skillName: '侦查' }],
+        ['SHARE_HANDOUT', { handoutId: 'letter', title: '信件' }],
+        ['REVEAL_CLUE', { clueId: 'secret', title: '暗号', summary: '私有线索' }]
+      ] as const) {
+        const response = await app.inject({
+          method: 'POST', url: `/api/campaigns/${camp.id}/turns`,
+          payload: { branchId: active, expectedRevisionId: repo.getBranch(active)!.headRevisionId,
+            directCommand: { actionType, seatRole: 'gm', payload: { ...payload, targetSeatId: target.id } } }
+        });
+        expect(response.statusCode).toBe(200);
+      }
+      const checkAll = await app.inject({
+        method: 'POST', url: `/api/campaigns/${camp.id}/turns`,
+        payload: { branchId: active, expectedRevisionId: repo.getBranch(active)!.headRevisionId,
+          directCommand: { actionType: 'REQUEST_CHECK', seatRole: 'gm', payload: { targetSeatId: 'all', skillName: '聆听' } } }
+      });
+      expect(checkAll.statusCode).toBe(200);
+      const { bytes } = exportCampaignArchive(repo, camp.id);
+      const ids = new Set([camp.id]);
+      for (let i = 0; i < 2; i++) {
+        const restored = importCampaignArchive(repo, bytes);
+        ids.add(restored.id);
+        const view = orchestrator.getCampaignView(restored.id, undefined, 'gm');
+        const recipient = view.seats.find(s => s.actorId === target.actorId)!;
+        expect(recipient.id).not.toBe(target.id);
+        expect(view.timeline[0].activeNarration?.content).toBe('分支校对');
+        const main = view.branches.find(b => !b.parentBranchId)!;
+        expect(orchestrator.getCampaignView(restored.id, main.id, 'gm').timeline[0].activeNarration?.content).toBe(opening.content);
+        const events = view.timeline.flatMap(turn => turn.events);
+        expect(events.at(-1)?.payload.targetSeatId).toBe('all');
+        expect(events.filter(e => e.payload.targetSeatId === recipient.id)).toHaveLength(4);
+        expect(events.find(e => e.eventType === 'PRIVATE_MESSAGE_SENT')?.payload.senderSeatId).toBe(view.seats.find(s => s.role === 'gm')!.id);
+        expect(view.projectedState.handouts?.[0].visibleSeatId).toBe(recipient.id);
+        expect(view.projectedState.discoveredClues[0].visibleSeatId).toBe(recipient.id);
+      }
+      expect(ids.size).toBe(3);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('rejects broken links, mismatched snapshots and late uniqueness failures atomically', async () => {
+    const { app, repo } = await createServerApp({ dbPath: ':memory:' });
+    try {
+      const camp = repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404, mode: 'human_gm' });
+      const envelope = JSON.parse(gunzipSync(exportCampaignArchive(repo, camp.id).bytes).toString());
+      const original = JSON.parse(envelope.payloadJson);
+      const root = original.revisions[0];
+      const branch = original.branches[0];
+      const count = () => ['campaigns', 'characters', 'seats', 'revisions', 'branches', 'snapshots', 'narrations', 'lore_entries']
+        .map(table => repo.db.prepare(`SELECT count(*) AS count FROM ${table}`).get()!.count);
+      const before = count();
+      for (const change of [
+        { branches: [{ ...branch, parent_branch_id: 'missing' }] },
+        { revisions: [root, { ...root, id: 'orphan', parent_revision_id: root.id, seq_no: 1 }] },
+        { revisions: [{ ...root, parent_revision_id: root.id }] },
+        { branchTextEdits: [{ branch_id: branch.id, revision_id: root.id, record_id: 'missing', content: '校对' }] },
+        { branchNarrationChoices: [{ ...original.branchNarrationChoices[0], narration_id: 'missing' }] },
+        { campaign: { ...original.campaign, ruleset_pack_id: 'dnd5e-subset' } },
+        { snapshots: [{ ...original.snapshots[0], state_json: '{}' }] },
+        { snapshots: [...original.snapshots, original.snapshots[0]] },
+        { loreEntries: [...original.loreEntries, original.loreEntries[0]] }
+      ]) {
+        const payloadJson = JSON.stringify({ ...original, ...change });
+        const sha256 = createHash('sha256').update(payloadJson).digest('hex');
+        const response = await app.inject({
+          method: 'POST', url: '/api/campaigns/import-archive', headers: { 'content-type': 'application/octet-stream' },
+          payload: gzipSync(JSON.stringify({ ...envelope, payloadJson, sha256 }))
+        });
+        expect(response.statusCode).toBe(400);
+        expect(response.body).not.toMatch(/sqlite|constraint|stack|payloadJson/i);
+        expect(count()).toEqual(before);
+        expect(repo.getCampaign(camp.id)).toEqual(camp);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
   it('exports and restores campaign with branches, text edits, hidden clues, and map assets with 100% replay parity', async () => {
     const dbA = makeTempDb();
     const dbB = makeTempDb();

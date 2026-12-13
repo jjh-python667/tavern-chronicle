@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { getRulesetPack } from '@tavern/core';
+import { isDeepStrictEqual } from 'node:util';
+import { matchesImage } from '../image-asset.js';
+import { getRulesetPack, InvestigatorStateSchema, TacticalMapStateSchema, isMapEvent, type WorldState } from '@tavern/core';
 import type { Campaign } from '@tavern/core';
 import { z } from 'zod';
 import { withTransaction } from './connection.js';
@@ -8,7 +10,6 @@ import { NotFoundError, type Repository, ValidationFailedError } from './reposit
 
 export const ARCHIVE_MAX_COMPRESSED_BYTES = 32 * 1024 * 1024;
 export const ARCHIVE_MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024;
-const ALLOWED_ASSET_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const MAX_SINGLE_ASSET_BYTES = 6 * 1024 * 1024;
 
 interface RawRow {
@@ -153,60 +154,163 @@ function sha256Hex(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
-function remapEventPayload(
-  eventType: string,
-  payloadJson: string,
-  seatMap: Map<string, string>,
-  assetMap: Map<string, string>
-): string {
-  let obj: Record<string, unknown>;
-  try {
-    obj = JSON.parse(payloadJson) as Record<string, unknown>;
-  } catch {
-    return payloadJson;
-  }
-  if (typeof obj.targetSeatId === 'string' && seatMap.has(obj.targetSeatId)) {
-    obj.targetSeatId = seatMap.get(obj.targetSeatId);
-  }
-  if (typeof obj.senderSeatId === 'string' && seatMap.has(obj.senderSeatId)) {
-    obj.senderSeatId = seatMap.get(obj.senderSeatId);
-  }
-  if (eventType === 'TACTICAL_MAP_SET' && typeof obj.assetId === 'string' && assetMap.has(obj.assetId)) {
-    obj.assetId = assetMap.get(obj.assetId);
-  }
-  return JSON.stringify(obj);
+type ArchiveData = z.infer<typeof ArchivePayloadSchema>;
+
+function requireReference(ids: Map<string, string>, id: string): string {
+  const mapped = ids.get(id);
+  if (!mapped) throw new ValidationFailedError('存档存在无效的关联记录');
+  return mapped;
 }
 
-function remapSnapshotState(
-  stateJson: string,
-  seatMap: Map<string, string>,
-  assetMap: Map<string, string>
-): string {
-  let state: Record<string, unknown>;
-  try {
-    state = JSON.parse(stateJson) as Record<string, unknown>;
-  } catch {
-    return stateJson;
+function validateHistory(data: ArchiveData) {
+  const revisions = new Map(data.revisions.map(r => [r.id, r]));
+  const branches = new Map(data.branches.map(b => [b.id, b]));
+  const roots = data.revisions.filter(r => r.parent_revision_id === null);
+  if (roots.length !== 1 || roots[0].seq_no !== 0 || data.branches.filter(b => b.parent_branch_id === null).length !== 1) {
+    throw new ValidationFailedError('存档缺少唯一的起始修订或主分支');
   }
-  const map = state.tacticalMap as Record<string, unknown> | null | undefined;
-  if (map && typeof map.assetId === 'string' && assetMap.has(map.assetId)) {
-    map.assetId = assetMap.get(map.assetId);
-  }
-  if (Array.isArray(state.discoveredClues)) {
-    for (const clue of state.discoveredClues as Array<Record<string, unknown>>) {
-      if (typeof clue.visibleSeatId === 'string' && seatMap.has(clue.visibleSeatId)) {
-        clue.visibleSeatId = seatMap.get(clue.visibleSeatId);
-      }
+  for (const r of data.revisions) {
+    if (r.parent_revision_id !== null && revisions.get(r.parent_revision_id)?.seq_no !== r.seq_no - 1) {
+      throw new ValidationFailedError('存档修订祖先链不完整');
     }
   }
-  if (Array.isArray(state.handouts)) {
-    for (const h of state.handouts as Array<Record<string, unknown>>) {
-      if (typeof h.visibleSeatId === 'string' && seatMap.has(h.visibleSeatId)) {
-        h.visibleSeatId = seatMap.get(h.visibleSeatId);
-      }
+
+  const reachable = new Set<string>();
+  const members = new Map<string, Set<string>>();
+  const checked = new Set<string>();
+  for (const branch of data.branches) {
+    const chain = new Set<string>();
+    let ancestor = branch;
+    while (!checked.has(ancestor.id) && ancestor.parent_branch_id !== null) {
+      const parent = branches.get(ancestor.parent_branch_id);
+      if (!parent || chain.has(ancestor.id)) throw new ValidationFailedError('存档分支祖先链无效');
+      chain.add(ancestor.id);
+      ancestor = parent;
+    }
+    for (const id of chain) checked.add(id);
+    const path = new Set<string>();
+    let revision = revisions.get(branch.head_revision_id);
+    if (!revision) throw new ValidationFailedError('存档分支头修订缺失');
+    while (revision) {
+      path.add(revision.id);
+      reachable.add(revision.id);
+      revision = revision.parent_revision_id === null ? undefined : revisions.get(revision.parent_revision_id);
+    }
+    members.set(branch.id, path);
+  }
+  if (reachable.size !== data.revisions.length) throw new ValidationFailedError('存档中存在孤立修订');
+  for (const b of data.branches) {
+    const fork = b.forked_from_revision_id;
+    if (b.parent_branch_id === null ? fork !== null :
+      !fork || !members.get(b.parent_branch_id)?.has(fork) || !members.get(b.id)?.has(fork)) {
+      throw new ValidationFailedError('存档分叉锚点无效');
     }
   }
-  return JSON.stringify(state);
+  const narrations = new Map(data.narrations.map(n => [n.id, n.revision_id]));
+  const events = new Map(data.events.map(e => [e.id, e.revision_id]));
+  for (const c of data.branchNarrationChoices) {
+    if (!members.get(c.branch_id)?.has(c.revision_id) || narrations.get(c.narration_id) !== c.revision_id) {
+      throw new ValidationFailedError('分支旁白与修订不匹配');
+    }
+  }
+  for (const t of data.branchTextEdits) {
+    const owner = narrations.get(t.record_id) ?? events.get(t.record_id);
+    if (!members.get(t.branch_id)?.has(t.revision_id) || owner !== t.revision_id) {
+      throw new ValidationFailedError('分支校对与修订不匹配');
+    }
+  }
+  return roots[0].id;
+}
+
+const snapshotSchema = z.object({
+  rulesetPackId: z.string(), rulesetVersion: z.string(), round: z.number().int().nonnegative(),
+  scene: z.object({ location: z.string(), time: z.string(), tension: z.string() }),
+  investigators: z.record(z.string(), InvestigatorStateSchema),
+  discoveredClues: z.array(z.object({ id: z.string() })),
+  secretNotes: z.array(z.object({ id: z.string() })), facts: z.array(z.string()),
+  handouts: z.array(z.object({ id: z.string() })).optional(),
+  tacticalMap: TacticalMapStateSchema.nullish(),
+  clocks: z.array(z.object({ id: z.string(), current: z.number(), max: z.number().positive(), visibility: z.enum(['public', 'gm_only']) })).optional(),
+  npcTracks: z.array(z.object({ id: z.string(), name: z.string() })).optional()
+});
+
+// Remap structural references only. User-authored prose and actor/skill dictionary keys are local to a campaign.
+function prepareHistory(data: ArchiveData, seatMap: Map<string, string>, assetMap: Map<string, string>,
+  revMap: Map<string, string>, loreMap: Map<string, string>) {
+  const rootId = validateHistory(data);
+  const pack = getRulesetPack(data.campaign.ruleset_pack_id);
+  if (pack.manifest.packId !== data.campaign.ruleset_pack_id) throw new ValidationFailedError('存档规则包无效');
+  const references = new Map([
+    ['seatId', seatMap], ['visibleSeatId', seatMap], ['targetSeatId', seatMap], ['senderSeatId', seatMap],
+    ['assetId', assetMap], ['revisionId', revMap], ['sourceRevisionId', revMap], ['loreEntryId', loreMap]
+  ]);
+  function remap(json: string, eventType?: string) {
+    return JSON.parse(json, (key, value) => {
+      if (eventType === 'CHECK_REQUESTED' && key === 'targetSeatId' && value === 'all') return value;
+      const ids = references.get(key);
+      return ids && typeof value === 'string' ? requireReference(ids, value) : value;
+    });
+  }
+
+  const snapshots = new Map<string, WorldState>();
+  for (const snap of data.snapshots) {
+    requireReference(revMap, snap.revision_id);
+    const state: WorldState = remap(snap.state_json);
+    if (!snapshotSchema.safeParse(state).success || state.rulesetPackId !== data.campaign.ruleset_pack_id ||
+        state.rulesetVersion !== data.campaign.ruleset_version) {
+      throw new ValidationFailedError('存档快照无效或规则包不一致');
+    }
+    snapshots.set(snap.revision_id, state);
+    snap.state_json = JSON.stringify(state);
+  }
+  const initial = snapshots.get(rootId);
+  if (!initial) throw new ValidationFailedError('存档缺少初始快照');
+  const dndOnly = new Set(['DND_ATTACK_RESOLVED', 'SPELL_CAST', 'SAVING_THROW_RESOLVED', 'DEATH_SAVE_RESOLVED', 'REST_TAKEN']);
+  const cocOnly = new Set(['COC_COMBAT_RESOLVED', 'SAN_CHECK_RESOLVED', 'SKILLS_GROWN']);
+  const eventGroups = new Map<string, ArchiveData['events']>();
+  for (const e of data.events) {
+    requireReference(revMap, e.revision_id);
+    if ((initial.rulesetPackId === 'coc7e-subset' && dndOnly.has(e.event_type)) ||
+        (initial.rulesetPackId === 'dnd5e-subset' && cocOnly.has(e.event_type))) {
+      throw new ValidationFailedError('存档事件与规则包不一致');
+    }
+    const payload = z.record(z.string(), z.unknown()).parse(remap(e.payload_json, e.event_type));
+    const target = e.visible_seat_id === null ? null : requireReference(seatMap, e.visible_seat_id);
+    if ((e.event_type === 'CLOCK_ADVANCED' && payload.visibility !== e.visibility) ||
+        (e.visibility === 'seat_scoped') !== Boolean(target) ||
+        (e.event_type !== 'CHECK_REQUESTED' && (payload.targetSeatId ?? null) !== target) ||
+        (e.event_type === 'PRIVATE_MESSAGE_SENT' && (!target || !payload.senderSeatId)) ||
+        ((isMapEvent(e.event_type) || e.event_type === 'GM_SECRET_RECORDED') && e.visibility !== 'gm_only')) {
+      throw new ValidationFailedError('存档事件可见范围异常');
+    }
+    e.payload_json = JSON.stringify(payload);
+    const group = eventGroups.get(e.revision_id) ?? [];
+    group.push(e);
+    eventGroups.set(e.revision_id, group);
+  }
+  // Replay each edge once, including inactive branches, before acquiring the write lock.
+  const children = new Map<string, string[]>();
+  for (const r of data.revisions) {
+    if (r.parent_revision_id === null) continue;
+    const group = children.get(r.parent_revision_id) ?? [];
+    group.push(r.id);
+    children.set(r.parent_revision_id, group);
+  }
+  const pending = [{ id: rootId, state: initial }];
+  while (pending.length) {
+    let { id, state } = pending.pop()!;
+    const events = eventGroups.get(id) ?? [];
+    events.sort((a, b) => a.seq_in_rev - b.seq_in_rev);
+    for (const [index, e] of events.entries()) {
+      if (id === rootId || e.seq_in_rev !== index) throw new ValidationFailedError('事件序列无效');
+      state = pack.reduce(state, { eventType: e.event_type, payload: JSON.parse(e.payload_json) });
+    }
+    const snap = snapshots.get(id);
+    if (snap && !isDeepStrictEqual(JSON.parse(JSON.stringify(state)), snap)) {
+      throw new ValidationFailedError('存档快照与事件重放结果不一致');
+    }
+    for (const child of children.get(id) ?? []) pending.push({ id: child, state });
+  }
 }
 
 export function exportCampaignArchive(repo: Repository, campaignId: string): {
@@ -302,7 +406,10 @@ export function exportCampaignArchive(repo: Repository, campaignId: string): {
     sha256: sha256Hex(payloadJson),
     payloadJson
   };
-  const bytes = gzipSync(Buffer.from(JSON.stringify(envelope), 'utf8'));
+  const encoded = Buffer.from(JSON.stringify(envelope), 'utf8');
+  if (encoded.length > ARCHIVE_MAX_UNCOMPRESSED_BYTES) throw new ValidationFailedError('战役超过存档解压上限');
+  const bytes = gzipSync(encoded);
+  if (bytes.length > ARCHIVE_MAX_COMPRESSED_BYTES) throw new ValidationFailedError('战役超过存档压缩上限');
   const slug = String(campRow.name).replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 32) || campaignId;
   return { filename: `${slug}.trpgarchive`, bytes };
 }
@@ -346,25 +453,30 @@ export function importCampaignArchive(repo: Repository, compressedBytes: Buffer)
   }
   const payloadParsed = ArchivePayloadSchema.safeParse(payloadRaw);
   if (!payloadParsed.success) {
-    throw new ValidationFailedError(`存档内容校验失败: ${payloadParsed.error.issues[0]?.message ?? ''}`);
+    throw new ValidationFailedError('存档内容校验失败');
   }
-  const data = payloadParsed.data;
-
-  // Verify ruleset is registered
   try {
-    getRulesetPack(data.campaign.ruleset_pack_id);
-  } catch {
-    throw new ValidationFailedError(`该存档依赖未安装的规则包: ${data.campaign.ruleset_pack_id}`);
+    return restoreCampaign(repo, payloadParsed.data);
+  } catch (err) {
+    if (err instanceof ValidationFailedError) throw err;
+    throw new ValidationFailedError('存档数据损坏或存在冲突记录');
   }
+}
 
-  // Validate asset MIME types & byte sizes before touching DB
-  const decodedAssets = data.assets.map((a) => {
-    if (!ALLOWED_ASSET_MIMES.has(a.mime_type)) {
-      throw new ValidationFailedError(`不支持的存档资源类型: ${a.mime_type}`);
-    }
+function restoreCampaign(repo: Repository, data: ArchiveData): Campaign {
+  if ((data.character?.id ?? null) !== data.campaign.character_id ||
+      !data.seats.some(s => s.role === 'player') || !data.seats.some(s => s.role === 'gm')) {
+    throw new ValidationFailedError('存档角色或席位不完整');
+  }
+  if (data.character) JSON.parse(data.character.raw_extensions_json);
+  for (const entry of data.loreEntries) {
+    z.array(z.string()).parse(JSON.parse(entry.keys_json));
+    z.array(z.string()).parse(JSON.parse(entry.secondary_keys_json));
+  }
+  const decodedAssets = data.assets.map(a => {
     const buf = Buffer.from(a.data_base64, 'base64');
-    if (buf.length === 0 || buf.length > MAX_SINGLE_ASSET_BYTES) {
-      throw new ValidationFailedError(`存档图片资源大小异常: ${a.id}`);
+    if (buf.length !== a.byte_size || buf.toString('base64') !== a.data_base64 || !matchesImage(buf, a.mime_type)) {
+      throw new ValidationFailedError('存档图片资源损坏');
     }
     return { oldId: a.id, mimeType: a.mime_type, bytes: buf, createdAt: a.created_at };
   });
@@ -384,6 +496,9 @@ export function importCampaignArchive(repo: Repository, compressedBytes: Buffer)
   data.narrations.forEach((n, i) => narMap.set(n.id, `nar_arc_${i}_${randomUUID().slice(0, 8)}`));
   const assetMap = new Map<string, string>();
   decodedAssets.forEach((a) => assetMap.set(a.oldId, `map_${randomUUID()}`));
+
+  const loreMap = new Map(data.loreEntries.map(l => [l.id, `lore_${randomUUID()}`]));
+  prepareHistory(data, seatMap, assetMap, revMap, loreMap);
 
   const newActiveBranchId = branchMap.get(data.campaign.active_branch_id);
   if (!newActiveBranchId) {
@@ -493,7 +608,7 @@ export function importCampaignArchive(repo: Repository, compressedBytes: Buffer)
         e.visibility,
         visSeat,
         e.event_type,
-        remapEventPayload(e.event_type, e.payload_json, seatMap, assetMap),
+        e.payload_json,
         e.created_at
       );
     }
@@ -511,30 +626,28 @@ export function importCampaignArchive(repo: Repository, compressedBytes: Buffer)
       const bId = branchMap.get(c.branch_id);
       const rId = revMap.get(c.revision_id);
       const nId = narMap.get(c.narration_id);
-      if (bId && rId && nId) {
-        db.prepare(
-          `INSERT INTO branch_narration_choices (branch_id, revision_id, narration_id) VALUES (?, ?, ?)`
-        ).run(bId, rId, nId);
-      }
+      if (!bId || !rId || !nId) throw new ValidationFailedError('存档分支记录不完整');
+      db.prepare(
+        `INSERT INTO branch_narration_choices (branch_id, revision_id, narration_id) VALUES (?, ?, ?)`
+      ).run(bId, rId, nId);
     }
 
     for (const t of data.branchTextEdits) {
       const bId = branchMap.get(t.branch_id);
       const rId = revMap.get(t.revision_id);
       const recId = narMap.get(t.record_id) ?? eventMap.get(t.record_id);
-      if (bId && rId && recId) {
-        db.prepare(
-          `INSERT INTO branch_text_edits (branch_id, revision_id, record_id, content) VALUES (?, ?, ?, ?)`
-        ).run(bId, rId, recId, t.content);
-      }
+      if (!bId || !rId || !recId) throw new ValidationFailedError('存档分支记录不完整');
+      db.prepare(
+        `INSERT INTO branch_text_edits (branch_id, revision_id, record_id, content) VALUES (?, ?, ?, ?)`
+      ).run(bId, rId, recId, t.content);
     }
 
     for (const snap of data.snapshots) {
       const revId = revMap.get(snap.revision_id);
-      if (!revId) continue;
+      if (!revId) throw new ValidationFailedError('存档快照关联无效');
       db.prepare(
         `INSERT INTO snapshots (revision_id, campaign_id, state_json, created_at) VALUES (?, ?, ?, ?)`
-      ).run(revId, newCampaignId, remapSnapshotState(snap.state_json, seatMap, assetMap), snap.created_at);
+      ).run(revId, newCampaignId, snap.state_json, snap.created_at);
     }
 
     for (const l of data.loreEntries) {
@@ -542,7 +655,7 @@ export function importCampaignArchive(repo: Repository, compressedBytes: Buffer)
         `INSERT INTO lore_entries (id, campaign_id, title, keys_json, secondary_keys_json, content, visibility, unlock_clue_id, priority, enabled, constant)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
-        `lore_${randomUUID().slice(0, 10)}`,
+        loreMap.get(l.id)!,
         newCampaignId,
         l.title,
         l.keys_json,
@@ -556,10 +669,6 @@ export function importCampaignArchive(repo: Repository, compressedBytes: Buffer)
       );
     }
 
-    const imported = repo.getCampaign(newCampaignId)!;
-    // Sanity check deterministic replay on active branch head right inside transaction
-    const head = repo.getBranch(newActiveBranchId)!.headRevisionId;
-    repo.reconstructStateAtRevision(imported, head);
-    return imported;
+    return repo.getCampaign(newCampaignId)!;
   });
 }
