@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { PLAY_STYLE_LIST, getPlayStyleMeta } from '@tavern/core/browser';
-import { ChevronDown, ChevronRight, Cpu, Dices, Loader2, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Copy, Cpu, Dices, ExternalLink, Loader2, Plus, RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
+import { copyTextSafe } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 import type { CampaignMode, CampaignPlayStyle, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings, LocalRuntimeDiscovery } from '../types/api';
 
@@ -56,6 +57,8 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const savedApiKeyRef = useRef(settings?.apiKey ?? '');
   const savedGmApiKeyRef = useRef(settings?.gmIntentApiKey ?? '');
   const [tab, setTab] = useState<'connection' | 'engine'>('connection');
+  const [showWizard, setShowWizard] = useState(() => !settings || settings.provider === 'mock');
+  const [wizardCopied, setWizardCopied] = useState(false);
   const [showLocalScan, setShowLocalScan] = useState(false);
   const [presetName, setPresetName] = useState('');
   const [showDualModel, setShowDualModel] = useState(
@@ -223,6 +226,140 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
 
         {tab === 'connection' ? (
           <div className="space-y-4">
+            {/* Beginner 30-Second Real AI Setup Wizard */}
+            <div className="rounded-xl border border-[var(--accent)]/45 bg-gradient-to-br from-[var(--accent-soft)]/70 via-[var(--bg-elevated)] to-[var(--bg-elevated)] p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowWizard((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent)] cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>30 秒新手接入真实 AI 主持人向导</span>
+                  {showWizard ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                </button>
+                <span className="text-[10px] text-[var(--text-muted)]">
+                  {form.provider === 'mock' ? '当前为免 Key 演示模式' : `已选：${form.model}`}
+                </span>
+              </div>
+
+              {showWizard && (
+                <div className="space-y-2.5 text-[11px]">
+                  <div className="text-[var(--text-muted)] leading-relaxed">
+                    步骤：<strong className="text-[var(--text-main)]">① 点选下方任意方案自动填地址</strong> →{' '}
+                    <strong className="text-[var(--text-main)]">② 粘贴 API Key（或点选本机模型）</strong> →{' '}
+                    <strong className="text-[var(--text-main)]">③ 点底部「测试连通性」并保存</strong>！
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2.5 space-y-1.5">
+                      <div className="font-semibold text-[var(--text-main)]">🔥 最省心 · DeepSeek</div>
+                      <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+                        中文跑团文笔极佳，充值几元可畅玩数十小时。
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setForm((prev) => ({
+                              ...prev,
+                              provider: 'openai-compat',
+                              baseUrl: 'https://api.deepseek.com/v1',
+                              model: 'deepseek-chat'
+                            }));
+                            setTestResult(null);
+                          }}
+                          className="px-2 py-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-[10px] cursor-pointer"
+                        >
+                          一键填入 DeepSeek
+                        </button>
+                        <a
+                          href="https://platform.deepseek.com/api_keys"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-0.5 text-[10px] text-[var(--info)] hover:underline"
+                        >
+                          获取 Key <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2.5 space-y-1.5">
+                      <div className="font-semibold text-[var(--text-main)]">⚡ 免费额度 / 中转</div>
+                      <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+                        硅基流动注册送免费额度，或 OpenRouter 免费模型路线。
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setForm((prev) => ({
+                              ...prev,
+                              provider: 'openai-compat',
+                              baseUrl: 'https://api.siliconflow.cn/v1',
+                              model: 'deepseek-ai/DeepSeek-V3'
+                            }));
+                            setTestResult(null);
+                          }}
+                          className="px-2 py-1 rounded border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] font-semibold text-[10px] cursor-pointer"
+                        >
+                          硅基流动
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setForm((prev) => ({
+                              ...prev,
+                              provider: 'openai-compat',
+                              baseUrl: 'https://openrouter.ai/api/v1',
+                              model: 'deepseek/deepseek-chat-v3-0324:free'
+                            }));
+                            setTestResult(null);
+                          }}
+                          className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[10px] cursor-pointer"
+                        >
+                          OpenRouter
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2.5 space-y-1.5">
+                      <div className="font-semibold text-[var(--text-main)]">💻 0 费用 · 本地 Ollama</div>
+                      <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+                        完全离线免费，不发外网；需电脑有 8GB+ 显存或内存。
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowLocalScan(true);
+                            void handleScanLocal();
+                          }}
+                          className="px-2 py-1 rounded border border-[var(--success)]/50 bg-[var(--success)]/12 text-[var(--success)] font-semibold text-[10px] cursor-pointer"
+                        >
+                          扫描本机模型
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await copyTextSafe('ollama pull qwen2.5:7b');
+                            if (ok) {
+                              setWizardCopied(true);
+                              setTimeout(() => setWizardCopied(false), 1800);
+                            }
+                          }}
+                          className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--bg-elevated)] text-[10px] font-mono text-[var(--text-muted)] cursor-pointer"
+                          title="复制下载 Qwen 7B 模型命令"
+                        >
+                          {wizardCopied ? <Check className="w-2.5 h-2.5 text-[var(--success)]" /> : <Copy className="w-2.5 h-2.5" />}
+                          <span>拉取命令</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="space-y-1.5">
               {showDualModel && (
                 <label className="flex items-center justify-between text-xs gap-2">

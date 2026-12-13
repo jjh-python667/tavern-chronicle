@@ -19,6 +19,7 @@ import type {
   Narration,
   PublicLocationNode,
   Revision,
+  RosterCharacterRecord,
   Seat,
   WorldState
 } from '@tavern/core';
@@ -77,6 +78,15 @@ export interface RoomInfo {
   onlineMembers: OnlineMember[];
 }
 
+export interface TunnelStatus {
+  state: 'idle' | 'installing' | 'starting' | 'running' | 'error';
+  publicUrl: string | null;
+  binaryAvailable: boolean;
+  binaryPath: string | null;
+  error: string | null;
+  installHint: string;
+}
+
 export interface NetworkInfo {
   host: string;
   port: number;
@@ -84,6 +94,7 @@ export interface NetworkInfo {
   lanUrls: string[];
   virtualLanUrls: string[];
   staticUiReady: boolean;
+  tunnel?: TunnelStatus;
 }
 
 export interface RoomPreviewSeat extends Seat {
@@ -258,6 +269,7 @@ export type {
   Narration,
   PublicLocationNode,
   Revision,
+  RosterCharacterRecord,
   Seat,
   WorldState
 };

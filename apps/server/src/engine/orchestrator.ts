@@ -209,6 +209,22 @@ export class TurnOrchestrator {
           }
         }
       }
+      if (actionType === 'UPDATE_INVESTIGATOR') {
+        const avatar = payload.avatarDataUrl;
+        if (typeof avatar === 'string' && avatar.length > 0) {
+          if (!avatar.startsWith('data:image/') || avatar.length > 2_500_000) {
+            throw new ValidationFailedError('角色立绘仅支持 2.5MB 以内的图片 Data URL');
+          }
+        }
+      }
+      if (actionType === 'CHANGE_SCENE') {
+        const bg = payload.backdropDataUrl;
+        if (typeof bg === 'string' && bg.length > 0) {
+          if (!bg.startsWith('data:image/') || bg.length > 3_500_000) {
+            throw new ValidationFailedError('场景底图仅支持 3.5MB 以内的图片 Data URL');
+          }
+        }
+      }
       if (actionType === 'WHISPER') {
         const targetSeat = seats.find((s) => s.id === String(payload.targetSeatId ?? ''));
         if (!targetSeat) {

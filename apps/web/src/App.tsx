@@ -8,6 +8,7 @@ import { ModuleLibraryModal } from './components/ModuleLibraryModal';
 import { hasSeenOnboarding, OnboardingGuideModal, type GuideTab } from './components/OnboardingGuideModal';
 import { RightInspector, type RightInspectorTab } from './components/RightInspector';
 import { RoomModal } from './components/RoomModal';
+import { RosterModal } from './components/RosterModal';
 import { SessionRecapModal } from './components/SessionRecapModal';
 import { TableVfxLayer } from './components/TableVfxLayer';
 import { TimelinePane } from './components/TimelinePane';
@@ -25,7 +26,7 @@ export function App() {
     activeCutscene,
     dismissCutscene
   } = useAppStore();
-  const [modal, setModal] = useState<'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | null>(null);
+  const [modal, setModal] = useState<'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | null>(null);
   const [guideTab, setGuideTab] = useState<GuideTab>('quickstart');
   const [leftPinned, setLeftPinned] = useState(true);
   const [rightPinned, setRightPinned] = useState(true);
@@ -120,6 +121,7 @@ export function App() {
         onOpenNewCampaign={() => setModal('new_campaign')}
         onOpenModules={() => setModal('modules')}
         onOpenRoom={() => setModal('room')}
+        onOpenRoster={() => setModal('roster')}
         onOpenRecap={() => setModal('recap')}
         onOpenGuide={() => {
           setGuideTab('quickstart');
@@ -150,6 +152,7 @@ export function App() {
                 activeTab={rightTab}
                 onTabChange={setRightTab}
                 onOpenCharacterSheet={(actorId) => setEditingSheetInvId(actorId)}
+                onOpenRoster={() => setModal('roster')}
               />
             )}
           </div>
@@ -173,6 +176,10 @@ export function App() {
                       setDrawer('none');
                       setEditingSheetInvId(actorId);
                     }}
+                    onOpenRoster={() => {
+                      setDrawer('none');
+                      setModal('roster');
+                    }}
                   />
                 </>
               )}
@@ -191,6 +198,7 @@ export function App() {
       {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} />}
       {modal === 'new_campaign' && <NewCampaignModal onClose={() => setModal(null)} />}
       {modal === 'modules' && <ModuleLibraryModal onClose={() => setModal(null)} />}
+      {modal === 'roster' && <RosterModal onClose={() => setModal(null)} />}
       {modal === 'recap' && <SessionRecapModal onClose={() => setModal(null)} />}
       {modal === 'room' && (
         <RoomModal

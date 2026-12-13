@@ -3016,4 +3016,190 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       await srv.app.close();
     }
   });
+
+  it('supports Quick Tunnel host-only lifecycle + CF proxy spoof protection, global cross-campaign roster inheritance, portraits and scene backdrops', async () => {
+    let tunnelState: 'idle' | 'running' = 'idle';
+    let tunnelBinReady = false;
+    let tunnelUrl: string | null = null;
+    const fakeTunnel = {
+      getStatus: () => ({
+        state: tunnelState,
+        publicUrl: tunnelUrl,
+        binaryAvailable: tunnelBinReady,
+        binaryPath: tunnelBinReady ? '/mock/cloudflared' : null,
+        error: null,
+        installHint: 'winget install --id Cloudflare.cloudflared'
+      }),
+      installBinary: async () => {
+        tunnelBinReady = true;
+        return fakeTunnel.getStatus();
+      },
+      start: async () => {
+        tunnelState = 'running';
+        tunnelUrl = 'https://amber-dice-test.trycloudflare.com';
+        return fakeTunnel.getStatus();
+      },
+      stop: () => {
+        tunnelState = 'idle';
+        tunnelUrl = null;
+        return fakeTunnel.getStatus();
+      }
+    };
+
+    const dbPath = makeTempDb();
+    const srv = await createServerApp({
+      dbPath,
+      rng: new FixedDiceSource({ d100Results: [20] }),
+      tunnelOverride: fakeTunnel
+    });
+
+    try {
+      // 1. Tunnel lifecycle (Host-only) + CF proxy header never gets loopback Host auth
+      const net0 = await srv.app.inject({ method: 'GET', url: '/api/network-info' });
+      expect(net0.statusCode).toBe(200);
+      expect(net0.json().tunnel.binaryAvailable).toBe(false);
+
+      const spoofedCf = await srv.app.inject({
+        method: 'GET',
+        url: '/api/network-info',
+        headers: { 'cf-connecting-ip': '203.0.113.42' }
+      });
+      expect(spoofedCf.statusCode).toBe(401);
+
+      const installRes = await srv.app.inject({ method: 'POST', url: '/api/network/tunnel/install', payload: {} });
+      expect(installRes.statusCode).toBe(200);
+      expect(installRes.json().tunnel.binaryAvailable).toBe(true);
+
+      const startRes = await srv.app.inject({ method: 'POST', url: '/api/network/tunnel/start', payload: {} });
+      expect(startRes.statusCode).toBe(200);
+      expect(startRes.json().tunnel.state).toBe('running');
+      expect(startRes.json().tunnel.publicUrl).toBe('https://amber-dice-test.trycloudflare.com');
+
+      const stopRes = await srv.app.inject({ method: 'POST', url: '/api/network/tunnel/stop', payload: {} });
+      expect(stopRes.statusCode).toBe(200);
+      expect(stopRes.json().tunnel.state).toBe('idle');
+
+      // 2. Portraits & Scene Backdrops (valid data:image accepted, unsafe protocol rejected)
+      const cocLaunch = await srv.app.inject({
+        method: 'POST',
+        url: '/api/modules/mod_mist_harbor_express/launch',
+        payload: { mode: 'ai_gm' }
+      });
+      const cocCamp = cocLaunch.json().campaign as { id: string; activeBranchId: string };
+      const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+      const cocState0 = (await srv.app.inject({ method: 'GET', url: `/api/campaigns/${cocCamp.id}/state` })).json() as {
+        activeBranch: { headRevisionId: string };
+        projectedState: { investigators: Record<string, { id: string; name: string }> };
+      };
+      const heroId = Object.keys(cocState0.projectedState.investigators)[0];
+
+      const badAvatar = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${cocCamp.id}/turns`,
+        payload: {
+          branchId: cocCamp.activeBranchId,
+          expectedRevisionId: cocState0.activeBranch.headRevisionId,
+          directCommand: { actionType: 'UPDATE_INVESTIGATOR', payload: { actorId: heroId, avatarDataUrl: 'javascript:alert(1)' } }
+        }
+      });
+      expect(badAvatar.body).toContain('event: error');
+      expect(badAvatar.body).toContain('"statusCode":400');
+
+      const okAvatar = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${cocCamp.id}/turns`,
+        payload: {
+          branchId: cocCamp.activeBranchId,
+          expectedRevisionId: cocState0.activeBranch.headRevisionId,
+          directCommand: { actionType: 'UPDATE_INVESTIGATOR', payload: { actorId: heroId, avatarDataUrl: tinyPng, skills: { 侦查: 88 } } }
+        }
+      });
+      expect(okAvatar.statusCode).toBe(200);
+
+      const head1 = srv.repo.getBranch(cocCamp.activeBranchId)!.headRevisionId;
+      const okBackdrop = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${cocCamp.id}/turns`,
+        payload: {
+          branchId: cocCamp.activeBranchId,
+          expectedRevisionId: head1,
+          directCommand: {
+            actionType: 'CHANGE_SCENE',
+            seatRole: 'gm',
+            payload: { location: '雾港站台', time: '23:55', tension: '阴冷', backdropDataUrl: tinyPng, seatRole: 'gm' }
+          }
+        }
+      });
+      expect(okBackdrop.statusCode).toBe(200);
+
+      const cocStateAfter = (await srv.app.inject({ method: 'GET', url: `/api/campaigns/${cocCamp.id}/state` })).json() as {
+        projectedState: {
+          scene: { backdropDataUrl?: string | null };
+          investigators: Record<string, { id: string; name: string; avatarDataUrl?: string | null; skills: Record<string, number> }>;
+        };
+      };
+      expect(cocStateAfter.projectedState.investigators[heroId].avatarDataUrl).toBe(tinyPng);
+      expect(cocStateAfter.projectedState.scene.backdropDataUrl).toBe(tinyPng);
+
+      // 3. Global Roster save, update session counter, cross-campaign import & ruleset mismatch rejection
+      const saveRoster1 = await srv.app.inject({
+        method: 'POST',
+        url: '/api/roster',
+        payload: {
+          rulesetPackId: 'coc7e-subset',
+          investigator: cocStateAfter.projectedState.investigators[heroId],
+          sourceCampaignName: '雾港末班车'
+        }
+      });
+      expect(saveRoster1.statusCode).toBe(200);
+      const rosterChar = saveRoster1.json().character as { id: string; sessionsPlayed: number; avatarDataUrl: string };
+      expect(rosterChar.sessionsPlayed).toBe(1);
+      expect(rosterChar.avatarDataUrl).toBe(tinyPng);
+
+      const saveRoster2 = await srv.app.inject({
+        method: 'POST',
+        url: '/api/roster',
+        payload: {
+          id: rosterChar.id,
+          rulesetPackId: 'coc7e-subset',
+          investigator: cocStateAfter.projectedState.investigators[heroId],
+          sourceCampaignName: '雾港末班车'
+        }
+      });
+      expect(saveRoster2.json().character.sessionsPlayed).toBe(2);
+
+      // Import veteran into another CoC campaign (Midnight Dorm 404)
+      const cocCamp2 = (
+        await srv.app.inject({ method: 'POST', url: '/api/modules/mod_midnight_dorm_404/launch', payload: { mode: 'ai_gm' } })
+      ).json().campaign as { id: string };
+      const importOk = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${cocCamp2.id}/roster/import`,
+        payload: { rosterId: rosterChar.id }
+      });
+      expect(importOk.statusCode).toBe(200);
+      expect(importOk.json().investigator.skills['侦查']).toBe(88);
+      expect(importOk.json().investigator.avatarDataUrl).toBe(tinyPng);
+
+      // Reject importing CoC veteran into a D&D campaign
+      const dndCamp = (
+        await srv.app.inject({ method: 'POST', url: '/api/modules/mod_greystone_ruins/launch', payload: { mode: 'ai_gm' } })
+      ).json().campaign as { id: string };
+      const importMismatch = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${dndCamp.id}/roster/import`,
+        payload: { rosterId: rosterChar.id }
+      });
+      expect(importMismatch.statusCode).toBe(400);
+
+      // Delete roster entry cleanly
+      const delRes = await srv.app.inject({ method: 'DELETE', url: `/api/roster/${rosterChar.id}` });
+      expect(delRes.statusCode).toBe(200);
+      const listAfter = await srv.app.inject({ method: 'GET', url: '/api/roster' });
+      expect(listAfter.json().characters).toHaveLength(0);
+    } finally {
+      await srv.app.close();
+    }
+  });
 });

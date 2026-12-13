@@ -46,6 +46,7 @@ import { TacticalTable } from './TacticalTable';
 import { TutorialQuestHud } from './TutorialQuestHud';
 import { ChronicleProse } from './ChronicleProse';
 import { buildBeginnerActionOptions, explainEventForBeginner } from '../utils/beginnerGuide';
+import { compressImageFileToDataUrl } from '../utils/imageCompress';
 import type { GameEvent, InvestigatorState } from '../types/api';
 
 function EventBadgeCard({
@@ -872,6 +873,7 @@ export function TimelinePane({
   const [sceneLocation, setSceneLocation] = useState('');
   const [sceneTime, setSceneTime] = useState('');
   const [sceneTension, setSceneTension] = useState('平静');
+  const [sceneBackdrop, setSceneBackdrop] = useState<string | null | undefined>(undefined);
 
   const [editingNarrationId, setEditingNarrationId] = useState<string | null>(null);
   const [editingNarrationText, setEditingNarrationText] = useState('');
@@ -1160,6 +1162,7 @@ export function TimelinePane({
                     setSceneLocation(projectedState.scene.location);
                     setSceneTime(projectedState.scene.time);
                     setSceneTension(projectedState.scene.tension);
+                    setSceneBackdrop(projectedState.scene.backdropDataUrl ?? null);
                   }
                   setSceneEditorOpen((v) => !v);
                 }}
@@ -1198,11 +1201,12 @@ export function TimelinePane({
               const ok = await changeScene({
                 location: sceneLocation.trim(),
                 time: sceneTime.trim(),
-                tension: sceneTension.trim() || '平静'
+                tension: sceneTension.trim() || '平静',
+                ...(sceneBackdrop !== undefined ? { backdropDataUrl: sceneBackdrop } : {})
               });
               if (ok) setSceneEditorOpen(false);
             }}
-            className="max-w-[780px] mx-auto mt-2 pt-2 border-t border-[var(--border)]/60 flex flex-wrap gap-2 text-xs"
+            className="max-w-[780px] mx-auto mt-2 pt-2 border-t border-[var(--border)]/60 flex flex-wrap items-center gap-2 text-xs"
           >
             <input
               type="text"
@@ -1225,6 +1229,35 @@ export function TimelinePane({
               onChange={(e) => setSceneTension(e.target.value)}
               className="w-36 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1"
             />
+            <label className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] cursor-pointer">
+              <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span>{sceneBackdrop ? '换底图' : '场景底图'}</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!f) return;
+                  try {
+                    const dataUrl = await compressImageFileToDataUrl(f, { maxWidth: 1280, maxHeight: 720, quality: 0.8 });
+                    setSceneBackdrop(dataUrl);
+                  } catch {
+                    // ignore invalid image
+                  }
+                }}
+              />
+            </label>
+            {sceneBackdrop && (
+              <button
+                type="button"
+                onClick={() => setSceneBackdrop(null)}
+                className="px-2 py-1 rounded border border-[var(--border)] text-[var(--danger)] hover:border-[var(--danger)] cursor-pointer"
+              >
+                清除底图
+              </button>
+            )}
             <button
               type="submit"
               disabled={isStreaming}
@@ -1300,6 +1333,27 @@ export function TimelinePane({
         }}
         className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
       >
+        {projectedState.scene.backdropDataUrl && (
+          <div className="max-w-[780px] mx-auto relative rounded-2xl overflow-hidden border border-[var(--border)] h-36 sm:h-44 shadow-md">
+            <img
+              src={projectedState.scene.backdropDataUrl}
+              alt={projectedState.scene.location}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex flex-col justify-end p-3.5 sm:p-4">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-amber-300/90 font-semibold">
+                SCENE BACKDROP · 剧场舞台
+              </div>
+              <div className="font-chronicle text-lg sm:text-xl font-bold text-white drop-shadow">
+                {projectedState.scene.location}
+              </div>
+              <div className="text-[11px] text-slate-200/90">
+                {projectedState.scene.time} · 氛围：{projectedState.scene.tension}
+              </div>
+            </div>
+          </div>
+        )}
+
         {campaignState.isTutorial && (
           <TutorialQuestHud
             onOpenExploreMap={() => setExploreOpen(true)}

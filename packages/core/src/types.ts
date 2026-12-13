@@ -194,6 +194,7 @@ export interface InvestigatorState {
   inventory: string[];
   conditions: string[];
   notes?: string;
+  avatarDataUrl?: string | null;
   isEnemy?: boolean;
   defaultAttack?: {
     name: string;
@@ -277,6 +278,7 @@ export interface WorldState {
     location: string;
     time: string;
     tension: string;
+    backdropDataUrl?: string | null;
   };
   investigators: Record<string, InvestigatorState>;
   discoveredClues: DiscoveredClue[];
@@ -288,6 +290,18 @@ export interface WorldState {
   rollingSummary?: string;
   secretNotes: SecretNote[];
   facts: string[];
+}
+
+export interface RosterCharacterRecord {
+  id: string;
+  name: string;
+  occupation: string;
+  rulesetPackId: string;
+  avatarDataUrl?: string | null;
+  investigator: InvestigatorState;
+  sourceCampaignName?: string | null;
+  sessionsPlayed: number;
+  updatedAt: string;
 }
 
 export interface DiceRollRecord {

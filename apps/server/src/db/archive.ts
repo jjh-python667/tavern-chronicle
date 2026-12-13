@@ -225,7 +225,7 @@ function validateHistory(data: ArchiveData) {
 
 const snapshotSchema = z.object({
   rulesetPackId: z.string(), rulesetVersion: z.string(), round: z.number().int().nonnegative(),
-  scene: z.object({ location: z.string(), time: z.string(), tension: z.string() }),
+  scene: z.object({ location: z.string(), time: z.string(), tension: z.string(), backdropDataUrl: z.string().nullable().optional() }),
   investigators: z.record(z.string(), InvestigatorStateSchema),
   discoveredClues: z.array(z.object({ id: z.string() })),
   secretNotes: z.array(z.object({ id: z.string() })), facts: z.array(z.string()),

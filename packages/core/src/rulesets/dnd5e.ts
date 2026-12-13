@@ -1008,6 +1008,9 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
             inv.savingThrowProficiencies = p.savingThrowProficiencies.map(String);
           }
           if (typeof p.notes === 'string') inv.notes = p.notes;
+          if (p.avatarDataUrl !== undefined) {
+            inv.avatarDataUrl = typeof p.avatarDataUrl === 'string' && p.avatarDataUrl ? p.avatarDataUrl : null;
+          }
           if (p.attributes && typeof p.attributes === 'object') {
             inv.attributes = { ...(inv.attributes ?? {}), ...(p.attributes as Record<string, number>) };
           }
@@ -1063,10 +1066,17 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
         return next;
       }
       case 'SCENE_CHANGED': {
+        const nextBackdrop =
+          event.payload.backdropDataUrl !== undefined
+            ? typeof event.payload.backdropDataUrl === 'string' && event.payload.backdropDataUrl
+              ? event.payload.backdropDataUrl
+              : null
+            : next.scene.backdropDataUrl;
         next.scene = {
           location: String(event.payload.location ?? next.scene.location),
           time: String(event.payload.time ?? next.scene.time),
-          tension: String(event.payload.tension ?? next.scene.tension)
+          tension: String(event.payload.tension ?? next.scene.tension),
+          ...(nextBackdrop !== undefined ? { backdropDataUrl: nextBackdrop } : {})
         };
         return next;
       }

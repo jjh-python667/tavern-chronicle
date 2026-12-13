@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Archive,
   BookOpen,
   BookOpenCheck,
   Check,
@@ -30,6 +31,7 @@ interface TopBarProps {
   onOpenNewCampaign: () => void;
   onOpenModules: () => void;
   onOpenRoom: () => void;
+  onOpenRoster: () => void;
   onOpenRecap: () => void;
   onOpenGuide: () => void;
 }
@@ -39,6 +41,7 @@ export function TopBar({
   onOpenNewCampaign,
   onOpenModules,
   onOpenRoom,
+  onOpenRoster,
   onOpenRecap,
   onOpenGuide
 }: TopBarProps) {
@@ -364,6 +367,17 @@ export function TopBar({
                   </button>
                   {campaignState && (
                     <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          onOpenRoster();
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                      >
+                        <Archive className="w-3.5 h-3.5 text-[var(--accent)]" />
+                        跨团人物卡档案库
+                      </button>
                       <button
                         type="button"
                         onClick={() => {

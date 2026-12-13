@@ -172,6 +172,19 @@ export function initSchema(db: DatabaseSync): void {
       key TEXT PRIMARY KEY,
       value_json TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS roster_characters (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      occupation TEXT NOT NULL,
+      ruleset_pack_id TEXT NOT NULL,
+      avatar_data_url TEXT,
+      investigator_json TEXT NOT NULL,
+      source_campaign_name TEXT,
+      sessions_played INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_roster_ruleset ON roster_characters(ruleset_pack_id, updated_at DESC);
   `);
 
   // Safe migration for existing Phase 1 DBs missing actor_id / claimed_by on seats

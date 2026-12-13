@@ -34,6 +34,7 @@ import type {
   ModulePack,
   Narration,
   Revision,
+  RosterCharacterRecord,
   Seat,
   WorldState
 } from '@tavern/core';
@@ -1636,6 +1637,82 @@ export class Repository {
       .prepare('INSERT OR REPLACE INTO settings (key, value_json) VALUES (?, ?)')
       .run('llm', JSON.stringify(parsed));
     return parsed;
+  }
+
+  listRosterCharacters(rulesetPackId?: string): RosterCharacterRecord[] {
+    const rows = (
+      rulesetPackId
+        ? this.db
+            .prepare('SELECT * FROM roster_characters WHERE ruleset_pack_id = ? ORDER BY updated_at DESC')
+            .all(rulesetPackId)
+        : this.db.prepare('SELECT * FROM roster_characters ORDER BY updated_at DESC').all()
+    ) as RawRow[];
+    return rows.map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      occupation: String(r.occupation),
+      rulesetPackId: String(r.ruleset_pack_id),
+      avatarDataUrl: r.avatar_data_url ? String(r.avatar_data_url) : null,
+      investigator: JSON.parse(String(r.investigator_json)) as InvestigatorState,
+      sourceCampaignName: r.source_campaign_name ? String(r.source_campaign_name) : null,
+      sessionsPlayed: Number(r.sessions_played ?? 1),
+      updatedAt: String(r.updated_at)
+    }));
+  }
+
+  getRosterCharacter(rosterId: string): RosterCharacterRecord | null {
+    const r = this.db.prepare('SELECT * FROM roster_characters WHERE id = ?').get(rosterId) as RawRow | undefined;
+    if (!r) return null;
+    return {
+      id: String(r.id),
+      name: String(r.name),
+      occupation: String(r.occupation),
+      rulesetPackId: String(r.ruleset_pack_id),
+      avatarDataUrl: r.avatar_data_url ? String(r.avatar_data_url) : null,
+      investigator: JSON.parse(String(r.investigator_json)) as InvestigatorState,
+      sourceCampaignName: r.source_campaign_name ? String(r.source_campaign_name) : null,
+      sessionsPlayed: Number(r.sessions_played ?? 1),
+      updatedAt: String(r.updated_at)
+    };
+  }
+
+  saveRosterCharacter(input: {
+    id?: string;
+    rulesetPackId: string;
+    investigator: InvestigatorState;
+    sourceCampaignName?: string | null;
+  }): RosterCharacterRecord {
+    const existing = input.id ? this.getRosterCharacter(input.id) : null;
+    const id = existing ? existing.id : `roster_${randomUUID().slice(0, 10)}`;
+    const sessionsPlayed = existing ? existing.sessionsPlayed + 1 : 1;
+    const now = new Date().toISOString();
+    const cleanInv: InvestigatorState = {
+      ...structuredClone(input.investigator),
+      isEnemy: false
+    };
+    const avatarDataUrl = cleanInv.avatarDataUrl ?? null;
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO roster_characters
+         (id, name, occupation, ruleset_pack_id, avatar_data_url, investigator_json, source_campaign_name, sessions_played, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        cleanInv.name.trim() || '调查员',
+        cleanInv.occupation.trim() || '自由调查员',
+        input.rulesetPackId,
+        avatarDataUrl,
+        JSON.stringify(cleanInv),
+        input.sourceCampaignName?.trim() || existing?.sourceCampaignName || null,
+        sessionsPlayed,
+        now
+      );
+    return this.getRosterCharacter(id)!;
+  }
+
+  deleteRosterCharacter(rosterId: string): void {
+    this.db.prepare('DELETE FROM roster_characters WHERE id = ?').run(rosterId);
   }
 
   ensureDemoSeed(): void {

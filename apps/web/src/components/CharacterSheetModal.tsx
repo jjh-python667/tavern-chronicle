@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { parseSlashCommand } from '@tavern/core/commands/slash';
-import { Dices, Plus, Save, ScrollText, Trash2, UserCheck, X } from 'lucide-react';
+import { Archive, Camera, Dices, Plus, Save, ScrollText, Trash2, UserCheck, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
+import { compressImageFileToDataUrl } from '../utils/imageCompress';
+import { AvatarBadge } from './AvatarBadge';
 import type { InvestigatorState } from '../types/api';
 
 function formatDndModifier(score: number): string {
@@ -20,7 +22,7 @@ export function CharacterSheetModal({
   investigator: InvestigatorState | null;
   rulesetPackId: string;
 }) {
-  const { generateInvestigator, updateInvestigator, sendTurn } = useAppStore();
+  const { generateInvestigator, updateInvestigator, sendTurn, saveToRoster, campaignState } = useAppStore();
   const [draft, setDraft] = useState<InvestigatorState | null>(null);
   const [newSkillName, setNewSkillName] = useState('');
   const [newSkillValue, setNewSkillValue] = useState('50');
@@ -120,7 +122,8 @@ export function CharacterSheetModal({
         attributes: clampedAttributes,
         skills: clampedSkills,
         inventory: draft.inventory,
-        notes: draft.notes
+        notes: draft.notes,
+        avatarDataUrl: draft.avatarDataUrl ?? null
       });
       if (ok) {
         onClose();
@@ -172,6 +175,33 @@ export function CharacterSheetModal({
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            {(rulesetPackId === 'coc7e-subset' || rulesetPackId === 'dnd5e-subset') && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setNotice(null);
+                  try {
+                    const saved = await saveToRoster({
+                      rulesetPackId,
+                      investigator: draft,
+                      sourceCampaignName: campaignState?.campaign.name ?? null
+                    });
+                    setNotice(`已将「${saved.name}」归档到全局跨团档案库，开新战役可直接继承！`);
+                  } catch (err) {
+                    setNotice(err instanceof Error ? err.message : '存入跨团档案库失败');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                title="保存当前角色（含立绘、成长技能与装备）到跨团档案库"
+              >
+                <Archive className="w-3.5 h-3.5 text-[var(--accent)]" />
+                <span className="hidden sm:inline">存入档案库</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
@@ -193,6 +223,51 @@ export function CharacterSheetModal({
               {notice}
             </div>
           )}
+
+          {/* Custom Character Portrait / Avatar Uploader */}
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <AvatarBadge name={draft.name} avatarDataUrl={draft.avatarDataUrl} size="lg" />
+              <div className="min-w-0">
+                <div className="font-semibold text-[var(--text-main)]">角色立绘 / 自定义头像</div>
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  自动压缩为轻量高清图并同步全桌显示，存入跨团档案库时也会一并保留。
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] font-semibold text-xs cursor-pointer">
+                <Camera className="w-3.5 h-3.5" />
+                上传立绘
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!f) return;
+                    try {
+                      const compressed = await compressImageFileToDataUrl(f, { maxWidth: 256, maxHeight: 256, quality: 0.84 });
+                      setDraft((prev) => (prev ? { ...prev, avatarDataUrl: compressed } : prev));
+                      setNotice('已加载新立绘预览，点击底部「保存人物卡」立即同步全桌！');
+                    } catch (err) {
+                      setNotice(err instanceof Error ? err.message : '加载立绘失败');
+                    }
+                  }}
+                />
+              </label>
+              {draft.avatarDataUrl && (
+                <button
+                  type="button"
+                  onClick={() => setDraft((prev) => (prev ? { ...prev, avatarDataUrl: null } : prev))}
+                  className="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--danger)] text-[var(--danger)] text-xs cursor-pointer"
+                >
+                  清除
+                </button>
+              )}
+            </div>
+          </div>
 
           {/* SealDice .st quick import */}
           <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">

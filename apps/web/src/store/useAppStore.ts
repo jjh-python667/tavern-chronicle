@@ -31,11 +31,13 @@ import type {
   OocChatMessage,
   RoomInfo,
   RoomPreview,
+  RosterCharacterRecord,
   RulesetManifestSummary,
   SeatSession,
   TableAssist,
   TablePoll,
   TableReaction,
+  TunnelStatus,
   TurnSpotlight,
   UiViewMode,
   VfxBurst,
@@ -287,6 +289,7 @@ interface AppStore {
   turnSpotlight: TurnSpotlight | null;
   tableReactions: TableReaction[];
   modules: ModuleListItem[];
+  rosterCharacters: RosterCharacterRecord[];
   roomInfo: RoomInfo | null;
   networkInfo: NetworkInfo | null;
   gmDraft: {
@@ -410,6 +413,18 @@ interface AppStore {
   fetchRoomAndNetwork: () => Promise<void>;
   rotateRoomCode: () => Promise<void>;
   toggleRoomAllowJoin: (allowJoin: boolean) => Promise<void>;
+  installQuickTunnel: () => Promise<TunnelStatus>;
+  startQuickTunnel: () => Promise<TunnelStatus>;
+  stopQuickTunnel: () => Promise<TunnelStatus>;
+  loadRoster: () => Promise<void>;
+  saveToRoster: (payload: {
+    id?: string;
+    rulesetPackId: 'coc7e-subset' | 'dnd5e-subset';
+    investigator: InvestigatorState;
+    sourceCampaignName?: string | null;
+  }) => Promise<RosterCharacterRecord>;
+  deleteFromRoster: (rosterId: string) => Promise<void>;
+  importFromRoster: (rosterId: string) => Promise<boolean>;
   releaseSeat: (seatId: string) => Promise<void>;
   toggleLanMode: (enabled: boolean) => Promise<void>;
   previewRoom: (code: string) => Promise<RoomPreview>;
@@ -448,7 +463,7 @@ interface AppStore {
     imageDataUrl?: string;
     targetSeatId?: string | null;
   }) => Promise<boolean>;
-  changeScene: (payload: { location: string; time: string; tension: string }) => Promise<boolean>;
+  changeScene: (payload: { location: string; time: string; tension: string; backdropDataUrl?: string | null }) => Promise<boolean>;
   updateInitiative: (payload: InitiativeState) => Promise<boolean>;
   burnLuck: (payload: {
     actorId: string;
@@ -492,6 +507,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   turnSpotlight: null,
   tableReactions: [],
   modules: [],
+  rosterCharacters: [],
   roomInfo: null,
   networkInfo: null,
   gmDraft: null,
@@ -1588,6 +1604,68 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set((s) => (s.roomInfo ? { roomInfo: { ...s.roomInfo, allowJoin: res.allowJoin } } : s));
   },
 
+  installQuickTunnel: async () => {
+    const res = await apiJson<{ tunnel: TunnelStatus }>('/api/network/tunnel/install', {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+    set((s) => (s.networkInfo ? { networkInfo: { ...s.networkInfo, tunnel: res.tunnel } } : s));
+    return res.tunnel;
+  },
+
+  startQuickTunnel: async () => {
+    const res = await apiJson<{ tunnel: TunnelStatus }>('/api/network/tunnel/start', {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+    set((s) => (s.networkInfo ? { networkInfo: { ...s.networkInfo, tunnel: res.tunnel } } : s));
+    return res.tunnel;
+  },
+
+  stopQuickTunnel: async () => {
+    const res = await apiJson<{ tunnel: TunnelStatus }>('/api/network/tunnel/stop', {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+    set((s) => (s.networkInfo ? { networkInfo: { ...s.networkInfo, tunnel: res.tunnel } } : s));
+    return res.tunnel;
+  },
+
+  loadRoster: async () => {
+    const res = await apiJson<{ characters: RosterCharacterRecord[] }>('/api/roster');
+    set({ rosterCharacters: res.characters });
+  },
+
+  saveToRoster: async (payload) => {
+    const res = await apiJson<{ character: RosterCharacterRecord }>('/api/roster', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    await get().loadRoster();
+    return res.character;
+  },
+
+  deleteFromRoster: async (rosterId) => {
+    await apiJson(`/api/roster/${rosterId}`, { method: 'DELETE' });
+    await get().loadRoster();
+  },
+
+  importFromRoster: async (rosterId) => {
+    const id = get().activeCampaignId;
+    if (!id) return false;
+    try {
+      await apiJson(`/api/campaigns/${id}/roster/import`, {
+        method: 'POST',
+        body: JSON.stringify({ rosterId })
+      });
+      await get().loadCampaignState(id, get().campaignState?.activeBranch.id);
+      return true;
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : '导入档案库角色失败' });
+      return false;
+    }
+  },
+
   releaseSeat: async (seatId) => {
     const id = get().activeCampaignId;
     if (!id) return;
@@ -1835,6 +1913,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
           location: payload.location,
           time: payload.time,
           tension: payload.tension,
+          ...(payload.backdropDataUrl !== undefined ? { backdropDataUrl: payload.backdropDataUrl } : {}),
           seatRole: 'gm'
         }
       }

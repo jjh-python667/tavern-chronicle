@@ -4,11 +4,13 @@ import { getPlayStyleMeta } from '@tavern/core/browser';
 import {
   Check,
   CheckCircle2,
+  Cloud,
   Copy,
   Download,
   Globe,
   HelpCircle,
   Laptop,
+  Loader2,
   Lock,
   Megaphone,
   QrCode,
@@ -16,6 +18,7 @@ import {
   RotateCcw,
   Share2,
   Sparkles,
+  Square,
   Unlock,
   Users,
   Wifi,
@@ -48,6 +51,9 @@ export function RoomModal({
     fetchRoomAndNetwork,
     rotateRoomCode,
     toggleRoomAllowJoin,
+    installQuickTunnel,
+    startQuickTunnel,
+    stopQuickTunnel,
     releaseSeat,
     toggleLanMode,
     exportSessionLog
@@ -55,6 +61,7 @@ export function RoomModal({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [lockBusy, setLockBusy] = useState(false);
+  const [tunnelBusy, setTunnelBusy] = useState(false);
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [selectedUrlIdx, setSelectedUrlIdx] = useState(0);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -89,10 +96,51 @@ export function RoomModal({
 
   const roomCode = roomInfo?.roomCode ?? '------';
   const allowJoin = roomInfo?.allowJoin ?? true;
+  const tunnel = networkInfo?.tunnel;
   const allJoinUrls = [
+    ...(tunnel?.state === 'running' && tunnel.publicUrl
+      ? [{ label: '🌐 异地免装直连 (Cloudflare 临时加密 HTTPS)', url: `${tunnel.publicUrl}/?join=${roomCode}` }]
+      : []),
     ...(networkInfo?.virtualLanUrls ?? []).map((u) => ({ label: '异地组网 (Tailscale / 虚拟局域网)', url: `${u}/?join=${roomCode}` })),
     ...(networkInfo?.lanUrls ?? []).map((u) => ({ label: '同 Wi-Fi / 宿舍局域网', url: `${u}/?join=${roomCode}` }))
   ];
+
+  const handleStartOrInstallTunnel = async () => {
+    setTunnelBusy(true);
+    setErrMsg(null);
+    try {
+      let cur = tunnel;
+      if (!cur?.binaryAvailable) {
+        cur = await installQuickTunnel();
+        if (!cur.binaryAvailable) {
+          if (cur.error) setErrMsg(cur.error);
+          return;
+        }
+      }
+      const started = await startQuickTunnel();
+      if (started.state === 'running') {
+        setSelectedUrlIdx(0);
+      } else if (started.error) {
+        setErrMsg(started.error);
+      }
+    } catch (e) {
+      setErrMsg(e instanceof Error ? e.message : '开启公网穿透失败');
+    } finally {
+      setTunnelBusy(false);
+    }
+  };
+
+  const handleStopTunnel = async () => {
+    setTunnelBusy(true);
+    setErrMsg(null);
+    try {
+      await stopQuickTunnel();
+    } catch (e) {
+      setErrMsg(e instanceof Error ? e.message : '停止公网穿透失败');
+    } finally {
+      setTunnelBusy(false);
+    }
+  };
   const fallbackJoinUrl =
     typeof window !== 'undefined' ? `${window.location.origin}/?join=${roomCode}` : `http://127.0.0.1:3456/?join=${roomCode}`;
   const activeShareUrl = allJoinUrls[selectedUrlIdx]?.url ?? allJoinUrls[0]?.url ?? fallbackJoinUrl;
@@ -312,6 +360,75 @@ export function RoomModal({
                     </button>
                   </div>
                 </div>
+              )}
+            </div>
+          </div>
+
+          {/* Optional One-Click Remote Internet Tunnel (Cloudflare Quick Tunnel) */}
+          <div className="rounded-xl border border-[var(--info)]/40 bg-[var(--info)]/6 p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-semibold text-[var(--info)] inline-flex items-center gap-1.5">
+                <Cloud className="w-4 h-4 shrink-0" />
+                <span>异地好友免装软件直连（Cloudflare 临时加密通道）</span>
+              </div>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                  tunnel?.state === 'running'
+                    ? 'bg-[var(--success)]/20 text-[var(--success)]'
+                    : 'bg-[var(--bg-input)] text-[var(--text-muted)]'
+                }`}
+              >
+                {tunnel?.state === 'running'
+                  ? '公网加密运行中'
+                  : tunnelBusy || tunnel?.state === 'starting' || tunnel?.state === 'installing'
+                    ? '正在启动...'
+                    : tunnel?.binaryAvailable
+                      ? '就绪 · 未开启'
+                      : '需自动下载组件'}
+              </span>
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+              异地朋友没装 Tailscale？一键拉起 Cloudflare 临时随机 HTTPS 隧道，朋友点开链接或扫码即可直接进房！关闭通道或退出软件后链接立即销毁，且远程访客严格只能凭邀请码认领玩家席位。
+            </p>
+            {tunnel?.error && (
+              <div className="text-[11px] text-[var(--warning)]">{tunnel.error}</div>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {tunnel?.state === 'running' ? (
+                <button
+                  type="button"
+                  disabled={tunnelBusy}
+                  onClick={() => void handleStopTunnel()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--danger)]/60 bg-[var(--danger)]/12 text-[var(--danger)] hover:bg-[var(--danger)]/20 font-semibold text-xs cursor-pointer disabled:opacity-50"
+                >
+                  <Square className="w-3 h-3 fill-current" />
+                  停止公网加密通道
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={tunnelBusy}
+                  onClick={() => void handleStartOrInstallTunnel()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--info)] text-white font-semibold text-xs cursor-pointer disabled:opacity-50"
+                >
+                  {tunnelBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Cloud className="w-3.5 h-3.5" />}
+                  {tunnelBusy
+                    ? '正在安装/分配随机域名...'
+                    : tunnel?.binaryAvailable
+                      ? '一键开启异地加密直连'
+                      : '自动下载组件并开启异地直连'}
+                </button>
+              )}
+              {!tunnel?.binaryAvailable && tunnel?.installHint && (
+                <button
+                  type="button"
+                  onClick={() => void copyText('cf_hint', tunnel.installHint)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] text-[11px] font-mono text-[var(--text-muted)] hover:border-[var(--accent)] cursor-pointer"
+                  title="若自动下载因网络受限，可复制此命令在终端安装"
+                >
+                  {copiedKey === 'cf_hint' ? <Check className="w-3 h-3 text-[var(--success)]" /> : <Copy className="w-3 h-3" />}
+                  <span>{tunnel.installHint}</span>
+                </button>
               )}
             </div>
           </div>

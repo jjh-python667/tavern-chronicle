@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createEnemyFromTemplate, listBestiaryByRuleset } from '@tavern/core/browser';
 import {
   Activity,
+  Archive,
   CheckCircle2,
   Dices,
   Edit3,
@@ -40,12 +41,14 @@ export function RightInspector({
   isDrawer = false,
   onCloseDrawer,
   onOpenCharacterSheet,
+  onOpenRoster,
   activeTab: currentTab,
   onTabChange: setTab
 }: {
   isDrawer?: boolean;
   onCloseDrawer?: () => void;
   onOpenCharacterSheet?: (actorId: string) => void;
+  onOpenRoster?: () => void;
   activeTab: RightInspectorTab;
   onTabChange: (tab: RightInspectorTab) => void;
 }) {
@@ -560,7 +563,7 @@ export function RightInspector({
                 <div className="character-vitals rounded-xl border border-[var(--border)] p-2.5 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <AvatarBadge name={inv.name} isEnemy={Boolean(inv.isEnemy)} size="md" />
+                      <AvatarBadge name={inv.name} avatarDataUrl={inv.avatarDataUrl} isEnemy={Boolean(inv.isEnemy)} size="md" />
                       <div className="min-w-0">
                         <div className="font-semibold text-sm truncate flex items-center gap-1.5">
                           <span className="truncate">{inv.name}</span>
@@ -572,15 +575,27 @@ export function RightInspector({
                       </div>
                     </div>
                     {onOpenCharacterSheet && !viewingOtherSeat && !inv.isEnemy && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenCharacterSheet(inv.id)}
-                        className="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] inline-flex items-center gap-1 cursor-pointer shrink-0"
-                        title="打开完整人物卡弹窗 / 使用 .st 批量录入"
-                      >
-                        <Edit3 className="w-3 h-3 text-[var(--accent)]" />
-                        <span>详情</span>
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {onOpenRoster && !seatSession && (
+                          <button
+                            type="button"
+                            onClick={onOpenRoster}
+                            className="p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] cursor-pointer"
+                            title="打开跨团人物卡档案库（保存或继承老兵角色）"
+                          >
+                            <Archive className="w-3 h-3 text-[var(--accent)]" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onOpenCharacterSheet(inv.id)}
+                          className="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                          title="打开完整人物卡弹窗 / 上传立绘 / .st 录卡"
+                        >
+                          <Edit3 className="w-3 h-3 text-[var(--accent)]" />
+                          <span>详情</span>
+                        </button>
+                      </div>
                     )}
                     {viewingOtherSeat && !inv.isEnemy && (
                       <button
@@ -954,7 +969,7 @@ export function RightInspector({
                             >
                               <div className="flex items-center justify-between gap-1.5">
                                 <div className="flex items-center gap-1.5 min-w-0">
-                                  <AvatarBadge name={enemy.name} isEnemy={true} size="xs" />
+                                  <AvatarBadge name={enemy.name} avatarDataUrl={enemy.avatarDataUrl} isEnemy={true} size="xs" />
                                   <span className="font-semibold truncate">{enemy.name}</span>
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0">

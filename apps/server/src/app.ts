@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
@@ -39,6 +40,7 @@ import { matchesImage } from './image-asset.js';
 import type { LlmAdapter } from './llm/adapter.js';
 import { resolveAdapters } from './llm/factory.js';
 import { RealtimeHub, type RoomConnection } from './realtime/hub.js';
+import { QuickTunnelManager, type TunnelStatus } from './realtime/tunnel.js';
 
 export interface RuntimeNetworkState {
   host: string;
@@ -51,6 +53,7 @@ export interface CreateAppOptions {
   staticDir?: string;
   rng?: DiceSource;
   adapterOverride?: { narrator: LlmAdapter; gmIntent: LlmAdapter };
+  tunnelOverride?: Pick<QuickTunnelManager, 'getStatus' | 'installBinary' | 'start' | 'stop'>;
   gmToken?: string;
   runtimeInfo?: RuntimeNetworkState;
 }
@@ -176,6 +179,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   repo.ensureDemoSeed();
 
   const hub = new RealtimeHub();
+  const tunnelDataDir = options.dbPath === ':memory:' ? process.cwd() : dirname(options.dbPath);
+  const tunnel = options.tunnelOverride ?? new QuickTunnelManager(tunnelDataDir);
   const orchestrator = new TurnOrchestrator(repo, options.rng, options.adapterOverride, hub);
   const app = Fastify({ logger: false, bodyLimit: 12 * 1024 * 1024 });
 
@@ -303,8 +308,105 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const effectivePort = Number.isFinite(headerPort) && headerPort > 0 ? headerPort : runtimeInfo.port;
     return {
       ...collectNetworkUrls(runtimeInfo.host, effectivePort),
-      staticUiReady: runtimeInfo.staticUiReady
+      staticUiReady: runtimeInfo.staticUiReady,
+      tunnel: tunnel.getStatus()
     };
+  });
+
+  app.post('/api/network/tunnel/install', async (req) => {
+    assertHost(req);
+    const status: TunnelStatus = await tunnel.installBinary();
+    return { tunnel: status };
+  });
+
+  app.post('/api/network/tunnel/start', async (req) => {
+    assertHost(req);
+    const reqHost = req.headers.host;
+    const headerPort = reqHost && reqHost.includes(':') ? Number(reqHost.split(':')[1]) : NaN;
+    const effectivePort = Number.isFinite(headerPort) && headerPort > 0 ? headerPort : runtimeInfo.port;
+    const status: TunnelStatus = await tunnel.start(effectivePort);
+    return { tunnel: status };
+  });
+
+  app.post('/api/network/tunnel/stop', async (req) => {
+    assertHost(req);
+    const status: TunnelStatus = tunnel.stop();
+    return { tunnel: status };
+  });
+
+  // Global Cross-Campaign Character Roster Archive
+  app.get('/api/roster', async (req) => {
+    assertHost(req);
+    const q = req.query as { rulesetPackId?: string };
+    return { characters: repo.listRosterCharacters(q.rulesetPackId || undefined) };
+  });
+
+  app.post('/api/roster', async (req) => {
+    assertHost(req);
+    const Body = z.object({
+      id: z.string().optional(),
+      rulesetPackId: z.enum(['coc7e-subset', 'dnd5e-subset']),
+      investigator: InvestigatorStateSchema,
+      sourceCampaignName: z.string().max(120).nullable().optional()
+    });
+    const b = Body.parse(req.body);
+    if (
+      typeof b.investigator.avatarDataUrl === 'string' &&
+      b.investigator.avatarDataUrl.length > 0 &&
+      !b.investigator.avatarDataUrl.startsWith('data:image/')
+    ) {
+      throw new ValidationFailedError('角色立绘仅支持图片 Data URL');
+    }
+    const character = repo.saveRosterCharacter(b);
+    return { character };
+  });
+
+  app.delete('/api/roster/:rosterId', async (req) => {
+    assertHost(req);
+    const { rosterId } = req.params as { rosterId: string };
+    repo.deleteRosterCharacter(rosterId);
+    return { ok: true };
+  });
+
+  app.post('/api/campaigns/:id/roster/import', async (req) => {
+    assertHost(req);
+    const { id } = req.params as { id: string };
+    const Body = z.object({ rosterId: z.string().min(1) });
+    const b = Body.parse(req.body);
+    const camp = repo.getCampaign(id);
+    if (!camp) throw new NotFoundError(`找不到战役: ${id}`);
+    const saved = repo.getRosterCharacter(b.rosterId);
+    if (!saved) throw new NotFoundError(`找不到档案库角色: ${b.rosterId}`);
+    if (saved.rulesetPackId !== camp.rulesetPackId) {
+      throw new ValidationFailedError(
+        `规则体系不匹配：角色「${saved.name}」属于 ${saved.rulesetPackId}，无法导入 ${camp.rulesetPackId} 战役`
+      );
+    }
+    const branch = repo.getBranch(camp.activeBranchId)!;
+    const gmSeat = repo.getSeats(id).find((s) => s.role === 'gm') ?? repo.getSeats(id)[0];
+    const importedInv: InvestigatorState = {
+      ...structuredClone(saved.investigator),
+      id: `${camp.rulesetPackId === 'dnd5e-subset' ? 'hero' : 'inv'}_roster_${randomUUID().slice(0, 6)}`,
+      isEnemy: false
+    };
+    const commitRes = repo.commitCommandAtomic({
+      commandId: `cmd_roster_${randomUUID().slice(0, 10)}`,
+      campaignId: camp.id,
+      branchId: branch.id,
+      expectedRevisionId: branch.headRevisionId,
+      seatId: gmSeat.id,
+      actionType: 'ADD_INVESTIGATOR',
+      payload: { investigator: importedInv }
+    });
+    hub.broadcastHeadUpdated(camp.id, branch.id, commitRes.revision.id);
+    hub.broadcastAdjudicated(camp.id, {
+      branchId: branch.id,
+      revision: commitRes.revision,
+      events: commitRes.events,
+      state: commitRes.state
+    });
+    hub.broadcastRefresh(camp.id, branch.id);
+    return { investigator: importedInv, revision: commitRes.revision };
   });
 
   // Public room preview & join endpoints for classmates on LAN / Virtual LAN
@@ -1439,6 +1541,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   }
 
   app.addHook('onClose', async () => {
+    tunnel.stop();
     db.close();
   });
 

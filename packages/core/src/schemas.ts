@@ -162,6 +162,11 @@ export const DeathSavesSchema = z.object({
   failures: z.number().int().min(0).max(3).default(0)
 });
 
+const ImageDataUrlSchema = z
+  .string()
+  .max(3_500_000)
+  .refine((v) => v === '' || v.startsWith('data:image/'), '仅支持有效的 data:image/ 图片格式');
+
 export const InvestigatorStateSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -187,6 +192,7 @@ export const InvestigatorStateSchema = z.object({
   inventory: z.array(z.string()).default([]),
   conditions: z.array(z.string()).default([]),
   notes: z.string().max(4000).optional(),
+  avatarDataUrl: ImageDataUrlSchema.nullable().optional(),
   isEnemy: z.boolean().optional(),
   defaultAttack: z
     .object({
@@ -220,7 +226,8 @@ export const UpdateInvestigatorPayloadSchema = z.object({
   attributes: z.record(z.string(), z.number().int()).optional(),
   skills: z.record(z.string(), z.number().int().min(-20).max(99)).optional(),
   inventory: z.array(z.string()).optional(),
-  notes: z.string().max(4000).optional()
+  notes: z.string().max(4000).optional(),
+  avatarDataUrl: ImageDataUrlSchema.nullable().optional()
 });
 
 export const ResolveCocCombatPayloadSchema = z.object({
@@ -350,7 +357,8 @@ export const ShareHandoutPayloadSchema = z.object({
 export const ChangeScenePayloadSchema = z.object({
   location: z.string().min(1),
   time: z.string().min(1),
-  tension: z.string().min(1)
+  tension: z.string().min(1),
+  backdropDataUrl: ImageDataUrlSchema.nullable().optional()
 });
 
 export const SetInitiativePayloadSchema = z.object({

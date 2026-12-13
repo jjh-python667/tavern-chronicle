@@ -17,12 +17,14 @@ function hashName(input: string): number {
 
 export function AvatarBadge({
   name,
+  avatarDataUrl,
   isEnemy = false,
   size = 'md'
 }: {
   name: string;
+  avatarDataUrl?: string | null;
   isEnemy?: boolean;
-  size?: 'xs' | 'sm' | 'md';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
 }) {
   const clean = name.trim() || '?';
   const initials = clean.slice(0, 1).toUpperCase();
@@ -35,7 +37,21 @@ export function AvatarBadge({
       ? 'w-5 h-5 text-[10px]'
       : size === 'sm'
         ? 'w-6 h-6 text-[11px]'
-        : 'w-8 h-8 text-xs';
+        : size === 'lg'
+          ? 'w-12 h-12 text-base'
+          : 'w-8 h-8 text-xs';
+
+  if (avatarDataUrl && avatarDataUrl.startsWith('data:image/')) {
+    return (
+      <img
+        src={avatarDataUrl}
+        alt={clean}
+        title={clean}
+        className={`${dims} rounded-full object-cover shrink-0 select-none shadow-xs bg-[var(--bg-elevated)]`}
+        style={{ border: `1.5px solid ${border}` }}
+      />
+    );
+  }
 
   return (
     <span
