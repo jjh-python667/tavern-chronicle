@@ -132,7 +132,7 @@ export async function setDesktopLanMode(enabled: boolean): Promise<string> {
   }
 }
 
-function buildAuthHeaders(hasJsonBody: boolean): Record<string, string> {
+export function buildAuthHeaders(hasJsonBody: boolean): Record<string, string> {
   const headers: Record<string, string> = {};
   if (hasJsonBody) {
     headers['Content-Type'] = 'application/json';
@@ -184,7 +184,8 @@ export async function streamPostSse(
 
   if (!res.ok || !res.body) {
     const errText = await res.text();
-    throw new Error(errText || `SSE 连接失败 (${res.status})`);
+    const message = res.headers.get("content-type")?.includes("application/json") ? JSON.parse(errText).error : errText;
+    throw new Error(message || `SSE 连接失败 (${res.status})`);
   }
 
   const reader = res.body.getReader();
@@ -253,7 +254,7 @@ export async function connectCampaignWebSocket(
     onReconnect?: () => void;
     onAuthRevoked?: () => void;
   }
-): Promise<() => void> {
+): Promise<{ close: () => void; send: (msg: object) => boolean }> {
   const base = await getApiBaseUrl();
   const origin = base || window.location.origin;
   const wsOrigin = origin.replace(/^http/i, 'ws');
@@ -309,12 +310,17 @@ export async function connectCampaignWebSocket(
 
   open();
 
-  return () => {
+  const close = () => {
     closed = true;
     if (timer !== null) clearTimeout(timer);
     if (pingTimer !== null) clearInterval(pingTimer);
     if (ws) ws.close();
   };
+  return { close, send(msg) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    ws.send(JSON.stringify(msg));
+    return true;
+  } };
 }
 
 export function fetchSettings(): Promise<{ settings: LlmSettings }> {

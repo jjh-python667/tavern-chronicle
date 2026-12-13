@@ -66,3 +66,59 @@ body,
   background: var(--border-strong);
   border-radius: 9999px;
 }
+
+.tactical-table {
+  container-type: inline-size;
+  height: min(42dvh, 480px);
+  min-height: min(160px, 32dvh);
+}
+.map-tools, .map-form, .map-form label, .map-tools button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.map-tools {
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-size: 12px;
+  padding: 4px;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.map-tools button {
+  cursor: pointer;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding-inline: 6px;
+  border-radius: 5px;
+}
+.map-tools button svg { width: 16px; height: 16px; }
+.map-tools button:hover { background: var(--bg-elevated); color: var(--text-main); }
+.map-tools button:disabled { opacity: .4; cursor: default; }
+.map-tools button[aria-pressed=true], .map-tools button.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.map-controls {
+  border-top: 1px solid var(--border);
+  overflow-y: auto;
+  max-height: 36%;
+}
+.map-form { flex-wrap: wrap; justify-content: center; gap: 8px; }
+.map-form input:not([type=checkbox]), .map-form select {
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 3px;
+  background: var(--bg-input);
+  color: var(--text-main);
+  width: 74px;
+}
+.map-form input[type=color] { max-width: 28px; }
+.map-form input[name=label] { width: 112px; }
+@container (width < 590px) {
+  .map-tools button span { display: none; }
+}
+@container (width < 340px) {
+  .map-tools button { min-width: 26px; padding-inline: 4px; }
+}

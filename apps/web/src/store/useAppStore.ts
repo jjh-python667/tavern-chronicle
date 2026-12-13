@@ -1,3 +1,4 @@
+import type { MapAction, TacticalMapState } from '@tavern/core';
 import { create } from 'zustand';
 import {
   apiJson,
@@ -42,10 +43,22 @@ function resolveEffectiveAudience(
 
 let stateRequestSeq = 0;
 let wsSessionSeq = 0;
-let wsCleanup: (() => void) | null = null;
+let realtime: Awaited<ReturnType<typeof connectCampaignWebSocket>> | null = null;
+type MapPing = { branchId: string; playerName: string; x: number; y: number; color: string; time: number };
+
+function withBoard(st: CampaignStateResponse, headRevisionId: string, tacticalMap: TacticalMapState | undefined | null) {
+  return { ...st, activeBranch: { ...st.activeBranch, headRevisionId },
+    branches: st.branches.map(b => b.id === st.activeBranch.id ? { ...b, headRevisionId } : b),
+    projectedState: { ...st.projectedState, tacticalMap } };
+}
+
 let activeStreamController: AbortController | null = null;
 
 interface AppStore {
+  mapBusy: boolean;
+  mapPing: MapPing | null;
+  pingMap: (x: number, y: number) => void;
+  mapCommand: (action: MapAction, payload: object) => Promise<boolean>;
   loading: boolean;
   campaigns: Campaign[];
   rulesets: RulesetManifestSummary[];
@@ -197,6 +210,8 @@ interface AppStore {
 }
 
 export const useAppStore = create<AppStore>((set, get) => ({
+  mapBusy: false,
+  mapPing: null,
   loading: true,
   campaigns: [],
   rulesets: [],
@@ -254,19 +269,26 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   connectRealtime: async (campaignId, modeOverride) => {
     const mySeq = ++wsSessionSeq;
-    if (wsCleanup) {
-      wsCleanup();
-      wsCleanup = null;
-    }
+    realtime?.close();
+    realtime = null;
     const mode = modeOverride ?? get().viewMode;
     const audience = resolveEffectiveAudience(mode, Boolean(get().seatSession));
     try {
-      const cleanup = await connectCampaignWebSocket(
+      const connection = await connectCampaignWebSocket(
         campaignId,
         audience,
         (msg) => {
           if (mySeq !== wsSessionSeq || get().activeCampaignId !== campaignId) return;
-          if (msg.type === 'presence' && Array.isArray(msg.members)) {
+          if (get().viewMode !== mode) return;
+          if (msg.type === 'map_ping') {
+            set({ mapPing: { ...msg, time: Date.now() } as MapPing });
+          } else if (msg.type === 'turn_adjudicated' && msg.mapOnly) {
+            const st = get().campaignState;
+            if (st && msg.branchId === st.activeBranch.id) {
+              const { id } = msg.revision as { id: string };
+              set({ campaignState: withBoard(st, id, (msg.state as { tacticalMap: TacticalMapState }).tacticalMap) });
+            } else void get().loadCampaignState(campaignId);
+          } else if (msg.type === 'presence' && Array.isArray(msg.members)) {
             set({ onlineMembers: msg.members as OnlineMember[] });
           } else if (!get().isStreaming && msg.type === 'head_updated') {
             const st = get().campaignState;
@@ -297,10 +319,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
         }
       );
       if (mySeq !== wsSessionSeq) {
-        cleanup();
+        connection.close();
         return;
       }
-      wsCleanup = cleanup;
+      realtime = connection;
     } catch {
       // Ignore transient WS connect issues
     }
@@ -380,6 +402,49 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ activeCampaignId: campaignId, campaignState: null, viewMode: nextMode, errorBanner: null, gmDraft: null });
     await get().loadCampaignState(campaignId, undefined, nextMode);
     await get().connectRealtime(campaignId, nextMode);
+  },
+
+  pingMap: (x, y) => {
+    const state = get().campaignState;
+    if (!state) return;
+    const sent = realtime?.send({
+      type: 'map_ping', branchId: state.activeBranch.id, x, y,
+      color: get().viewMode === 'gm_debug' ? '#ffc362' : '#54e5d2'
+    });
+    if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法标点。' });
+  },
+
+  mapCommand: async (actionType, payload) => {
+    const { campaignState: st, viewMode, seatSession, mapBusy, isStreaming } = get();
+    if (!st || mapBusy || isStreaming) return false;
+    const id = st.campaign.id;
+    const branchId = st.activeBranch.id;
+    const expectedRevisionId = st.activeBranch.headRevisionId;
+    const gm = !seatSession && viewMode === 'gm_debug';
+    set({ mapBusy: true, errorBanner: null });
+    try {
+      await streamPostSse('/api/campaigns/' + id + '/turns', {
+        branchId, expectedRevisionId, commandId: generateClientId('map'),
+        directCommand: { actionType, payload, seatRole: gm ? 'gm' : 'player' }
+      }, {
+        onAdjudicated: ({ state, revision }) => {
+          const current = get().campaignState;
+          if (current?.campaign.id !== id || current.activeBranch.id !== branchId || get().viewMode !== viewMode ||
+              ![expectedRevisionId, revision.id].includes(current.activeBranch.headRevisionId)) return;
+          set({ campaignState: withBoard(current, revision.id, state.tacticalMap) });
+        },
+        onError: msg => { throw new Error(msg); }
+      });
+      return true;
+    } catch (err) {
+      if (get().activeCampaignId === id) {
+        set({ errorBanner: err instanceof Error ? err.message : '地图操作失败' });
+        await get().loadCampaignState(id).catch(() => {});
+      }
+      return false;
+    } finally {
+      set({ mapBusy: false });
+    }
   },
 
   sendTurn: async ({ input, directCommand }) => {
@@ -739,10 +804,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (get().seatSession) {
       await apiJson('/api/rooms/leave', { method: 'POST', body: JSON.stringify({}) }).catch(() => {});
     }
-    if (wsCleanup) {
-      wsCleanup();
-      wsCleanup = null;
-    }
+    realtime?.close();
+    realtime = null;
     storeSeatSession(null);
     set({ seatSession: null, campaignState: null, activeCampaignId: null });
     await get().bootstrap();

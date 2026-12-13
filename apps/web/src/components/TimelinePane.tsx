@@ -15,6 +15,7 @@ import {
   KeyRound,
   Lock,
   MapPin,
+  Map as MapIcon,
   MoreHorizontal,
   PanelLeft,
   PanelRight,
@@ -33,6 +34,7 @@ import {
   Zap
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
+import { TacticalTable } from './TacticalTable';
 import { ChronicleProse } from './ChronicleProse';
 import type { GameEvent, InvestigatorState } from '../types/api';
 
@@ -529,6 +531,7 @@ export function TimelinePane({
     editNarration,
     editEventText
   } = useAppStore();
+  const [mapOpen, setMapOpen] = useState(false);
   const [input, setInput] = useState('');
   const [whisperTargetSeatId, setWhisperTargetSeatId] = useState('');
   const [gmHint, setGmHint] = useState('');
@@ -721,7 +724,12 @@ export function TimelinePane({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen(v => !v)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] text-[11px] cursor-pointer aria-expanded:bg-[var(--accent-soft)] aria-expanded:text-[var(--accent)] aria-expanded:border-[var(--accent)]">
+              <MapIcon size={14} /> 战术地图
+              {!mapOpen && projectedState.tacticalMap && <span className="rounded-full size-1.5 bg-[var(--success)]" />}
+            </button>
             <button
               type="button"
               onClick={toggleSfx}
@@ -814,6 +822,8 @@ export function TimelinePane({
         )}
       </div>
 
+      {mapOpen && <TacticalTable key={activeBranch.id} state={campaignState} />}
+
       {/* Error Banner */}
       {errorBanner && (
         <div className="mx-auto w-full max-w-[740px] px-3 sm:px-6 pt-3">
@@ -841,6 +851,7 @@ export function TimelinePane({
       >
         {timeline.map((item) => {
           const { revision, events, activeNarration, narrations } = item;
+          if (!activeNarration && events.length && events.every(e => e.eventType.startsWith('MAP_') || e.eventType === 'TACTICAL_MAP_SET')) return null;
           const activeIdx = activeNarration ? narrations.findIndex((n) => n.id === activeNarration.id) : -1;
           const menuOpen = openTurnMenuId === revision.id;
 

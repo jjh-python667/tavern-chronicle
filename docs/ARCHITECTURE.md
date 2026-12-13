@@ -105,7 +105,33 @@ interface LocalInferenceRuntime {
 
 ---
 
-## 四、目录结构
+## 四、v0.6 战术地图
+
+### 事件与回放
+
+`WorldState.tacticalMap` 可缺省或为 `null`。旧快照保持原样，第一次铺桌才产生地图状态。CoC、D&D 和兼容旧档的 Freeform 规则包调用同一套 `tactical-map.ts` 校验、裁决与归约逻辑。通过 `POST /api/campaigns/:id/turns` 提交直接命令，沿用分支头版本检查和幂等键。每次成功提交生成 Revision，地图操作归入 `isTabletopStateOp`，跳过旁白且保持 `round` 不变。
+
+| 命令 | 事件 | 归约语义 |
+| --- | --- | --- |
+| `SET_TACTICAL_MAP` | `TACTICAL_MAP_SET` | 设置底图引用、尺寸和网格。同底图同尺寸调整网格保留棋子和迷雾，换图、改尺寸或显式 reset 清空两者 |
+| `UPSERT_MAP_TOKEN` | `MAP_TOKEN_UPSERTED` | 按 ID 新增或替换，单次可批量导入至多 64 枚，全图最多 256 枚 |
+| `MOVE_MAP_TOKEN` | `MAP_TOKEN_MOVED` | 仅更新指定棋子中心的地图像素坐标。客户端松手时提交一次 |
+| `REMOVE_MAP_TOKEN` | `MAP_TOKEN_REMOVED` | 删除指定棋子 |
+| `UPDATE_MAP_FOG` | `MAP_FOG_UPDATED` | 完整替换有序遮罩，最多 256 个多边形，每个 3–128 个顶点。矩形按四个顶点记录 |
+
+棋子尺寸以格为单位。直尺按像素欧氏距离除以格宽再乘每格距离换算。平移、缩放、吸附与测量都留在客户端。地图随分支祖先链和快照还原，不参与旁白重写。
+
+### 读写隔离与协作
+
+- 房主或 GM 可编辑地图。普通席位仅允许移动本人绑定的公开、未锁定 PC。校验使用服务端席位和当前棋子，移动载荷只接受 `id`、`x`、`y`。
+- 原始地图事件均为 `gm_only`，避免从历史事件还原已隐藏棋子。状态接口、SSE 和 WS 下发前按受众投影，玩家和公屏叙事者拿不到隐藏棋子。地图变更使用 `turn_adjudicated` 的 `mapOnly` 标记，客户端刷新分支头和地图，无需重载整条文字时间线。
+- 仅通过 WS 发送 `map_ping`。服务端使用连接身份填充名称，检查分支、坐标和颜色，每连接两次有效标点至少相隔 350 毫秒，仅同战役同分支可见。标点不创建 Revision。
+- `POST /api/campaigns/:id/assets` 接收原始图片字节，限制为 6 MiB 以内的 PNG、JPEG 或 WebP，检查 MIME 与魔数，返回 `assetId`、`mimeType`、`byteSize`。字节单独存入 SQLite 的 `campaign_assets`，地图事件与快照仅引用 ID。资源上传和地图命令独立提交，换图保留旧资源以支持分支回放。
+- `GET /api/campaigns/:id/assets/:assetId` 校验房主、GM 或同战役有效席位，以及资源的战役归属，再处理私有缓存和 ETag。视觉迷雾由 SVG 遮罩绘制，授权席位能获取原始底图及公开棋子。请上传玩家版底图，秘密单位须设为隐藏。
+
+---
+
+## 五、目录结构
 
 ```text
 trpg-chronicle/
