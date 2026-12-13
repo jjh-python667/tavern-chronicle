@@ -43,11 +43,11 @@ export function serializeModuleToMarkdown(pack: ModulePack): string {
     lines.push('');
   }
 
-  if (pack.clocks && pack.clocks.length > 0) {
-    lines.push('## 进度时钟');
-    for (const clk of pack.clocks) {
-      lines.push(`- ${clk.title} (${clk.current}/${clk.max}, ${clk.visibility === 'gm_only' ? '仅GM' : '公开'})`);
-    }
+  for (const visibility of ['public', 'gm_only'] as const) {
+    const clocks = (pack.clocks ?? []).filter((clock) => clock.visibility === visibility);
+    if (clocks.length === 0) continue;
+    lines.push(visibility === 'gm_only' ? '## 【GM秘密】进度时钟' : '## 进度时钟');
+    for (const clock of clocks) lines.push(`- ${clock.title} (${clock.current}/${clock.max})`);
     lines.push('');
   }
 
@@ -59,7 +59,7 @@ export function serializeModuleToMarkdown(pack: ModulePack): string {
     lines.push('');
   }
 
-  const encoded = JSON.stringify(pack).replace(/-->/g, '--\\u003e');
+  const encoded = JSON.stringify(pack).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
   lines.push(META_OPEN);
   lines.push(encoded);
   lines.push(META_CLOSE);
@@ -85,28 +85,34 @@ function extractKeywords(heading: string, body: string): string[] {
  * Separates public setting/scenes from GM-secret sections and automatically binds `unlockClueId` locks.
  */
 export function parseMarkdownScenario(rawText: string, titleHint?: string): ModulePack {
-  const openIdx = rawText.lastIndexOf(META_OPEN);
-  if (openIdx !== -1) {
-    const closeIdx = rawText.indexOf(META_CLOSE, openIdx + META_OPEN.length);
-    if (closeIdx !== -1) {
-      const jsonStr = rawText.slice(openIdx + META_OPEN.length, closeIdx).trim();
+  let source = rawText.replace(/\r\n/g, '\n');
+  const openingMarker = Array.from(source.matchAll(/^<!-- trpg-module-meta[ \t]*$/gm)).at(-1);
+  if (openingMarker) {
+    const block = source.slice(openingMarker.index + openingMarker[0].length);
+    const closingMarker = /^-->[ \t]*$/m.exec(block);
+    if (closingMarker) {
       try {
-        const parsed = ModulePackSchema.parse(JSON.parse(jsonStr));
+        const parsed = ModulePackSchema.parse(JSON.parse(block.slice(0, closingMarker.index)));
         return titleHint?.trim() ? { ...parsed, title: titleHint.trim() } : parsed;
       } catch {
-        // Fall back to heuristic Markdown parser if metadata block was edited or malformed
+        // Read only the visible document if the structured data is malformed.
       }
     }
+    source = source.slice(0, openingMarker.index);
   }
 
-  const lines = rawText.replace(/\r\n/g, '\n').split('\n');
+  const lines = source.split('\n');
   let title = titleHint?.trim() || '自定义导入副本';
   let firstH1Consumed = false;
 
-  const sections: Array<{ level: number; heading: string; content: string }> = [];
-  let currentLevel = 2;
+  const sections: Array<{ heading: string; content: string; isSecret: boolean }> = [];
+  let secretBlockLevel: number | null = null;
   let currentHeading = '背景与开场';
   let buffer: string[] = [];
+  const flushSection = () => {
+    const content = buffer.join('\n').trim();
+    if (content) sections.push({ heading: currentHeading, content, isSecret: secretBlockLevel !== null });
+  };
 
   for (const line of lines) {
     const h1 = line.match(/^#\s+(.+)$/);
@@ -119,40 +125,23 @@ export function parseMarkdownScenario(rawText: string, titleHint?: string): Modu
     }
     const h = line.match(/^(#{1,4})\s+(.+)$/);
     if (h) {
-      if (buffer.join('\n').trim()) {
-        sections.push({ level: currentLevel, heading: currentHeading, content: buffer.join('\n').trim() });
-      }
-      currentLevel = h[1].length;
+      flushSection();
+      const level = h[1].length;
+      if (secretBlockLevel !== null && level <= secretBlockLevel) secretBlockLevel = null;
       currentHeading = h[2].trim();
+      if (SECRET_HEADING_RE.test(currentHeading)) secretBlockLevel ??= level;
       buffer = [];
     } else {
       buffer.push(line);
     }
   }
-  if (buffer.join('\n').trim()) {
-    sections.push({ level: currentLevel, heading: currentHeading, content: buffer.join('\n').trim() });
-  }
+  flushSection();
 
   if (sections.length === 0) {
-    sections.push({ level: 2, heading: '剧本正文', content: rawText.trim() || '待补充模组描述' });
+    sections.push({ heading: '剧本正文', content: '待补充模组描述', isSecret: false });
   }
 
-  let secretBlockLevel: number | null = null;
-  const classified = sections.map((sec) => {
-    if (secretBlockLevel !== null && sec.level <= secretBlockLevel) {
-      secretBlockLevel = null;
-    }
-    const selfSecret = SECRET_HEADING_RE.test(sec.heading);
-    if (selfSecret && secretBlockLevel === null) {
-      secretBlockLevel = sec.level;
-    }
-    return {
-      ...sec,
-      isSecret: selfSecret || secretBlockLevel !== null
-    };
-  });
-
-  const publicSections = classified.filter((s) => !s.isSecret);
+  const publicSections = sections.filter((s) => !s.isSecret);
   const openingSec =
     publicSections.find((s) => /开场|简介|导语|背景/i.test(s.heading)) ?? publicSections[0] ?? null;
 
@@ -160,7 +149,7 @@ export function parseMarkdownScenario(rawText: string, titleHint?: string): Modu
   const loreEntries: ModulePack['loreEntries'] = [];
   const locations: ModulePack['locations'] = [];
 
-  classified.forEach((sec, idx) => {
+  sections.forEach((sec, idx) => {
     const keys = extractKeywords(sec.heading, sec.content);
     if (sec.isSecret) {
       const clueId = `clue_mod_${idx + 1}`;

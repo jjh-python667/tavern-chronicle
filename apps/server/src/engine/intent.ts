@@ -20,7 +20,7 @@ export function prepareIntent(
   if (isCoc && state.investigators[actorId] && !availableSkills.includes('幸运')) availableSkills.push('幸运');
 
   const publicDiscovered = new Set(
-    state.discoveredClues.filter((c) => !c.visibleSeatId).map((c) => c.id)
+    state.discoveredClues.filter((c) => c.visibleSeatId == null).map((c) => c.id)
   );
   const currentLoc = locations.find((l) => l.name === state.scene.location);
   const rawDestination =
@@ -36,7 +36,6 @@ export function prepareIntent(
   if (rawDestination) {
     if (
       currentLoc?.connectedTo &&
-      currentLoc.connectedTo.length > 0 &&
       !currentLoc.connectedTo.includes(rawDestination.id)
     ) {
       destination = undefined;
@@ -58,6 +57,13 @@ export function prepareIntent(
     if (gate?.requiresAll && !gate.requiresAll.every((reqId) => publicDiscovered.has(reqId))) continue;
     if (gate?.requiresAny && gate.requiresAny.length > 0 && !gate.requiresAny.some((reqId) => publicDiscovered.has(reqId))) continue;
     if (gate?.locationId && !locations.some(l => l.id === gate.locationId && l.name === state.scene.location)) continue;
+    if (gate?.clockDelta && !state.clocks?.some(clock => clock.id === gate.clockDelta?.clockId)) continue;
+    if (gate?.revealsLocationId) {
+      const targetLocation = locations.find((location) => location.id === gate.revealsLocationId);
+      if (!targetLocation ||
+          (targetLocation.lockedByClueId && targetLocation.lockedByClueId !== id &&
+            !publicDiscovered.has(targetLocation.lockedByClueId))) continue;
+    }
     if (gate && !gate.keywords.some(k => text.includes(k))) continue;
     if (gate?.verbs && !gate.verbs.some(v => text.includes(v))) continue;
     lockedClues.push({

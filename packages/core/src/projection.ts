@@ -37,7 +37,7 @@ export function filterEventsByAudience(
       audience === 'player' &&
       ev.visibility === 'seat_scoped' &&
       seatId &&
-      (ev.visibleSeatId === seatId || ev.payload?.senderSeatId === seatId)
+      (ev.visibleSeatId === seatId || (ev.eventType === 'PRIVATE_MESSAGE_SENT' && ev.payload.senderSeatId === seatId))
     ) {
       visible.push(ev);
     } else {
@@ -107,7 +107,13 @@ export function projectWorldStateForAudience(
           (h) => !h.visibleSeatId || (audience === 'player' && Boolean(seatId) && h.visibleSeatId === seatId)
         )
       : undefined,
-    ...(state.clocks ? { clocks: state.clocks.filter((c) => c.visibility === 'public') } : {}),
+    ...(state.clocks
+      ? {
+          clocks: state.clocks
+            .filter((clock) => clock.visibility === 'public')
+            .map(({ onCompleteNote: _onCompleteNote, ...clock }) => clock)
+        }
+      : {}),
     ...(state.npcTracks
       ? {
           npcTracks: state.npcTracks.map(({ gmAgenda: _omitted, ...pub }) => pub)

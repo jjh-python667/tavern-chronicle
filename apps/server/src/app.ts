@@ -33,6 +33,7 @@ import { NotFoundError, Repository, RevisionConflictError, ValidationFailedError
 import { initSchema } from './db/schema.js';
 import { ARCHIVE_MAX_COMPRESSED_BYTES, exportCampaignArchive, importCampaignArchive } from './db/archive.js';
 import { TurnOrchestrator, type SsePacket } from './engine/orchestrator.js';
+import { matchesImage } from './image-asset.js';
 import type { LlmAdapter } from './llm/adapter.js';
 import { resolveAdapters } from './llm/factory.js';
 import { RealtimeHub } from './realtime/hub.js';
@@ -156,12 +157,6 @@ function collectNetworkUrls(host: string, port: number) {
   };
 }
 
-function matchesImage(bytes: Buffer, mime: string): boolean {
-  if (mime === 'image/png') return bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'));
-  if (mime === 'image/jpeg') return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  return mime === 'image/webp' && bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP';
-}
-
 function formatSse(pkt: SsePacket): string {
   return `event: ${pkt.event}\ndata: ${JSON.stringify(pkt.data)}\n\n`;
 }
@@ -267,6 +262,10 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return caller;
   }
 
+  async function requireHost(req: FastifyRequest): Promise<void> {
+    assertHost(req);
+  }
+
   app.setErrorHandler((err, _req, reply) => {
     if (
       err instanceof AuthError ||
@@ -280,7 +279,11 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     if (err instanceof z.ZodError) {
       return reply.status(400).send({ error: err.issues.map((i) => i.message).join('; ') });
     }
-    const status = (err as { statusCode?: number }).statusCode ?? 500;
+    const { statusCode: status = 500, code } = err as { statusCode?: number; code?: string };
+    if (code === 'FST_ERR_CTP_INVALID_JSON_BODY' || code === 'FST_ERR_CTP_EMPTY_JSON_BODY') {
+      return reply.status(400).send({ error: '请求 JSON 格式无效' });
+    }
+    if (status >= 500) return reply.status(status).send({ error: '服务端处理请求失败' });
     return reply.status(status).send({ error: err instanceof Error ? err.message : '未知服务端错误' });
   });
 
@@ -913,20 +916,22 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return { modules: repo.listModulePacks() };
   });
 
-  app.post('/api/modules/validate', async (req) => {
-    assertHost(req);
+  app.post('/api/modules/validate', { onRequest: requireHost }, async (req, reply) => {
     const parsed = ModulePackSchema.safeParse(req.body);
     if (!parsed.success) {
-      return {
+      const issue = parsed.error.issues[0];
+      const path = issue?.path.join('.');
+      const error = path ? `模组字段 ${path} 无效：${issue.message}` : '模组结构校验失败';
+      return reply.status(400).send({
+        error,
         valid: false,
-        issues: [{ severity: 'error', code: 'SCHEMA_INVALID', message: parsed.error.issues[0]?.message ?? '模组结构校验失败' }]
-      };
+        issues: [{ severity: 'error', code: 'SCHEMA_INVALID', message: error }]
+      });
     }
     return validateModulePack(parsed.data);
   });
 
-  app.post('/api/modules/serialize-markdown', async (req) => {
-    assertHost(req);
+  app.post('/api/modules/serialize-markdown', { onRequest: requireHost }, async (req) => {
     const pack = ModulePackSchema.parse(req.body);
     return { markdown: serializeModuleToMarkdown(pack) };
   });
@@ -998,13 +1003,15 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       .send(archive.bytes);
   });
 
-  app.post('/api/campaigns/import-archive', { bodyLimit: ARCHIVE_MAX_COMPRESSED_BYTES }, async (req) => {
-    assertHost(req);
+  app.post('/api/campaigns/import-archive', {
+    onRequest: requireHost,
+    bodyLimit: 4 * Math.ceil(ARCHIVE_MAX_COMPRESSED_BYTES / 3) + 1024
+  }, async (req) => {
     let bytes: Buffer;
     if (Buffer.isBuffer(req.body)) {
       bytes = req.body;
     } else {
-      const Body = z.object({ archiveBase64: z.string().min(1) });
+      const Body = z.object({ archiveBase64: z.base64().min(1) });
       const b = Body.parse(req.body);
       bytes = Buffer.from(b.archiveBase64, 'base64');
     }

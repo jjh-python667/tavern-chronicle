@@ -16,6 +16,7 @@ export function validateModulePack(pack: ModulePack): ModuleValidationReport {
   const locationIds = new Set<string>();
   const clueIds = new Set<string>();
   const clockIds = new Set<string>();
+  const npcIds = new Set<string>();
 
   for (const loc of pack.locations ?? []) {
     if (locationIds.has(loc.id)) {
@@ -34,6 +35,9 @@ export function validateModulePack(pack: ModulePack): ModuleValidationReport {
       issues.push({ severity: 'error', code: 'DUPLICATE_CLOCK_ID', message: `重复的进度时钟 ID: ${clk.id}` });
     }
     clockIds.add(clk.id);
+    if (clk.current > clk.max) {
+      issues.push({ severity: 'error', code: 'CLOCK_OVER_CAPACITY', message: `进度时钟「${clk.title}」的当前进度超过上限` });
+    }
   }
 
   // Location graph integrity
@@ -58,6 +62,10 @@ export function validateModulePack(pack: ModulePack): ModuleValidationReport {
 
   // NPC track location references
   for (const npc of pack.npcTracks ?? []) {
+    if (npcIds.has(npc.id)) {
+      issues.push({ severity: 'error', code: 'DUPLICATE_NPC_ID', message: `重复的 NPC ID: ${npc.id}` });
+    }
+    npcIds.add(npc.id);
     if (npc.locationId && !locationIds.has(npc.locationId)) {
       issues.push({
         severity: 'warning',
@@ -122,29 +130,31 @@ export function validateModulePack(pack: ModulePack): ModuleValidationReport {
     }
   }
 
-  // DFS cycle detection on clue dependency DAG
-  const color = new Map<string, 0 | 1 | 2>();
-  const dfs = (id: string, stack: string[]) => {
+  // Iterative DFS keeps long dependency chains independent of the JS call stack.
+  const color = new Map<string, 1 | 2>();
+  for (const id of clueIds) {
+    if (color.has(id)) continue;
     color.set(id, 1);
-    for (const dep of deps.get(id) ?? []) {
-      if (!clueIds.has(dep)) continue;
-      const state = color.get(dep) ?? 0;
-      if (state === 1) {
-        const cycle = [...stack.slice(stack.indexOf(dep)), dep].join(' -> ');
+    const stack = [{ id, nextDependency: 0 }];
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1];
+      const dep = deps.get(frame.id)?.[frame.nextDependency];
+      frame.nextDependency += 1;
+      if (dep === undefined) {
+        color.set(frame.id, 2);
+        stack.pop();
+      } else if (color.get(dep) === 1) {
+        const start = stack.findIndex(entry => entry.id === dep);
+        const cycle = [...stack.slice(start).map(entry => entry.id), dep].join(' -> ');
         issues.push({
           severity: 'error',
           code: 'CLUE_DAG_CYCLE',
           message: `线索前置依赖存在循环: ${cycle}`
         });
-      } else if (state === 0) {
-        dfs(dep, [...stack, dep]);
+      } else if (clueIds.has(dep) && !color.has(dep)) {
+        color.set(dep, 1);
+        stack.push({ id: dep, nextDependency: 0 });
       }
-    }
-    color.set(id, 2);
-  };
-  for (const id of clueIds) {
-    if ((color.get(id) ?? 0) === 0) {
-      dfs(id, [id]);
     }
   }
 

@@ -14,7 +14,8 @@ import {
   getRulesetPack,
   moduleDetails,
   rollingDigest,
-  replayState
+  replayState,
+  validateModulePack
 } from '@tavern/core';
 import type {
   Branch,
@@ -1392,6 +1393,11 @@ export class Repository {
     if (pack.rulesetPackId === 'freeform-tavern' || pack.defaultMode === 'tavern') {
       throw new ValidationFailedError('仅支持导入 CoC 7e 或 D&D 5e 模组');
     }
+    const error = validateModulePack(pack).issues.find(issue => issue.severity === 'error');
+    if (error) throw new ValidationFailedError(error.message);
+    if (BUILTIN_MODULE_PACKS.some(module => module.id === pack.id)) {
+      pack.id = `mod_custom_${randomUUID().slice(0, 8)}`;
+    }
     const now = new Date().toISOString();
     this.db
       .prepare('INSERT OR REPLACE INTO module_packs (id, title, pack_json, is_builtin, created_at) VALUES (?, ?, ?, 0, ?)')
@@ -1459,14 +1465,19 @@ export class Repository {
       .get(campaignId) as RawRow | undefined;
 
     const details = moduleDetails(char);
-    const clues = lore
-      .filter((l) => l.visibility === 'gm_secret' && l.unlockClueId)
-      .map((l) => details.clues.find(c => c.id === l.unlockClueId) ?? ({
-        id: l.unlockClueId!,
-        title: l.title.replace(/^【GM秘密】/, ''),
-        summary: l.content.slice(0, 100),
-        triggerCondition: `关键词: ${l.keys.join('、')}`
-      }));
+    const clues = [...details.clues];
+    const clueIds = new Set(clues.map(clue => clue.id));
+    for (const entry of lore) {
+      const id = entry.unlockClueId;
+      if (entry.visibility !== 'gm_secret' || !id || clueIds.has(id)) continue;
+      clues.push({
+        id,
+        title: entry.title.replace(/^【GM秘密】/, ''),
+        summary: entry.content.slice(0, 100),
+        triggerCondition: `关键词: ${entry.keys.join('、')}`
+      });
+      clueIds.add(id);
+    }
 
     return {
       id: `mod_export_${camp.id}`,

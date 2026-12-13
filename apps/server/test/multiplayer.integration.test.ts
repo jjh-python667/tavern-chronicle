@@ -2085,9 +2085,187 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
     }
   });
 
+  it('binds combat and progression to the authenticated actor and permits deliberate GM controls', async () => {
+    const { app, repo, orchestrator } = await createServerApp({ dbPath: makeTempDb() });
+    try {
+      const fixtures = [
+        {
+          modulePack: MODULE_MIDNIGHT_DORM_404,
+          actions: [
+            ['RESOLVE_COC_COMBAT', {}],
+            ['APPLY_HEALING', { mode: 'first_aid' }],
+            ['GROW_SKILLS', {}]
+          ] as const
+        },
+        {
+          modulePack: MODULE_GREYSTONE_RUINS,
+          actions: [
+            ['RESOLVE_DND_ATTACK', {}],
+            ['APPLY_HEALING', { mode: 'potion' }],
+            ['SAVING_THROW', { ability: 'DEX' }],
+            ['CAST_SPELL', { spellName: '光亮术' }],
+            ['DEATH_SAVE', {}],
+            ['TAKE_REST', { kind: 'short' }]
+          ] as const
+        }
+      ];
+      for (const { modulePack, actions } of fixtures) {
+        const camp = repo.createCampaignFromModule({ modulePack, mode: 'human_gm' });
+        const branchId = camp.activeBranchId;
+        const url = `/api/campaigns/${camp.id}/turns`;
+        const seats = repo.getSeats(camp.id).filter(seat => seat.role === 'player');
+        const [owner, guestSeat] = seats;
+        const guest = repo.joinRoom({ roomCode: repo.getCampaignRoom(camp.id).roomCode, playerName: '参团者', seatId: guestSeat.id });
+        const headers = { 'x-seat-token': guest.token };
+        const head = () => repo.getBranch(branchId)!.headRevisionId;
+        const initialHead = head();
+        const condition = { op: 'add', condition: '专注准备' };
+        for (const [actionType, payload] of [...actions, ['UPDATE_CONDITION', condition] as const]) {
+          const response = await app.inject({ method: 'POST', url, headers, payload: {
+            branchId, expectedRevisionId: initialHead,
+            directCommand: { actionType, payload: { actorId: owner.actorId, targetActorId: guestSeat.actorId, ...payload } }
+          } });
+          expect(response.body, actionType).toContain('"statusCode":403');
+          expect(head()).toBe(initialHead);
+        }
+
+        const deniedRole = await app.inject({ method: 'POST', url, headers, payload: {
+          branchId, expectedRevisionId: initialHead,
+          directCommand: { actionType: 'UPDATE_CONDITION', seatRole: 'gm', payload: { actorId: owner.actorId, ...condition } }
+        } });
+        expect(deniedRole.statusCode).toBe(403);
+
+        const gmAction = await app.inject({ method: 'POST', url, payload: {
+          branchId, expectedRevisionId: initialHead,
+          directCommand: { actionType: 'UPDATE_CONDITION', seatRole: 'gm', payload: { actorId: owner.actorId, ...condition } }
+        } });
+        expect(gmAction.body).toContain('CONDITION_UPDATED');
+        expect(orchestrator.getCampaignView(camp.id).projectedState.investigators[owner.actorId!].conditions).toContain(condition.condition);
+
+        // Legacy spectator seats can speak, while character checks require a bound actor.
+        if (modulePack.rulesetPackId === 'coc7e-subset') {
+          repo.db.prepare('UPDATE seats SET actor_id = NULL WHERE id = ?').run(guestSeat.id);
+          const speech = await app.inject({ method: 'POST', url, headers, payload: {
+            branchId, expectedRevisionId: head(), input: '我在旁边记录。'
+          } });
+          expect(speech.body).toContain('"actorId":"' + guestSeat.id + '"');
+          const beforeCheck = head();
+          const check = await app.inject({ method: 'POST', url, headers, payload: {
+            branchId, expectedRevisionId: beforeCheck, input: '/rc 侦查'
+          } });
+          expect(check.body).toContain('"statusCode":400');
+          expect(head()).toBe(beforeCheck);
+        }
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('applies successful clue, clock and scripted movement effects together after public prerequisites', async () => {
+    const adapter = new MockLlmAdapter();
+    adapter.proposeIntent = async ({ userInput }) => {
+      if (userInput.includes('前往')) {
+        return { actionType: 'SPEAK', payload: { locationId: userInput.includes('密室') ? 'cellar' : 'lobby' } };
+      }
+      const clueId = userInput.includes('异常') ? 'broken' : 'trigger';
+      return { actionType: 'ATTEMPT_CHECK', payload: { actorId: 'inv_dorm_chenmo', skillName: '侦查' }, onSuccess: { clueId } };
+    };
+    const { app, repo, orchestrator } = await createServerApp({
+      dbPath: makeTempDb(), rng: new FixedDiceSource({ d100Results: [10, 10, 99, 10] }),
+      adapterOverride: { gmIntent: adapter, narrator: adapter }
+    });
+    try {
+      const pack = structuredClone(MODULE_MIDNIGHT_DORM_404);
+      pack.locations = [
+        { id: 'lobby', name: '门厅', publicDescription: '大厅', gmNotes: '' },
+        { id: 'cellar', name: '密室', publicDescription: '地窖', gmNotes: '', lockedByClueId: 'key-any', connectedTo: [] }
+      ];
+      pack.scene.location = '门厅';
+      pack.clocks = [{ id: 'clock', title: '调查进度', current: 0, max: 4, visibility: 'public' }];
+      pack.clues = [
+        { id: 'key-all', title: '门牌', summary: '', triggerCondition: '' },
+        { id: 'key-any', title: '钥匙', summary: '', triggerCondition: '' },
+        { id: 'alternative', title: '门锁密码', summary: '', triggerCondition: '' },
+        {
+          id: 'trigger', title: '密室入口', summary: '入口显露', triggerCondition: '',
+          check: {
+            keywords: ['现场'], skills: ['侦查'], difficulty: 'regular',
+            requiresAll: ['key-all'], requiresAny: ['key-any', 'alternative'],
+            revealsLocationId: 'cellar', clockDelta: { clockId: 'clock', delta: 2 }
+          }
+        },
+        {
+          id: 'broken', title: '异常记录', summary: '', triggerCondition: '',
+          check: { keywords: ['异常'], skills: ['侦查'], difficulty: 'regular', clockDelta: { clockId: 'missing', delta: 1 } }
+        }
+      ];
+      pack.loreEntries = pack.clues.filter(clue => clue.check).map(clue => ({
+        title: clue.title, keys: clue.check!.keywords, content: clue.summary || clue.title,
+        visibility: 'gm_secret', unlockClueId: clue.id, enabled: true, priority: 100, constant: false
+      }));
+      pack.loreEntries.push({ ...pack.loreEntries[0], title: '入口补充说明' });
+      // Simulate a campaign created before import validated dangling clock references.
+      const camp = repo.createCampaignFromModule({ modulePack: pack });
+      expect(repo.exportCampaignAsModule(camp.id).clues).toEqual(pack.clues);
+      const branchId = camp.activeBranchId;
+      const seat = repo.getSeats(camp.id).find(s => s.actorId === 'inv_dorm_linxia')!;
+      const guest = repo.joinRoom({ roomCode: repo.getCampaignRoom(camp.id).roomCode, playerName: '参团者', seatId: seat.id });
+      const post = (payload: object, asGuest: boolean) => app.inject({
+        method: 'POST', url: `/api/campaigns/${camp.id}/turns`,
+        headers: asGuest ? { 'x-seat-token': guest.token } : {},
+        payload: { branchId, expectedRevisionId: repo.getBranch(branchId)!.headRevisionId, ...payload }
+      });
+      const reveal = (clueId: string, targetSeatId?: string) => post({ directCommand: {
+        actionType: 'REVEAL_CLUE', seatRole: 'gm', payload: { clueId, targetSeatId, title: clueId, summary: '公开线索登记' }
+      } }, false);
+      const check = (input = '调查现场') => post({ input }, true);
+      const view = () => orchestrator.getCampaignView(camp.id, branchId, 'gm');
+      const latestEvents = () => view().timeline.at(-1)!.events;
+
+      expect((await reveal('key-all', seat.id)).body).toContain('event: done');
+      expect((await reveal('key-any', seat.id)).body).toContain('event: done');
+      await check('前往密室');
+      expect(view().projectedState.scene.location).toBe('门厅');
+      await check();
+      expect(latestEvents().map(ev => ev.eventType)).toEqual(['SKILL_CHECK_RESOLVED']);
+      expect((await reveal('key-all')).body).toContain('event: done');
+      await check();
+      expect(latestEvents().map(ev => ev.eventType)).toEqual(['SKILL_CHECK_RESOLVED']);
+      expect((await reveal('key-any')).body).toContain('event: done');
+
+      await check();
+      expect(latestEvents().map(ev => ev.eventType)).toEqual(['SKILL_CHECK_RESOLVED']);
+      expect(latestEvents()[0].payload.success).toBe(false);
+      expect(view().projectedState.clocks?.[0].current).toBe(0);
+      await check();
+      const completed = latestEvents();
+      expect(completed.map(ev => ev.eventType)).toEqual([
+        'SKILL_CHECK_RESOLVED', 'CLUE_REVEALED', 'CLOCK_ADVANCED', 'SCENE_CHANGED'
+      ]);
+      expect(completed[0].payload.actorId).toBe(seat.actorId);
+      expect(new Set(completed.map(ev => ev.revisionId)).size).toBe(1);
+      expect(view().projectedState.clocks?.[0].current).toBe(2);
+      expect(view().projectedState.scene.location).toBe('密室');
+
+      await check('调查异常');
+      expect(latestEvents().map(ev => ev.eventType)).toEqual(['SKILL_CHECK_RESOLVED']);
+      await check('前往门厅');
+      expect(view().projectedState.scene.location).toBe('密室');
+      expect(view().projectedState.discoveredClues.find(clue => clue.id === 'broken')).toBeUndefined();
+    } finally {
+      await app.close();
+    }
+  });
+
   it('enforces v0.8 location locks, multi-prereq DAG, gm_only clock Fog-of-War, and module validate/MD endpoints', async () => {
     const dbPath = makeTempDb();
-    const srv = await createServerApp({ dbPath, rng: new FixedDiceSource({ d100Results: [15] }) });
+    const adapter = new MockLlmAdapter();
+    const narration = vi.spyOn(adapter, 'streamNarration');
+    const srv = await createServerApp({ dbPath, rng: new FixedDiceSource({ d100Results: [15] }),
+      adapterOverride: { gmIntent: adapter, narrator: adapter } });
+    let guestWs: RecordedWs | undefined;
+    let gmWs: RecordedWs | undefined;
     try {
       const camp = srv.repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404, mode: 'ai_gm' });
       const room = srv.repo.getCampaignRoom(camp.id);
@@ -2099,6 +2277,11 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       });
       expect(joined.statusCode).toBe(200);
       const token = (joined.json() as { token: string }).token;
+      const headers = { 'x-seat-token': token };
+      const endpoint = `/api/campaigns/${camp.id}`;
+      const address = (await srv.app.listen({ host: '127.0.0.1', port: 0 })).replace('http', 'ws');
+      guestWs = await connectWs(`${address}${endpoint}/ws?token=${token}`);
+      gmWs = await connectWs(`${address}${endpoint}/ws?audience=gm`);
 
       // Trying to enter locked 404 BEFORE unlocking clue_guard_log must stay in lobby!
       const blockedMove = await srv.app.inject({
@@ -2133,10 +2316,21 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
         payload: {
           branchId: camp.activeBranchId,
           expectedRevisionId: srv.repo.getBranch(camp.activeBranchId)!.headRevisionId,
-          directCommand: { actionType: 'ADVANCE_CLOCK', payload: { clockId: 'clk_campus_patrol', delta: 2 }, seatRole: 'gm' }
+          directCommand: {
+            actionType: 'ADVANCE_CLOCK',
+            payload: { clockId: 'clk_campus_patrol', delta: 2, reason: 'CLOCK_GM_ONLY_FIXTURE' },
+            seatRole: 'gm'
+          }
         }
       });
       expect(gmClk.statusCode).toBe(200);
+      const hiddenClockRevision = srv.repo.getBranch(camp.activeBranchId)!.headRevisionId;
+      const privateFrame = await gmWs.waitFor(m => m.type === 'turn_adjudicated' && JSON.stringify(m).includes('CLOCK_GM_ONLY_FIXTURE'));
+      expect(JSON.stringify(privateFrame)).toContain('clk_campus_patrol');
+      await guestWs.waitFor(m => m.type === 'head_updated' && m.headRevisionId === hiddenClockRevision);
+      guestWs.ws.send(JSON.stringify({ type: 'ping' }));
+      await guestWs.waitFor(m => m.type === 'pong');
+      expect(JSON.stringify(guestWs.messages)).not.toMatch(/clk_campus_patrol|CLOCK_GM_ONLY_FIXTURE/);
 
       const playerStateRes = await srv.app.inject({
         method: 'GET',
@@ -2148,6 +2342,24 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       expect(playerJson).not.toContain('clk_campus_patrol');
       expect(playerJson).not.toContain('隐瞒自己曾参与五年前失败声学实验');
       expect(playerJson).toContain('clk_resonance');
+      expect(playerJson).not.toContain('实验室回声实体化');
+      expect(playerJson).not.toContain('roleHint');
+
+      for (const format of ['markdown', 'html']) {
+        const log = await srv.app.inject({ url: `${endpoint}/export-log?format=${format}`, headers });
+        expect(log.statusCode).toBe(200);
+        expect(log.body).not.toMatch(/clk_campus_patrol|CLOCK_GM_ONLY_FIXTURE|校警巡楼到达/);
+      }
+      narration.mockClear();
+      await srv.app.inject({ method: 'POST', url: `${endpoint}/turns`, headers, payload: {
+        branchId: camp.activeBranchId,
+        expectedRevisionId: hiddenClockRevision,
+        input: '/r 1d6'
+      } });
+      expect(narration).toHaveBeenCalledOnce();
+      const prompt = JSON.stringify(narration.mock.calls[0][0].messages);
+      expect(prompt).not.toMatch(/clk_campus_patrol|CLOCK_GM_ONLY_FIXTURE|校警巡楼到达|曾参与五年前失败声学实验/);
+      expect(prompt).toContain('19Hz 共振临界倒计时');
 
       // Validate & Markdown roundtrip endpoints
       const valRes = await srv.app.inject({
@@ -2165,7 +2377,35 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       });
       expect(mdRes.statusCode).toBe(200);
       expect((mdRes.json() as { markdown: string }).markdown).toContain('trpg-module-meta');
+      const restored = await srv.app.inject({ method: 'POST', url: '/api/modules/import', payload: {
+        kind: 'markdown', payload: mdRes.json().markdown
+      } });
+      expect(restored.statusCode).toBe(200);
+      expect(restored.json().module.id).not.toBe(MODULE_MIDNIGHT_DORM_404.id);
+      expect(srv.repo.getModulePack(restored.json().module.id)?.clues).toEqual(MODULE_MIDNIGHT_DORM_404.clues);
+      const broken = structuredClone(MODULE_MIDNIGHT_DORM_404);
+      broken.locations[0].connectedTo = ['missing'];
+      const invalidPack = await srv.app.inject({ method: 'POST', url: '/api/modules/import', payload: {
+        kind: 'module_json', payload: broken
+      } });
+      expect(invalidPack.statusCode).toBe(400);
+
+      for (const url of ['/api/modules/validate', '/api/modules/serialize-markdown', '/api/campaigns/import-archive']) {
+        const contentType = { 'content-type': 'application/json' };
+        const invalidJson = 'INVALID_INPUT_FIXTURE';
+        const denied = await srv.app.inject({ method: 'POST', url, headers: { ...headers, ...contentType }, payload: invalidJson });
+        expect(denied.statusCode).toBe(403);
+        const malformed = await srv.app.inject({ method: 'POST', url, headers: contentType, payload: invalidJson });
+        expect(malformed.statusCode).toBe(400);
+        expect(Object.keys(malformed.json())).toEqual(['error']);
+        expect(malformed.body).not.toContain(invalidJson);
+        const invalidBody = await srv.app.inject({ method: 'POST', url, payload: { missing: true } });
+        expect(invalidBody.statusCode).toBe(400);
+      }
+      expect((await srv.app.inject({ url: `${endpoint}/archive`, headers })).statusCode).toBe(403);
     } finally {
+      gmWs?.close();
+      guestWs?.close();
       await srv.app.close();
     }
   });

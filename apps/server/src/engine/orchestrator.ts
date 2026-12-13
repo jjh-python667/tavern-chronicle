@@ -99,8 +99,9 @@ export class TurnOrchestrator {
 
     const seats = this.repo.getSeats(campaign.id);
     const defaultPlayerSeat = seats.find((s) => s.role === 'player') ?? seats[0];
-    const actingSeat =
-      (params.callerSeatId ? seats.find((s) => s.id === params.callerSeatId) : undefined) ?? defaultPlayerSeat;
+    const callerSeat = params.callerSeatId ? seats.find((s) => s.id === params.callerSeatId) : undefined;
+    if (params.callerSeatId && !callerSeat) throw new ForbiddenError('席位不属于该战役');
+    const actingSeat = callerSeat ?? defaultPlayerSeat;
     const gmSeat = seats.find((s) => s.role === 'gm') ?? seats[0];
     const callerIsPlayerSeat = Boolean(params.callerSeatId) && !params.isGmAuthorized;
 
@@ -114,7 +115,8 @@ export class TurnOrchestrator {
     const loreEntries = this.repo.getLoreEntries(campaign.id);
 
     const { ancestry, state, allEvents } = this.repo.reconstructStateAtRevision(campaign, branch.headRevisionId);
-    const defaultActorId = actingSeat.actorId ?? Object.keys(state.investigators)[0] ?? actingSeat.id;
+    const defaultActorId =
+      actingSeat.actorId ?? (callerIsPlayerSeat ? actingSeat.id : Object.keys(state.investigators)[0] ?? actingSeat.id);
     const actingActorName = actingSeat.claimedBy || actingSeat.name;
     const totalCampaignRevs = this.repo.getAllCampaignRevisionsCount(campaign.id);
     const excludedCrossBranchCount = Math.max(0, totalCampaignRevs - ancestry.length);
@@ -147,7 +149,7 @@ export class TurnOrchestrator {
       actionType = params.directCommand.actionType;
       payload = { ...params.directCommand.payload };
       if (params.directCommand.seatRole === 'gm' || (isMapAction(actionType) && params.isGmAuthorized)) {
-        if (callerIsPlayerSeat) {
+        if (!params.isGmAuthorized) {
           throw new ForbiddenError('玩家席位无权以 GM 身份提交命令');
         }
         seatId = gmSeat.id;
@@ -1000,7 +1002,7 @@ export class TurnOrchestrator {
       campaign,
       branches,
       activeBranch,
-      seats,
+      seats: audience === 'gm' ? seats : seats.map(({ roleHint: _roleHint, ...seat }) => seat),
       character: safeCharacter,
       loreEntries: visibleLore,
       projectedState,

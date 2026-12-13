@@ -45,7 +45,7 @@ export function adjudicateScenario(state: WorldState, command: Command): EventDr
     const max = p.max ?? existing?.max ?? 6;
     const prev = existing?.current ?? 0;
     const current = Math.max(0, Math.min(max, prev + p.delta));
-    const visibility = p.visibility ?? existing?.visibility ?? 'public';
+    const visibility = existing?.visibility ?? p.visibility ?? 'public';
     return [
       {
         visibility: visibility === 'gm_only' ? 'gm_only' : 'public',

@@ -25,7 +25,11 @@ describe('v0.8 scenario validator, bidirectional Markdown & clocks/NPC projectio
       ],
       clues: [
         { id: 'c1', title: 'C1', summary: 'S1', triggerCondition: '', check: { keywords: ['k'], skills: ['侦查'], difficulty: 'regular', requiresAll: ['c2'] } },
-        { id: 'c2', title: 'C2', summary: 'S2', triggerCondition: '', check: { keywords: ['k'], skills: ['侦查'], difficulty: 'regular', requiresAny: ['c1'] } }
+        { id: 'c2', title: 'C2', summary: 'S2', triggerCondition: '', check: { keywords: ['k'], skills: ['侦查'], difficulty: 'regular', requiresAny: ['c1'] } },
+        { id: 'c3', title: 'C3', summary: 'S3', triggerCondition: '', check: {
+          keywords: ['k'], skills: ['侦查'], difficulty: 'regular', requires: 'c3',
+          locationId: 'missing', revealsLocationId: 'missing', clockDelta: { clockId: 'missing', delta: 1 }
+        } }
       ]
     };
     const report = validateModulePack(broken);
@@ -33,7 +37,11 @@ describe('v0.8 scenario validator, bidirectional Markdown & clocks/NPC projectio
     const codes = report.issues.map((i) => i.code);
     expect(codes).toContain('DANGLING_LOCATION_LINK');
     expect(codes).toContain('DANGLING_LOCATION_LOCK');
-    expect(codes).toContain('CLUE_DAG_CYCLE');
+    expect(codes).toContain('DANGLING_CLUE_LOCATION');
+    expect(codes).toContain('DANGLING_REVEAL_LOCATION');
+    expect(codes).toContain('DANGLING_CLOCK_REF');
+    const cycles = report.issues.filter(issue => issue.code === 'CLUE_DAG_CYCLE').map(issue => issue.message);
+    expect(cycles).toEqual([expect.stringContaining('c1 -> c2 -> c1'), expect.stringContaining('c3 -> c3')]);
   });
 
   it('round-trips structured ModulePack via Markdown without losing locations, DAG or clocks', () => {
@@ -46,6 +54,22 @@ describe('v0.8 scenario validator, bidirectional Markdown & clocks/NPC projectio
     expect(reparsed.clues).toEqual(MODULE_MIDNIGHT_DORM_404.clues);
     expect(reparsed.clocks).toEqual(MODULE_MIDNIGHT_DORM_404.clocks);
     expect(reparsed.npcTracks).toEqual(MODULE_MIDNIGHT_DORM_404.npcTracks);
+  });
+
+  it('preserves Markdown marker text and classifies nested GM headings before publishing content', () => {
+    const pack = structuredClone(MODULE_MIDNIGHT_DORM_404);
+    pack.npcTracks[0].gmAgenda = '备注里的 <!-- trpg-module-meta 与 --> 标记';
+    const exported = serializeModuleToMarkdown(pack);
+    expect(parseMarkdownScenario(exported).npcTracks[0].gmAgenda).toBe(pack.npcTracks[0].gmAgenda);
+
+    const imported = parseMarkdownScenario([
+      '# 试跑', '## 公开', '公开开场', '## 【GM秘密】', '### 内页', 'GM_DEEP_SECTION',
+      '## 新场景', '公开走廊', '<!-- trpg-module-meta', 'INVALID_PRIVATE_METADATA', '-->'
+    ].join('\n'));
+    const publicLore = imported.loreEntries.filter(lore => lore.visibility === 'public');
+    expect(JSON.stringify(publicLore)).not.toMatch(/GM_DEEP_SECTION|INVALID_PRIVATE_METADATA/);
+    expect(publicLore.map(lore => lore.title)).toEqual(['公开', '新场景']);
+    expect(imported.loreEntries.find(lore => lore.title.includes('内页'))?.visibility).toBe('gm_secret');
   });
 
   it('enforces GM-only clocks & NPC updates and strips gm_only clocks & gmAgenda for players', () => {
@@ -65,7 +89,7 @@ describe('v0.8 scenario validator, bidirectional Markdown & clocks/NPC projectio
     };
     expect(Coc7eSubsetRuleset.validate(state, advCmd, playerSeat).ok).toBe(false);
 
-    const gmAdv = { ...advCmd, seatId: gmSeat.id };
+    const gmAdv = { ...advCmd, seatId: gmSeat.id, payload: { ...advCmd.payload, visibility: 'public' } };
     expect(Coc7eSubsetRuleset.validate(state, gmAdv, gmSeat).ok).toBe(true);
     const drafts = Coc7eSubsetRuleset.adjudicate(state, gmAdv, {
       roll: () => ({ notation: '1', rolls: [1], total: 1 }),
@@ -79,6 +103,7 @@ describe('v0.8 scenario validator, bidirectional Markdown & clocks/NPC projectio
     const playerView = projectWorldStateForAudience(state, 'player', playerSeat.id);
     expect(playerView.clocks?.some((c) => c.id === 'clk_campus_patrol')).toBe(false);
     expect(playerView.clocks?.some((c) => c.id === 'clk_resonance')).toBe(true);
+    expect(playerView.clocks?.[0].onCompleteNote).toBeUndefined();
     expect(playerView.npcTracks?.[0]?.gmAgenda).toBeUndefined();
 
     const narratorView = projectWorldStateForAudience(state, 'public_narrator');
