@@ -69,6 +69,7 @@ export function RightInspector({
   const [enemyName, setEnemyName] = useState('');
   const [enemyScore, setEnemyScore] = useState('15');
   const [showBestiary, setShowBestiary] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
   const [attackPreset, setAttackPreset] = useState<QuickAttackPreset | null>(null);
 
   if (!campaignState) return null;
@@ -187,7 +188,7 @@ export function RightInspector({
       className={
         isDrawer
           ? 'flex flex-col w-80 max-w-[88vw] h-full shrink-0 border-l border-[var(--border)] bg-[var(--bg-panel)] min-h-0 shadow-2xl'
-          : 'flex flex-col w-72 shrink-0 border-l border-[var(--border)] bg-[var(--bg-panel)] min-h-0'
+          : 'flex flex-col w-72 xl:w-76 shrink-0 border-l border-[var(--border)] bg-[var(--bg-panel)] min-h-0'
       }
     >
       {/* Drawer Header */}
@@ -292,47 +293,47 @@ export function RightInspector({
       </div>
 
       {/* Tab Body */}
-      <div className="inspector-body flex-1 overflow-y-auto p-3 space-y-3.5">
+      <div className="inspector-body flex-1 overflow-y-auto p-2.5 sm:p-3 space-y-2.5">
         {currentTab === 'sheet' && (
           <>
             {inv ? (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
-                    <Activity className="w-3.5 h-3.5 text-[var(--accent)]" />
-                    {isDnd ? '冒险者状态' : '调查员状态'}
-                  </span>
-                  <span className="text-[11px] font-mono text-[var(--text-muted)]">回合 {projectedState.round}</span>
-                </div>
-
+              <div className="space-y-2.5">
                 {investigators.length > 1 && (
-                  <div className="flex flex-wrap gap-1">
-                    {investigators.map((item) => {
-                      const active = item.id === inv.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => setSelectedInvId(item.id)}
-                          className={`px-2 py-0.5 rounded-md border text-[11px] cursor-pointer ${
-                            active
-                              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                              : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                          }`}
-                        >
-                          {item.name}
-                        </button>
-                      );
-                    })}
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <div className="flex flex-wrap gap-1">
+                      {investigators.map((item) => {
+                        const active = item.id === inv.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setSelectedInvId(item.id)}
+                            className={`px-2 py-0.5 rounded-md border text-[11px] cursor-pointer ${
+                              active
+                                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                                : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                            }`}
+                          >
+                            {item.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span className="text-[10px] font-mono text-[var(--text-muted)]">R{projectedState.round}</span>
                   </div>
                 )}
 
-                <div className="character-vitals rounded-xl border border-[var(--border)] p-3 space-y-3 text-xs">
+                <div className="character-vitals rounded-xl border border-[var(--border)] p-2.5 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <AvatarBadge name={inv.name} isEnemy={Boolean(inv.isEnemy)} size="md" />
                       <div className="min-w-0">
-                        <div className="font-semibold text-sm truncate">{inv.name}</div>
+                        <div className="font-semibold text-sm truncate flex items-center gap-1.5">
+                          <span className="truncate">{inv.name}</span>
+                          {investigators.length <= 1 && (
+                            <span className="text-[10px] font-mono font-normal text-[var(--text-muted)]">R{projectedState.round}</span>
+                          )}
+                        </div>
                         <div className="text-[11px] text-[var(--text-muted)] truncate">{inv.occupation}</div>
                       </div>
                     </div>
@@ -344,7 +345,7 @@ export function RightInspector({
                         title="打开完整人物卡弹窗 / 使用 .st 批量录入"
                       >
                         <Edit3 className="w-3 h-3 text-[var(--accent)]" />
-                        <span>详情 / .st</span>
+                        <span>详情</span>
                       </button>
                     )}
                     {viewingOtherSeat && !inv.isEnemy && (
@@ -361,74 +362,81 @@ export function RightInspector({
                   </div>
 
                   {beginnerMode && inv.notes && (
-                    <div className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent-soft)]/50 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--text-main)]">
-                      <span className="font-semibold text-[var(--accent)]">角色定位：</span>
+                    <p
+                      className="rounded-lg border border-[var(--accent)]/25 bg-[var(--accent-soft)]/35 px-2 py-1 text-[10px] leading-relaxed text-[var(--text-muted)] line-clamp-2"
+                      title={inv.notes}
+                    >
+                      <strong className="text-[var(--accent)]">定位：</strong>
                       {inv.notes}
-                    </div>
+                    </p>
                   )}
 
-                  {(isDnd
-                    ? [{ key: 'hp' as const, label: 'HP 生命', hint: '归零进入死亡豁免', val: inv.hp, max: inv.maxHp, color: 'var(--success)' }]
-                    : [
-                        { key: 'hp' as const, label: 'HP 生命', hint: '归零昏迷/濒死', val: inv.hp, max: inv.maxHp, color: 'var(--success)' },
-                        { key: 'san' as const, label: 'SAN 理智', hint: '遇诡异会扣除', val: inv.san, max: inv.maxSan, color: 'var(--warning)' },
-                        { key: 'mp' as const, label: 'MP 魔法', hint: '施法消耗', val: inv.mp, max: inv.maxMp, color: 'var(--info)' },
-                        { key: 'luck' as const, label: '幸运', hint: '可烧掉救回失败', val: inv.luck, max: 99, color: 'var(--accent)' }
-                      ]
-                  ).map((bar) => (
-                    <div key={bar.label} className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px] gap-1">
-                        <span className="text-[var(--text-muted)] truncate">
-                          {bar.label}
-                          {beginnerMode && <span className="text-[10px] opacity-80"> · {bar.hint}</span>}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          {canEditInv && (
-                            <button
-                              type="button"
-                              onClick={() => adjustStat(bar.key, -1)}
-                              className="w-5 h-5 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
-                              title={bar.label + " −1"}
-                            >
-                              <Minus className="w-2.5 h-2.5" />
-                            </button>
-                          )}
-                          <span className="font-mono font-semibold min-w-[44px] text-center">
-                            {bar.val} / {bar.max}
-                          </span>
-                          {canEditInv && (
-                            <button
-                              type="button"
-                              onClick={() => adjustStat(bar.key, 1)}
-                              className="w-5 h-5 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
-                              title={bar.label + " +1"}
-                            >
-                              <Plus className="w-2.5 h-2.5" />
-                            </button>
-                          )}
+                  {/* Compact 2x2 Vitals HUD Grid */}
+                  <div className={isDnd ? 'space-y-2' : 'grid grid-cols-2 gap-1.5'}>
+                    {(isDnd
+                      ? [{ key: 'hp' as const, label: 'HP 生命', shortLabel: 'HP 生命', hint: '归零进入死亡豁免', val: inv.hp, max: inv.maxHp, color: 'var(--success)' }]
+                      : [
+                          { key: 'hp' as const, label: 'HP 生命', shortLabel: 'HP', hint: '归零昏迷/濒死', val: inv.hp, max: inv.maxHp, color: 'var(--success)' },
+                          { key: 'san' as const, label: 'SAN 理智', shortLabel: 'SAN', hint: '目睹怪异扣除', val: inv.san, max: inv.maxSan, color: 'var(--warning)' },
+                          { key: 'mp' as const, label: 'MP 魔法', shortLabel: 'MP', hint: '施法消耗', val: inv.mp, max: inv.maxMp, color: 'var(--info)' },
+                          { key: 'luck' as const, label: '幸运', shortLabel: '幸运', hint: '可烧掉挽回失败', val: inv.luck, max: 99, color: 'var(--accent)' }
+                        ]
+                    ).map((bar) => (
+                      <div
+                        key={bar.label}
+                        title={`${bar.label}（${bar.hint}）`}
+                        className="rounded-lg border border-[var(--border)]/80 bg-[var(--bg-panel)]/75 px-2 py-1.5 space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-1 text-[10px]">
+                          <span className="text-[var(--text-muted)] font-semibold shrink-0">{bar.shortLabel}</span>
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            {canEditInv && (
+                              <button
+                                type="button"
+                                onClick={() => adjustStat(bar.key, -1)}
+                                className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
+                                title={bar.label + ' −1'}
+                              >
+                                <Minus className="w-2.5 h-2.5" />
+                              </button>
+                            )}
+                            <span className="font-mono font-semibold text-[11px] min-w-[34px] text-center tabular-nums">
+                              {bar.val}/{bar.max}
+                            </span>
+                            {canEditInv && (
+                              <button
+                                type="button"
+                                onClick={() => adjustStat(bar.key, 1)}
+                                className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
+                                title={bar.label + ' +1'}
+                              >
+                                <Plus className="w-2.5 h-2.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-[var(--bg-input)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all"
+                            style={{
+                              width: `${Math.max(0, Math.min(100, (bar.val / Math.max(1, bar.max)) * 100))}%`,
+                              backgroundColor: bar.color
+                            }}
+                          />
                         </div>
                       </div>
-                      <div className="w-full h-1.5 rounded-full bg-[var(--bg-input)] overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{
-                            width: `${Math.max(0, Math.min(100, (bar.val / Math.max(1, bar.max)) * 100))}%`,
-                            backgroundColor: bar.color
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
 
                   {isDnd ? (
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                       <div className="combat-metrics">
-                        <span>临时 HP <b>{inv.tempHp ?? 0}</b></span>
-                        <span>AC <b>{inv.ac ?? 12}</b></span>
+                        <span title="临时生命值优先吸收伤害">临时 HP <b>{inv.tempHp ?? 0}</b></span>
+                        <span title="护甲等级：敌人攻击总值 ≥ AC 才会命中">AC <b>{inv.ac ?? 12}</b></span>
                         <span>等级 <b>{inv.level ?? 1}</b></span>
                       </div>
                       <div>
-                        <div className="flex justify-between text-[11px] text-[var(--text-muted)] mb-1">
+                        <div className="flex justify-between text-[10px] text-[var(--text-muted)] mb-1">
                           <span>属性豁免</span><span className="font-mono">DC 12</span>
                         </div>
                         <div className="ability-grid">
@@ -447,54 +455,46 @@ export function RightInspector({
                       {!viewingOtherSeat && <div className="sheet-buttons">
                         {inv.hp === 0 ? (
                           <button type="button" className="death-save" disabled={isStreaming || dead || stable}
+                            title="0 HP 时每回合掷 1d20：≥10 成功，<10 失败；3 成稳定，3 败阵亡"
                             onClick={() => void act('DEATH_SAVE')}>
                             {dead ? '阵亡' : stable ? '已稳定' : '死亡豁免'} · {inv.deathSaves?.successes ?? 0} 成 / {inv.deathSaves?.failures ?? 0} 败
                           </button>
                         ) : <>
                           <button type="button" disabled={isStreaming || dead}
-                            title={hitDice ? '消耗 1 枚生命骰' : '休息且不消耗生命骰'}
+                            title={hitDice ? '短休：消耗 1 枚生命骰恢复 HP' : '短休（无剩余生命骰）'}
                             onClick={() => void act('TAKE_REST', { kind: 'short', hitDiceToSpend: hitDice > 0 ? 1 : 0 })}>
                             短休 · 余 {hitDice} 骰
                           </button>
-                          <button type="button" disabled={isStreaming || dead} onClick={() => void act('TAKE_REST', { kind: 'long' })}>
+                          <button type="button" disabled={isStreaming || dead}
+                            title="长休：恢复全部 HP、法术位与一半生命骰"
+                            onClick={() => void act('TAKE_REST', { kind: 'long' })}>
                             长休
                           </button>
                         </>}
                       </div>}
-                      {beginnerMode && (
-                        <div className="text-[10px] leading-relaxed text-[var(--text-muted)] bg-[var(--bg-input)]/70 rounded-md px-2 py-1.5 border border-[var(--border)]/60">
-                          {inv.hp === 0
-                            ? '0 HP 死亡豁免：每回合掷 1d20，≥10 成功，<10 失败；3 成稳定，3 败阵亡。'
-                            : 'AC 是敌人命中你的门槛；短休花生命骰回血，长休回满全部 HP 与法术位。'}
-                        </div>
-                      )}
                     </div>
                   ) : !viewingOtherSeat && (
-                    <div className="space-y-1.5">
-                      <div className="sheet-buttons">
-                        <button type="button" disabled={!canEditInv || dead || inv.hp >= inv.maxHp || inv.conditions.includes('已稳定')}
-                          onClick={() => void act('APPLY_HEALING', { targetActorId: inv.id, mode: 'first_aid' })}>
-                          {dying ? '急救稳定' : '急救 +1'}
-                        </button>
-                        <button type="button" disabled={!canEditInv || dead || dying || inv.hp >= inv.maxHp}
-                          onClick={() => void act('APPLY_HEALING', { targetActorId: inv.id, mode: 'medicine' })}>
-                          医学 1d3
-                        </button>
-                        <button type="button" disabled={!canEditInv || !inv.checkedSkills?.length}
-                          title={inv.checkedSkills?.join('、') || '通过技能检定后可成长'} onClick={() => void act('GROW_SKILLS')}>
-                          成长 · {inv.checkedSkills?.length ?? 0}
-                        </button>
-                      </div>
-                      {beginnerMode && (
-                        <div className="text-[10px] leading-relaxed text-[var(--text-muted)] bg-[var(--bg-input)]/70 rounded-md px-2 py-1.5 border border-[var(--border)]/60">
-                          急救止血回 1 HP/稳住濒死；医学回 1d3 HP；技能成功过即可在幕间点「成长」尝试永久提点。
-                        </div>
-                      )}
+                    <div className="sheet-buttons">
+                      <button type="button" disabled={!canEditInv || dead || inv.hp >= inv.maxHp || inv.conditions.includes('已稳定')}
+                        title="急救：立即回 1 HP 或稳住濒死伤势"
+                        onClick={() => void act('APPLY_HEALING', { targetActorId: inv.id, mode: 'first_aid' })}>
+                        {dying ? '急救稳定' : '急救 +1'}
+                      </button>
+                      <button type="button" disabled={!canEditInv || dead || dying || inv.hp >= inv.maxHp}
+                        title="医学：专业治疗回复 1d3 HP"
+                        onClick={() => void act('APPLY_HEALING', { targetActorId: inv.id, mode: 'medicine' })}>
+                        医学 1d3
+                      </button>
+                      <button type="button" disabled={!canEditInv || !inv.checkedSkills?.length}
+                        title={inv.checkedSkills?.length ? `可成长技能：${inv.checkedSkills.join('、')}` : '技能检定成功后可在幕间尝试成长'}
+                        onClick={() => void act('GROW_SKILLS')}>
+                        成长 · {inv.checkedSkills?.length ?? 0}
+                      </button>
                     </div>
                   )}
 
                   {inv.conditions.length > 0 && (
-                    <div className="flex flex-wrap gap-1 pt-1">
+                    <div className="flex flex-wrap gap-1 pt-0.5">
                       {inv.conditions.map((c) => (
                         <span
                           key={c}
@@ -529,108 +529,96 @@ export function RightInspector({
                       act={act}
                     />
                   )}
+                </div>
 
-                  <div className="pt-2 border-t border-[var(--border)] space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                      <span>随身装备与道具 ({inv.inventory.length})</span>
-                      {beginnerMode && <span className="text-[10px]">点徽章可直接使用</span>}
-                    </div>
-                    {inv.inventory.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {inv.inventory.map((it, idx) => {
-                          const itemAction = canEditInv ? resolveItemAction(it, isDnd) : null;
-                          return (
-                            <span
-                              key={`${it}-${idx}`}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[11px]"
-                            >
-                              <span>{it}</span>
-                              {itemAction && (
-                                <button
-                                  type="button"
-                                  disabled={isStreaming || dead}
-                                  onClick={() => {
-                                    if (itemAction.kind === 'heal') {
-                                      void act('APPLY_HEALING', {
-                                        targetActorId: inv.id,
-                                        mode: itemAction.healMode ?? 'first_aid',
-                                        ...(itemAction.healAmount ? { amountNotation: itemAction.healAmount } : {})
-                                      });
-                                    } else if (itemAction.kind === 'attack') {
-                                      setAttackPreset({
-                                        seq: Date.now(),
-                                        attackName: itemAction.weaponName,
-                                        damage: itemAction.damage,
-                                        skillName: itemAction.skillName
-                                      });
-                                    } else if (itemAction.kind === 'check') {
-                                      const skillList = Object.keys(inv.skills);
-                                      const targetSkill =
-                                        (itemAction.skillName && inv.skills[itemAction.skillName] !== undefined
-                                          ? itemAction.skillName
-                                          : skillList[0]) ?? (isDnd ? '察觉' : '侦查');
-                                      void act('ATTEMPT_CHECK', {
-                                        skillName: targetSkill,
-                                        difficulty,
-                                        bonusDice: bonusPenalty === 'b1' || Boolean(incomingAssist) ? 1 : 0,
-                                        penaltyDice: bonusPenalty === 'p1' ? 1 : 0,
-                                        reason: itemAction.hint
-                                      });
-                                      if (incomingAssist) consumeAssist(inv.id, incomingAssist.id);
-                                    }
-                                  }}
-                                  className="px-1 py-0.2 rounded bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-[10px] font-medium cursor-pointer disabled:opacity-40"
-                                  title={itemAction.hint}
-                                >
-                                  {itemAction.buttonLabel}
-                                </button>
-                              )}
-                              {canEditInv && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void updateInvestigator(inv.id, {
-                                      inventory: inv.inventory.filter((_, i) => i !== idx)
-                                    })
-                                  }
-                                  className="text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
-                                  title="移除物品"
-                                >
-                                  ×
-                                </button>
-                              )}
-                            </span>
-                          );
-                        })}
+                {/* Clickable Skills Grid — elevated for instant access */}
+                <div className="space-y-1.5">
+                  {incomingAssist && (
+                    <div className="rounded-lg border border-amber-400/60 bg-amber-500/12 px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-amber-300 inline-flex items-center gap-1">
+                          <Handshake className="w-3.5 h-3.5 shrink-0" />
+                          <span>「{incomingAssist.helperName}」正在协助你！</span>
+                        </div>
+                        <div className="text-[10px] text-[var(--text-muted)]">
+                          下次点击技能自动获得 <strong>{isDnd ? '优势' : '+1 奖励骰'}</strong>
+                        </div>
                       </div>
-                    )}
-                    {canEditInv && (
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const item = newItemText.trim();
-                          if (!item) return;
-                          void updateInvestigator(inv.id, { inventory: [...inv.inventory, item] });
-                          setNewItemText('');
-                        }}
-                        className="flex gap-1 pt-0.5"
+                      <button
+                        type="button"
+                        onClick={() => consumeAssist(inv.id, incomingAssist.id)}
+                        className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0 cursor-pointer"
+                        title="取消本次协助"
                       >
-                        <input
-                          type="text"
-                          placeholder="+ 物品（回车存入）"
-                          value={newItemText}
-                          onChange={(e) => setNewItemText(e.target.value)}
-                          className="flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px]"
-                        />
-                        <button
-                          type="submit"
-                          disabled={!newItemText.trim()}
-                          className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] cursor-pointer disabled:opacity-40"
-                        >
-                          +
-                        </button>
-                      </form>
-                    )}
+                        ×
+                      </button>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                    <span className="font-semibold text-[var(--text-muted)] inline-flex items-center gap-1">
+                      <Activity className="w-3.5 h-3.5 text-[var(--accent)]" />
+                      一键技能检定
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <select
+                        value={difficulty}
+                        onChange={(e) => setDifficulty(e.target.value as 'regular' | 'hard' | 'extreme')}
+                        className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[11px]"
+                      >
+                        <option value="regular">{isDnd ? '常规 DC 12' : '常规'}</option>
+                        <option value="hard">{isDnd ? '困难 DC 15' : '困难 (1/2)'}</option>
+                        <option value="extreme">{isDnd ? '极难 DC 20' : '极难 (1/5)'}</option>
+                      </select>
+                      <select
+                        value={bonusPenalty}
+                        onChange={(e) => setBonusPenalty(e.target.value as 'none' | 'b1' | 'p1')}
+                        className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[11px]"
+                      >
+                        <option value="none">平骰</option>
+                        <option value="b1">{isDnd ? '优势' : '+1 奖励'}</option>
+                        <option value="p1">{isDnd ? '劣势' : '-1 惩罚'}</option>
+                      </select>
+                    </div>
+                  </div>
+                  {viewingOtherSeat && (
+                    <div className="text-[11px] text-[var(--warning)]">
+                      正在查看队友的角色卡，切回本人即可检定。
+                    </div>
+                  )}
+                  {beginnerMode && (
+                    <div className="text-[10px] leading-snug text-[var(--text-muted)] px-0.5">
+                      {isDnd ? DIFFICULTY_EXPLAINERS.dnd[difficulty] : DIFFICULTY_EXPLAINERS.coc[difficulty]}
+                      {bonusPenalty !== 'none'
+                        ? ` ${isDnd ? MODIFIER_EXPLAINERS.dnd[bonusPenalty] : MODIFIER_EXPLAINERS.coc[bonusPenalty]}`
+                        : ''}
+                    </div>
+                  )}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {Object.entries(inv.skills).map(([skill, val]) => (
+                      <button
+                        key={skill}
+                        type="button"
+                        disabled={!canEditInv}
+                        onClick={() => {
+                          const assisted = Boolean(incomingAssist);
+                          const bonus = Math.min(2, (bonusPenalty === 'b1' ? 1 : 0) + (assisted ? 1 : 0));
+                          void act('ATTEMPT_CHECK', {
+                            skillName: skill,
+                            difficulty,
+                            bonusDice: bonus,
+                            penaltyDice: bonusPenalty === 'p1' ? 1 : 0,
+                            ...(assisted ? { reason: `在「${incomingAssist!.helperName}」协助下进行「${skill}」检定` } : {})
+                          });
+                          if (assisted) consumeAssist(inv.id, incomingAssist!.id);
+                        }}
+                        className="flex items-center justify-between px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-xs cursor-pointer disabled:opacity-40"
+                      >
+                        <span className="truncate">{skill}</span>
+                        <span className="font-mono text-[var(--accent)] font-semibold">
+                          {isDnd ? (val >= 0 ? `+${val}` : val) : val}
+                        </span>
+                      </button>
+                    ))}
                   </div>
                 </div>
 
@@ -738,90 +726,118 @@ export function RightInspector({
                   </div>
                 )}
 
-                {/* Clickable Skills Grid */}
-                <div className="space-y-2">
-                  {incomingAssist && (
-                    <div className="rounded-lg border border-amber-400/60 bg-amber-500/12 px-2.5 py-2 text-[11px] flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-semibold text-amber-300 inline-flex items-center gap-1">
-                          <Handshake className="w-3.5 h-3.5 shrink-0" />
-                          <span>「{incomingAssist.helperName}」正在协助你！</span>
+                {/* Collapsible Usable Inventory & Equipment */}
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/50 p-2.5 space-y-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setInventoryOpen((v) => !v)}
+                    className="w-full flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                  >
+                    <span>随身装备与道具 ({inv.inventory.length})</span>
+                    <span className="text-[10px] font-normal text-[var(--accent)]">
+                      {inventoryOpen ? '收起' : '展开使用'}
+                    </span>
+                  </button>
+                  {(inventoryOpen || inv.inventory.length <= 4) && (
+                    <div className="space-y-1.5">
+                      {inv.inventory.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {inv.inventory.map((it, idx) => {
+                            const itemAction = canEditInv ? resolveItemAction(it, isDnd) : null;
+                            return (
+                              <span
+                                key={`${it}-${idx}`}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[11px]"
+                              >
+                                <span>{it}</span>
+                                {itemAction && (
+                                  <button
+                                    type="button"
+                                    disabled={isStreaming || dead}
+                                    onClick={() => {
+                                      if (itemAction.kind === 'heal') {
+                                        void act('APPLY_HEALING', {
+                                          targetActorId: inv.id,
+                                          mode: itemAction.healMode ?? 'first_aid',
+                                          ...(itemAction.healAmount ? { amountNotation: itemAction.healAmount } : {})
+                                        });
+                                      } else if (itemAction.kind === 'attack') {
+                                        setAttackPreset({
+                                          seq: Date.now(),
+                                          attackName: itemAction.weaponName,
+                                          damage: itemAction.damage,
+                                          skillName: itemAction.skillName
+                                        });
+                                      } else if (itemAction.kind === 'check') {
+                                        const skillList = Object.keys(inv.skills);
+                                        const targetSkill =
+                                          (itemAction.skillName && inv.skills[itemAction.skillName] !== undefined
+                                            ? itemAction.skillName
+                                            : skillList[0]) ?? (isDnd ? '察觉' : '侦查');
+                                        void act('ATTEMPT_CHECK', {
+                                          skillName: targetSkill,
+                                          difficulty,
+                                          bonusDice: bonusPenalty === 'b1' || Boolean(incomingAssist) ? 1 : 0,
+                                          penaltyDice: bonusPenalty === 'p1' ? 1 : 0,
+                                          reason: itemAction.hint
+                                        });
+                                        if (incomingAssist) consumeAssist(inv.id, incomingAssist.id);
+                                      }
+                                    }}
+                                    className="px-1 py-0.2 rounded bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-[10px] font-medium cursor-pointer disabled:opacity-40"
+                                    title={itemAction.hint}
+                                  >
+                                    {itemAction.buttonLabel}
+                                  </button>
+                                )}
+                                {canEditInv && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void updateInvestigator(inv.id, {
+                                        inventory: inv.inventory.filter((_, i) => i !== idx)
+                                      })
+                                    }
+                                    className="text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                                    title="移除物品"
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </span>
+                            );
+                          })}
                         </div>
-                        <div className="text-[10px] text-[var(--text-muted)]">
-                          下次点击任意技能将自动附带 <strong>{isDnd ? '优势 (2d20 取高)' : '+1 奖励骰'}</strong>（{incomingAssist.note}）
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => consumeAssist(inv.id, incomingAssist.id)}
-                        className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0 cursor-pointer"
-                        title="取消本次协助"
-                      >
-                        ×
-                      </button>
+                      )}
+                      {canEditInv && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const item = newItemText.trim();
+                            if (!item) return;
+                            void updateInvestigator(inv.id, { inventory: [...inv.inventory, item] });
+                            setNewItemText('');
+                          }}
+                          className="flex gap-1 pt-0.5"
+                        >
+                          <input
+                            type="text"
+                            placeholder="+ 装备/道具（例：治疗药水 2d4+2）"
+                            value={newItemText}
+                            onChange={(e) => setNewItemText(e.target.value)}
+                            className="flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px]"
+                          />
+                          <button
+                            type="submit"
+                            disabled={!newItemText.trim()}
+                            className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] cursor-pointer disabled:opacity-40"
+                          >
+                            +
+                          </button>
+                        </form>
+                      )}
                     </div>
                   )}
-                  <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
-                    <span className="font-semibold text-[var(--text-muted)]">一键技能检定</span>
-                    <div className="flex items-center gap-1">
-                      <select
-                        value={difficulty}
-                        onChange={(e) => setDifficulty(e.target.value as 'regular' | 'hard' | 'extreme')}
-                        className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[11px]"
-                      >
-                        <option value="regular">{isDnd ? '常规 DC 12' : '常规'}</option>
-                        <option value="hard">{isDnd ? '困难 DC 15' : '困难 (1/2)'}</option>
-                        <option value="extreme">{isDnd ? '极难 DC 20' : '极难 (1/5)'}</option>
-                      </select>
-                      <select
-                        value={bonusPenalty}
-                        onChange={(e) => setBonusPenalty(e.target.value as 'none' | 'b1' | 'p1')}
-                        className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[11px]"
-                      >
-                        <option value="none">平骰</option>
-                        <option value="b1">{isDnd ? '优势' : '+1 奖励'}</option>
-                        <option value="p1">{isDnd ? '劣势' : '-1 惩罚'}</option>
-                      </select>
-                    </div>
-                  </div>
-                  {viewingOtherSeat && (
-                    <div className="text-[11px] text-[var(--warning)]">
-                      正在查看队友的角色卡，切回本人即可检定。
-                    </div>
-                  )}
-                  {beginnerMode && (
-                    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)]/80 px-2.5 py-1.5 text-[10px] leading-relaxed text-[var(--text-muted)] space-y-0.5">
-                      <div>{isDnd ? DIFFICULTY_EXPLAINERS.dnd[difficulty] : DIFFICULTY_EXPLAINERS.coc[difficulty]}</div>
-                      <div>{isDnd ? MODIFIER_EXPLAINERS.dnd[bonusPenalty] : MODIFIER_EXPLAINERS.coc[bonusPenalty]}</div>
-                    </div>
-                  )}
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {Object.entries(inv.skills).map(([skill, val]) => (
-                      <button
-                        key={skill}
-                        type="button"
-                        disabled={!canEditInv}
-                        onClick={() => {
-                          const assisted = Boolean(incomingAssist);
-                          const bonus = Math.min(2, (bonusPenalty === 'b1' ? 1 : 0) + (assisted ? 1 : 0));
-                          void act('ATTEMPT_CHECK', {
-                            skillName: skill,
-                            difficulty,
-                            bonusDice: bonus,
-                            penaltyDice: bonusPenalty === 'p1' ? 1 : 0,
-                            ...(assisted ? { reason: `在「${incomingAssist!.helperName}」协助下进行「${skill}」检定` } : {})
-                          });
-                          if (assisted) consumeAssist(inv.id, incomingAssist!.id);
-                        }}
-                        className="flex items-center justify-between px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-xs cursor-pointer disabled:opacity-40"
-                      >
-                        <span className="truncate">{skill}</span>
-                        <span className="font-mono text-[var(--accent)] font-semibold">
-                          {isDnd ? (val >= 0 ? `+${val}` : val) : val}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
                 </div>
               </div>
             ) : (

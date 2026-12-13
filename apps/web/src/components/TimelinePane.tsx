@@ -30,8 +30,6 @@ import {
   UserCheck,
   UserPlus,
   Vote,
-  Volume2,
-  VolumeX,
   X,
   Zap
 } from 'lucide-react';
@@ -762,13 +760,9 @@ export function TimelinePane({
     errorBanner,
     gmDraft,
     isDrafting,
-    sfxEnabled,
     beginnerMode,
-    diceAnimEnabled,
     activePoll,
     typingMembers,
-    toggleSfx,
-    toggleDiceAnim,
     sendTyping,
     abortActiveStream,
     clearError,
@@ -826,7 +820,7 @@ export function TimelinePane({
 
   const [isNearBottom, setIsNearBottom] = useState(true);
   const [beginnerTipsDismissed, setBeginnerTipsDismissed] = useState(false);
-  const [actionDeckOpen, setActionDeckOpen] = useState(true);
+  const [selectedBeginnerOptId, setSelectedBeginnerOptId] = useState<string | null>(null);
   const nearBottomRef = useRef(true);
   const typingIdleRef = useRef<number | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -892,7 +886,7 @@ export function TimelinePane({
     return <main className="flex-1 flex items-center justify-center text-sm text-[var(--text-muted)]">正在加载战役时间线...</main>;
   }
 
-  const { campaign, timeline, activeBranch, seats, projectedState } = campaignState;
+  const { campaign, branches, timeline, activeBranch, seats, projectedState } = campaignState;
   const gmSeat = seats.find((s) => s.role === 'gm');
   const selfSeatId = seatSession?.seat.id ?? gmSeat?.id ?? '';
   const whisperCandidates = seats.filter((s) => s.id !== selfSeatId);
@@ -936,6 +930,11 @@ export function TimelinePane({
   const isDnd = campaign.rulesetPackId === 'dnd5e-subset';
   const selfActorId = seatSession?.seat.actorId ?? Object.keys(projectedState.investigators)[0] ?? null;
   const beginnerOptions = beginnerMode ? buildBeginnerActionOptions(campaignState, selfActorId) : [];
+  const selectedBeginnerOpt = selectedBeginnerOptId
+    ? beginnerOptions.find((o) => o.id === selectedBeginnerOptId) ?? null
+    : null;
+  const publicClocks = (projectedState.clocks ?? []).filter((c) => c.visibility === 'public');
+  const singlePublicClock = publicClocks.length === 1 ? publicClocks[0] : null;
   const didFirstAction = timeline.length > 1;
   const didFirstCheck = timeline.some((t) =>
     t.events.some((e) =>
@@ -1001,10 +1000,10 @@ export function TimelinePane({
 
   return (
     <main className="relative flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--bg-app)]">
-      {/* Unified Scene Header & Rail Toggles */}
-      <div className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)]/85 px-3 sm:px-6 py-2">
-        <div className="scene-toolbar max-w-[740px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+      {/* Unified Single-Row Scene Header & Rail Toggles */}
+      <div className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)]/90 px-3 sm:px-5 py-1.5">
+        <div className="scene-toolbar max-w-[780px] mx-auto flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
             {onToggleLeftRail && (
               <button
                 type="button"
@@ -1017,22 +1016,38 @@ export function TimelinePane({
                 title="展开或收起左侧资料栏（世界书 / 线索 / 纪要）"
               >
                 <PanelLeft className="w-3.5 h-3.5" />
-                <span>资料</span>
+                <span className="hidden sm:inline">资料</span>
               </button>
             )}
             <MapPin className="w-3.5 h-3.5 text-[var(--accent)] shrink-0 hidden sm:inline" />
-            <span className="font-semibold text-[var(--text-main)] max-w-full">
+            <span
+              className="font-semibold text-[var(--text-main)] truncate min-w-[72px]"
+              title={`${projectedState.scene.location} · ${projectedState.scene.time} · ${projectedState.scene.tension}`}
+            >
               {projectedState.scene.location}
             </span>
-            <span className="scene-time text-[var(--text-muted)] hidden sm:inline">· {projectedState.scene.time}</span>
-            <span className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] text-[10px] text-[var(--warning)]">
+            <span className="px-1.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] text-[10px] text-[var(--warning)] truncate max-w-[100px] hidden 2xl:inline-block shrink-0">
               {projectedState.scene.tension}
             </span>
-            {onOpenRightBranchTab && (
+            {singlePublicClock && (
+              <div
+                className="hidden sm:inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-input)] pl-0.5 pr-2 py-0.5 shrink-0"
+                title={`${singlePublicClock.title} (${singlePublicClock.current}/${singlePublicClock.max})`}
+              >
+                <ClockDial current={singlePublicClock.current} max={singlePublicClock.max} size={18} title={singlePublicClock.title} />
+                <span className="text-[10px] text-[var(--text-muted)] truncate max-w-[84px] hidden 2xl:inline">
+                  {singlePublicClock.title}
+                </span>
+                <span className="font-mono text-[10px] font-semibold text-[var(--accent)]">
+                  {singlePublicClock.current}/{singlePublicClock.max}
+                </span>
+              </div>
+            )}
+            {onOpenRightBranchTab && branches.length > 1 && (
               <button
                 type="button"
                 onClick={onOpenRightBranchTab}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-input)] hover:border-[var(--accent)] text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer max-w-[120px]"
+                className="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-input)] hover:border-[var(--accent)] text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer max-w-[100px] shrink-0"
                 title="查看或切换时间线分支"
               >
                 <GitBranch className="w-3 h-3 text-[var(--accent)] shrink-0" />
@@ -1041,61 +1056,43 @@ export function TimelinePane({
             )}
           </div>
 
-          <div className="scene-controls flex items-center gap-1.5 flex-wrap">
-            {(campaignState.explorationLocations?.length ?? 0) > 0 && (
+          <div className="scene-controls flex items-center gap-1 shrink-0">
+            <div className="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--bg-input)] p-0.5">
+              {(campaignState.explorationLocations?.length ?? 0) > 0 && (
+                <button
+                  type="button"
+                  aria-expanded={exploreOpen}
+                  onClick={() => {
+                    setExploreOpen((v) => !v);
+                    if (!exploreOpen) setMapOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-main)] aria-expanded:bg-[var(--accent-soft)] aria-expanded:text-[var(--accent)] aria-expanded:font-medium"
+                  title="展开或收起可视化探索地点连线图"
+                >
+                  <Compass size={13} />
+                  <span className="hidden sm:inline">探索图</span>
+                </button>
+              )}
               <button
                 type="button"
-                aria-expanded={exploreOpen}
+                aria-expanded={mapOpen}
                 onClick={() => {
-                  setExploreOpen((v) => !v);
-                  if (!exploreOpen) setMapOpen(false);
+                  setMapOpen((v) => !v);
+                  if (!mapOpen) setExploreOpen(false);
                 }}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] text-[11px] cursor-pointer aria-expanded:bg-[var(--accent-soft)] aria-expanded:text-[var(--accent)] aria-expanded:border-[var(--accent)]"
-                title="展开或收起可视化探索地点连线图"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-main)] aria-expanded:bg-[var(--accent-soft)] aria-expanded:text-[var(--accent)] aria-expanded:font-medium"
+                title="展开或收起 2D 战术地图"
               >
-                <Compass size={14} /> 探索图
+                <MapIcon size={13} />
+                <span className="hidden sm:inline">战术图</span>
+                {!mapOpen && projectedState.tacticalMap && <span className="rounded-full size-1.5 bg-[var(--success)]" />}
               </button>
-            )}
-            <button
-              type="button"
-              aria-expanded={mapOpen}
-              onClick={() => {
-                setMapOpen((v) => !v);
-                if (!mapOpen) setExploreOpen(false);
-              }}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] text-[11px] cursor-pointer aria-expanded:bg-[var(--accent-soft)] aria-expanded:text-[var(--accent)] aria-expanded:border-[var(--accent)]"
-            >
-              <MapIcon size={14} /> 战术地图
-              {!mapOpen && projectedState.tacticalMap && <span className="rounded-full size-1.5 bg-[var(--success)]" />}
-            </button>
+            </div>
             <AmbientControl
               location={projectedState.scene.location}
               tension={projectedState.scene.tension}
               campaignName={campaign.name}
             />
-            <button
-              type="button"
-              onClick={toggleDiceAnim}
-              aria-pressed={diceAnimEnabled}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] cursor-pointer ${
-                diceAnimEnabled
-                  ? 'border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)]'
-                  : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
-              }`}
-              title={diceAnimEnabled ? '关闭全桌掷骰动效弹层' : '开启全桌掷骰动效弹层'}
-            >
-              <Dices className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">骰效</span>
-            </button>
-            <button
-              type="button"
-              onClick={toggleSfx}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
-              title={sfxEnabled ? '关闭掷骰与线索音效' : '开启掷骰与线索音效'}
-            >
-              {sfxEnabled ? <Volume2 className="w-3.5 h-3.5 text-[var(--accent)]" /> : <VolumeX className="w-3.5 h-3.5" />}
-              <span className="sound-label hidden md:inline">{sfxEnabled ? '音效' : '静音'}</span>
-            </button>
             {!seatSession && (
               <button
                 type="button"
@@ -1107,7 +1104,8 @@ export function TimelinePane({
                   }
                   setSceneEditorOpen((v) => !v);
                 }}
-                className="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] cursor-pointer"
+                className="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] cursor-pointer hidden sm:inline-flex"
+                title="编辑当前地点、时间与氛围"
               >
                 场景
               </button>
@@ -1124,7 +1122,7 @@ export function TimelinePane({
                 title="展开或收起右侧跑团工具箱（角色卡 / 骰盘 / 分支）"
               >
                 <PanelRight className="w-3.5 h-3.5" />
-                <span>桌面</span>
+                <span className="hidden sm:inline">桌面</span>
                 {projectedState.initiative?.active && (
                   <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] animate-pulse" />
                 )}
@@ -1145,7 +1143,7 @@ export function TimelinePane({
               });
               if (ok) setSceneEditorOpen(false);
             }}
-            className="max-w-[740px] mx-auto mt-2 pt-2 border-t border-[var(--border)]/60 flex flex-wrap gap-2 text-xs"
+            className="max-w-[780px] mx-auto mt-2 pt-2 border-t border-[var(--border)]/60 flex flex-wrap gap-2 text-xs"
           >
             <input
               type="text"
@@ -1179,25 +1177,27 @@ export function TimelinePane({
         )}
       </div>
 
-      {/* Public Crisis Clocks Strip */}
-      {(projectedState.clocks?.filter((c) => c.visibility === 'public').length ?? 0) > 0 && (
-        <div className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-elevated)]/45 px-3 sm:px-6 py-1.5">
-          <div className="max-w-[740px] mx-auto flex flex-wrap items-center gap-3 text-xs">
-            {projectedState.clocks!
-              .filter((c) => c.visibility === 'public')
-              .map((clk) => (
-                <div
-                  key={clk.id}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-panel)] pl-1 pr-2.5 py-0.5"
-                  title={`${clk.title} (${clk.current}/${clk.max})`}
-                >
-                  <ClockDial current={clk.current} max={clk.max} size={22} title={clk.title} />
-                  <span className="text-[11px] font-medium text-[var(--text-main)]">{clk.title}</span>
-                  <span className="font-mono text-[10px] font-semibold text-[var(--accent)]">
-                    {clk.current}/{clk.max}
-                  </span>
-                </div>
-              ))}
+      {/* Multi-Clock Strip (only when 2+ public clocks exist, or on mobile for single clock) */}
+      {publicClocks.length > 0 && (
+        <div
+          className={`shrink-0 border-b border-[var(--border)] bg-[var(--bg-elevated)]/45 px-3 sm:px-5 py-1 ${
+            singlePublicClock ? 'sm:hidden' : ''
+          }`}
+        >
+          <div className="max-w-[780px] mx-auto flex flex-wrap items-center gap-2.5 text-xs">
+            {publicClocks.map((clk) => (
+              <div
+                key={clk.id}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-panel)] pl-1 pr-2.5 py-0.5"
+                title={`${clk.title} (${clk.current}/${clk.max})`}
+              >
+                <ClockDial current={clk.current} max={clk.max} size={20} title={clk.title} />
+                <span className="text-[11px] font-medium text-[var(--text-main)]">{clk.title}</span>
+                <span className="font-mono text-[10px] font-semibold text-[var(--accent)]">
+                  {clk.current}/{clk.max}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -1208,7 +1208,7 @@ export function TimelinePane({
 
       {/* Error Banner */}
       {errorBanner && (
-        <div className="mx-auto w-full max-w-[740px] px-3 sm:px-6 pt-3">
+        <div className="mx-auto w-full max-w-[780px] px-3 sm:px-6 pt-3">
           <div className="rounded-lg border border-[var(--danger)]/60 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger)] flex items-center justify-between gap-2">
             <span>{errorBanner}</span>
             <button type="button" onClick={clearError} className="underline cursor-pointer shrink-0">
@@ -1232,7 +1232,7 @@ export function TimelinePane({
         className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
       >
         {showBeginnerStrip && (
-          <div className="max-w-[740px] mx-auto rounded-xl border border-[var(--success)]/35 bg-[var(--success)]/8 px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="max-w-[780px] mx-auto rounded-xl border border-[var(--success)]/35 bg-[var(--success)]/8 px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span className="font-semibold text-[var(--success)] inline-flex items-center gap-1 shrink-0">
                 <Sparkles className="w-3.5 h-3.5" />
@@ -1274,7 +1274,7 @@ export function TimelinePane({
           const menuOpen = openTurnMenuId === revision.id;
 
           return (
-            <div key={revision.id} className="space-y-2.5 max-w-[740px] mx-auto">
+            <div key={revision.id} className="space-y-2.5 max-w-[780px] mx-auto">
               {/* Committed Structured Events */}
               {events.map((ev) => (
                 <EventBadgeCard
@@ -1453,7 +1453,7 @@ export function TimelinePane({
 
         {/* Live Streaming Preview */}
         {isStreaming && (
-          <div className="space-y-2.5 max-w-[740px] mx-auto">
+          <div className="space-y-2.5 max-w-[780px] mx-auto">
             {streamingEvents.map((ev) => (
               <EventBadgeCard
                 key={ev.id}
@@ -1510,8 +1510,8 @@ export function TimelinePane({
       )}
 
       {/* Input Composer */}
-      <div className="shrink-0 max-h-[52dvh] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg-panel)] px-3 sm:px-6 py-2.5">
-        <div className="max-w-[740px] mx-auto space-y-2">
+      <div className="shrink-0 max-h-[46dvh] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg-panel)] px-3 sm:px-5 py-2">
+        <div className="max-w-[780px] mx-auto space-y-1.5">
           {showHumanGmCopilot && (
             <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/5 overflow-hidden">
               <button
@@ -1836,78 +1836,108 @@ export function TimelinePane({
           )}
 
           {beginnerMode && !whisperTargetSeatId && beginnerOptions.length > 0 && (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/70 overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setActionDeckOpen((v) => !v)}
-                className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] hover:bg-[var(--bg-elevated)] cursor-pointer"
-              >
-                <span className="font-semibold text-[var(--success)] inline-flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  不知道做什么？点选建议行动（已标明运行机制与后果）
-                </span>
-                <span className="text-[var(--text-muted)] inline-flex items-center gap-1 shrink-0">
-                  {actionDeckOpen ? '收起' : '展开'}
-                  {actionDeckOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
-                </span>
-              </button>
-              {actionDeckOpen && (
-                <div className="max-h-44 overflow-y-auto px-2.5 pb-2 pt-1 border-t border-[var(--border)]/60 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {beginnerOptions.map((opt) => {
-                    const riskClass =
-                      opt.risk === 'safe'
-                        ? 'border-[var(--success)]/45 bg-[var(--success)]/12 text-[var(--success)]'
-                        : opt.risk === 'risky'
-                          ? 'border-[var(--danger)]/45 bg-[var(--danger)]/12 text-[var(--danger)]'
-                          : 'border-[var(--warning)]/45 bg-[var(--warning)]/12 text-[var(--warning)]';
-                    return (
-                      <div
-                        key={opt.id}
-                        className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2 flex flex-col justify-between gap-1.5 text-[11px]"
+            <div className="space-y-1.5">
+              {/* Focused Single-Card Mechanic & Consequence Preview when an option chip is clicked */}
+              {selectedBeginnerOpt && (
+                <div className="rounded-xl border border-[var(--accent)]/45 bg-[var(--bg-elevated)] px-3 py-2 text-[11px] space-y-1.5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Sparkles className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                      <span className="font-semibold text-[var(--text-main)] truncate">{selectedBeginnerOpt.label}</span>
+                      <span
+                        className={`px-1.5 py-0.2 rounded-full border text-[10px] shrink-0 ${
+                          selectedBeginnerOpt.risk === 'safe'
+                            ? 'border-[var(--success)]/45 bg-[var(--success)]/12 text-[var(--success)]'
+                            : selectedBeginnerOpt.risk === 'risky'
+                              ? 'border-[var(--danger)]/45 bg-[var(--danger)]/12 text-[var(--danger)]'
+                              : 'border-[var(--warning)]/45 bg-[var(--warning)]/12 text-[var(--warning)]'
+                        }`}
                       >
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="font-semibold text-[var(--text-main)] truncate">{opt.label}</span>
-                            <span className={`px-1.5 py-0.2 rounded-full border text-[10px] shrink-0 ${riskClass}`}>
-                              {opt.riskLabel}
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-[var(--text-muted)] leading-relaxed">
-                            <strong className="text-[var(--text-main)]">怎么运行：</strong>
-                            {opt.howItWorks}
-                          </div>
-                          <div className="text-[10px] text-[var(--text-muted)] leading-relaxed">
-                            <strong className="text-[var(--text-main)]">可能后果：</strong>
-                            {opt.consequence}
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-[var(--border)]/50">
-                          <button
-                            type="button"
-                            disabled={isStreaming}
-                            onClick={() => {
-                              setInput(opt.actionText);
-                              notifyTyping(opt.actionText);
-                              textareaRef.current?.focus();
-                            }}
-                            className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[10px] cursor-pointer disabled:opacity-40"
-                          >
-                            填入编辑
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isStreaming}
-                            onClick={() => void sendTurn({ input: opt.actionText })}
-                            className="px-2 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-[10px] cursor-pointer disabled:opacity-40"
-                          >
-                            直接执行
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                        {selectedBeginnerOpt.riskLabel}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBeginnerOptId(null)}
+                      aria-label="收起行动说明"
+                      className="p-0.5 rounded hover:bg-[var(--bg-panel)] text-[var(--text-muted)] cursor-pointer shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10px] text-[var(--text-muted)] leading-relaxed">
+                    <div>
+                      <strong className="text-[var(--text-main)]">怎么运行：</strong>
+                      {selectedBeginnerOpt.howItWorks}
+                    </div>
+                    <div>
+                      <strong className="text-[var(--text-main)]">可能后果：</strong>
+                      {selectedBeginnerOpt.consequence}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-[var(--border)]/50">
+                    <button
+                      type="button"
+                      disabled={isStreaming}
+                      onClick={() => {
+                        setInput(selectedBeginnerOpt.actionText);
+                        notifyTyping(selectedBeginnerOpt.actionText);
+                        setSelectedBeginnerOptId(null);
+                        textareaRef.current?.focus();
+                      }}
+                      className="px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] cursor-pointer disabled:opacity-40"
+                    >
+                      填入编辑
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isStreaming}
+                      onClick={() => {
+                        const textToRun = selectedBeginnerOpt.actionText;
+                        setSelectedBeginnerOptId(null);
+                        void sendTurn({ input: textToRun });
+                      }}
+                      className="px-2.5 py-0.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-[11px] cursor-pointer disabled:opacity-40"
+                    >
+                      直接执行
+                    </button>
+                  </div>
                 </div>
               )}
+
+              {/* Compact Single-Row Action Suggestion Ribbon */}
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                <span className="text-[10px] font-semibold text-[var(--success)] inline-flex items-center gap-1 shrink-0">
+                  <Sparkles className="w-3 h-3" />
+                  建议：
+                </span>
+                {beginnerOptions.map((opt) => {
+                  const active = selectedBeginnerOpt?.id === opt.id;
+                  const dotColor =
+                    opt.risk === 'safe'
+                      ? 'bg-[var(--success)]'
+                      : opt.risk === 'risky'
+                        ? 'bg-[var(--danger)]'
+                        : 'bg-[var(--warning)]';
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-expanded={active}
+                      onClick={() => setSelectedBeginnerOptId(active ? null : opt.id)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        active
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                          : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-main)] hover:border-[var(--accent)]/60'
+                      }`}
+                      title={`点击查看「${opt.label}」的运行方式与可能后果`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -1923,14 +1953,15 @@ export function TimelinePane({
                   ))}
                 </select>
               </label>
-              {quickChips.slice(0, 5).map(chip => (
-                <button key={chip.label} type="button" disabled={isStreaming || Boolean(whisperTargetSeatId)}
-                  title={whisperTargetSeatId ? '切回公开行动后使用' : chip.insert ?? chip.run}
-                  onClick={() => useQuickCommand(chip)}
-                  className="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)]">
-                  {chip.label}
-                </button>
-              ))}
+              {!beginnerMode &&
+                quickChips.slice(0, 5).map(chip => (
+                  <button key={chip.label} type="button" disabled={isStreaming || Boolean(whisperTargetSeatId)}
+                    title={whisperTargetSeatId ? '切回公开行动后使用' : chip.insert ?? chip.run}
+                    onClick={() => useQuickCommand(chip)}
+                    className="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)]">
+                    {chip.label}
+                  </button>
+                ))}
             </div>
             <div className="flex items-center gap-2">
               <button

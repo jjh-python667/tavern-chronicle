@@ -97,8 +97,8 @@ export function ExplorationMap({ onClose }: ExplorationMapProps) {
   );
 
   return (
-    <div className="border-b border-[var(--border)] bg-[var(--bg-panel)]/95 px-3 sm:px-6 py-3 shrink-0">
-      <div className="max-w-[740px] mx-auto space-y-2.5">
+    <div className="border-b border-[var(--border)] bg-[var(--bg-panel)]/95 px-3 sm:px-6 py-2.5 shrink-0">
+      <div className="max-w-[780px] mx-auto space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-1.5 font-semibold text-[var(--accent)]">
             <Compass className="w-4 h-4" />
@@ -130,7 +130,7 @@ export function ExplorationMap({ onClose }: ExplorationMapProps) {
         <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-app)]/80 overflow-hidden">
           <svg
             viewBox={`0 0 ${layout.width} ${layout.height}`}
-            className="w-full h-44 sm:h-48 select-none"
+            className="w-full h-36 sm:h-40 select-none"
             role="img"
             aria-label="模组地点连通探索图"
           >

@@ -145,7 +145,7 @@ export function LeftSidebar({
       className={
         isDrawer
           ? 'flex w-76 max-w-[85vw] h-full shrink-0 border-r border-[var(--border)] bg-[var(--bg-panel)] flex-col min-h-0 shadow-2xl'
-          : 'flex w-64 xl:w-68 shrink-0 border-r border-[var(--border)] bg-[var(--bg-panel)] flex-col min-h-0'
+          : 'flex w-60 xl:w-64 shrink-0 border-r border-[var(--border)] bg-[var(--bg-panel)] flex-col min-h-0'
       }
     >
       {/* Compact Campaign & Ruleset Header */}
