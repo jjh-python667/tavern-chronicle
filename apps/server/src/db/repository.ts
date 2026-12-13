@@ -5,10 +5,9 @@ import {
   DEMO_COC_CHARACTER,
   DEMO_COC_INVESTIGATOR,
   DEMO_COC_LORE,
-  DEMO_TAVERN_CHARACTER,
-  DEMO_TAVERN_LORE,
   LiveDiceSource,
   LlmSettingsSchema,
+  MODULE_GREYSTONE_RUINS,
   ModulePackSchema,
   generateCoc7eInvestigator,
   generateDnd5eHero,
@@ -1470,13 +1469,9 @@ export class Repository {
       openingNarration: DEMO_COC_CHARACTER.firstMes
     });
 
-    this.createCampaign({
-      name: '雾都夜色 · 提灯者酒馆',
-      mode: 'tavern',
-      rulesetPackId: 'freeform-tavern',
-      characterCard: DEMO_TAVERN_CHARACTER,
-      loreEntries: DEMO_TAVERN_LORE,
-      openingNarration: DEMO_TAVERN_CHARACTER.firstMes
+    this.createCampaignFromModule({
+      modulePack: MODULE_GREYSTONE_RUINS,
+      mode: 'ai_gm'
     });
   }
 }

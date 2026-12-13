@@ -24,15 +24,25 @@ export class OpenAiCompatAdapter implements LlmAdapter {
   }
 
   async proposeIntent(input: ProposeIntentInput): Promise<IntentProposal> {
+    const clueHint =
+      input.lockedClues && input.lockedClues.length > 0
+        ? `尚未解锁的隐藏线索（仅当玩家通过合理调查或互动确实应发现真相时才输出 REVEAL_CLUE 并填入对应 clueId）: ${input.lockedClues
+            .map((c) => `${c.clueId}(${c.title})`)
+            .join(', ')}`
+        : '';
     const instruction = [
       '请根据玩家行动提议一个严格符合 JSON Schema 的结构化命令对象。',
       `可用技能: ${input.availableSkills.join(', ')}`,
-      `默认调查员 actorId: "${input.actorId}"`,
+      clueHint,
+      `默认角色 actorId: "${input.actorId}"`,
       '允许的 actionType: "SPEAK" | "ATTEMPT_CHECK" | "SAN_CHECK" | "REVEAL_CLUE" | "ESTABLISH_FACT".',
+      '规则：若仅是日常对话、观察已知信息或无不确定风险的动作请用 "SPEAK"；有失败风险或需验证能力时用 "ATTEMPT_CHECK"。',
       '仅输出 JSON 对象，格式示例: {"actionType":"ATTEMPT_CHECK","payload":{"actorId":"' +
         input.actorId +
         '","skillName":"侦查","difficulty":"regular","bonusDice":0,"penaltyDice":0,"pushed":false},"stakes":"若失败可能会遗漏线索并引起走廊注意"}'
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     const res = await fetch(this.endpoint('/chat/completions'), {
       method: 'POST',

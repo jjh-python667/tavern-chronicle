@@ -198,7 +198,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
         <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <BookOpenCheck className="w-5 h-5 text-[var(--accent)]" />
-            <h2 className="text-base font-semibold">预设副本与模组工坊</h2>
+            <h2 className="text-base font-semibold">跑团模组库与剧本工坊</h2>
           </div>
           <div className="flex items-center gap-2">
             {activeCampaignId && (
@@ -225,7 +225,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
               tab === 'browse' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-[var(--text-muted)]'
             }`}
           >
-            预设与自建副本 ({modules.length})
+            内置与自建模组 ({modules.length})
           </button>
           <button
             type="button"
@@ -287,7 +287,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                             ? 'D&D 5e'
                             : mod.rulesetPackId === 'coc7e-subset'
                               ? 'CoC 7e'
-                              : '自由酒馆'}
+                              : '自由规则'}
                         </span>
                         {mod.tags.map((t) => (
                           <span key={t} className="px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[10px]">
@@ -307,20 +307,16 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                     </div>
 
                     <div className="pt-2.5 border-t border-[var(--border)] flex items-center justify-between gap-2">
-                      {mod.rulesetPackId === 'freeform-tavern' ? (
-                        <span className="text-[11px] text-[var(--text-muted)]">自由酒馆模式</span>
-                      ) : (
-                        <select
-                          value={chosenMode}
-                          onChange={(e) =>
-                            setLaunchModeByMod((prev) => ({ ...prev, [mod.id]: e.target.value as CampaignMode }))
-                          }
-                          className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px]"
-                        >
-                          <option value="ai_gm">AI-GM 自动主持 (适合全员玩家)</option>
-                          <option value="human_gm">我当真人 KP + AI 副手 (同学开黑首推)</option>
-                        </select>
-                      )}
+                      <select
+                        value={chosenMode}
+                        onChange={(e) =>
+                          setLaunchModeByMod((prev) => ({ ...prev, [mod.id]: e.target.value as CampaignMode }))
+                        }
+                        className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px]"
+                      >
+                        <option value="ai_gm">AI-GM 自动主持 (适合全员玩家)</option>
+                        <option value="human_gm">我当真人 KP + AI 副手 (同学开黑首推)</option>
+                      </select>
                       <button
                         type="button"
                         disabled={busy}

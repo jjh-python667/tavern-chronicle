@@ -20,7 +20,7 @@ import type {
   WorldState
 } from '@tavern/core';
 
-export type UiViewMode = 'tavern' | 'trpg' | 'gm_debug';
+export type UiViewMode = 'trpg' | 'gm_debug';
 
 export interface OnlineMember {
   seatId: string;

@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FixedDiceSource } from '@tavern/core';
 import { createServerApp } from '../src/app.js';
-import { extractJsonObject } from '../src/llm/adapter.js';
+import { extractJsonObject, type LlmAdapter, type StreamNarrationInput } from '../src/llm/adapter.js';
 import { AnthropicAdapter } from '../src/llm/anthropic.js';
+import { MockLlmAdapter } from '../src/llm/mock.js';
 import { OpenAiCompatAdapter } from '../src/llm/openai-compat.js';
 
 interface RecordedWs {
@@ -1407,6 +1408,217 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       expect(guestRes.statusCode).toBe(403);
     } finally {
       fetchSpy.mockRestore();
+      await srv.app.close();
+    }
+  });
+
+  it('keeps real-TCP SSE signal alive after POST body is consumed while still aborting on genuine client disconnect', async () => {
+    const mockBase = new MockLlmAdapter();
+    let callIndex = 0;
+    const signals: Array<AbortSignal | undefined> = [];
+
+    const testNarrator: LlmAdapter = {
+      modelId: 'tcp-sse-test-model',
+      proposeIntent: (input) => mockBase.proposeIntent(input),
+      testConnection: (settings) => mockBase.testConnection(settings),
+      async streamNarration(input: StreamNarrationInput, onDelta: (chunk: string) => void): Promise<string> {
+        callIndex++;
+        signals.push(input.signal);
+
+        if (callIndex <= 2) {
+          // Simulate network latency before real API response starts streaming
+          await new Promise((resolve) => setTimeout(resolve, 40));
+          if (input.signal?.aborted) {
+            throw new DOMException('Aborted prematurely', 'AbortError');
+          }
+          const prose = callIndex === 1 ? '暴雨敲打窗棂，真实回合叙事完整输出。' : '重写后的第二版真实叙事完整输出。';
+          onDelta(prose);
+          return prose;
+        }
+
+        // Turn 3: wait until client genuinely aborts HTTP request
+        onDelta('部分片段');
+        await new Promise<void>((resolve) => {
+          if (input.signal?.aborted) {
+            resolve();
+            return;
+          }
+          const timer = setTimeout(resolve, 2500);
+          input.signal?.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(timer);
+              resolve();
+            },
+            { once: true }
+          );
+        });
+        return '部分片段';
+      }
+    };
+
+    const srv = await createServerApp({
+      dbPath: makeTempDb(),
+      adapterOverride: { narrator: testNarrator, gmIntent: mockBase }
+    });
+
+    try {
+      const baseUrl = await srv.app.listen({ host: '127.0.0.1', port: 0 });
+      const listRes = await fetch(`${baseUrl}/api/campaigns`);
+      expect(listRes.status).toBe(200);
+      const campaigns = ((await listRes.json()) as { campaigns: Array<{ id: string; activeBranchId: string }> }).campaigns;
+      const tavernCamp = campaigns[0];
+
+      const stRes = await fetch(`${baseUrl}/api/campaigns/${tavernCamp.id}/state`);
+      const stJson = (await stRes.json()) as { activeBranch: { id: string; headRevisionId: string } };
+
+      // 1. Real HTTP POST SSE /turns must NOT receive an aborted signal after body parsing
+      const turnRes = await fetch(`${baseUrl}/api/campaigns/${tavernCamp.id}/turns`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          branchId: stJson.activeBranch.id,
+          expectedRevisionId: stJson.activeBranch.headRevisionId,
+          commandId: 'cmd_tcp_turn_1',
+          input: '走近吧台点一杯热麦酒'
+        })
+      });
+      expect(turnRes.status).toBe(200);
+      const turnSse = await turnRes.text();
+      expect(turnSse).toContain('暴雨敲打窗棂，真实回合叙事完整输出。');
+      expect(turnSse).not.toContain('已手动中止生成');
+      expect(signals[0]?.aborted).toBe(false);
+
+      const stAfterTurnRes = await fetch(`${baseUrl}/api/campaigns/${tavernCamp.id}/state`);
+      const stAfterTurn = (await stAfterTurnRes.json()) as {
+        activeBranch: { id: string; headRevisionId: string };
+        timeline: Array<{ revision: { id: string }; activeNarration: { content: string } | null }>;
+      };
+      const rev1Id = stAfterTurn.activeBranch.headRevisionId;
+      expect(stAfterTurn.timeline.find((t) => t.revision.id === rev1Id)?.activeNarration?.content).toBe(
+        '暴雨敲打窗棂，真实回合叙事完整输出。'
+      );
+
+      // 2. Real HTTP POST SSE /swipe must also keep signal alive
+      const swipeRes = await fetch(`${baseUrl}/api/campaigns/${tavernCamp.id}/revisions/${rev1Id}/swipe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ branchId: stAfterTurn.activeBranch.id })
+      });
+      expect(swipeRes.status).toBe(200);
+      const swipeSse = await swipeRes.text();
+      expect(swipeSse).toContain('重写后的第二版真实叙事完整输出。');
+      expect(swipeSse).not.toContain('已手动中止生成');
+      expect(signals[1]?.aborted).toBe(false);
+
+      // 3. Genuine mid-stream client cancellation MUST still abort server signal
+      const clientAbort = new AbortController();
+      const slowRes = await fetch(`${baseUrl}/api/campaigns/${tavernCamp.id}/turns`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          branchId: stAfterTurn.activeBranch.id,
+          expectedRevisionId: rev1Id,
+          commandId: 'cmd_tcp_turn_abort',
+          input: '等待并在中途取消'
+        }),
+        signal: clientAbort.signal
+      });
+      const reader = slowRes.body!.getReader();
+      await reader.read();
+      clientAbort.abort();
+      await reader.cancel().catch(() => {});
+
+      const waitAbortUntil = Date.now() + 1500;
+      while (!signals[2]?.aborted && Date.now() < waitAbortUntil) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      expect(signals[2]?.aborted).toBe(true);
+    } finally {
+      await srv.app.close();
+    }
+  });
+
+  it('v0.5: passes lockedClues to ai_gm proposeIntent, unlocks revealed clues, and falls back cleanly on invalid intent JSON', async () => {
+    const mockBase = new MockLlmAdapter();
+    const seenLockedClues: Array<Array<{ clueId: string; title: string }>> = [];
+    let intentCall = 0;
+
+    const customAdapter: LlmAdapter = {
+      modelId: 'v05-test-gm',
+      testConnection: (s) => mockBase.testConnection(s),
+      async proposeIntent(input) {
+        intentCall++;
+        seenLockedClues.push(input.lockedClues ?? []);
+        if (intentCall === 1) {
+          return {
+            actionType: 'REVEAL_CLUE',
+            payload: { clueId: 'clue_cult_letter' }
+          };
+        }
+        throw new Error('模型未返回有效 JSON 对象');
+      },
+      async streamNarration(_input, onDelta) {
+        const text = `第${intentCall}轮顺利完成叙事。`;
+        onDelta(text);
+        return text;
+      }
+    };
+
+    const srv = await createServerApp({
+      dbPath: makeTempDb(),
+      adapterOverride: { narrator: customAdapter, gmIntent: customAdapter }
+    });
+
+    try {
+      const campRes = await srv.app.inject({ method: 'GET', url: '/api/campaigns' });
+      const campaigns = campRes.json().campaigns as Array<{ id: string; rulesetPackId: string }>;
+      expect(campaigns.every((c) => c.rulesetPackId !== 'freeform-tavern')).toBe(true);
+      const coc = campaigns.find((c) => c.rulesetPackId === 'coc7e-subset')!;
+
+      const initRes = await srv.app.inject({ method: 'GET', url: `/api/campaigns/${coc.id}/state` });
+      const branchId = initRes.json().activeBranch.id as string;
+      const rev0 = initRes.json().activeBranch.headRevisionId as string;
+
+      // Turn 1: lockedClues should include clue_cult_letter & clue_ghoul_lair; REVEAL_CLUE unlocks clue_cult_letter
+      const t1 = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${coc.id}/turns`,
+        payload: {
+          branchId,
+          expectedRevisionId: rev0,
+          commandId: 'cmd_v05_clue_unlock',
+          input: '检查书桌夹层里的异常信件'
+        }
+      });
+      expect(t1.statusCode).toBe(200);
+      expect(seenLockedClues[0].map((c) => c.clueId)).toContain('clue_cult_letter');
+      expect(t1.body).toContain('第1轮顺利完成叙事。');
+
+      const after1Res = await srv.app.inject({ method: 'GET', url: `/api/campaigns/${coc.id}/state` });
+      const after1 = after1Res.json() as {
+        activeBranch: { headRevisionId: string };
+        projectedState: { discoveredClues: Array<{ id: string }> };
+      };
+      expect(after1.projectedState.discoveredClues.map((c) => c.id)).toContain('clue_cult_letter');
+
+      // Turn 2: proposeIntent throws invalid JSON -> must gracefully fall back to SPEAK without error
+      const t2 = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${coc.id}/turns`,
+        payload: {
+          branchId,
+          expectedRevisionId: after1.activeBranch.headRevisionId,
+          commandId: 'cmd_v05_intent_fallback',
+          input: '我在客厅四处走动观察氛围'
+        }
+      });
+      expect(t2.statusCode).toBe(200);
+      expect(seenLockedClues[1].map((c) => c.clueId)).not.toContain('clue_cult_letter');
+      expect(t2.body).toContain('DIALOGUE_SPOKEN');
+      expect(t2.body).toContain('我在客厅四处走动观察氛围');
+      expect(t2.body).toContain('第2轮顺利完成叙事。');
+    } finally {
       await srv.app.close();
     }
   });

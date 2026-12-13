@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CharacterSheetModal } from './components/CharacterSheetModal';
 import { JoinRoomModal } from './components/JoinRoomModal';
 import { LeftSidebar } from './components/LeftSidebar';
-import { CardImportModal, NewCampaignModal, SettingsModal } from './components/Modals';
+import { NewCampaignModal, SettingsModal } from './components/Modals';
 import { ModuleLibraryModal } from './components/ModuleLibraryModal';
 import { hasSeenOnboarding, OnboardingGuideModal, type GuideTab } from './components/OnboardingGuideModal';
 import { RightInspector, type RightInspectorTab } from './components/RightInspector';
@@ -18,11 +18,9 @@ export function App() {
     pendingJoinCode,
     seatSession,
     clearPendingJoinCode,
-    campaignState,
-    viewMode,
-    setViewMode
+    campaignState
   } = useAppStore();
-  const [modal, setModal] = useState<'settings' | 'import' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | null>(null);
+  const [modal, setModal] = useState<'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | null>(null);
   const [guideTab, setGuideTab] = useState<GuideTab>('quickstart');
   const [leftPinned, setLeftPinned] = useState(true);
   const [rightPinned, setRightPinned] = useState(true);
@@ -52,16 +50,8 @@ export function App() {
     }
   }, [loading, pendingJoinCode, seatSession]);
 
-  // Reading-first default when switching into Tavern mode
-  useEffect(() => {
-    if (viewMode === 'tavern') {
-      setDrawer('none');
-    }
-  }, [viewMode]);
-
-  const isTavernMode = viewMode === 'tavern';
-  const canPinLeft = winWidth >= 1280 && !isTavernMode;
-  const canPinRight = winWidth >= 1024 && !isTavernMode;
+  const canPinLeft = winWidth >= 1280;
+  const canPinRight = winWidth >= 1024;
   const desktopLeftOpen = canPinLeft && leftPinned;
   const desktopRightOpen = canPinRight && rightPinned;
 
@@ -83,9 +73,6 @@ export function App() {
 
   const handleOpenRightBranchTab = () => {
     setRightTab('branches');
-    if (isTavernMode) {
-      void setViewMode('trpg');
-    }
     if (winWidth >= 1024) {
       setRightPinned(true);
     } else {
@@ -103,7 +90,6 @@ export function App() {
     <div className="h-dvh w-screen flex flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-main)]">
       <TopBar
         onOpenSettings={() => setModal('settings')}
-        onOpenImport={() => setModal('import')}
         onOpenNewCampaign={() => setModal('new_campaign')}
         onOpenModules={() => setModal('modules')}
         onOpenRoom={() => setModal('room')}
@@ -172,7 +158,6 @@ export function App() {
       />
 
       {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} />}
-      {modal === 'import' && <CardImportModal onClose={() => setModal(null)} />}
       {modal === 'new_campaign' && <NewCampaignModal onClose={() => setModal(null)} />}
       {modal === 'modules' && <ModuleLibraryModal onClose={() => setModal(null)} />}
       {modal === 'room' && (

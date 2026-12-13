@@ -43,7 +43,7 @@ export function RightInspector({
   const [enemyName, setEnemyName] = useState('');
   const [enemyScore, setEnemyScore] = useState('15');
 
-  if (!campaignState || viewMode === 'tavern') return null;
+  if (!campaignState) return null;
 
   const { projectedState, branches, activeBranch, lastTelemetry, seats, campaign } = campaignState;
   const isDnd = campaign.rulesetPackId === 'dnd5e-subset';

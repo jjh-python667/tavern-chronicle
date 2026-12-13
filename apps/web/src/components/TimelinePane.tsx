@@ -171,7 +171,6 @@ function EventBadgeCard({
               {String(p.actorName)} · {skillName}检定
               {p.pushed ? '（孤注一掷）' : ''}
             </span>
-            {p.reason ? <span className="text-[var(--text-muted)]">({String(p.reason).slice(0, 32)})</span> : null}
           </div>
           <div className="font-mono font-semibold flex flex-wrap items-center gap-2">
             {isD20 ? (
@@ -193,6 +192,11 @@ function EventBadgeCard({
             </span>
           </div>
         </div>
+        {String(p.reason ?? '').trim() && (
+          <div className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+            行动：{String(p.reason)}
+          </div>
+        )}
         {(showBurnLuck || showPushRoll) && (
           <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--border)]/50">
             {showBurnLuck && (
@@ -533,7 +537,7 @@ export function TimelinePane({
 
   // Phase 3 & P0/P1 Layout Controls
   const [kpExpanded, setKpExpanded] = useState(false);
-  const [quickChipsOpen, setQuickChipsOpen] = useState(false);
+  const [quickChipsOpen, setQuickChipsOpen] = useState(true);
   const [openTurnMenuId, setOpenTurnMenuId] = useState<string | null>(null);
   const [kpTab, setKpTab] = useState<'draft' | 'check' | 'handout'>('draft');
   const [reqTargetSeatId, setReqTargetSeatId] = useState('all');
@@ -671,26 +675,21 @@ export function TimelinePane({
   };
 
   const quickChips =
-    campaign.mode === 'tavern'
+    campaign.rulesetPackId === 'dnd5e-subset'
       ? [
-          { label: '记为正史 /fact', insert: '/fact ' },
-          { label: '自由掷骰 /r 1d20', insert: '/r 1d20 ' }
+          { label: '/rc 察觉', run: '/rc 察觉' },
+          { label: '/rc 调查', run: '/rc 调查' },
+          { label: '/rc 隐匿 优势', run: '/rc 隐匿 优势' },
+          { label: '/r 1d20', run: '/r 1d20' },
+          { label: '/fact ', insert: '/fact ' }
         ]
-      : campaign.rulesetPackId === 'dnd5e-subset'
-        ? [
-            { label: '/rc 察觉', run: '/rc 察觉' },
-            { label: '/rc 调查', run: '/rc 调查' },
-            { label: '/rc 隐匿 优势', run: '/rc 隐匿 优势' },
-            { label: '/r 1d20', run: '/r 1d20' },
-            { label: '/fact ', insert: '/fact ' }
-          ]
-        : [
-            { label: '/rc 侦查', run: '/rc 侦查' },
-            { label: '/rc 聆听', run: '/rc 聆听' },
-            { label: '/sc 1/1d6', run: '/sc 1/1d6 面对未知异常' },
-            { label: '/r 1d100', run: '/r 1d100' },
-            { label: '/fact ', insert: '/fact ' }
-          ];
+      : [
+          { label: '/rc 侦查', run: '/rc 侦查' },
+          { label: '/rc 聆听', run: '/rc 聆听' },
+          { label: '/sc 1/1d6', run: '/sc 1/1d6 面对未知异常' },
+          { label: '/r 1d100', run: '/r 1d100' },
+          { label: '/fact ', insert: '/fact ' }
+        ];
 
   return (
     <main className="relative flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--bg-app)]">
@@ -760,7 +759,7 @@ export function TimelinePane({
                 场景
               </button>
             )}
-            {viewMode !== 'tavern' && onToggleRightRail && (
+            {onToggleRightRail && (
               <button
                 type="button"
                 onClick={onToggleRightRail}
@@ -881,21 +880,11 @@ export function TimelinePane({
                 <div className="group rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] px-4 sm:px-5 py-3.5 sm:py-4 shadow-sm space-y-2.5">
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]/50 text-xs text-[var(--text-muted)]">
                     <div className="flex items-center gap-2 min-w-0">
-                      {campaignState.character?.avatarDataUrl ? (
-                        <img
-                          src={campaignState.character.avatarDataUrl}
-                          alt={campaignState.character.name}
-                          className="w-6 h-6 rounded-md object-cover border border-[var(--border)] shrink-0"
-                        />
-                      ) : (
-                        <div className="w-6 h-6 rounded-md bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center text-[11px] font-semibold text-[var(--accent)] shrink-0">
-                          {(campaign.mode === 'tavern' ? campaignState.character?.name : 'KP')?.slice(0, 1) ?? '叙'}
-                        </div>
-                      )}
+                      <div className="w-6 h-6 rounded-md bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center text-[10px] font-bold text-[var(--accent)] shrink-0">
+                        {campaign.rulesetPackId === 'dnd5e-subset' ? 'DM' : 'KP'}
+                      </div>
                       <span className="font-semibold text-[var(--accent)] text-xs sm:text-sm truncate">
-                        {campaign.mode === 'tavern'
-                          ? campaignState.character?.name ?? '角色旁白'
-                          : '守密人叙事'}
+                        {campaign.rulesetPackId === 'dnd5e-subset' ? '地下城主叙事' : '守密人叙事'}
                       </span>
                       <span className="font-mono text-[10px] opacity-70">#{revision.seqNo}</span>
                     </div>
@@ -1021,28 +1010,7 @@ export function TimelinePane({
                       </div>
                     </div>
                   ) : (
-                    <div className="space-y-3">
-                      <ChronicleProse content={activeNarration.content} />
-                      {campaign.mode !== 'human_gm' &&
-                        revision.id === activeBranch.headRevisionId &&
-                        !seatSession &&
-                        !isStreaming && (
-                        <div className="flex items-center justify-end">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void sendTurn({
-                                input: '（请紧接上文画面继续推进描写，保持文风一致，不要重复前文）'
-                              })
-                            }
-                            className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors"
-                            title="紧接当前段落继续生成下一段剧情（Continue）"
-                          >
-                            <span>✨ 续写</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    <ChronicleProse content={activeNarration.content} />
                   )}
                 </div>
               )}
@@ -1487,11 +1455,9 @@ export function TimelinePane({
               placeholder={
                 whisperTargetSeatId
                   ? '输入私聊密语（仅目标席位与 GM 可见，不触发 AI 公开旁白）...'
-                  : campaign.mode === 'tavern'
-                    ? '输入对话、动作描写，或输入 /fact 确认正史...'
-                    : campaign.mode === 'human_gm'
-                      ? '描述你的调查行动，或输入 /rc 侦查、/sc 1/1d6（等待真人 KP 裁决/叙事）...'
-                      : '描述你的调查行动（AI-GM 自动裁决），或输入 /rc 侦查、/sc 1/1d6、/hp -2...'
+                  : campaign.mode === 'human_gm'
+                    ? '描述你的调查行动，或输入 /rc 侦查、/sc 1/1d6（等待真人 KP 裁决/叙事）...'
+                    : '描述你的调查行动（AI-GM 自动裁决），或输入 /rc 侦查、/sc 1/1d6、/hp -2...'
               }
               className="flex-1 min-h-[44px] max-h-36 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"
             />

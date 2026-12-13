@@ -83,7 +83,7 @@ export function OnboardingGuideModal({
         <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <HelpCircle className="w-5 h-5 text-[var(--accent)] shrink-0" />
-            <h2 className="text-base font-semibold truncate">酒馆编年史 · 新手教程与联机指南</h2>
+            <h2 className="text-base font-semibold truncate">跑团编年史 · 新手教程与联机指南</h2>
           </div>
           <button
             type="button"
@@ -125,10 +125,10 @@ export function OnboardingGuideModal({
               <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-3.5 space-y-1">
                 <div className="font-semibold text-[var(--accent)] flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4" />
-                  3 分钟从零开团 / 跑酒馆剧场
+                  3 分钟从零开一局 TRPG 跑团
                 </div>
                 <p className="text-xs text-[var(--text-main)]">
-                  本软件将「自由 AI 酒馆对话」与「硬核规则跑团（CoC 7e + D&D 5e）」统一在可分叉的事件时间线上。单机离线即可直接玩，也支持一键开放给局域网 / 虚拟内网的同学浏览器加入。
+                  本软件是面向 <strong>CoC 7e 与 D&D 5e</strong> 的独立跑团桌面与联机房主端：所有掷骰与线索锁都在确定性事件日志中记录，支持随时分叉时间线与单机/联机开黑。
                 </p>
               </div>
 
@@ -149,12 +149,12 @@ export function OnboardingGuideModal({
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer shrink-0"
                       >
                         <BookOpenCheck className="w-3.5 h-3.5" />
-                        打开副本库
+                        打开模组库
                       </button>
                     )}
                   </div>
                   <p className="text-xs text-[var(--text-muted)]">
-                    内置 4 套开箱即玩模组：《子夜四〇四》（CoC 校园微恐首推）、《布莱克伍德庄园》、《灰岩酒馆：哥布林遗迹》（D&D 5e）、《雾都夜色》（自由酒馆）。也支持上传 Word（<code>.docx</code>）/ Markdown（<code>.md</code>/<code>.txt</code>）剧本自动防剧透拆解，或导入 SillyTavern CCv2/CCv3 PNG/JSON 角色卡。
+                    内置 3 套纯跑团模组：《子夜四〇四》（CoC 校园微恐首推）、《布莱克伍德庄园》（CoC 7e 经典宅邸）、《灰岩哨站：哥布林遗迹》（D&D 5e 地城探险）。同时支持上传 Word（<code>.docx</code>）/ Markdown（<code>.md</code>/<code>.txt</code>）剧本自动防剧透拆解。
                   </p>
                 </div>
 
@@ -170,7 +170,7 @@ export function OnboardingGuideModal({
                       <strong className="text-[var(--text-main)]">真人 KP / DM + AI 副手</strong>：同学语音开黑首推，AI 帮你阅读幕后并起草旁白、推荐检定，支持点名检定与图片展示物。
                     </li>
                     <li>
-                      <strong className="text-[var(--text-main)]">顶栏视图切换</strong>：「酒馆轻量」专注聊天，切至「跑团桌面」可展开右侧角色卡、一键技能检定、快捷骰盘与战斗先攻条；手机端窄屏会自动收起侧栏，点顶部「线索 / 世界书」「角色卡 / 骰盘」抽屉按钮呼出。
+                      <strong className="text-[var(--text-main)]">顶栏视图切换</strong>：房主可在「玩家桌面」与「KP 幕后」间一键切换；右侧保留调查员状态、快捷骰盘与战斗先攻追踪；手机等窄屏设备点顶部「资料」「桌面」按钮呼出侧边抽屉。
                     </li>
                   </ul>
                 </div>
@@ -217,7 +217,7 @@ export function OnboardingGuideModal({
                     同学免安装：房主开服，好友手机/电脑浏览器直接加入
                   </div>
                   <div className="text-[var(--text-muted)]">
-                    建议开黑步骤：先从「副本库」用「真人 KP + AI 副手」或「AI-GM」开团，再点击顶栏「联机」分享链接。
+                    建议开黑步骤：先从「模组库」用「真人 KP + AI 副手」或「AI-GM」开团，再点击顶栏「联机」分享链接。
                   </div>
                 </div>
                 {!isGuest && (
@@ -299,7 +299,7 @@ export function OnboardingGuideModal({
                   1. 默认开启「防剧透（战争迷雾）」
                 </div>
                 <p className="text-[var(--text-muted)]">
-                  在 <strong>「酒馆轻量」</strong> 和 <strong>「跑团桌面」</strong> 视角下（以及所有通过邀请码加入的同学浏览器），防剧透机制全程生效：所有标注 <code>gm_secret</code> 的世界书、GM 暗骰（<code>/rh</code>）与未解锁真相都在服务端被拦截，不仅玩家看不到，连 <strong>公开叙事 AI 模型</strong> 也无法读取，杜绝 AI 不小心剧透。
+                  在 <strong>「玩家桌面」</strong> 视角下（以及所有通过邀请码加入的同学浏览器），防剧透机制全程生效：所有标注 <code>gm_secret</code> 的设定、GM 暗骰（<code>/rh</code>）与未解锁真相都在服务端被拦截，不仅玩家看不到，连 <strong>公开叙事 AI 模型</strong> 也无法读取，杜绝 AI 不小心剧透。
                 </p>
               </div>
 

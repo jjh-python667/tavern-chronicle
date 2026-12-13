@@ -323,14 +323,35 @@ export class TurnOrchestrator {
 
         const inv = state.investigators[defaultActorId];
         const availableSkills = inv ? Object.keys(inv.skills) : ['侦查'];
-        const proposal = await adapters.gmIntent.proposeIntent({
-          messages: gmCtx.messages,
-          actorId: defaultActorId,
-          availableSkills,
-          userInput: parsed.text,
-          temperature: settings.temperature,
-          maxTokens: settings.maxOutputTokens
-        });
+        const discoveredSet = new Set(state.discoveredClues.map((c) => c.id));
+        const lockedClueMap = new Map<string, string>();
+        for (const l of loreEntries) {
+          if (l.visibility === 'gm_secret' && l.unlockClueId && !discoveredSet.has(l.unlockClueId)) {
+            if (!lockedClueMap.has(l.unlockClueId)) {
+              lockedClueMap.set(l.unlockClueId, l.title.replace(/^【GM秘密】/, '').trim() || l.unlockClueId);
+            }
+          }
+        }
+        const lockedClues = Array.from(lockedClueMap.entries()).map(([clueId, title]) => ({ clueId, title }));
+
+        let proposal: IntentProposal;
+        try {
+          proposal = await adapters.gmIntent.proposeIntent({
+            messages: gmCtx.messages,
+            actorId: defaultActorId,
+            availableSkills,
+            lockedClues,
+            userInput: parsed.text,
+            temperature: settings.temperature,
+            maxTokens: settings.maxOutputTokens
+          });
+        } catch (err) {
+          if (params.signal?.aborted) throw err;
+          proposal = {
+            actionType: 'SPEAK',
+            payload: { actorId: defaultActorId, text: parsed.text }
+          };
+        }
 
         const sanitized = this.sanitizeAiGmProposal({
           proposal,
@@ -1165,7 +1186,7 @@ export class TurnOrchestrator {
 
       const cleanNar = item.activeNarration ? stripThinkTags(item.activeNarration.content) : '';
       const narHtml = cleanNar
-        ? `<div class="narration"><div class="kp-tag">${view.campaign.mode === 'tavern' ? '角色旁白' : '守密人叙事'} · Rev #${item.revision.seqNo}</div><div>${escapeHtml(cleanNar).replace(/\n/g, '<br/>')}</div></div>`
+        ? `<div class="narration"><div class="kp-tag">${view.campaign.rulesetPackId === 'dnd5e-subset' ? '地下城主叙事' : '守密人叙事'} · Rev #${item.revision.seqNo}</div><div>${escapeHtml(cleanNar).replace(/\n/g, '<br/>')}</div></div>`
         : '';
 
       if (evHtml || narHtml) {

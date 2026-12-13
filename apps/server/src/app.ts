@@ -575,7 +575,13 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     reply.raw.writeHead(200, sseHeaders);
 
     const abortController = new AbortController();
-    req.raw.on('close', () => abortController.abort());
+    const onDisconnect = () => {
+      if (!reply.raw.writableEnded) {
+        abortController.abort();
+      }
+    };
+    reply.raw.on('close', onDisconnect);
+    req.raw.on('aborted', onDisconnect);
 
     try {
       await orchestrator.executeTurn(
@@ -593,17 +599,23 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         }
       );
     } catch (err) {
-      reply.raw.write(
-        formatSse({
-          event: 'error',
-          data: {
-            statusCode: (err as { statusCode?: number }).statusCode ?? 500,
-            error: err instanceof Error ? err.message : '执行回合失败'
-          }
-        })
-      );
+      if (!reply.raw.writableEnded) {
+        reply.raw.write(
+          formatSse({
+            event: 'error',
+            data: {
+              statusCode: (err as { statusCode?: number }).statusCode ?? 500,
+              error: err instanceof Error ? err.message : '执行回合失败'
+            }
+          })
+        );
+      }
     } finally {
-      reply.raw.end();
+      reply.raw.off('close', onDisconnect);
+      req.raw.off('aborted', onDisconnect);
+      if (!reply.raw.writableEnded) {
+        reply.raw.end();
+      }
     }
   });
 
@@ -672,7 +684,13 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     reply.raw.writeHead(200, sseHeaders);
 
     const abortController = new AbortController();
-    req.raw.on('close', () => abortController.abort());
+    const onDisconnect = () => {
+      if (!reply.raw.writableEnded) {
+        abortController.abort();
+      }
+    };
+    reply.raw.on('close', onDisconnect);
+    req.raw.on('aborted', onDisconnect);
 
     try {
       await orchestrator.swipeRevision(
@@ -684,14 +702,20 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         }
       );
     } catch (err) {
-      reply.raw.write(
-        formatSse({
-          event: 'error',
-          data: { error: err instanceof Error ? err.message : '重写旁白失败' }
-        })
-      );
+      if (!reply.raw.writableEnded) {
+        reply.raw.write(
+          formatSse({
+            event: 'error',
+            data: { error: err instanceof Error ? err.message : '重写旁白失败' }
+          })
+        );
+      }
     } finally {
-      reply.raw.end();
+      reply.raw.off('close', onDisconnect);
+      req.raw.off('aborted', onDisconnect);
+      if (!reply.raw.writableEnded) {
+        reply.raw.end();
+      }
     }
   });
 

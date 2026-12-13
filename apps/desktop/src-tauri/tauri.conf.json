@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Tavern Chronicle",
+  "productName": "TRPG Chronicle",
   "version": "0.1.0",
   "identifier": "com.tavernchronicle.app",
   "build": {
@@ -13,7 +13,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "酒馆编年史 · Tavern Chronicle",
+        "title": "跑团编年史 · TRPG Chronicle",
         "width": 1380,
         "height": 880,
         "minWidth": 960,

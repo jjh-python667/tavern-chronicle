@@ -33,7 +33,11 @@ export class AnthropicAdapter implements LlmAdapter {
 
   async proposeIntent(input: ProposeIntentInput): Promise<IntentProposal> {
     const { system, rest } = this.splitSystem(input.messages);
-    const instruction = `\n\n请仅返回结构化命令 JSON。可用技能: ${input.availableSkills.join(', ')}。actorId="${input.actorId}"。`;
+    const clueHint =
+      input.lockedClues && input.lockedClues.length > 0
+        ? ` 尚未解锁线索 clueId: ${input.lockedClues.map((c) => `${c.clueId}(${c.title})`).join(', ')}（仅确认发现时才 REVEAL_CLUE）。`
+        : '';
+    const instruction = `\n\n请仅返回结构化命令 JSON。actionType 可选 "SPEAK" | "ATTEMPT_CHECK" | "SAN_CHECK" | "REVEAL_CLUE" | "ESTABLISH_FACT"（日常无风险对话或动作请用 SPEAK）。可用技能: ${input.availableSkills.join(', ')}。actorId="${input.actorId}"。${clueHint}`;
 
     const res = await fetch(this.endpoint('/v1/messages'), {
       method: 'POST',

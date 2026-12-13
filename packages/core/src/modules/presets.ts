@@ -345,7 +345,7 @@ export const MODULE_LANTERN_TAVERN: ModulePack = {
 export const MODULE_GREYSTONE_RUINS: ModulePack = {
   id: 'mod_greystone_ruins',
   version: '1.0.0',
-  title: '灰岩酒馆：哥布林遗迹',
+  title: '灰岩哨站：哥布林遗迹',
   subtitle: 'D&D 5e 奇幻开黑短团 · 1-3人地城探索',
   recommendedPlayers: '1-3人',
   estimatedDuration: '1.5-2.5小时',
@@ -353,11 +353,11 @@ export const MODULE_GREYSTONE_RUINS: ModulePack = {
   rulesetPackId: 'dnd5e-subset',
   defaultMode: 'ai_gm',
   synopsis:
-    '商队押送的一枚古代矮人符文匣在灰岩镇北郊被哥布林斥候劫走。橡木酒馆里喝着麦酒的几名初出茅庐冒险者决定接下赏金，趁夜摸进荒废的太阳石废墟。',
+    '商队押送的一枚古代矮人符文匣在灰岩哨站北郊被哥布林斥候劫走。在营地休整的几名初出茅庐冒险者决定接下悬赏，趁夜摸进荒废的太阳石废墟。',
   openingNarration:
-    '橡木酒馆壁炉的火光噼啪作响，酒保把一张沾着泥点的悬赏羊皮纸拍在桌上。北郊林道外的太阳石废墟入口正冒着零星篝火烟气——几名哥布林斥候就在碎石门楼下晃悠，而在那扇刻满失落符文的石门后面，似乎还有更沉重的脚步声。',
+    '灰岩哨站营地篝火噼啪作响，斥候队长把一张沾着泥点的悬赏羊皮纸拍在木箱上。北郊林道外的太阳石废墟入口正冒着零星烟气——几名哥布林斥候就在碎石门楼下晃悠，而在那扇刻满失落符文的石门后面，似乎还有更沉重的脚步声。',
   scene: {
-    location: '灰岩镇 · 橡木酒馆与北郊废墟口',
+    location: '灰岩哨站营地 · 北郊废墟入口',
     time: '秋夜微雨',
     tension: '战备探索'
   },
@@ -368,7 +368,7 @@ export const MODULE_GREYSTONE_RUINS: ModulePack = {
     personality: '节奏明快、鼓励战术配合与环境互动，熟练运用 d20 DC、优势/劣势与先攻轮。',
     scenario: '潜入太阳石废墟夺回矮人符文匣。',
     firstMes:
-      '酒保把悬赏拍在你们桌上：“找到符文匣，一人三十枚金币。趁雨夜哥布林懒得放哨，现在出发正合适。”',
+      '斥候队长把悬赏拍在你们面前：“夺回符文匣，每人三十枚金币。趁雨夜哥布林懈怠，现在摸过去正合适。”',
     mesExample: '',
     narrativeGuidance: '根据冒险者 d20 检定与战斗先攻轮推进地城探索，在秘密真相解锁前严禁直白剧透幕后反派。'
   },
@@ -500,6 +500,5 @@ export const MODULE_GREYSTONE_RUINS: ModulePack = {
 export const BUILTIN_MODULE_PACKS: ModulePack[] = [
   MODULE_MIDNIGHT_DORM_404,
   MODULE_BLACKWOOD_MANOR,
-  MODULE_LANTERN_TAVERN,
   MODULE_GREYSTONE_RUINS
 ];

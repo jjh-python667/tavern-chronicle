@@ -277,19 +277,21 @@ export function assembleContext(input: AssembleContextInput): {
   const baseSystemPrompt =
     input.purpose === 'intent'
       ? [
-          `你是战役「${input.campaign.name}」的 AI 主持人（规则包: ${input.campaign.rulesetPackId}）。`,
-          '职责：判断玩家自然语言行动是否需要规则检定、理智检定、状态变更或披露线索。',
-          '严禁编造骰点结果——所有骰点由服务端裁决引擎执行。'
+          `你是战役「${input.campaign.name}」的规则主持判官（规则包: ${input.campaign.rulesetPackId}）。`,
+          '职责：判断玩家行动是否需要规则检定、理智检定、状态变更或揭示线索。',
+          '严禁编造骰点结果——所有骰点由服务端确定性引擎执行。'
         ].join('\n')
       : input.campaign.mode === 'tavern'
         ? [
-            `你是「${input.campaign.name}」的角色扮演叙事引擎。`,
-            '请保持角色人设、细腻描写氛围与对话，严格尊重已知事实，不擅自更改数值或编造未发生的骰点。'
+            `你是「${input.campaign.name}」的自由叙事主持人。`,
+            '请结合当下场景与设定细腻描写氛围与互动，严禁擅自更改数值或编造未发生的骰点。'
           ].join('\n')
         : [
-            `你是「${input.campaign.name}」的公开旁白叙事者（Audience: ${input.audience}）。`,
-            '请严格基于本回合已落库的规则裁决结果与公开线索进行沉浸式描写。',
-            '绝对不要泄露或暗示任何未公开秘密，也不要自己编造骰面数字。'
+            `你是「${input.campaign.name}」的桌面跑团主持人 / KP（Audience: ${input.audience}）。`,
+            '必须严格依据已落库的骰点结果、角色状态与已解锁线索展开第二人称沉浸描写：',
+            '1) 绝不自己编造掷骰点数，绝不替玩家角色擅自做决定或说出未经宣言的行动；',
+            '2) 严禁剧透任何尚未解锁的 GM 秘密，若检定失败则推进合乎逻辑的阻碍或代价；',
+            '3) 每次旁白结尾顺带给出 1-2 处自然的环境异常或待交互焦点，便于玩家继续调查与抉择。'
           ].join('\n');
 
   const hostSystemPrompt = input.customSystemPrompt?.trim()

@@ -6,7 +6,6 @@ import {
   Cpu,
   Download,
   Edit3,
-  Flame,
   HelpCircle,
   LogOut,
   Moon,
@@ -15,7 +14,6 @@ import {
   ShieldAlert,
   Sun,
   Trash2,
-  Upload,
   Users,
   X
 } from 'lucide-react';
@@ -24,7 +22,6 @@ import type { UiViewMode } from '../types/api';
 
 interface TopBarProps {
   onOpenSettings: () => void;
-  onOpenImport: () => void;
   onOpenNewCampaign: () => void;
   onOpenModules: () => void;
   onOpenRoom: () => void;
@@ -33,7 +30,6 @@ interface TopBarProps {
 
 export function TopBar({
   onOpenSettings,
-  onOpenImport,
   onOpenNewCampaign,
   onOpenModules,
   onOpenRoom,
@@ -86,16 +82,10 @@ export function TopBar({
     };
   }, [moreOpen]);
 
-  const modes: Array<{ id: UiViewMode; label: string; shortLabel: string; icon: typeof Flame }> = seatSession
-    ? [
-        { id: 'tavern', label: '酒馆轻量', shortLabel: '酒馆', icon: Flame },
-        { id: 'trpg', label: '跑团桌面', shortLabel: '跑团', icon: BookOpen }
-      ]
-    : [
-        { id: 'tavern', label: '酒馆轻量', shortLabel: '酒馆', icon: Flame },
-        { id: 'trpg', label: '跑团桌面', shortLabel: '跑团', icon: BookOpen },
-        { id: 'gm_debug', label: 'GM 幕后', shortLabel: '幕后', icon: ShieldAlert }
-      ];
+  const modes: Array<{ id: UiViewMode; label: string; shortLabel: string; icon: typeof BookOpen }> = [
+    { id: 'trpg', label: '玩家桌面', shortLabel: '桌面', icon: BookOpen },
+    { id: 'gm_debug', label: 'KP 幕后', shortLabel: 'KP', icon: ShieldAlert }
+  ];
 
   const aiBadge =
     !settings || settings.provider === 'mock'
@@ -117,8 +107,8 @@ export function TopBar({
             骰
           </div>
           <div className="hidden xl:block leading-tight">
-            <div className="text-sm font-bold tracking-tight">酒馆编年史</div>
-            <div className="text-[10px] text-[var(--text-muted)]">Tavern Chronicle</div>
+            <div className="text-sm font-bold tracking-tight">跑团编年史</div>
+            <div className="text-[10px] text-[var(--text-muted)]">TRPG Chronicle</div>
           </div>
         </div>
 
@@ -150,10 +140,10 @@ export function TopBar({
               type="button"
               onClick={onOpenModules}
               className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-[var(--accent)]/45 bg-[var(--accent-soft)] text-[var(--accent)] hover:border-[var(--accent)] px-2.5 py-1 text-xs font-semibold cursor-pointer shrink-0"
-              title="预设副本与剧本拆解"
+              title="内置模组与剧本拆解"
             >
               <BookOpenCheck className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">副本库</span>
+              <span className="hidden md:inline">模组库</span>
             </button>
 
             <button
@@ -168,29 +158,31 @@ export function TopBar({
         )}
       </div>
 
-      {/* Center: Mode Switcher */}
-      <div className="flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-input)] p-0.5 shrink-0">
-        {modes.map((m) => {
-          const Icon = m.icon;
-          const active = viewMode === m.id;
-          return (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setViewMode(m.id)}
-              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm font-semibold'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5 hidden sm:inline" />
-              <span className="sm:hidden">{m.shortLabel}</span>
-              <span className="hidden sm:inline">{m.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Center: Mode Switcher (Host only) */}
+      {!seatSession && (
+        <div className="flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-input)] p-0.5 shrink-0">
+          {modes.map((m) => {
+            const Icon = m.icon;
+            const active = viewMode === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setViewMode(m.id)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 hidden sm:inline" />
+                <span className="sm:hidden">{m.shortLabel}</span>
+                <span className="hidden sm:inline">{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Right: Room / AI Status / Overflow Menu */}
       <div className="flex items-center gap-1.5 shrink-0">
@@ -269,7 +261,7 @@ export function TopBar({
                 onClick={() => setMoreOpen((v) => !v)}
                 className="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] cursor-pointer"
                 aria-label="更多功能"
-                title="战报导出、导入卡片、教程与主题"
+                title="战报导出、教程与主题"
               >
                 <MoreHorizontal className="w-4 h-4" />
               </button>
@@ -285,7 +277,7 @@ export function TopBar({
                     className="sm:hidden w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
                   >
                     <BookOpenCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
-                    预设副本库 / 剧本导入
+                    模组库 / 剧本导入
                   </button>
                   <button
                     type="button"
@@ -297,17 +289,6 @@ export function TopBar({
                   >
                     <Plus className="w-3.5 h-3.5" />
                     新建空白战役
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      onOpenImport();
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
-                  >
-                    <Upload className="w-3.5 h-3.5 text-[var(--accent)]" />
-                    导入酒馆角色卡 / 世界书
                   </button>
                   {campaignState && (
                     <>

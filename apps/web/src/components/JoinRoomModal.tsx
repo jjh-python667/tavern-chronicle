@@ -83,7 +83,7 @@ export function JoinRoomModal({
         <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-[var(--accent)]" />
-            <h2 className="text-base font-semibold">加入好友跑团 / 酒馆房间</h2>
+            <h2 className="text-base font-semibold">加入好友跑团房间</h2>
           </div>
           {canDismiss && (
             <button type="button" onClick={onClose} className="p-1 rounded hover:bg-[var(--bg-elevated)] cursor-pointer">
@@ -126,7 +126,7 @@ export function JoinRoomModal({
               <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 text-xs space-y-1">
                 <div className="font-bold text-sm text-[var(--accent)]">{preview.campaignName}</div>
                 <div className="text-[var(--text-muted)]">
-                  模式：{preview.mode === 'human_gm' ? '真人 KP + AI 副手' : preview.mode === 'ai_gm' ? 'AI-GM 主持' : '自由酒馆'} · 规则：{preview.rulesetPackId}
+                  模式：{preview.mode === 'human_gm' ? '真人 KP + AI 副手' : 'AI-GM 主持'} · 规则：{preview.rulesetPackId}
                 </div>
               </div>
 

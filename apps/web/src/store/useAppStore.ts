@@ -143,13 +143,6 @@ interface AppStore {
     avatarDataUrl?: string | null;
   }) => Promise<boolean>;
 
-  importCardOrWorldInfo: (payload: {
-    kind: 'png_base64' | 'card_json' | 'worldinfo_json';
-    payload: unknown;
-    createCampaign: boolean;
-    targetCampaignId?: string;
-  }) => Promise<{ importedLoreCount: number; campaign?: Campaign }>;
-
   saveSettings: (next: LlmSettings) => Promise<void>;
   testSettings: (cfg: LlmSettings) => Promise<{ ok: boolean; detail: string }>;
   detectLocalModels: () => Promise<LocalRuntimeDiscovery[]>;
@@ -382,7 +375,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         (storedSeat ? listData.campaigns.find((c) => c.id === storedSeat.campaignId) : undefined) ??
         listData.campaigns[0] ??
         null;
-      const defaultMode: UiViewMode = first?.mode === 'tavern' ? 'tavern' : 'trpg';
+      const defaultMode: UiViewMode = !storedSeat && first?.mode === 'human_gm' ? 'gm_debug' : 'trpg';
       set({
         seatSession: storedSeat,
         campaigns: listData.campaigns,
@@ -435,7 +428,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   selectCampaign: async (campaignId) => {
     const camp = get().campaigns.find((c) => c.id === campaignId);
-    const nextMode: UiViewMode = camp?.mode === 'tavern' ? 'tavern' : 'trpg';
+    const nextMode: UiViewMode = !get().seatSession && camp?.mode === 'human_gm' ? 'gm_debug' : 'trpg';
     set({ activeCampaignId: campaignId, campaignState: null, viewMode: nextMode, errorBanner: null, gmDraft: null });
     await get().loadCampaignState(campaignId, camp?.activeBranchId, nextMode);
     await get().connectRealtime(campaignId, nextMode);
@@ -638,7 +631,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       body: JSON.stringify(payload)
     });
     await get().refreshCampaignList();
-    const nextMode: UiViewMode = res.campaign.mode === 'tavern' ? 'tavern' : 'trpg';
+    const nextMode: UiViewMode = res.campaign.mode === 'human_gm' ? 'gm_debug' : 'trpg';
     set({ viewMode: nextMode, activeCampaignId: res.campaign.id, gmDraft: null });
     await get().loadCampaignState(res.campaign.id, res.campaign.activeBranchId, nextMode);
     await get().connectRealtime(res.campaign.id, nextMode);
@@ -696,22 +689,6 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
-  importCardOrWorldInfo: async (payload) => {
-    const res = await apiJson<{ importedLoreCount: number; campaign?: Campaign }>('/api/cards/import', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
-    await get().refreshCampaignList();
-    if (res.campaign) {
-      set({ viewMode: 'tavern', activeCampaignId: res.campaign.id });
-      await get().loadCampaignState(res.campaign.id, res.campaign.activeBranchId, 'tavern');
-      await get().connectRealtime(res.campaign.id, 'tavern');
-    } else if (get().activeCampaignId) {
-      await get().loadCampaignState(get().activeCampaignId!, get().campaignState?.activeBranch.id);
-    }
-    return res;
-  },
-
   saveSettings: async (next) => {
     const res = await apiJson<{ settings: LlmSettings }>('/api/settings', {
       method: 'PUT',
@@ -753,8 +730,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       body: JSON.stringify(options ?? {})
     });
     await get().refreshCampaignList();
-    const nextMode: UiViewMode =
-      res.campaign.mode === 'tavern' ? 'tavern' : res.campaign.mode === 'human_gm' ? 'gm_debug' : 'trpg';
+    const nextMode: UiViewMode = res.campaign.mode === 'human_gm' ? 'gm_debug' : 'trpg';
     set({ viewMode: nextMode, activeCampaignId: res.campaign.id, gmDraft: null });
     await get().loadCampaignState(res.campaign.id, res.campaign.activeBranchId, nextMode);
     await get().connectRealtime(res.campaign.id, nextMode);
@@ -826,7 +802,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ seatSession: res, pendingJoinCode: null, activeCampaignId: res.campaignId, errorBanner: null });
     await get().refreshCampaignList();
     const camp = get().campaigns.find((c) => c.id === res.campaignId);
-    const nextMode: UiViewMode = camp?.mode === 'tavern' ? 'tavern' : 'trpg';
+    const nextMode: UiViewMode = 'trpg';
     set({ viewMode: nextMode });
     await get().loadCampaignState(res.campaignId, camp?.activeBranchId, nextMode);
     await get().connectRealtime(res.campaignId, nextMode);

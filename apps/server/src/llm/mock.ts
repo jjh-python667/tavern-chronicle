@@ -162,19 +162,19 @@ export class MockLlmAdapter implements LlmAdapter {
     } else if (checkMatch) {
       const line = checkMatch[1];
       const succeeded = line.includes('结果=成功');
-      const rollMatch = line.match(/骰出\s*1d100=(\d+)/);
-      const rollStr = rollMatch ? rollMatch[1] : '?';
+      const rollMatch = line.match(/骰出\s*(1d(?:100|20)=\d+(?:\s*\([^)]+\)\s*=\s*\d+)?)/);
+      const rollLabel = rollMatch ? rollMatch[1] : '本次检定';
       if (succeeded) {
         const variants = [
-          `你的判断精准而敏锐（基于已裁决 1d100=${rollStr}）。在手电光影的交错之间，你捕捉到了常人极易忽略的异常痕迹——微弱的刮擦声、残留的灰尘纹理与一处可疑的松动接缝正指向下一步线索。`,
-          `【备选叙事 #${swipe + 1} · 同骰面 1d100=${rollStr}】暴雨声在窗外轰鸣，却掩盖不住你眼底的冷静。光束缓缓扫过阴暗角落，细节顺理成章地浮出水面，仿佛老宅正不情愿地向你吐露一角真相。`,
-          `【备选叙事 #${swipe + 1} · 同骰面 1d100=${rollStr}】你屏息凝神，指尖触及的瞬间便已确认了异常之处。空气中弥漫着陈年木料与潮湿灰烬混合的气息，前方似乎还有未被掀开的隐秘等待揭晓。`
+          `你的判断精准而敏锐（基于已裁决 ${rollLabel}）。在光影交错之间，你捕捉到了常人极易忽略的异常痕迹——微弱的刮擦声、残留的灰尘纹理与一处可疑的松动接缝正指向下一步线索。`,
+          `【备选叙事 #${swipe + 1} · ${rollLabel}】风声在门外低吼，却掩盖不住你的冷静。视线缓缓扫过阴暗角落，关键细节顺理成章地浮出水面。`,
+          `【备选叙事 #${swipe + 1} · ${rollLabel}】你屏息凝神，指尖触及的瞬间便已确认了异常之处，前方似乎还有未被掀开的隐秘等待揭晓。`
         ];
         full = variants[swipe % variants.length];
       } else {
         const variants = [
-          `光线昏暗加上暴雨回响干扰了你的判断（基于已裁决 1d100=${rollStr} 失败）。你一时未能找出实质破绽，反而鞋跟蹭过地面发出的轻微声响在寂静走廊里显得格外刺耳。`,
-          `【备选叙事 #${swipe + 1} · 同骰面 1d100=${rollStr}】你的视线在阴影间游移了片刻，却始终隔着一层说不清的滞涩感，眼下暂未有所斩获，四周的寒意却似乎更重了几分。`
+          `环境光线与回响干扰了你的判断（基于已裁决 ${rollLabel} 失败）。你一时未能找出实质破绽，反而在寂静中发出了轻微的声响。`,
+          `【备选叙事 #${swipe + 1} · ${rollLabel}】你的视线在阴影间游移了片刻，却始终隔着一层滞涩感，眼下暂未有所斩获，四周的压力却似乎更重了几分。`
         ];
         full = variants[swipe % variants.length];
       }
@@ -195,13 +195,15 @@ export class MockLlmAdapter implements LlmAdapter {
 
     // Stream word/chunk smoothly
     const chunkSize = 8;
+    let emitted = '';
     for (let i = 0; i < full.length; i += chunkSize) {
       if (input.signal?.aborted) break;
       const piece = full.slice(i, i + chunkSize);
+      emitted += piece;
       onDelta(piece);
       await sleep(8);
     }
-    return full;
+    return emitted;
   }
 
   async testConnection(_settings: LlmSettings): Promise<{ ok: boolean; detail: string }> {
