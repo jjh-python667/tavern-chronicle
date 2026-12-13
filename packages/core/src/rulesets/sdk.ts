@@ -14,9 +14,17 @@ export interface RulesetContractReport {
   checks: RulesetContractCheck[];
 }
 
-const GM_ONLY_SAMPLE_COMMANDS: Array<{ actionType: ActionType; payload: Record<string, unknown> }> = [
+type CommandSample = Pick<Command, 'actionType' | 'payload'>;
+
+const GM_ONLY_SAMPLE_COMMANDS: CommandSample[] = [
   { actionType: 'REVEAL_CLUE', payload: { clueId: 'c1', title: 't', summary: 's' } },
   { actionType: 'CHANGE_SCENE', payload: { location: 'X', time: 'T', tension: 'Z' } },
+  { actionType: 'GM_SECRET_NOTE', payload: { title: 't', content: 's' } },
+  { actionType: 'GM_PUBLISH_NARRATION', payload: { text: '旁白' } },
+  { actionType: 'REQUEST_CHECK', payload: { targetSeatId: 'seat_contract_player', skillName: '侦查' } },
+  { actionType: 'SHARE_HANDOUT', payload: { handoutId: 'h1', title: '物证' } },
+  { actionType: 'SET_INITIATIVE', payload: { entries: [] } },
+  { actionType: 'UPDATE_SUMMARY', payload: { summary: '纪要' } },
   {
     actionType: 'SET_TACTICAL_MAP',
     payload: {
@@ -26,49 +34,68 @@ const GM_ONLY_SAMPLE_COMMANDS: Array<{ actionType: ActionType; payload: Record<s
       grid: { enabled: true, size: 64, unitLabel: '米', unitScale: 1.5, offsetX: 0, offsetY: 0 }
     }
   },
-  { actionType: 'ADVANCE_CLOCK', payload: { clockId: 'clk1', delta: 1, title: 'C' } }
+  { actionType: 'ADVANCE_CLOCK', payload: { clockId: 'clk1', delta: 1, title: 'C', max: 6 } },
+  { actionType: 'UPDATE_NPC_ATTITUDE', payload: { npcId: 'n1', name: 'NPC', attitude: 'wary' } }
 ];
 
+const PLAYER_SAMPLES: CommandSample[] = [
+  { actionType: 'SPEAK', payload: { actorId: 'actor_contract', actorName: '测试玩家', text: '契约测试行动' } },
+  { actionType: 'ROLL_DICE', payload: { notation: '1d20+2', label: '契约投骰', secret: false } }
+];
+
+function runPureProbe<T>(inputs: unknown[], run: () => T): T {
+  const before = JSON.stringify(inputs);
+  const random = Math.random;
+  const now = Date.now;
+  Math.random = () => { throw new Error('规则包必须通过 DiceSource 掷骰，不能调用 Math.random()'); };
+  Date.now = () => { throw new Error('规则包不能调用 Date.now()'); };
+  try {
+    const result = run();
+    if (JSON.stringify(inputs) !== before) throw new Error('规则包修改了输入参数');
+    return result;
+  } finally {
+    Math.random = random;
+    Date.now = now;
+  }
+}
+
 /**
- * Verifies that a built-in or third-party RulesetPack satisfies TRPG Chronicle's
- * core architectural invariants (deterministic replay, pure reducer, GM authorization,
- * and graceful rejection of unknown actions).
+ * Runs representative contract probes for a built-in or third-party ruleset.
+ * Each invocation receives independent inputs and checks for mutations before
+ * the next invocation, including intermediate states in a multi-event replay.
  */
 export function verifyRulesetContract(pack: RulesetPack): RulesetContractReport {
   const checks: RulesetContractCheck[] = [];
   const packId = pack.manifest?.packId ?? '<missing>';
 
-  // 1. Manifest integrity
-  const manifestOk =
-    Boolean(pack.manifest?.packId?.trim()) &&
-    Boolean(pack.manifest?.version?.trim()) &&
-    Boolean(pack.manifest?.name?.trim()) &&
-    Array.isArray(pack.manifest?.supportedActions) &&
-    pack.manifest.supportedActions.length > 0;
-  checks.push({
-    name: 'manifest_integrity',
-    passed: manifestOk,
-    detail: manifestOk ? `${packId}@${pack.manifest.version}` : 'manifest 字段缺失或 supportedActions 为空'
+  const check = (name: string, run: () => void) => {
+    try {
+      run();
+      checks.push({ name, passed: true });
+    } catch (err) {
+      checks.push({ name, passed: false, detail: err instanceof Error ? err.message : String(err) });
+    }
+  };
+
+  check('manifest_integrity', () => {
+    if (!pack.manifest?.packId?.trim() || !pack.manifest.version?.trim() || !pack.manifest.name?.trim() ||
+        !Array.isArray(pack.manifest.supportedActions) || !pack.manifest.supportedActions.length) {
+      throw new Error('manifest 字段缺失或 supportedActions 为空');
+    }
   });
 
-  // 2. Deterministic initial state
-  let initA: WorldState | null = null;
-  let initB: WorldState | null = null;
-  let initOk = false;
-  try {
-    initA = pack.createInitialState();
-    initB = pack.createInitialState();
-    initOk = JSON.stringify(initA) === JSON.stringify(initB) && initA.rulesetPackId === packId;
-  } catch (err) {
-    checks.push({ name: 'deterministic_initial_state', passed: false, detail: String(err) });
-  }
-  if (initA && initB) {
-    checks.push({
-      name: 'deterministic_initial_state',
-      passed: initOk,
-      detail: initOk ? '初始状态创建完全确定且匹配 packId' : '两次 createInitialState 输出不一致或 rulesetPackId 不匹配'
-    });
-  }
+  let initialState: WorldState | undefined;
+  check('deterministic_initial_state', () => {
+    const first = structuredClone(runPureProbe([], () => pack.createInitialState()));
+    const second = runPureProbe([], () => pack.createInitialState());
+    if (first?.rulesetPackId !== packId || JSON.stringify(first) !== JSON.stringify(second)) {
+      throw new Error('两次 createInitialState 输出不一致或 rulesetPackId 不匹配');
+    }
+    initialState = first;
+  });
+
+  if (!initialState || !checks[0].passed) return { packId, valid: false, checks };
+  const state = initialState;
 
   const playerSeat: Seat = {
     id: 'seat_contract_player',
@@ -78,120 +105,63 @@ export function verifyRulesetContract(pack: RulesetPack): RulesetContractReport 
     controllerType: 'human',
     actorId: 'actor_contract'
   };
+  const command = (sample: CommandSample): Command => ({
+    commandId: `cmd_${sample.actionType}`,
+    campaignId: playerSeat.campaignId,
+    branchId: 'br_contract',
+    expectedRevisionId: 'rev_0',
+    seatId: playerSeat.id,
+    ...structuredClone(sample)
+  });
 
-  // 3. Deterministic adjudicate + pure non-mutating reduce
-  if (initA) {
-    try {
-      const sampleAction: ActionType = pack.manifest.supportedActions.includes('ROLL_DICE')
-        ? 'ROLL_DICE'
-        : pack.manifest.supportedActions.includes('SPEAK')
-          ? 'SPEAK'
-          : pack.manifest.supportedActions[0];
-      const payload =
-        sampleAction === 'ROLL_DICE'
-          ? { notation: '1d20+2', label: '契约投骰', secret: false }
-          : { actorId: 'actor_contract', actorName: '测试玩家', text: '契约测试行动' };
-      const cmd: Command = {
-        commandId: 'cmd_contract_1',
-        campaignId: 'camp_contract',
-        branchId: 'br_contract',
-        expectedRevisionId: 'rev_0',
-        seatId: playerSeat.id,
-        actionType: sampleAction,
-        payload
-      };
-
-      const d1 = pack.adjudicate(initA, cmd, new FixedDiceSource({ notationTotals: [13], d100Results: [37] }));
-      const d2 = pack.adjudicate(initA, cmd, new FixedDiceSource({ notationTotals: [13], d100Results: [37] }));
-      const detAdjudicate = JSON.stringify(d1) === JSON.stringify(d2);
-      checks.push({
-        name: 'deterministic_adjudicate',
-        passed: detAdjudicate,
-        detail: detAdjudicate ? `${sampleAction} 使用相同 FixedDiceSource 输出完全一致` : '相同输入产生不一致裁决'
-      });
-
-      const snapshotBefore = JSON.stringify(initA);
-      let s1 = initA;
-      let s2 = structuredClone(initA);
-      for (const ev of d1) {
-        s1 = pack.reduce(s1, ev);
-      }
-      for (const ev of d2) {
-        s2 = pack.reduce(s2, ev);
-      }
-      const pureReduce = JSON.stringify(initA) === snapshotBefore && JSON.stringify(s1) === JSON.stringify(s2);
-      checks.push({
-        name: 'pure_deterministic_reduce',
-        passed: pureReduce,
-        detail: pureReduce ? 'reduce 未修改输入状态且重放结果一致' : 'reduce 修改了输入状态或重放结果漂移'
-      });
-    } catch (err) {
-      checks.push({ name: 'deterministic_adjudicate', passed: false, detail: String(err) });
-    }
+  const adjudicationSamples = PLAYER_SAMPLES.filter((sample) => pack.manifest.supportedActions.includes(sample.actionType));
+  if (!adjudicationSamples.length) {
+    const actionType = pack.manifest.supportedActions[0];
+    adjudicationSamples.push(GM_ONLY_SAMPLE_COMMANDS.find((sample) => sample.actionType === actionType) ?? { actionType, payload: {} });
   }
-
-  // 4. GM-only command isolation
-  if (initA) {
-    let gmGuardOk = true;
-    const failedActions: string[] = [];
-    for (const sample of GM_ONLY_SAMPLE_COMMANDS) {
-      if (!pack.manifest.supportedActions.includes(sample.actionType)) continue;
-      const res = pack.validate(
-        initA,
-        {
-          commandId: `cmd_gm_${sample.actionType}`,
-          campaignId: 'camp_contract',
-          branchId: 'br_contract',
-          expectedRevisionId: 'rev_0',
-          seatId: playerSeat.id,
-          actionType: sample.actionType,
-          payload: sample.payload
-        },
-        playerSeat
-      );
-      if (res.ok) {
-        gmGuardOk = false;
-        failedActions.push(sample.actionType);
+  const eventSequences: ReturnType<RulesetPack['adjudicate']>[] = [];
+  check('deterministic_adjudicate', () => {
+    const adjudicate = (sample: CommandSample) => {
+      const input = structuredClone(state);
+      const cmd = command(sample);
+      const rng = new FixedDiceSource({ notationTotals: [13], d100Results: [37] });
+      return runPureProbe([input, cmd], () => pack.adjudicate(input, cmd, rng));
+    };
+    for (const sample of adjudicationSamples) {
+      const first = structuredClone(adjudicate(sample));
+      const second = adjudicate(sample);
+      if (JSON.stringify(first) !== JSON.stringify(second)) {
+        throw new Error(`${sample.actionType} 相同输入产生不一致裁决`);
       }
+      eventSequences.push(first);
     }
-    checks.push({
-      name: 'gm_privilege_enforcement',
-      passed: gmGuardOk,
-      detail: gmGuardOk ? '玩家席位调用 GM 专属动作均被拒绝' : `未拦截玩家越权动作: ${failedActions.join(', ')}`
-    });
-  }
+  });
 
-  // 5. Graceful rejection of unknown actions
-  if (initA) {
-    let unknownOk = false;
-    try {
-      const res = pack.validate(
-        initA,
-        {
-          commandId: 'cmd_unknown',
-          campaignId: 'camp_contract',
-          branchId: 'br_contract',
-          expectedRevisionId: 'rev_0',
-          seatId: playerSeat.id,
-          actionType: 'UNSUPPORTED_BOGUS_ACTION' as ActionType,
-          payload: {}
-        },
-        playerSeat
-      );
-      unknownOk = res.ok === false;
-    } catch {
-      unknownOk = false;
+  check('pure_deterministic_reduce', () => {
+    const replay = (events: ReturnType<RulesetPack['adjudicate']>) =>
+      structuredClone(events).reduce((input, event) => runPureProbe([input, event], () => pack.reduce(input, event)), structuredClone(state));
+    for (const events of eventSequences) {
+      const first = structuredClone(replay(events));
+      if (JSON.stringify(first) !== JSON.stringify(replay(events))) throw new Error('同一事件序列的重放结果不一致');
     }
-    checks.push({
-      name: 'graceful_unknown_action_rejection',
-      passed: unknownOk,
-      detail: unknownOk ? '未知动作返回 { ok: false } 且未抛出未捕获异常' : '未知动作未被优雅拒绝'
-    });
-  }
+  });
 
-  return {
-    packId,
-    valid: checks.every((c) => c.passed),
-    checks
+  const validateAsPlayer = (sample: CommandSample) => {
+    const input = structuredClone(state);
+    const cmd = command(sample);
+    const seat = structuredClone(playerSeat);
+    return runPureProbe([input, cmd, seat], () => pack.validate(input, cmd, seat));
   };
+  check('gm_privilege_enforcement', () => {
+    for (const sample of GM_ONLY_SAMPLE_COMMANDS) {
+      if (validateAsPlayer(sample).ok !== false) throw new Error(`玩家席位可以执行 GM 专属动作: ${sample.actionType}`);
+    }
+  });
+  check('graceful_unknown_action_rejection', () => {
+    if (validateAsPlayer({ actionType: 'UNSUPPORTED_BOGUS_ACTION' as ActionType, payload: {} }).ok !== false) {
+      throw new Error('未知动作未返回 { ok: false }');
+    }
+  });
+
+  return { packId, valid: checks.every((c) => c.passed), checks };
 }

@@ -82,4 +82,67 @@ describe('v1.0 Ruleset Plugin SDK & Contract Verifier', () => {
     }
     expect(() => getRulesetPack('sample-fate-lite')).toThrow();
   });
+
+  it('fails contract probes for nondeterminism, input mutation and permissive GM validation', () => {
+    let runningTotal = 0;
+    const nondeterministic: RulesetPack = {
+      ...SampleFateLiteRuleset,
+      adjudicate(state, command, rng) {
+        return SampleFateLiteRuleset.adjudicate(state, command, rng)
+          .map((event) => ({ ...event, payload: { ...event.payload, runningTotal: runningTotal++ } }));
+      }
+    };
+    const clockUsing: RulesetPack = {
+      ...SampleFateLiteRuleset,
+      createInitialState() {
+        return { ...SampleFateLiteRuleset.createInitialState(), round: Date.now() };
+      }
+    };
+    const mutatingAdjudicator: RulesetPack = {
+      ...SampleFateLiteRuleset,
+      adjudicate(state, command, rng) {
+        state.scene.location = 'changed';
+        return SampleFateLiteRuleset.adjudicate(state, command, rng);
+      }
+    };
+    const mutatingReducer: RulesetPack = {
+      ...SampleFateLiteRuleset,
+      adjudicate(state, command, rng) {
+        const events = SampleFateLiteRuleset.adjudicate(state, command, rng);
+        return [...events, ...events];
+      },
+      reduce(state, event) {
+        if (state.round > 0) state.scene.location = 'changed';
+        return SampleFateLiteRuleset.reduce(state, event);
+      }
+    };
+    const permissive: RulesetPack = {
+      ...SampleFateLiteRuleset,
+      validate(state, command, seat) {
+        if (command.actionType === 'ADVANCE_CLOCK') return { ok: true };
+        return SampleFateLiteRuleset.validate(state, command, seat);
+      }
+    };
+    const throwing: RulesetPack = {
+      ...SampleFateLiteRuleset,
+      validate(state, command, seat) {
+        if (command.actionType === 'REVEAL_CLUE') throw new Error('invalid player');
+        return SampleFateLiteRuleset.validate(state, command, seat);
+      }
+    };
+
+    const cases = [
+      [nondeterministic, 'deterministic_adjudicate'],
+      [clockUsing, 'deterministic_initial_state'],
+      [mutatingAdjudicator, 'deterministic_adjudicate'],
+      [mutatingReducer, 'pure_deterministic_reduce'],
+      [permissive, 'gm_privilege_enforcement'],
+      [throwing, 'gm_privilege_enforcement']
+    ] as const;
+    for (const [pack, name] of cases) {
+      const report = verifyRulesetContract(pack);
+      expect(report.valid).toBe(false);
+      expect(report.checks).toContainEqual(expect.objectContaining({ name, passed: false }));
+    }
+  });
 });
