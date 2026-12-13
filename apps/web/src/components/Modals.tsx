@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
+import { PLAY_STYLE_LIST, getPlayStyleMeta } from '@tavern/core/browser';
 import { ChevronDown, ChevronRight, Cpu, Dices, Loader2, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
-import type { CampaignMode, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings, LocalRuntimeDiscovery } from '../types/api';
+import type { CampaignMode, CampaignPlayStyle, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings, LocalRuntimeDiscovery } from '../types/api';
 
 function ModalShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
@@ -805,6 +806,7 @@ export function NewCampaignModal({ onClose }: { onClose: () => void }) {
   const { createCampaign, generateInvestigator } = useAppStore();
   const [name, setName] = useState('');
   const [mode, setMode] = useState<CampaignMode>('ai_gm');
+  const [playStyle, setPlayStyle] = useState<CampaignPlayStyle>('classic');
   const [rulesetPackId, setRulesetPackId] = useState<'coc7e-subset' | 'dnd5e-subset'>('coc7e-subset');
   const [investigatorName, setInvestigatorName] = useState('沈砚');
   const [investigatorOccupation, setInvestigatorOccupation] = useState('考古学者');
@@ -818,6 +820,7 @@ export function NewCampaignModal({ onClose }: { onClose: () => void }) {
     await createCampaign({
       name: name.trim(),
       mode,
+      playStyle,
       rulesetPackId,
       investigatorName,
       investigatorOccupation,
@@ -881,6 +884,37 @@ export function NewCampaignModal({ onClose }: { onClose: () => void }) {
               <option value="dnd5e-subset">D&D 5e 子集 (d20 + 调整值 + 优劣势)</option>
             </select>
           </label>
+        </div>
+
+        {/* Play Style Selector */}
+        <div className="space-y-1.5">
+          <div className="text-xs text-[var(--text-muted)]">游玩节奏与难度模式</div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {PLAY_STYLE_LIST.map((style) => {
+              const active = style.id === playStyle;
+              return (
+                <button
+                  key={style.id}
+                  type="button"
+                  onClick={() => setPlayStyle(style.id)}
+                  className={`rounded-xl border p-2 text-left cursor-pointer transition-colors ${
+                    active
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                      : 'border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--border-strong)]'
+                  }`}
+                >
+                  <div className={`text-xs font-semibold ${active ? 'text-[var(--accent)]' : 'text-[var(--text-main)]'}`}>
+                    {style.badge} {style.name}
+                  </div>
+                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5 line-clamp-1">{style.tagline}</div>
+                </button>
+              );
+            })}
+          </div>
+          <div className="text-[10px] text-[var(--text-muted)] px-1 leading-relaxed">
+            <strong className="text-[var(--text-main)]">机制与后果：</strong>
+            {getPlayStyleMeta(playStyle).howItWorks} {getPlayStyleMeta(playStyle).consequence}
+          </div>
         </div>
 
         <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2.5">

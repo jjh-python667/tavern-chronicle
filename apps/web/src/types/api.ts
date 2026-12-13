@@ -1,7 +1,9 @@
 import type {
+  BestiaryTemplate,
   Branch,
   Campaign,
   CampaignMode,
+  CampaignPlayStyle,
   CharacterCard,
   ContextTelemetry,
   GameEvent,
@@ -75,6 +77,7 @@ export interface RoomPreview {
   campaignId: string;
   campaignName: string;
   mode: CampaignMode;
+  playStyle?: CampaignPlayStyle;
   rulesetPackId: string;
   roomCode: string;
   worldSynopsis?: string;
@@ -123,6 +126,32 @@ export interface DiceStageRoll {
   subtitle?: string;
 }
 
+export interface CutsceneBanner {
+  id: string;
+  kind: 'chapter' | 'scene' | 'encounter' | 'destiny' | 'crisis' | 'victory';
+  eyebrow: string;
+  title: string;
+  subtitle?: string;
+  durationMs?: number;
+}
+
+export interface VfxBurst {
+  id: string;
+  kind:
+    | 'combat_hit'
+    | 'combat_crit'
+    | 'spell_nova'
+    | 'heal_motes'
+    | 'clue_starburst'
+    | 'san_glitch'
+    | 'fumble_recoil'
+    | 'destiny_card'
+    | 'momentum_surge';
+  label?: string;
+  sublabel?: string;
+  createdAt: number;
+}
+
 export interface CampaignStateResponse {
   campaign: Campaign;
   branches: Branch[];
@@ -133,6 +162,7 @@ export interface CampaignStateResponse {
   projectedState: WorldState;
   timeline: TimelineEntry[];
   explorationLocations?: PublicLocationNode[];
+  isTutorial?: boolean;
   activePoll?: TablePoll | null;
   pendingAssists?: TableAssist[];
   onlineMembers: OnlineMember[];
@@ -176,9 +206,11 @@ export interface LocalRuntimeDiscovery {
 }
 
 export type {
+  BestiaryTemplate,
   Branch,
   Campaign,
   CampaignMode,
+  CampaignPlayStyle,
   CharacterCard,
   ContextTelemetry,
   GameEvent,

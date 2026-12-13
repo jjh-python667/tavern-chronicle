@@ -1131,6 +1131,132 @@ export const MODULE_STARFALL_ACADEMY: ModulePack = {
   ]
 };
 
+export const TUTORIAL_MODULE_PACK: ModulePack = {
+  id: 'mod_tutorial_watch',
+  version: '1.0.0',
+  title: '新手实训：失窃的星铜怀表',
+  subtitle: '2 分钟交互式跑团教学任务 · 含调查检定、探索移动与真实对抗实战',
+  recommendedPlayers: '1人实训 / 1-2人',
+  estimatedDuration: '5-10分钟',
+  tags: ['CoC 7e', '交互式教程', '实战演练', '零门槛'],
+  rulesetPackId: 'coc7e-subset',
+  defaultMode: 'ai_gm',
+  synopsis:
+    '老城区钟表铺珍藏的“星铜怀表”刚刚在打烊前失窃！在这场 5 步实战教学任务中，你将亲手完成一次自由行动宣言、一次 1d100 侦查检定、一次地图探索移动、一场真刀真枪的战斗对抗，并领取专属「新手毕业调查员」战报称号。',
+  openingNarration:
+    '黄昏细雨敲打着老钟表铺的玻璃窗，柜台后的玻璃罩已经被砸开了一道缺口。老钟表匠陈伯急得直搓手：“那枚祖传的星铜怀表刚刚还在！我听见后门储藏室方向有急促的脚步声，地上还撒落了一串发亮的铜粉——调查员，快帮我看看现场！”',
+  scene: {
+    location: '钟表铺前厅',
+    time: '黄昏微雨 · 18:10',
+    tension: '实训启程 · 追查窃贼'
+  },
+  characterCard: {
+    id: 'char_tutorial_kp',
+    name: '实训导师 · 守密人',
+    description: '耐心风趣的新手实训守密人，擅长带领玩家完成首次调查检定与实战对抗。',
+    personality: '鼓励探索、反馈清晰、节奏明快',
+    scenario: '失窃案刚发生的老城区钟表铺，前厅与后方储藏室相连。',
+    firstMes:
+      '黄昏细雨敲打着老钟表铺的玻璃窗，柜台后的玻璃罩已经被砸开了一道缺口。老钟表匠陈伯急得直搓手：“那枚祖传的星铜怀表刚刚还在！我听见后门储藏室方向有急促的脚步声，地上还撒落了一串发亮的铜粉——调查员，快帮我看看现场！”',
+    mesExample: '',
+    narrativeGuidance: '保持轻快有代入感的电影化描写，顺着玩家行动肯定其判断并引导前往储藏室擒拿偷表贼。'
+  },
+  presetInvestigators: [
+    {
+      id: 'inv_tutorial_linxiao',
+      name: '林晓',
+      occupation: '见习私家侦探',
+      hp: 12,
+      maxHp: 12,
+      san: 65,
+      maxSan: 65,
+      mp: 12,
+      maxMp: 12,
+      luck: 70,
+      attributes: { 力量: 60, 体质: 60, 体型: 60, 敏捷: 65, 外貌: 60, 智力: 70, 意志: 65, 教育: 65 },
+      skills: { 侦查: 80, 格斗: 75, 闪避: 60, 聆听: 65, 急救: 65, 说服: 60 },
+      inventory: ['黄铜手电', '橡木警棍 (1d6+1)', '急救包'],
+      conditions: [],
+      notes: '【新手实训专用卡】侦查 80、格斗 75、幸运 70，装备齐全，轻松体验调查搜证与近身对抗全流程！'
+    }
+  ],
+  aiNpcs: [
+    { id: 'npc_tutorial_mentor', name: '助手小墨', roleHint: '热心的见习助手，会主动鼓励新手并在关键时刻提供协助建议。' }
+  ],
+  locations: [
+    {
+      id: 'loc_watch_front',
+      name: '钟表铺前厅',
+      publicDescription: '被砸裂的玻璃展柜旁散落着淡淡的金色星铜粉末，一条脚印径直通往后方储藏室木门。',
+      gmNotes: '实训起点，玩家可先侦查再前往储藏室。',
+      connectedTo: ['loc_watch_storage']
+    },
+    {
+      id: 'loc_watch_storage',
+      name: '老旧储藏室',
+      publicDescription: '堆满钟摆与零件箱的昏暗后室，窗台旁闪过一道握着闪亮怀表的黑影！',
+      gmNotes: '实训对抗点：偷表贼影卫藏身于此。',
+      connectedTo: ['loc_watch_front']
+    }
+  ],
+  clues: [
+    {
+      id: 'clue_watch_powder',
+      title: '星铜粉末与湿鞋印',
+      summary: '柜台下的泥鞋印还很新鲜，顺着星铜粉末的痕迹一路延伸进后方的「老旧储藏室」，窃贼还没走远！',
+      triggerCondition: '在钟表铺前厅进行【侦查】检定或搜索柜台周围',
+      check: {
+        keywords: ['展柜', '粉末', '鞋印', '侦查', '柜台', '观察', '搜查', '玻璃'],
+        skills: ['侦查'],
+        difficulty: 'regular',
+        locationId: 'loc_watch_front'
+      }
+    }
+  ],
+  clocks: [
+    {
+      id: 'clk_thief_escape',
+      title: '窃贼翻窗逃脱倒计时',
+      current: 0,
+      max: 4,
+      visibility: 'public',
+      onCompleteNote: '窃贼趁雨夜翻窗逃走，但留下了关键怀表链。'
+    }
+  ],
+  npcTracks: [
+    {
+      id: 'npc_chenbo',
+      name: '老钟表匠陈伯',
+      attitude: 'friendly',
+      locationId: 'loc_watch_front',
+      publicSummary: '焦急却信任你的老人，正守在碎裂的展柜前盼望你追回星铜怀表。',
+      gmAgenda: '若玩家成功击败偷表贼并带回怀表，会赠送一枚刻有星纹的幸运怀表挂饰。'
+    }
+  ],
+  loreEntries: [
+    {
+      title: '老钟表铺公开背景',
+      keys: ['怀表', '钟表铺', '陈伯', '前厅'],
+      content: '陈伯的钟表铺已经开了三十年，失窃的星铜怀表每逢整点会发出清脆的星铃声。',
+      visibility: 'public',
+      unlockClueId: null,
+      priority: 100,
+      enabled: true,
+      constant: true
+    },
+    {
+      title: '【GM秘密】储藏室里的偷表贼',
+      keys: ['储藏室', '铜粉', '鞋印', '窃贼'],
+      content: '一名身手毛躁的黑衣偷表贼正躲在储藏室木箱后面撬窗，怀里揣着星铜怀表，只要正面制服他就能圆满破案！',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_watch_powder',
+      priority: 150,
+      enabled: true,
+      constant: false
+    }
+  ]
+};
+
 export const BUILTIN_MODULE_PACKS: ModulePack[] = [
   MODULE_MIDNIGHT_DORM_404,
   MODULE_MIST_HARBOR_EXPRESS,

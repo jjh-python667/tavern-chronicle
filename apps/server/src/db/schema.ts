@@ -6,6 +6,7 @@ export function initSchema(db: DatabaseSync): void {
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       mode TEXT NOT NULL,
+      play_style TEXT NOT NULL DEFAULT 'classic',
       ruleset_pack_id TEXT NOT NULL,
       ruleset_version TEXT NOT NULL,
       active_branch_id TEXT NOT NULL,
@@ -184,5 +185,12 @@ export function initSchema(db: DatabaseSync): void {
   }
   if (!colNames.has('role_hint')) {
     db.exec('ALTER TABLE seats ADD COLUMN role_hint TEXT');
+  }
+
+  // Safe migration for existing DBs missing play_style on campaigns
+  const campCols = db.prepare('PRAGMA table_info(campaigns)').all() as Array<{ name: string }>;
+  const campColNames = new Set(campCols.map((c) => c.name));
+  if (!campColNames.has('play_style')) {
+    db.exec("ALTER TABLE campaigns ADD COLUMN play_style TEXT NOT NULL DEFAULT 'classic'");
   }
 }

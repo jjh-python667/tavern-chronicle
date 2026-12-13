@@ -22,3 +22,6 @@ export * from './modules/parser.js';
 export * from './modules/validator.js';
 export * from './bestiary.js';
 export * from './recap.js';
+export * from './play-modes.js';
+export * from './destiny-deck.js';
+export * from './templates.js';

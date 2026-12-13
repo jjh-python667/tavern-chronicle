@@ -363,7 +363,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
 
   adjudicate(state: WorldState, command: Command, rng: DiceSource): EventDraft[] {
     if (isMapAction(command.actionType)) return adjudicateMap(command.actionType, command.payload);
-    if (isScenarioAction(command.actionType)) return adjudicateScenario(state, command);
+    if (isScenarioAction(command.actionType)) return adjudicateScenario(state, command, rng);
     switch (command.actionType) {
       case 'SPEAK': {
         const p = SpeakPayloadSchema.parse(command.payload);
@@ -857,6 +857,11 @@ export const Coc7eSubsetRuleset: RulesetPack = {
             const list = (inv.checkedSkills = inv.checkedSkills ?? []);
             if (!list.includes(skillName)) list.push(skillName);
           }
+          if (event.payload.tier === 'critical') {
+            next.momentum = Math.min(3, (next.momentum ?? 0) + 1);
+          }
+        } else if (event.payload.tier === 'fumble' && (next.momentum ?? 0) > 0) {
+          next.momentum = Math.max(0, (next.momentum ?? 0) - 1);
         }
         return next;
       }

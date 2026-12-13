@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Command,
   Dices,
+  GraduationCap,
   HelpCircle,
   Rocket,
   Settings,
@@ -14,6 +15,8 @@ import {
   Wifi,
   X
 } from 'lucide-react';
+
+import { useAppStore } from '../store/useAppStore';
 
 export type GuideTab = 'quickstart' | 'multiplayer' | 'antisp' | 'commands';
 
@@ -60,6 +63,8 @@ export function OnboardingGuideModal({
   onOpenSettings: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<GuideTab>(initialTab);
+  const [launchingTutorial, setLaunchingTutorial] = useState(false);
+  const launchTutorial = useAppStore((s) => s.launchTutorial);
 
   useEffect(() => {
     if (open) {
@@ -122,14 +127,36 @@ export function OnboardingGuideModal({
         <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs sm:text-sm leading-relaxed">
           {activeTab === 'quickstart' && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-3.5 space-y-1">
-                <div className="font-semibold text-[var(--accent)] flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4" />
-                  3 分钟从零开一局 TRPG 跑团
+              <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1 flex-1 min-w-[200px]">
+                  <div className="font-semibold text-[var(--accent)] flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4" />
+                    2 分钟亲手跑完一局「调查 + 实战对抗」新手实训
+                  </div>
+                  <p className="text-xs text-[var(--text-main)]">
+                    第一次玩 TRPG？直接启动内置互动教学剧本《失窃的星铜怀表》，跟着 4 步实训任务栏亲手体验行动宣言、1d100 侦查检定、地图切换与实战对抗！
+                  </p>
                 </div>
-                <p className="text-xs text-[var(--text-main)]">
-                  本软件是面向 <strong>CoC 7e 与 D&D 5e</strong> 的独立跑团桌面与联机房主端：所有掷骰与线索锁都在确定性事件日志中记录，支持随时分叉时间线与单机/联机开黑。
-                </p>
+                {!isGuest && (
+                  <button
+                    type="button"
+                    disabled={launchingTutorial}
+                    onClick={async () => {
+                      setLaunchingTutorial(true);
+                      markOnboardingSeen();
+                      try {
+                        await launchTutorial();
+                        onClose();
+                      } finally {
+                        setLaunchingTutorial(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50 shrink-0"
+                  >
+                    <GraduationCap className="w-4 h-4" />
+                    {launchingTutorial ? '正在开团...' : '立即开始 2 分钟实战实训'}
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-3">

@@ -2686,4 +2686,165 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       await srv.app.close();
     }
   });
+
+  it('launches playable tutorial quest, switches play styles with prompt injection, enforces destiny/momentum permissions & archive round-trip', async () => {
+    const narration = vi.fn(async (_req, onDelta: (delta: string) => void) => {
+      onDelta('雨水拍打在老钟表铺的窗棂上。');
+      return '雨水拍打在老钟表铺的窗棂上。';
+    });
+    const fakeAdapter = {
+      modelId: 'capture-playstyle-v1',
+      streamNarration: narration,
+      proposeIntent: vi.fn(async () => ({ actionType: 'SPEAK' as const, payload: { text: '观察四周' } })),
+      testConnection: vi.fn(async () => ({ ok: true, detail: 'ok' }))
+    };
+
+    const dbPath = makeTempDb();
+    const srv = await createServerApp({
+      dbPath,
+      rng: new FixedDiceSource({ d100Results: [1, 15, 85], notationTotals: [1, 4] }),
+      adapterOverride: { narrator: fakeAdapter, gmIntent: fakeAdapter }
+    });
+
+    try {
+      // 1. One-click tutorial launch
+      const tutRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/tutorial/launch',
+        payload: {}
+      });
+      expect(tutRes.statusCode).toBe(200);
+      const tutCamp = tutRes.json().campaign as { id: string; playStyle: string; activeBranchId: string };
+      expect(tutCamp.playStyle).toBe('story');
+
+      const tutStateRes = await srv.app.inject({
+        method: 'GET',
+        url: `/api/campaigns/${tutCamp.id}/state?audience=player`
+      });
+      expect(tutStateRes.statusCode).toBe(200);
+      const tutState = tutStateRes.json() as {
+        isTutorial: boolean;
+        campaign: { playStyle: string };
+        projectedState: { investigators: Record<string, { id: string; hp: number }>; momentum?: number };
+      };
+      expect(tutState.isTutorial).toBe(true);
+      expect(tutState.campaign.playStyle).toBe('story');
+
+      // 2. Host switches playStyle -> roguelike & narrator prompt receives roguelike directive
+      const patchRes = await srv.app.inject({
+        method: 'PATCH',
+        url: `/api/campaigns/${tutCamp.id}`,
+        payload: { playStyle: 'roguelike' }
+      });
+      expect(patchRes.statusCode).toBe(200);
+      expect(patchRes.json().campaign.playStyle).toBe('roguelike');
+
+      const head0 = srv.repo.getBranch(tutCamp.activeBranchId)!.headRevisionId;
+      const speakRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${tutCamp.id}/turns`,
+        payload: {
+          branchId: tutCamp.activeBranchId,
+          expectedRevisionId: head0,
+          input: '我推开钟表铺储藏室的木门。'
+        }
+      });
+      expect(speakRes.statusCode).toBe(200);
+      expect(narration).toHaveBeenCalledOnce();
+      expect(JSON.stringify(narration.mock.calls[0][0].messages)).toContain('【模式：肉鸽高压挑战】');
+
+      // 3. Guest joins room: DRAW_DESTINY is forbidden (403) for guest, allowed for Host; critical -> SPEND_MOMENTUM allowed for guest
+      const roomRes = await srv.app.inject({ method: 'GET', url: `/api/campaigns/${tutCamp.id}/room` });
+      const { roomCode } = roomRes.json() as { roomCode: string };
+      const previewRes = await srv.app.inject({ method: 'GET', url: `/api/rooms/preview?code=${roomCode}` });
+      expect(previewRes.statusCode).toBe(200);
+      expect(previewRes.json().playStyle).toBe('roguelike');
+
+      const joinRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/rooms/join',
+        payload: { roomCode, playerName: '实训队友' }
+      });
+      expect(joinRes.statusCode).toBe(200);
+      const guest = joinRes.json() as { token: string; seat: { actorId: string } };
+
+      const headAfterJoin = srv.repo.getBranch(tutCamp.activeBranchId)!.headRevisionId;
+      const deniedDestiny = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${tutCamp.id}/turns`,
+        headers: { 'x-seat-token': guest.token },
+        payload: {
+          branchId: tutCamp.activeBranchId,
+          expectedRevisionId: headAfterJoin,
+          directCommand: { actionType: 'DRAW_DESTINY', payload: {} }
+        }
+      });
+      expect(deniedDestiny.statusCode).toBe(403);
+
+      // Host draws destiny card cleanly (instant tabletop op, no extra LLM call)
+      const hostDestiny = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${tutCamp.id}/turns`,
+        payload: {
+          branchId: tutCamp.activeBranchId,
+          expectedRevisionId: headAfterJoin,
+          directCommand: { actionType: 'DRAW_DESTINY', seatRole: 'gm', payload: { seatRole: 'gm' } }
+        }
+      });
+      expect(hostDestiny.statusCode).toBe(200);
+      expect(hostDestiny.body).toContain('DESTINY_CARD_DRAWN');
+      expect(narration).toHaveBeenCalledOnce();
+
+      // Critical check builds momentum, then guest spends momentum
+      const headBeforeCrit = srv.repo.getBranch(tutCamp.activeBranchId)!.headRevisionId;
+      const critRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${tutCamp.id}/turns`,
+        headers: { 'x-seat-token': guest.token },
+        payload: {
+          branchId: tutCamp.activeBranchId,
+          expectedRevisionId: headBeforeCrit,
+          directCommand: {
+            actionType: 'ATTEMPT_CHECK',
+            payload: { actorId: guest.seat.actorId, skillName: '侦查', difficulty: 'regular' }
+          }
+        }
+      });
+      expect(critRes.statusCode).toBe(200);
+
+      const headBeforeSpend = srv.repo.getBranch(tutCamp.activeBranchId)!.headRevisionId;
+      const spendRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${tutCamp.id}/turns`,
+        headers: { 'x-seat-token': guest.token },
+        payload: {
+          branchId: tutCamp.activeBranchId,
+          expectedRevisionId: headBeforeSpend,
+          directCommand: {
+            actionType: 'SPEND_MOMENTUM',
+            payload: { actorId: guest.seat.actorId, purpose: '强化关键对抗' }
+          }
+        }
+      });
+      expect(spendRes.statusCode).toBe(200);
+      expect(spendRes.body).toContain('MOMENTUM_SPENT');
+
+      // 4. Archive export & restore preserves playStyle & momentum
+      const archiveExport = await srv.app.inject({
+        method: 'GET',
+        url: `/api/campaigns/${tutCamp.id}/archive`
+      });
+      expect(archiveExport.statusCode).toBe(200);
+      const archiveImport = await srv.app.inject({
+        method: 'POST',
+        url: '/api/campaigns/import-archive',
+        headers: { 'content-type': 'application/octet-stream' },
+        payload: archiveExport.rawPayload
+      });
+      expect(archiveImport.statusCode).toBe(200);
+      expect(archiveImport.json().campaign.playStyle).toBe('roguelike');
+    } finally {
+      await srv.app.close();
+    }
+  });
 });

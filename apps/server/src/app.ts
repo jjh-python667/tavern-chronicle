@@ -10,12 +10,14 @@ import {
   ActionTypeSchema,
   isMapAction,
   CampaignModeSchema,
+  CampaignPlayStyleSchema,
   DEMO_COC_INVESTIGATOR,
   InvestigatorStateSchema,
   LiveDiceSource,
   LlmSettingsSchema,
   LoreEntryInputSchema,
   ModulePackSchema,
+  TUTORIAL_MODULE_PACK,
   expandRoleplayMacros,
   generateCoc7eInvestigator,
   generateDnd5eHero,
@@ -389,6 +391,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const Body = z.object({
       name: z.string().min(1),
       mode: z.enum(['ai_gm', 'human_gm']),
+      playStyle: CampaignPlayStyleSchema.optional(),
       rulesetPackId: z.enum(['coc7e-subset', 'dnd5e-subset']),
       investigatorName: z.string().optional(),
       investigatorOccupation: z.string().optional(),
@@ -412,6 +415,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const campaign = repo.createCampaign({
       name: b.name,
       mode: b.mode,
+      playStyle: b.playStyle ?? 'classic',
       rulesetPackId: b.rulesetPackId,
       investigator,
       openingNarration: b.openingNarration
@@ -429,9 +433,25 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   app.patch('/api/campaigns/:id', async (req) => {
     assertHost(req);
     const { id } = req.params as { id: string };
-    const Body = z.object({ name: z.string().min(1).max(120) });
+    const Body = z
+      .object({
+        name: z.string().min(1).max(120).optional(),
+        playStyle: CampaignPlayStyleSchema.optional()
+      })
+      .refine((v) => v.name !== undefined || v.playStyle !== undefined, {
+        message: '请提供要更新的战役名称或游玩模式'
+      });
     const b = Body.parse(req.body);
-    return { campaign: repo.renameCampaign(id, b.name) };
+    let campaign = repo.getCampaign(id);
+    if (!campaign) throw new NotFoundError(`找不到战役: ${id}`);
+    if (b.name !== undefined) {
+      campaign = repo.renameCampaign(id, b.name);
+    }
+    if (b.playStyle !== undefined) {
+      campaign = repo.updateCampaignPlayStyle(id, b.playStyle);
+    }
+    hub.broadcastRefresh(id, campaign.activeBranchId);
+    return { campaign };
   });
 
   app.patch('/api/campaigns/:id/character', async (req) => {
@@ -625,6 +645,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         'UPDATE_SUMMARY',
         'ADVANCE_CLOCK',
         'UPDATE_NPC_ATTITUDE',
+        'DRAW_DESTINY',
         'SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN', 'REMOVE_MAP_TOKEN', 'UPDATE_MAP_FOG'
       ].includes(body.directCommand.actionType)
     ) {
@@ -984,12 +1005,33 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const { moduleId } = req.params as { moduleId: string };
     const Body = z.object({
       name: z.string().optional(),
-      mode: CampaignModeSchema.optional()
+      mode: CampaignModeSchema.optional(),
+      playStyle: CampaignPlayStyleSchema.optional()
     });
     const b = Body.parse(req.body ?? {});
     const mod = repo.getModulePack(moduleId);
     if (!mod) throw new NotFoundError(`找不到模组包: ${moduleId}`);
-    const campaign = repo.createCampaignFromModule({ modulePack: mod, name: b.name, mode: b.mode });
+    const campaign = repo.createCampaignFromModule({
+      modulePack: mod,
+      name: b.name,
+      mode: b.mode,
+      playStyle: b.playStyle
+    });
+    return { campaign };
+  });
+
+  app.post('/api/tutorial/launch', async (req) => {
+    assertHost(req);
+    const Body = z.object({
+      playStyle: CampaignPlayStyleSchema.optional()
+    });
+    const b = Body.parse(req.body ?? {});
+    const campaign = repo.createCampaignFromModule({
+      modulePack: TUTORIAL_MODULE_PACK,
+      name: TUTORIAL_MODULE_PACK.title,
+      mode: 'ai_gm',
+      playStyle: b.playStyle ?? 'story'
+    });
     return { campaign };
   });
 

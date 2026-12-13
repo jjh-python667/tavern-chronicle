@@ -6,9 +6,19 @@ import {
   Dnd5eSubsetRuleset,
   FixedDiceSource,
   InvestigatorStateSchema,
+  ModulePackSchema,
+  PLAY_STYLE_LIST,
+  TEMPLATE_BESTIARY_PACK_JSON,
+  TEMPLATE_CHARACTER_JSON,
+  TEMPLATE_MODULE_COC_JSON,
+  TUTORIAL_MODULE_PACK,
   buildSessionRecap,
   createEnemyFromTemplate,
-  replayState
+  parseImportedBestiaryPack,
+  parseImportedCharacterTemplate,
+  replayState,
+  validateModulePack,
+  verifyRulesetContract
 } from '../src/index.js';
 import type { GameEvent, Seat } from '../src/index.js';
 
@@ -194,5 +204,139 @@ describe('Package C gameplay core: bestiary enemies & deterministic session reca
     expect(recap.awards.some((a) => a.title === '战地天使' && a.actorName === '周衡')).toBe(true);
     expect(JSON.stringify(recap)).not.toContain('SECRET_LEAK');
     expect(JSON.stringify(recap)).not.toContain('DO_NOT_SHOW');
+  });
+
+  it('validates tutorial quest module, deterministic destiny deck, party momentum, and template importers', () => {
+    // 1. Tutorial quest module & starter JSON module pass strict schema + DAG validation
+    expect(ModulePackSchema.parse(TUTORIAL_MODULE_PACK).id).toBe('mod_tutorial_watch');
+    expect(validateModulePack(TUTORIAL_MODULE_PACK).valid).toBe(true);
+    expect(ModulePackSchema.parse(TEMPLATE_MODULE_COC_JSON).rulesetPackId).toBe('coc7e-subset');
+    expect(validateModulePack(TEMPLATE_MODULE_COC_JSON).valid).toBe(true);
+    expect(PLAY_STYLE_LIST.map((m) => m.id)).toEqual(['story', 'classic', 'roguelike', 'oneshot']);
+
+    // 2. Deterministic critical momentum gain -> SPEND_MOMENTUM -> DRAW_DESTINY (CoC & D&D)
+    const inv = InvestigatorStateSchema.parse({
+      id: 'inv_mom',
+      name: '林晓',
+      occupation: '实习侦探',
+      hp: 10,
+      maxHp: 12,
+      san: 65,
+      maxSan: 65,
+      mp: 12,
+      maxMp: 12,
+      luck: 60,
+      skills: { 侦查: 80, 格斗: 75 }
+    });
+    const base = Coc7eSubsetRuleset.createInitialState({ investigators: { [inv.id]: inv } });
+    const playerSeat: Seat = {
+      id: 'seat_p',
+      campaignId: 'c1',
+      name: '林晓',
+      role: 'player',
+      controllerType: 'human',
+      actorId: inv.id
+    };
+    const gmSeat: Seat = {
+      id: 'seat_gm',
+      campaignId: 'c1',
+      name: 'KP',
+      role: 'gm',
+      controllerType: 'human'
+    };
+
+    // Critical skill check increments momentum from 0 -> 1
+    const critDrafts = Coc7eSubsetRuleset.adjudicate(
+      base,
+      {
+        commandId: 'cmd_crit',
+        campaignId: 'c1',
+        branchId: 'b1',
+        expectedRevisionId: 'r0',
+        seatId: playerSeat.id,
+        actionType: 'ATTEMPT_CHECK',
+        payload: { actorId: inv.id, skillName: '侦查', difficulty: 'regular' }
+      },
+      new FixedDiceSource({ d100Results: [1] })
+    );
+    const afterCrit = replayState(Coc7eSubsetRuleset, base, critDrafts);
+    expect(afterCrit.momentum).toBe(1);
+
+    // Player seat can spend momentum (1 -> 0), cannot draw destiny (GM-only)
+    expect(
+      Coc7eSubsetRuleset.validate(
+        afterCrit,
+        {
+          commandId: 'cmd_destiny_denied',
+          campaignId: 'c1',
+          branchId: 'b1',
+          expectedRevisionId: 'r1',
+          seatId: playerSeat.id,
+          actionType: 'DRAW_DESTINY',
+          payload: {}
+        },
+        playerSeat
+      ).ok
+    ).toBe(false);
+
+    const spendDrafts = Coc7eSubsetRuleset.adjudicate(
+      afterCrit,
+      {
+        commandId: 'cmd_spend',
+        campaignId: 'c1',
+        branchId: 'b1',
+        expectedRevisionId: 'r1',
+        seatId: playerSeat.id,
+        actionType: 'SPEND_MOMENTUM',
+        payload: { actorId: inv.id, purpose: '强化关键侦查' }
+      },
+      new FixedDiceSource({})
+    );
+    const afterSpend = replayState(Coc7eSubsetRuleset, afterCrit, spendDrafts);
+    expect(afterSpend.momentum).toBe(0);
+
+    // Deterministic destiny draw by GM seat produces identical card for same DiceSource
+    const drawCmd = {
+      commandId: 'cmd_draw',
+      campaignId: 'c1',
+      branchId: 'b1',
+      expectedRevisionId: 'r2',
+      seatId: gmSeat.id,
+      actionType: 'DRAW_DESTINY' as const,
+      payload: { actorId: inv.id }
+    };
+    expect(Coc7eSubsetRuleset.validate(afterSpend, drawCmd, gmSeat).ok).toBe(true);
+    const drawA = Coc7eSubsetRuleset.adjudicate(afterSpend, drawCmd, new FixedDiceSource({ notationTotals: [1] }));
+    const drawB = Coc7eSubsetRuleset.adjudicate(afterSpend, drawCmd, new FixedDiceSource({ notationTotals: [1] }));
+    expect(drawA).toEqual(drawB);
+    expect(drawA[0].eventType).toBe('DESTINY_CARD_DRAWN');
+
+    // Ruleset SDK contracts remain 100% green
+    expect(verifyRulesetContract(Coc7eSubsetRuleset).valid).toBe(true);
+    expect(verifyRulesetContract(Dnd5eSubsetRuleset).valid).toBe(true);
+
+    // 3. Template parsers: native bestiary, GitHub 5e/DiceCombats stat block, and character JSON
+    const nativeParsed = parseImportedBestiaryPack(TEMPLATE_BESTIARY_PACK_JSON, 'coc7e-subset');
+    expect(nativeParsed.errors).toEqual([]);
+    expect(nativeParsed.templates).toHaveLength(2);
+
+    const github5eParsed = parseImportedBestiaryPack(
+      {
+        name: 'Shadow Wolf',
+        armorClass: 14,
+        hitPoints: { average: 18 },
+        actions: [{ name: 'Bite', description: '+5 to hit, 2d4+3 piercing damage' }]
+      },
+      'dnd5e-subset'
+    );
+    expect(github5eParsed.templates).toHaveLength(1);
+    expect(github5eParsed.templates[0].rulesetPackId).toBe('dnd5e-subset');
+    expect(github5eParsed.templates[0].hp).toBe(18);
+    expect(github5eParsed.templates[0].ac).toBe(14);
+    expect(github5eParsed.templates[0].defaultAttack.damage).toBe('2d4+3');
+
+    const charParsed = parseImportedCharacterTemplate(TEMPLATE_CHARACTER_JSON, 'coc7e-subset');
+    expect(charParsed.character?.name).toBe(TEMPLATE_CHARACTER_JSON.name);
+    expect(charParsed.character?.skills['侦查']).toBeGreaterThan(0);
   });
 });

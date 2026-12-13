@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const CampaignModeSchema = z.enum(['tavern', 'ai_gm', 'human_gm']);
+export const CampaignPlayStyleSchema = z.enum(['story', 'classic', 'roguelike', 'oneshot']);
 export const CheckDifficultySchema = z.enum(['regular', 'hard', 'extreme']);
 export const MAP_ACTIONS = [
   'SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN', 'MOVE_MAP_TOKEN', 'REMOVE_MAP_TOKEN', 'UPDATE_MAP_FOG'
@@ -88,7 +89,9 @@ export const ActionTypeSchema = z.enum([
   'UPDATE_CONDITION',
   'TAKE_REST',
   'ADVANCE_CLOCK',
-  'UPDATE_NPC_ATTITUDE'
+  'UPDATE_NPC_ATTITUDE',
+  'DRAW_DESTINY',
+  'SPEND_MOMENTUM'
 ]);
 
 export const SpeakPayloadSchema = z.object({
@@ -454,4 +457,15 @@ export const LoreEntryInputSchema = z.object({
   priority: z.number().int().default(100),
   enabled: z.boolean().default(true),
   constant: z.boolean().default(false)
+});
+
+export const DrawDestinyPayloadSchema = z.object({
+  actorId: z.string().min(1).optional(),
+  cardId: z.string().min(1).optional()
+});
+
+export const SpendMomentumPayloadSchema = z.object({
+  actorId: z.string().min(1),
+  actorName: z.string().min(1).optional(),
+  purpose: z.string().max(120).optional()
 });

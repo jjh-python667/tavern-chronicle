@@ -1,9 +1,35 @@
 import { useEffect, useState } from 'react';
 import type { ModuleValidationReport } from '@tavern/core';
-import { BookOpenCheck, Check, Copy, Download, ExternalLink, FileText, Play, Sparkles, Upload, Users, X } from 'lucide-react';
+import {
+  PLAY_STYLE_LIST,
+  TEMPLATE_BESTIARY_PACK_JSON,
+  TEMPLATE_CHARACTER_JSON,
+  TEMPLATE_MODULE_COC_JSON,
+  TEMPLATE_SCENARIO_MARKDOWN,
+  getPlayStyleMeta,
+  parseImportedBestiaryPack,
+  parseImportedCharacterTemplate
+} from '@tavern/core/browser';
+import {
+  BookOpenCheck,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  FileText,
+  GraduationCap,
+  Play,
+  Skull,
+  Sparkles,
+  Trash2,
+  Upload,
+  UserPlus,
+  Users,
+  X
+} from 'lucide-react';
 import { apiJson, copyTextSafe, generateClientId } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
-import type { CampaignMode, ModuleListItem, ModulePack } from '../types/api';
+import type { CampaignMode, CampaignPlayStyle, ModuleListItem, ModulePack } from '../types/api';
 import { MODE_EXPLAINERS } from '../utils/beginnerGuide';
 import { ModuleEditor } from './ModuleEditor';
 
@@ -38,6 +64,33 @@ const SCENARIO_MD_TEMPLATE = `# 雾夜钟楼异响
 门卫桌上的日志停留在三年前的今天，最后一页被红笔圈出了「地下室共鸣箱」。
 ## 【GM秘密】地下室的真正来源
 地下室里没有机械齿轮，而是一具被铜线缠绕的古旧音叉阵列。成功通过【聆听】或【神秘学】后可对指定同学解锁此条目。`;
+
+const OPEN_SOURCE_ENGINE_REFS = [
+  {
+    name: 'owlbear-rodeo/dice',
+    url: 'https://github.com/owlbear-rodeo/dice',
+    tag: '全桌骰盘视觉',
+    desc: '借鉴其全桌同步骰盘反馈、戏剧化高亮停帧与即时可读结果设计。'
+  },
+  {
+    name: 'liana-p/narrat-engine',
+    url: 'https://github.com/liana-p/narrat-engine',
+    tag: '剧情过场 & 任务 HUD',
+    desc: '借鉴其交互式章节转场演出与实时步骤追踪式新手任务栏。'
+  },
+  {
+    name: 'yanncharbon/DiceCombats',
+    url: 'https://github.com/yanncharbon/DiceCombats',
+    tag: '遭遇包 JSON 兼容',
+    desc: '兼容其 5e 怪物数据块字段（armorClass / hitPoints / actions），可直接导入到怪物图鉴。'
+  },
+  {
+    name: 'Obsidian-TTRPG-Community/initiative-tracker',
+    url: 'https://github.com/Obsidian-TTRPG-Community/initiative-tracker',
+    tag: '先攻与遭遇追踪',
+    desc: '借鉴其轻量先攻条与多敌方血条/反击一体化交互模式。'
+  }
+];
 
 const OPEN_SOURCE_SCENARIO_CATALOG = [
   {
@@ -121,9 +174,23 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 }
 
 export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
-  const { modules, activeCampaignId, loadModules, launchModule, importModule, exportCurrentModule } = useAppStore();
+  const {
+    modules,
+    activeCampaignId,
+    campaignState,
+    customBestiary,
+    loadModules,
+    launchModule,
+    launchTutorial,
+    importModule,
+    exportCurrentModule,
+    importCustomBestiary,
+    clearCustomBestiary,
+    sendTurn
+  } = useAppStore();
   const [tab, setTab] = useState<'browse' | 'import' | 'editor' | 'resources'>('browse');
   const [launchModeByMod, setLaunchModeByMod] = useState<Record<string, CampaignMode>>({});
+  const [launchPlayStyle, setLaunchPlayStyle] = useState<CampaignPlayStyle>('classic');
   const [mdText, setMdText] = useState('');
   const [mdTitle, setMdTitle] = useState('');
   const [copiedTpl, setCopiedTpl] = useState(false);
@@ -182,10 +249,77 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await launchModule(modId, { mode: launchModeByMod[modId] ?? fallbackMode });
+      await launchModule(modId, {
+        mode: launchModeByMod[modId] ?? fallbackMode,
+        playStyle: launchPlayStyle
+      });
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : '开团失败');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLaunchTutorial = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await launchTutorial();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '启动新手实训失败');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleImportCharacterTemplateFile = async (file: File) => {
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      if (!activeCampaignId || !campaignState) {
+        throw new Error('请先进入一个战役，再导入角色卡模版');
+      }
+      const raw = JSON.parse(await file.text()) as unknown;
+      const parsed = parseImportedCharacterTemplate(raw, campaignState.campaign.rulesetPackId);
+      if (!parsed.character) {
+        throw new Error(parsed.error || '角色卡 JSON 格式无效：至少需要包含非空 name 字段');
+      }
+      const uniqueInv = { ...parsed.character, id: `inv_tpl_${Date.now().toString(36).slice(-5)}` };
+      const ok = await sendTurn({
+        directCommand: {
+          actionType: 'ADD_INVESTIGATOR',
+          seatRole: 'gm',
+          payload: { investigator: uniqueInv }
+        }
+      });
+      if (ok) {
+        setStatus(`成功导入角色卡「${uniqueInv.name}（${uniqueInv.occupation}）」到当前战役右侧角色栏！`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '导入角色卡模版失败');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleImportBestiaryPackFile = async (file: File) => {
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      const raw = JSON.parse(await file.text()) as unknown;
+      const fallbackRule = campaignState?.campaign.rulesetPackId === 'dnd5e-subset' ? 'dnd5e-subset' : 'coc7e-subset';
+      const parsed = parseImportedBestiaryPack(raw, fallbackRule);
+      if (parsed.templates.length === 0) {
+        throw new Error(parsed.errors[0] || '未识别到有效怪物条目（支持标准 Bestiary JSON 数组或 GitHub 5e/DiceCombats 数据块）');
+      }
+      const count = importCustomBestiary(parsed.templates);
+      setStatus(`成功导入 ${count} 个自定义怪物模版！已同步到右侧「遭遇敌对单位 → + 怪物图鉴」。`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '导入怪物包模版失败');
     } finally {
       setBusy(false);
     }
@@ -304,7 +438,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
               tab === 'import' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-[var(--text-muted)]'
             }`}
           >
-            导入剧本
+            模版中心 / 导入
           </button>
           <button
             type="button"
@@ -341,7 +475,67 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
           )}
 
           {tab === 'browse' ? (
-            <div className="space-y-3">
+            <div className="space-y-3.5">
+              {/* Featured 2-Minute Playable Tutorial Quest */}
+              <div className="rounded-xl border border-[var(--accent)]/55 bg-gradient-to-r from-[var(--accent-soft)] via-[var(--bg-elevated)] to-[var(--bg-elevated)] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5 flex-1 min-w-[200px]">
+                  <div className="text-sm font-bold text-[var(--accent)] flex items-center gap-1.5">
+                    <GraduationCap className="w-4 h-4 shrink-0" />
+                    <span>新手必玩 · 2 分钟可交互实战实训：《失窃的星铜怀表》</span>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                    零门槛带任务导航：亲手完成「行动宣言 → 1d100 侦查检定 → 切换场景探索 → 实战对抗窃贼」，通关解锁「🎓 新手毕业调查员」演出！
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleLaunchTutorial()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-xs cursor-pointer shrink-0 disabled:opacity-50 shadow-sm"
+                >
+                  <GraduationCap className="w-4 h-4" />
+                  一键开始实训
+                </button>
+              </div>
+
+              {/* 4 Play Style Selector for Launching Any World */}
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/70 p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-main)]">
+                    选择本次开团的游玩模式（支持 4 种不同节奏与难度体验）：
+                  </span>
+                  <span className="text-[10px] text-[var(--accent)] font-medium">
+                    当前：{getPlayStyleMeta(launchPlayStyle).badge} {getPlayStyleMeta(launchPlayStyle).name}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {PLAY_STYLE_LIST.map((style) => {
+                    const active = style.id === launchPlayStyle;
+                    return (
+                      <button
+                        key={style.id}
+                        type="button"
+                        onClick={() => setLaunchPlayStyle(style.id)}
+                        className={`rounded-lg border px-2.5 py-1.5 text-left cursor-pointer transition-colors ${
+                          active
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                            : 'border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        <div className={`text-[11px] font-semibold ${active ? 'text-[var(--accent)]' : 'text-[var(--text-main)]'}`}>
+                          {style.badge} {style.name}
+                        </div>
+                        <div className="text-[10px] text-[var(--text-muted)] truncate">{style.tagline}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="text-[10px] text-[var(--text-muted)] leading-relaxed">
+                  <strong className="text-[var(--text-main)]">模式说明：</strong>
+                  {getPlayStyleMeta(launchPlayStyle).howItWorks} {getPlayStyleMeta(launchPlayStyle).consequence}
+                </div>
+              </div>
+
               <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/70 px-3.5 py-2.5 text-[11px] text-[var(--text-muted)] leading-relaxed grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <strong className="text-[var(--accent)]">{MODE_EXPLAINERS.ai_gm.title}：</strong>
@@ -453,33 +647,199 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
             </div>
           ) : tab === 'import' ? (
             <div className="space-y-4">
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 space-y-2.5">
-                <div className="font-semibold text-sm flex items-center gap-1.5">
-                  <Upload className="w-4 h-4 text-[var(--accent)]" />
-                  方式 A：上传 `module.json`、Markdown / TXT 或 Word (`.docx`) 剧本文件
+              {/* Template Center: 4 Downloadable & Importable Formats */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-semibold text-sm flex items-center gap-1.5 text-[var(--text-main)]">
+                    <Sparkles className="w-4 h-4 text-[var(--accent)]" />
+                    标准模版中心（一键下载范本 · 改完即可直接导入）
+                  </div>
+                  {customBestiary.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearCustomBestiary();
+                        setStatus('已清空自定义怪物图鉴包。');
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] text-[var(--danger)] hover:underline cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      清空已导入怪物 ({customBestiary.length})
+                    </button>
+                  )}
                 </div>
-                <p className="text-[var(--text-muted)] leading-relaxed">
-                  解析器会自动识别标题（包含 Word 的「标题 1 / 标题 2」与 `## 【GM秘密】...`、`## 真相...`、`## KP笔记...`）及其子节，将秘密段落加锁为 `gm_secret`，其余场景设为公开世界书，绝不剧透。
-                </p>
-                <label className="block rounded-lg border-2 border-dashed border-[var(--border-strong)] hover:border-[var(--accent)] p-4 text-center cursor-pointer">
-                  <input
-                    type="file"
-                    accept=".json,.md,.txt,.docx"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void handleImportFile(f);
-                    }}
-                  />
-                  <span>选择 .trpg.json / .md / .txt / .docx 文件</span>
-                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {/* 1. World Module JSON */}
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
+                    <div className="font-semibold text-xs text-[var(--text-main)] flex items-center gap-1.5">
+                      <BookOpenCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
+                      ① 世界观模组包 (`.trpg.json`)
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                      包含完整地点连线、预设角色、进度时钟、NPC 态度与防剧透秘密世界书。
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadDraft(
+                            JSON.stringify(TEMPLATE_MODULE_COC_JSON, null, 2),
+                            'application/json',
+                            '世界观模组范本',
+                            '.trpg.json'
+                          )
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] cursor-pointer"
+                      >
+                        <Download className="w-3 h-3" />
+                        下载 JSON 模版
+                      </button>
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-[11px] cursor-pointer">
+                        <Upload className="w-3 h-3" />
+                        导入模组 JSON
+                        <input
+                          type="file"
+                          accept=".json"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (f) void handleImportFile(f);
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* 2. Anti-Spoiler Markdown / DOCX */}
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
+                    <div className="font-semibold text-xs text-[var(--text-main)] flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5 text-[var(--info)]" />
+                      ② 防剧透剧本 (`.md` / `.txt` / `.docx`)
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                      自动按标题拆解公开地点与 `【GM秘密】` 条目，零门槛把笔记变成可玩副本。
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadDraft(TEMPLATE_SCENARIO_MARKDOWN, 'text/markdown;charset=utf-8', '防剧透剧本范本', '.md')
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] cursor-pointer"
+                      >
+                        <Download className="w-3 h-3" />
+                        下载 MD 模版
+                      </button>
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-[11px] cursor-pointer">
+                        <Upload className="w-3 h-3" />
+                        导入 MD / DOCX
+                        <input
+                          type="file"
+                          accept=".md,.txt,.docx"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (f) void handleImportFile(f);
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* 3. Character Card JSON */}
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
+                    <div className="font-semibold text-xs text-[var(--text-main)] flex items-center gap-1.5">
+                      <UserPlus className="w-3.5 h-3.5 text-[var(--success)]" />
+                      ③ 自定义角色卡模版 (`.json`)
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                      导入后立即将新调查员/冒险者加入当前战役右侧角色栏，含技能、装备与定位说明。
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadDraft(
+                            JSON.stringify(TEMPLATE_CHARACTER_JSON, null, 2),
+                            'application/json',
+                            '角色卡模版',
+                            '.json'
+                          )
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] cursor-pointer"
+                      >
+                        <Download className="w-3 h-3" />
+                        下载角色卡模版
+                      </button>
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--success)] text-slate-950 font-semibold text-[11px] cursor-pointer">
+                        <Upload className="w-3 h-3" />
+                        导入角色卡
+                        <input
+                          type="file"
+                          accept=".json"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (f) void handleImportCharacterTemplateFile(f);
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* 4. Bestiary / Encounter Pack JSON */}
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
+                    <div className="font-semibold text-xs text-[var(--text-main)] flex items-center gap-1.5">
+                      <Skull className="w-3.5 h-3.5 text-[var(--danger)]" />
+                      ④ 怪物 / 遭遇包模版 (`.json`)
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                      兼容原生图鉴与 GitHub 5e/DiceCombats 怪物数据块，导入后直接进入「+ 怪物图鉴」刷怪。
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadDraft(
+                            JSON.stringify(TEMPLATE_BESTIARY_PACK_JSON, null, 2),
+                            'application/json',
+                            '怪物遭遇包模版',
+                            '.json'
+                          )
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] cursor-pointer"
+                      >
+                        <Download className="w-3 h-3" />
+                        下载怪物包模版
+                      </button>
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--danger)] text-white font-semibold text-[11px] cursor-pointer">
+                        <Upload className="w-3 h-3" />
+                        导入怪物包
+                        <input
+                          type="file"
+                          accept=".json"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (f) void handleImportBestiaryPackFile(f);
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-semibold text-sm flex items-center gap-1.5">
                     <FileText className="w-4 h-4 text-[var(--accent)]" />
-                    方式 B：直接粘贴剧本大纲拆解成带防剧透锁的副本
+                    快速粘贴剧本大纲拆解成带防剧透锁的副本
                   </div>
                   <button
                     type="button"
@@ -609,6 +969,33 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                   >
                     试用模板开团
                   </button>
+                </div>
+              </div>
+
+              {/* GitHub Open-Source TRPG/VTT Design References */}
+              <div className="space-y-2">
+                <div className="font-semibold text-xs text-[var(--accent)]">
+                  GitHub 开源桌面 TRPG / 叙事引擎设计借鉴与格式兼容
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {OPEN_SOURCE_ENGINE_REFS.map((item) => (
+                    <a
+                      key={item.name}
+                      href={item.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-xl border border-[var(--accent)]/30 bg-[var(--bg-elevated)] hover:border-[var(--accent)] p-3 space-y-1 block transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-xs text-[var(--text-main)] truncate">{item.name}</span>
+                        <ExternalLink className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                      </div>
+                      <span className="inline-block px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[10px]">
+                        {item.tag}
+                      </span>
+                      <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">{item.desc}</p>
+                    </a>
+                  ))}
                 </div>
               </div>
 

@@ -7,6 +7,7 @@ import {
   Cpu,
   Download,
   Edit3,
+  GraduationCap,
   HelpCircle,
   LogOut,
   Moon,
@@ -60,7 +61,8 @@ export function TopBar({
     exportCampaignArchive,
     importCampaignArchiveFile,
     renameCampaign,
-    deleteCampaign
+    deleteCampaign,
+    launchTutorial
   } = useAppStore();
 
   const [moreOpen, setMoreOpen] = useState(false);
@@ -520,6 +522,23 @@ export function TopBar({
                     </div>
                   )}
                   <div className="my-1 border-t border-[var(--border)]" />
+                  <button
+                    type="button"
+                    disabled={menuBusy}
+                    onClick={async () => {
+                      setMenuBusy(true);
+                      setMoreOpen(false);
+                      try {
+                        await launchTutorial();
+                      } finally {
+                        setMenuBusy(false);
+                      }
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer text-[var(--accent)] font-medium"
+                  >
+                    <GraduationCap className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    2 分钟交互式新手实训
+                  </button>
                   <button
                     type="button"
                     onClick={() => {

@@ -1,5 +1,6 @@
 import { isMapEvent } from './tactical-map.js';
 import { moduleDetails } from './modules/schema.js';
+import { getPlayStyleMeta } from './play-modes.js';
 import { filterEventsByAudience, filterLoreByAudience } from './projection.js';
 import type {
   AudienceScope,
@@ -180,6 +181,10 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
       return `[进度时钟] ${String(p.title ?? p.clockId)}: ${String(p.current)}/${String(p.max)}${p.reason ? ` (${String(p.reason)})` : ''}`;
     case 'NPC_ATTITUDE_UPDATED':
       return `[NPC 态度] ${String(p.name ?? p.npcId)} -> ${String(p.attitude)}${p.reason ? ` (${String(p.reason)})` : ''}`;
+    case 'DESTINY_CARD_DRAWN':
+      return `[命运事件卡] 「${String(p.title)}」(${String(p.subtitle ?? '')}): ${String(p.description ?? '')}`;
+    case 'MOMENTUM_SPENT':
+      return `[消耗团队势头] ${String(p.actorName ?? p.actorId)} 消耗 1 点团队势头：${String(p.purpose ?? '')}`;
     default:
       return `[事件 ${ev.eventType}] ${JSON.stringify(p)}`;
   }
@@ -388,6 +393,9 @@ export function assembleContext(input: AssembleContextInput): {
             '1) 绝不自己编造掷骰点数，绝不替玩家角色擅自做决定或说出未经宣言的行动；',
             '2) 严禁剧透任何尚未解锁的 GM 秘密，若检定失败则推进合乎逻辑的阻碍或代价；',
             '3) 直接承接本次行动，写出新发现或阻碍，不复述上段、重检或重复提问。仅以本轮事件确认解锁与转场。给出一个可行动的细节，已达结局则收束。',
+            ...(input.campaign.playStyle && input.campaign.playStyle !== 'classic'
+              ? [getPlayStyleMeta(input.campaign.playStyle).promptDirective]
+              : []),
             ...(input.beginnerMode
               ? [
                   '4) 【新手友好模式】用通俗白话自然交代刚才的骰点/行动带来了什么结果，并在结尾附带 2~3 个简明可选方向（括号内注明大致风险或可能触发的检定，绝不剧透未解锁秘密）。'

@@ -353,6 +353,10 @@ export function explainEventForBeginner(ev: GameEvent): string | null {
       return '规则解读：已公开的线索会自动归档到左侧「线索板」，所有队友共享可见，并可能解锁新的地点或世界书。';
     case 'CLOCK_ADVANCED':
       return `规则解读：进度时钟记录危机倒计时或阶段任务（当前 ${String(p.current ?? 0)}/${String(p.max ?? 4)}），填满后会触发关键剧情转折。`;
+    case 'DESTINY_CARD_DRAWN':
+      return `规则解读：命运事件卡会随机触发桌面增益或突发考验（${String(p.effectSummary ?? '已结算到世界状态')}），为跑团增添史诗变数与戏剧张力。`;
+    case 'MOMENTUM_SPENT':
+      return `规则解读：团队势头会在检定大成功或抽到好运命运卡时积攒（上限 3 点）；消耗 1 点即可在关键检定或战斗中换取 +1 奖励骰 / 优势！`;
     default:
       return null;
   }

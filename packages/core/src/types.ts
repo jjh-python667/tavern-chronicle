@@ -1,4 +1,5 @@
 export type CampaignMode = 'tavern' | 'ai_gm' | 'human_gm';
+export type CampaignPlayStyle = 'story' | 'classic' | 'roguelike' | 'oneshot';
 export type SeatRole = 'gm' | 'player' | 'ai_npc';
 export type ControllerType = 'human' | 'llm';
 export type EventVisibility = 'public' | 'gm_only' | 'seat_scoped';
@@ -12,6 +13,7 @@ export interface Campaign {
   id: string;
   name: string;
   mode: CampaignMode;
+  playStyle?: CampaignPlayStyle;
   rulesetPackId: string;
   rulesetVersion: string;
   activeBranchId: string;
@@ -87,7 +89,9 @@ export type ActionType =
   | 'UPDATE_CONDITION'
   | 'TAKE_REST'
   | 'ADVANCE_CLOCK'
-  | 'UPDATE_NPC_ATTITUDE';
+  | 'UPDATE_NPC_ATTITUDE'
+  | 'DRAW_DESTINY'
+  | 'SPEND_MOMENTUM';
 
 export interface Command {
   commandId: string;
@@ -280,6 +284,7 @@ export interface WorldState {
   initiative?: InitiativeState;
   clocks?: ClockState[];
   npcTracks?: NpcTrackState[];
+  momentum?: number;
   rollingSummary?: string;
   secretNotes: SecretNote[];
   facts: string[];

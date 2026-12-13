@@ -41,6 +41,7 @@ import { DiceStageOverlay } from './DiceStageOverlay';
 import { ExplorationMap } from './ExplorationMap';
 import { PartyPollBar } from './PartyPollBar';
 import { TacticalTable } from './TacticalTable';
+import { TutorialQuestHud } from './TutorialQuestHud';
 import { ChronicleProse } from './ChronicleProse';
 import { buildBeginnerActionOptions, explainEventForBeginner } from '../utils/beginnerGuide';
 import type { GameEvent, InvestigatorState } from '../types/api';
@@ -730,6 +731,53 @@ function EventBadgeCard({
     );
   }
 
+  if (ev.eventType === 'DESTINY_CARD_DRAWN') {
+    const tone = String(p.tone ?? 'twist');
+    const toneClass =
+      tone === 'boon'
+        ? 'border-emerald-400/55 bg-emerald-500/10 text-emerald-300'
+        : tone === 'hazard'
+          ? 'border-rose-400/55 bg-rose-500/10 text-rose-300'
+          : 'border-violet-400/55 bg-violet-500/10 text-violet-300';
+    return (
+      <div className={`rounded-xl border px-3.5 py-2.5 text-xs space-y-1 shadow-sm ${toneClass}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-bold inline-flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" />
+            🃏 命运事件卡 · {String(p.title ?? '命运转折')}
+          </span>
+          {Boolean(p.effectSummary) && (
+            <span className="px-2 py-0.5 rounded-full bg-black/25 font-mono text-[10px]">
+              {String(p.effectSummary)}
+            </span>
+          )}
+        </div>
+        {Boolean(p.summary) && (
+          <div className="text-[var(--text-main)] leading-relaxed">{String(p.summary)}</div>
+        )}
+        {renderBeginnerNote()}
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'MOMENTUM_SPENT') {
+    return (
+      <div className="rounded-xl border border-amber-400/55 bg-amber-500/12 px-3.5 py-2 text-xs space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-amber-300 font-semibold">
+          <span className="inline-flex items-center gap-1.5">
+            <Flame className="w-3.5 h-3.5" />
+            🔥 {String(p.actorName ?? '调查员')} 燃放了 1 点团队势头
+          </span>
+          <span className="font-mono text-[11px]">
+            剩余势头 {String(p.remainingMomentum ?? 0)}/3
+          </span>
+        </div>
+        <div className="text-[var(--text-muted)]">效果：{String(p.purpose ?? '下一次关键检定获得 +1 奖励骰 / 优势')}</div>
+        {renderBeginnerNote()}
+      </div>
+    );
+  }
+
   return (
     <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-muted)]">
       [{ev.eventType}] {JSON.stringify(p)}
@@ -742,13 +790,17 @@ export function TimelinePane({
   rightRailOpen = false,
   onToggleLeftRail,
   onToggleRightRail,
-  onOpenRightBranchTab
+  onOpenRightBranchTab,
+  onOpenRecap,
+  onOpenModules
 }: {
   leftRailOpen?: boolean;
   rightRailOpen?: boolean;
   onToggleLeftRail?: () => void;
   onToggleRightRail?: () => void;
   onOpenRightBranchTab?: () => void;
+  onOpenRecap?: () => void;
+  onOpenModules?: () => void;
 } = {}) {
   const {
     campaignState,
@@ -1231,7 +1283,15 @@ export function TimelinePane({
         }}
         className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
       >
-        {showBeginnerStrip && (
+        {campaignState.isTutorial && (
+          <TutorialQuestHud
+            onOpenExploreMap={() => setExploreOpen(true)}
+            onOpenRecap={onOpenRecap}
+            onOpenModules={onOpenModules}
+          />
+        )}
+
+        {showBeginnerStrip && !campaignState.isTutorial && (
           <div className="max-w-[780px] mx-auto rounded-xl border border-[var(--success)]/35 bg-[var(--success)]/8 px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span className="font-semibold text-[var(--success)] inline-flex items-center gap-1 shrink-0">

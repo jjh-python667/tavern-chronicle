@@ -21,6 +21,7 @@ const ArchivePayloadSchema = z.object({
     id: z.string().min(1),
     name: z.string().min(1),
     mode: z.enum(['tavern', 'ai_gm', 'human_gm']),
+    play_style: z.enum(['story', 'classic', 'roguelike', 'oneshot']).optional(),
     ruleset_pack_id: z.string().min(1),
     ruleset_version: z.string().min(1),
     active_branch_id: z.string().min(1),
@@ -231,7 +232,8 @@ const snapshotSchema = z.object({
   handouts: z.array(z.object({ id: z.string() })).optional(),
   tacticalMap: TacticalMapStateSchema.nullish(),
   clocks: z.array(z.object({ id: z.string(), current: z.number(), max: z.number().positive(), visibility: z.enum(['public', 'gm_only']) })).optional(),
-  npcTracks: z.array(z.object({ id: z.string(), name: z.string() })).optional()
+  npcTracks: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
+  momentum: z.number().int().min(0).max(3).optional()
 });
 
 // Remap structural references only. User-authored prose and actor/skill dictionary keys are local to a campaign.
@@ -366,6 +368,7 @@ export function exportCampaignArchive(repo: Repository, campaignId: string): {
       id: String(campRow.id),
       name: String(campRow.name),
       mode: String(campRow.mode),
+      play_style: String(campRow.play_style || 'classic'),
       ruleset_pack_id: String(campRow.ruleset_pack_id),
       ruleset_version: String(campRow.ruleset_version),
       active_branch_id: String(campRow.active_branch_id),
@@ -534,12 +537,13 @@ function restoreCampaign(repo: Repository, data: ArchiveData): Campaign {
     }
 
     db.prepare(
-      `INSERT INTO campaigns (id, name, mode, ruleset_pack_id, ruleset_version, active_branch_id, character_id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO campaigns (id, name, mode, play_style, ruleset_pack_id, ruleset_version, active_branch_id, character_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       newCampaignId,
       data.campaign.name,
       data.campaign.mode,
+      data.campaign.play_style ?? 'classic',
       data.campaign.ruleset_pack_id,
       data.campaign.ruleset_version,
       newActiveBranchId,

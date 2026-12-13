@@ -171,7 +171,8 @@ export class TurnOrchestrator {
             'SET_INITIATIVE',
             'UPDATE_SUMMARY',
             'ADVANCE_CLOCK',
-            'UPDATE_NPC_ATTITUDE'
+            'UPDATE_NPC_ATTITUDE',
+            'DRAW_DESTINY'
           ].includes(actionType)
         ) {
           throw new ForbiddenError(`玩家席位无权直接执行 ${actionType}`);
@@ -189,7 +190,8 @@ export class TurnOrchestrator {
           'ADD_ITEM',
           'REMOVE_ITEM',
           'UPDATE_INVESTIGATOR',
-          'BURN_LUCK'
+          'BURN_LUCK',
+          'SPEND_MOMENTUM'
         ].includes(actionType)
       ) {
         if (callerIsPlayerSeat || !payload.actorId) {
@@ -363,7 +365,9 @@ export class TurnOrchestrator {
       'UPDATE_CONDITION',
       'GROW_SKILLS',
       'ADVANCE_CLOCK',
-      'UPDATE_NPC_ATTITUDE'
+      'UPDATE_NPC_ATTITUDE',
+      'DRAW_DESTINY',
+      'SPEND_MOMENTUM'
     ].includes(actionType);
     const skipAiNarratorForHumanGm =
       campaign.mode === 'human_gm';
@@ -1026,6 +1030,10 @@ export class TurnOrchestrator {
           item.activeNarration !== null
       );
 
+    const isTutorial = Boolean(
+      character?.rawExtensions && (character.rawExtensions as Record<string, unknown>).moduleId === 'mod_tutorial_watch'
+    );
+
     return {
       campaign,
       branches,
@@ -1036,6 +1044,7 @@ export class TurnOrchestrator {
       projectedState,
       timeline,
       explorationLocations,
+      isTutorial,
       activePoll: this.hub?.getPoll(campaign.id, activeBranch.id) ?? null,
       pendingAssists: this.hub?.getAssists(campaign.id, activeBranch.id) ?? [],
       onlineMembers: this.hub?.getOnlineMembers(campaign.id) ?? [],
@@ -1127,6 +1136,10 @@ export class TurnOrchestrator {
             lines.push(`> ⛺ **休整**：${String(p.actorName)} 完成${p.kind === 'long' ? '长休' : '短休'} (+${String(p.hpRestored ?? 0)} HP)`);
           } else if (ev.eventType === 'SKILLS_GROWN') {
             lines.push(`> 📈 **幕间成长**：${String(p.actorName)} 完成技能成长`);
+          } else if (ev.eventType === 'DESTINY_CARD_DRAWN') {
+            lines.push(`> 🃏 **命运事件卡**：【${String(p.title)}】${String(p.summary ?? '')}`);
+          } else if (ev.eventType === 'MOMENTUM_SPENT') {
+            lines.push(`> 🔥 **燃放势头**：${String(p.actorName)} 消耗 1 点团队势头（${String(p.purpose ?? '强化检定')}）`);
           }
         }
         if (item.activeNarration) {
@@ -1190,6 +1203,12 @@ export class TurnOrchestrator {
           }
           if (ev.eventType === 'GM_SECRET_RECORDED') {
             return `<div class="badge warn">👁️ GM 秘密：${escapeHtml(String(p.title ?? ''))} ${escapeHtml(String(p.content ?? ''))}</div>`;
+          }
+          if (ev.eventType === 'DESTINY_CARD_DRAWN') {
+            return `<div class="badge warn">🃏 <b>命运事件卡 · ${escapeHtml(String(p.title ?? ''))}</b> — ${escapeHtml(String(p.summary ?? ''))}</div>`;
+          }
+          if (ev.eventType === 'MOMENTUM_SPENT') {
+            return `<div class="badge ok">🔥 <b>燃放势头</b> · ${escapeHtml(String(p.actorName ?? ''))} 消耗 1 点团队势头（${escapeHtml(String(p.purpose ?? '获得奖励骰/优势'))}）</div>`;
           }
           return '';
         })

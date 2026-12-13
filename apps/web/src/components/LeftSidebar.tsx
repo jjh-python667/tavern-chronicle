@@ -20,10 +20,11 @@ import {
   Users,
   X
 } from 'lucide-react';
+import { PLAY_STYLE_LIST, getPlayStyleMeta } from '@tavern/core/browser';
 import { ClockDial } from './ClockDial';
 import { AvatarBadge } from './AvatarBadge';
 import { useAppStore } from '../store/useAppStore';
-import type { HandoutRecord } from '../types/api';
+import type { CampaignPlayStyle, HandoutRecord } from '../types/api';
 
 export type LeftSidebarTab = 'clues' | 'lore' | 'plot' | 'memory';
 
@@ -48,7 +49,8 @@ export function LeftSidebar({
     isStreaming,
     triggerAiNpc,
     offerAssist,
-    refreshRollingSummary
+    refreshRollingSummary,
+    setCampaignPlayStyle
   } = useAppStore();
   const [tab, setTab] = useState<LeftSidebarTab>('clues');
   const [expandedLore, setExpandedLore] = useState<Record<string, boolean>>({});
@@ -172,6 +174,36 @@ export function LeftSidebar({
             </button>
           )}
         </div>
+        {(() => {
+          const styleMeta = getPlayStyleMeta(campaign.playStyle);
+          return (
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-[var(--text-muted)] shrink-0">游玩模式</span>
+              {!seatSession ? (
+                <select
+                  aria-label="切换游玩模式"
+                  value={campaign.playStyle ?? 'classic'}
+                  onChange={(e) => void setCampaignPlayStyle(e.target.value as CampaignPlayStyle)}
+                  title={`${styleMeta.tagline} — ${styleMeta.howItWorks}`}
+                  className="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]"
+                >
+                  {PLAY_STYLE_LIST.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.badge} {m.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span
+                  className="px-2 py-0.5 rounded-full border border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)] font-medium text-[10px]"
+                  title={styleMeta.howItWorks}
+                >
+                  {styleMeta.badge} {styleMeta.name}
+                </span>
+              )}
+            </div>
+          );
+        })()}
         {(character?.scenario || character?.description) && (
           <p className="text-[11px] text-[var(--text-muted)] line-clamp-2 leading-relaxed">
             {character.scenario || character.description}

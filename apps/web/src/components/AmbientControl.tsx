@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Dices, Music, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
+import { Clapperboard, Dices, Music, SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import {
   AMBIENT_PRESET_LABELS,
@@ -18,7 +18,16 @@ interface AmbientControlProps {
 }
 
 export function AmbientControl({ location, tension, campaignName }: AmbientControlProps) {
-  const { sfxEnabled, diceAnimEnabled, toggleSfx, toggleDiceAnim } = useAppStore();
+  const {
+    sfxEnabled,
+    diceAnimEnabled,
+    vfxEnabled,
+    cutsceneEnabled,
+    toggleSfx,
+    toggleDiceAnim,
+    toggleVfx,
+    toggleCutscene
+  } = useAppStore();
   const [open, setOpen] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [preset, setPreset] = useState<AmbientPreset>('auto');
@@ -79,8 +88,34 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
         <div className="absolute right-0 mt-1.5 w-64 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl p-3 text-xs space-y-3 z-40">
           {/* Quick Table AV Switches */}
           <div className="space-y-1.5 pb-2.5 border-b border-[var(--border)]">
-            <div className="text-[11px] font-semibold text-[var(--text-muted)]">桌面反馈</div>
+            <div className="text-[11px] font-semibold text-[var(--text-muted)]">史诗演出与桌面反馈</div>
             <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={toggleCutscene}
+                aria-pressed={cutsceneEnabled}
+                className={`px-2 py-1.5 rounded-lg border text-[11px] inline-flex items-center justify-center gap-1 cursor-pointer ${
+                  cutsceneEnabled
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                }`}
+              >
+                <Clapperboard className="w-3.5 h-3.5" />
+                <span>过场动画</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleVfx}
+                aria-pressed={vfxEnabled}
+                className={`px-2 py-1.5 rounded-lg border text-[11px] inline-flex items-center justify-center gap-1 cursor-pointer ${
+                  vfxEnabled
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>粒子特效</span>
+              </button>
               <button
                 type="button"
                 onClick={toggleDiceAnim}

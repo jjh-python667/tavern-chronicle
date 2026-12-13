@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Dices,
   Edit3,
+  Flame,
   GitBranch,
   Handshake,
   Minus,
@@ -17,6 +18,7 @@ import {
   Users,
   X
 } from 'lucide-react';
+import type { BestiaryTemplate, InvestigatorState } from '../types/api';
 import { AvatarBadge } from './AvatarBadge';
 import { QuickActions, type QuickAttackPreset } from './QuickActions';
 import { useAppStore } from '../store/useAppStore';
@@ -52,10 +54,13 @@ export function RightInspector({
     beginnerMode,
     selfReady,
     pendingAssists,
+    customBestiary,
     toggleReady,
     offerAssist,
     consumeAssist,
     sendTurn,
+    drawDestinyCard,
+    spendMomentum,
     switchBranch,
     updateInvestigator,
     updateInitiative
@@ -63,6 +68,7 @@ export function RightInspector({
 
   const [difficulty, setDifficulty] = useState<'regular' | 'hard' | 'extreme'>('regular');
   const [bonusPenalty, setBonusPenalty] = useState<'none' | 'b1' | 'p1'>('none');
+  const [momentumPrimed, setMomentumPrimed] = useState(false);
   const [selectedInvId, setSelectedInvId] = useState<string>('');
   const [newItemText, setNewItemText] = useState('');
   const [showAddEnemy, setShowAddEnemy] = useState(false);
@@ -79,7 +85,10 @@ export function RightInspector({
   const allActors = Object.values(projectedState.investigators);
   const investigators = allActors.filter((i) => !i.isEnemy);
   const enemies = allActors.filter((i) => Boolean(i.isEnemy));
-  const bestiary = listBestiaryByRuleset(campaign.rulesetPackId);
+  const builtinBestiary = listBestiaryByRuleset(campaign.rulesetPackId);
+  const importedBestiary = customBestiary.filter((t) => t.rulesetPackId === campaign.rulesetPackId);
+  const bestiary: BestiaryTemplate[] = [...importedBestiary, ...builtinBestiary];
+  const momentum = Math.max(0, Math.min(3, projectedState.momentum ?? 0));
   const defaultInvId = seatSession?.seat.actorId ?? investigators[0]?.id ?? allActors[0]?.id ?? '';
   const inv =
     investigators.find((i) => i.id === selectedInvId) ??
@@ -114,12 +123,31 @@ export function RightInspector({
 
   const initiative = projectedState.initiative;
 
-  const handleSpawnBestiary = async (templateId: string) => {
+  const handleSpawnBestiary = async (tpl: BestiaryTemplate) => {
     if (isStreaming || seatSession) return;
-    const sameCount = enemies.filter((e) => e.id.includes(templateId)).length;
-    const uniqueId = `enemy_${templateId}_${Date.now().toString(36).slice(-4)}`;
-    const monster = createEnemyFromTemplate(templateId, String(sameCount + 1), uniqueId);
-    if (!monster) return;
+    const sameCount = enemies.filter((e) => e.id.includes(tpl.id)).length;
+    const uniqueId = `enemy_${tpl.id}_${Date.now().toString(36).slice(-4)}`;
+    const monster: InvestigatorState =
+      createEnemyFromTemplate(tpl.id, String(sameCount + 1), uniqueId) ?? {
+        id: uniqueId,
+        name: sameCount > 0 ? `${tpl.name} #${sameCount + 1}` : tpl.name,
+        occupation: `敌对单位 · ${tpl.threat}`,
+        hp: tpl.hp,
+        maxHp: tpl.hp,
+        san: 30,
+        maxSan: 30,
+        luck: 30,
+        mp: 6,
+        maxMp: 6,
+        ...(tpl.ac !== undefined ? { ac: tpl.ac } : {}),
+        isEnemy: true,
+        defaultAttack: { ...tpl.defaultAttack },
+        attributes: { ...tpl.attributes },
+        skills: { ...tpl.skills },
+        inventory: [],
+        conditions: [],
+        notes: tpl.summary
+      };
     const ok = await sendTurn({
       directCommand: {
         actionType: 'ADD_INVESTIGATOR',
@@ -129,6 +157,45 @@ export function RightInspector({
     });
     if (ok) {
       setAttackPreset({ seq: Date.now(), targetActorId: monster.id });
+    }
+  };
+
+  const handleEnemyCounterattack = async (enemy: InvestigatorState) => {
+    if (isStreaming || seatSession || !inv || inv.isEnemy) return;
+    if (isDnd) {
+      await sendTurn({
+        directCommand: {
+          actionType: 'RESOLVE_DND_ATTACK',
+          seatRole: 'gm',
+          payload: {
+            actorId: enemy.id,
+            targetActorId: inv.id,
+            attackName: enemy.defaultAttack?.name ?? '猛击',
+            attackBonus: enemy.defaultAttack?.skillOrBonus ?? 4,
+            damageNotation: enemy.defaultAttack?.damage ?? '1d6+2',
+            seatRole: 'gm'
+          }
+        }
+      });
+    } else {
+      const combatSkill =
+        Object.keys(enemy.skills).find((s) => /格斗|斗殴|撕咬|爪|触手|挥击|攻击|射击/.test(s)) ??
+        Object.keys(enemy.skills)[0] ??
+        '格斗';
+      await sendTurn({
+        directCommand: {
+          actionType: 'RESOLVE_COC_COMBAT',
+          seatRole: 'gm',
+          payload: {
+            actorId: enemy.id,
+            targetActorId: inv.id,
+            attackSkill: combatSkill,
+            defenseMode: 'dodge',
+            damageNotation: enemy.defaultAttack?.damage ?? '1d4',
+            seatRole: 'gm'
+          }
+        }
+      });
     }
   };
 
@@ -531,7 +598,65 @@ export function RightInspector({
                   )}
                 </div>
 
-                {/* Clickable Skills Grid — elevated for instant access */}
+                  {/* Party Momentum Meter + Quick Destiny Draw */}
+                  <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)]/75 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                    <div
+                      className="inline-flex items-center gap-1.5"
+                      title="团队势头：大成功或好运命运卡自动积攒（上限 3 点），消耗 1 点可让下次检定自动获得奖励骰/优势！"
+                    >
+                      <Flame className={`w-3.5 h-3.5 ${momentum > 0 ? 'text-amber-400' : 'text-[var(--text-muted)]'}`} />
+                      <span className="font-semibold text-[var(--text-main)]">势头</span>
+                      <span className="inline-flex items-center gap-0.5" aria-label={`团队势头 ${momentum}/3`}>
+                        {[0, 1, 2].map((idx) => (
+                          <span
+                            key={idx}
+                            className={`w-2 h-2 rounded-full border ${
+                              idx < momentum
+                                ? 'bg-amber-400 border-amber-300 shadow-[0_0_6px_rgba(251,191,36,0.7)]'
+                                : 'bg-transparent border-[var(--border-strong)]'
+                            }`}
+                          />
+                        ))}
+                      </span>
+                      <span className="font-mono text-[10px] text-[var(--text-muted)]">{momentum}/3</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {momentumPrimed ? (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/50 text-[10px] font-semibold">
+                          ⚡ 已蓄势 (+1)
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!canEditInv || momentum < 1}
+                          onClick={async () => {
+                            const ok = await spendMomentum(
+                              inv.id,
+                              isDnd ? '为下一次检定附加优势' : '为下一次检定附加 +1 奖励骰'
+                            );
+                            if (ok) setMomentumPrimed(true);
+                          }}
+                          className="px-1.5 py-0.5 rounded border border-amber-400/45 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 text-[10px] font-medium cursor-pointer disabled:opacity-35"
+                          title="消耗 1 点团队势头，为下一次技能检定附加奖励骰/优势"
+                        >
+                          燃放 +1
+                        </button>
+                      )}
+                      {!seatSession && (
+                        <button
+                          type="button"
+                          disabled={isStreaming}
+                          onClick={() => void drawDestinyCard(inv.id)}
+                          className="px-1.5 py-0.5 rounded border border-violet-400/45 bg-violet-500/12 text-violet-300 hover:bg-violet-500/22 text-[10px] font-medium cursor-pointer disabled:opacity-40"
+                          title="抽取一张命运事件卡，随机触发桌游奇遇、势头增益或戏剧考验"
+                        >
+                          🃏 命运卡
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Clickable Skills Grid — elevated for instant access */}
                 <div className="space-y-1.5">
                   {incomingAssist && (
                     <div className="rounded-lg border border-amber-400/60 bg-amber-500/12 px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2">
@@ -601,15 +726,21 @@ export function RightInspector({
                         disabled={!canEditInv}
                         onClick={() => {
                           const assisted = Boolean(incomingAssist);
-                          const bonus = Math.min(2, (bonusPenalty === 'b1' ? 1 : 0) + (assisted ? 1 : 0));
+                          const boosted = momentumPrimed;
+                          const bonus = Math.min(2, (bonusPenalty === 'b1' ? 1 : 0) + (assisted ? 1 : 0) + (boosted ? 1 : 0));
                           void act('ATTEMPT_CHECK', {
                             skillName: skill,
                             difficulty,
                             bonusDice: bonus,
                             penaltyDice: bonusPenalty === 'p1' ? 1 : 0,
-                            ...(assisted ? { reason: `在「${incomingAssist!.helperName}」协助下进行「${skill}」检定` } : {})
+                            ...(assisted
+                              ? { reason: `在「${incomingAssist!.helperName}」协助下进行「${skill}」检定` }
+                              : boosted
+                                ? { reason: `燃放团队势头强化「${skill}」检定` }
+                                : {})
                           });
                           if (assisted) consumeAssist(inv.id, incomingAssist!.id);
+                          if (boosted) setMomentumPrimed(false);
                         }}
                         className="flex items-center justify-between px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-xs cursor-pointer disabled:opacity-40"
                       >
@@ -665,15 +796,29 @@ export function RightInspector({
                                     {enemy.ac ? ` · AC${enemy.ac}` : ''}
                                   </span>
                                   {!defeated && !viewingOtherSeat && !inv.isEnemy && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setAttackPreset({ seq: Date.now(), targetActorId: enemy.id })}
-                                      className="px-1.5 py-0.5 rounded bg-[var(--danger)]/15 border border-[var(--danger)]/45 text-[var(--danger)] hover:bg-[var(--danger)]/25 text-[10px] font-semibold inline-flex items-center gap-0.5 cursor-pointer"
-                                      title="锁定该敌人为快捷攻击目标"
-                                    >
-                                      <Target className="w-2.5 h-2.5" />
-                                      瞄准
-                                    </button>
+                                    <div className="flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => setAttackPreset({ seq: Date.now(), targetActorId: enemy.id })}
+                                        className="px-1.5 py-0.5 rounded bg-[var(--danger)]/15 border border-[var(--danger)]/45 text-[var(--danger)] hover:bg-[var(--danger)]/25 text-[10px] font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+                                        title="锁定该敌人为快捷攻击目标"
+                                      >
+                                        <Target className="w-2.5 h-2.5" />
+                                        瞄准
+                                      </button>
+                                      {!seatSession && (
+                                        <button
+                                          type="button"
+                                          disabled={isStreaming}
+                                          onClick={() => void handleEnemyCounterattack(enemy)}
+                                          className="px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border)] hover:border-[var(--danger)] text-[var(--text-main)] text-[10px] font-medium inline-flex items-center gap-0.5 cursor-pointer disabled:opacity-40"
+                                          title={`让 ${enemy.name} 使用「${enemy.defaultAttack?.name ?? '攻击'} (${enemy.defaultAttack?.damage ?? '1d4'})」反击 ${inv.name}`}
+                                        >
+                                          <Swords className="w-2.5 h-2.5 text-[var(--danger)]" />
+                                          反击
+                                        </button>
+                                      )}
+                                    </div>
                                   )}
                                 </div>
                               </div>
@@ -714,7 +859,7 @@ export function RightInspector({
                             <button
                               type="button"
                               disabled={isStreaming}
-                              onClick={() => void handleSpawnBestiary(tpl.id)}
+                              onClick={() => void handleSpawnBestiary(tpl)}
                               className="px-2 py-1 rounded bg-[var(--danger)] text-white text-[10px] font-semibold cursor-pointer disabled:opacity-40 shrink-0"
                             >
                               + 刷怪
@@ -870,6 +1015,28 @@ export function RightInspector({
                 ))}
               </div>
             </div>
+
+            {/* Destiny Event Deck (Host/GM quick draw) */}
+            {!seatSession && (
+              <div className="space-y-1.5 pt-2 border-t border-[var(--border)]">
+                <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-muted)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+                    命运事件牌库
+                  </span>
+                  <span className="font-mono text-[10px] text-amber-400">势头 {momentum}/3</span>
+                </div>
+                <button
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => void drawDestinyCard(inv?.id)}
+                  className="w-full py-2 px-3 rounded-xl border border-violet-400/50 bg-violet-500/12 hover:bg-violet-500/20 text-violet-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  抽取一张命运事件卡（触发史诗演出）
+                </button>
+              </div>
+            )}
 
             {/* Combat Initiative Tracker */}
             {(initiative?.active || !seatSession) && (

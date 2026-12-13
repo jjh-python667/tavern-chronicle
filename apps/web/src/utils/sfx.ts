@@ -111,3 +111,41 @@ export function playCombatHitSfx(): void {
   playTone(210, 75, 0.11, 'sawtooth', 0.055, 0);
   playTone(340, 140, 0.09, 'triangle', 0.04, 0.04);
 }
+
+export function playHealSfx(): void {
+  if (!getSfxEnabled()) return;
+  playTone(440, 440, 0.16, 'sine', 0.04, 0);
+  playTone(554.37, 554.37, 0.18, 'sine', 0.04, 0.07);
+  playTone(659.25, 880, 0.28, 'sine', 0.045, 0.14);
+}
+
+export function playDestinyCardSfx(): void {
+  if (!getSfxEnabled()) return;
+  playTone(392, 392, 0.14, 'triangle', 0.045, 0);
+  playTone(493.88, 493.88, 0.16, 'triangle', 0.045, 0.07);
+  playTone(587.33, 783.99, 0.32, 'sine', 0.05, 0.14);
+}
+
+export function playMomentumSfx(): void {
+  if (!getSfxEnabled()) return;
+  playTone(329.63, 440, 0.12, 'triangle', 0.05, 0);
+  playTone(440, 659.25, 0.2, 'sine', 0.055, 0.08);
+}
+
+export function playCutsceneStingSfx(kind: 'chapter' | 'scene' | 'encounter' | 'destiny' | 'crisis' | 'victory'): void {
+  if (!getSfxEnabled()) return;
+  if (kind === 'encounter' || kind === 'crisis') {
+    playTone(130.81, 98, 0.42, 'sawtooth', 0.04, 0);
+    playTone(196, 146.83, 0.36, 'triangle', 0.04, 0.06);
+    return;
+  }
+  if (kind === 'victory') {
+    playTone(523.25, 523.25, 0.16, 'triangle', 0.05, 0);
+    playTone(659.25, 659.25, 0.18, 'triangle', 0.05, 0.1);
+    playTone(783.99, 1046.5, 0.42, 'sine', 0.06, 0.2);
+    return;
+  }
+  playTone(196, 196, 0.34, 'sine', 0.035, 0);
+  playTone(293.66, 293.66, 0.4, 'triangle', 0.03, 0.08);
+  playTone(392, 392, 0.45, 'sine', 0.03, 0.16);
+}

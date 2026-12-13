@@ -369,7 +369,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
 
   adjudicate(state: WorldState, command: Command, rng: DiceSource): EventDraft[] {
     if (isMapAction(command.actionType)) return adjudicateMap(command.actionType, command.payload);
-    if (isScenarioAction(command.actionType)) return adjudicateScenario(state, command);
+    if (isScenarioAction(command.actionType)) return adjudicateScenario(state, command, rng);
     switch (command.actionType) {
       case 'SPEAK': {
         const p = SpeakPayloadSchema.parse(command.payload);
@@ -829,9 +829,17 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
     if (isScenarioEvent(event.eventType)) return applyScenarioEvent(state, event);
     const next: WorldState = structuredClone(state);
     switch (event.eventType) {
-      case 'DIALOGUE_SPOKEN':
+      case 'DIALOGUE_SPOKEN': {
+        next.round += 1;
+        return next;
+      }
       case 'SKILL_CHECK_RESOLVED': {
         next.round += 1;
+        if (event.payload.tier === 'critical') {
+          next.momentum = Math.min(3, (next.momentum ?? 0) + 1);
+        } else if (event.payload.tier === 'fumble' && (next.momentum ?? 0) > 0) {
+          next.momentum = Math.max(0, (next.momentum ?? 0) - 1);
+        }
         return next;
       }
       case 'DND_ATTACK_RESOLVED': {

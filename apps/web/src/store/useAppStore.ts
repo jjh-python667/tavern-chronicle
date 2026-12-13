@@ -11,10 +11,13 @@ import {
   streamPostSse
 } from '../api/client';
 import type {
+  BestiaryTemplate,
   Campaign,
   CampaignMode,
+  CampaignPlayStyle,
   CampaignStateResponse,
   CampaignsListResponse,
+  CutsceneBanner,
   DiceStageRoll,
   GameEvent,
   InitiativeState,
@@ -31,15 +34,20 @@ import type {
   SeatSession,
   TableAssist,
   TablePoll,
-  UiViewMode
+  UiViewMode,
+  VfxBurst
 } from '../types/api';
 import {
   getSfxEnabled,
   playClueChimeSfx,
   playCombatHitSfx,
   playCritSfx,
+  playCutsceneStingSfx,
+  playDestinyCardSfx,
   playDiceRollSfx,
   playFumbleSfx,
+  playHealSfx,
+  playMomentumSfx,
   playSanShockSfx,
   setSfxEnabled
 } from '../utils/sfx';
@@ -66,6 +74,9 @@ function withBoard(st: CampaignStateResponse, headRevisionId: string, tacticalMa
 
 const BEGINNER_MODE_KEY = 'trpg_beginner_mode';
 const DICE_ANIM_KEY = 'trpg_dice_anim';
+const VFX_ENABLED_KEY = 'trpg_vfx_enabled';
+const CUTSCENE_ENABLED_KEY = 'trpg_cutscene_enabled';
+const CUSTOM_BESTIARY_KEY = 'trpg_custom_bestiary_v1';
 
 function loadBeginnerMode(): boolean {
   try {
@@ -80,6 +91,33 @@ function loadDiceAnimEnabled(): boolean {
     return localStorage.getItem(DICE_ANIM_KEY) !== '0';
   } catch {
     return true;
+  }
+}
+
+function loadVfxEnabled(): boolean {
+  try {
+    return localStorage.getItem(VFX_ENABLED_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function loadCutsceneEnabled(): boolean {
+  try {
+    return localStorage.getItem(CUTSCENE_ENABLED_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function loadCustomBestiary(): BestiaryTemplate[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_BESTIARY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as BestiaryTemplate[]) : [];
+  } catch {
+    return [];
   }
 }
 
@@ -209,6 +247,7 @@ function extractDiceStageRoll(events: GameEvent[]): DiceStageRoll | null {
 }
 
 const seenStageEventIds = new Set<string>();
+const seenVfxEventIds = new Set<string>();
 let activeStreamController: AbortController | null = null;
 let typingPruneTimer: number | null = null;
 
@@ -248,7 +287,12 @@ interface AppStore {
   sfxEnabled: boolean;
   beginnerMode: boolean;
   diceAnimEnabled: boolean;
+  vfxEnabled: boolean;
+  cutsceneEnabled: boolean;
   activeDiceStage: DiceStageRoll | null;
+  activeCutscene: CutsceneBanner | null;
+  vfxBursts: VfxBurst[];
+  customBestiary: BestiaryTemplate[];
   activePoll: TablePoll | null;
   pendingAssists: TableAssist[];
   selfReady: boolean;
@@ -258,6 +302,13 @@ interface AppStore {
   toggleSfx: () => void;
   toggleBeginnerMode: () => void;
   toggleDiceAnim: () => void;
+  toggleVfx: () => void;
+  toggleCutscene: () => void;
+  triggerCutscene: (banner: Omit<CutsceneBanner, 'id'>) => void;
+  dismissCutscene: () => void;
+  pushVfxBurst: (burst: Omit<VfxBurst, 'id' | 'createdAt'>) => void;
+  importCustomBestiary: (templates: BestiaryTemplate[]) => number;
+  clearCustomBestiary: () => void;
   dismissDiceStage: () => void;
   triggerTableEventsFeedback: (events: GameEvent[]) => void;
   createPoll: (question: string, options: string[]) => boolean;
@@ -301,6 +352,7 @@ interface AppStore {
   createCampaign: (payload: {
     name: string;
     mode: CampaignMode;
+    playStyle?: CampaignPlayStyle;
     rulesetPackId: string;
     investigatorName?: string;
     investigatorOccupation?: string;
@@ -308,6 +360,7 @@ interface AppStore {
     openingNarration?: string;
   }) => Promise<void>;
   renameCampaign: (name: string) => Promise<boolean>;
+  setCampaignPlayStyle: (playStyle: CampaignPlayStyle) => Promise<boolean>;
   deleteCampaign: (campaignId: string) => Promise<boolean>;
   updateCharacterCard: (patch: {
     name?: string;
@@ -329,7 +382,10 @@ interface AppStore {
 
   // Phase 2 Actions
   loadModules: () => Promise<void>;
-  launchModule: (moduleId: string, options?: { name?: string; mode?: CampaignMode }) => Promise<void>;
+  launchModule: (moduleId: string, options?: { name?: string; mode?: CampaignMode; playStyle?: CampaignPlayStyle }) => Promise<void>;
+  launchTutorial: () => Promise<void>;
+  drawDestinyCard: (actorId?: string) => Promise<boolean>;
+  spendMomentum: (actorId: string, purpose?: string) => Promise<boolean>;
   importModule: (payload: { kind: 'module_json' | 'markdown' | 'docx_base64'; payload: unknown; titleHint?: string }) => Promise<ModulePack>;
   exportCurrentModule: () => Promise<ModulePack | null>;
 
@@ -414,7 +470,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
   sfxEnabled: getSfxEnabled(),
   beginnerMode: loadBeginnerMode(),
   diceAnimEnabled: loadDiceAnimEnabled(),
+  vfxEnabled: loadVfxEnabled(),
+  cutsceneEnabled: loadCutsceneEnabled(),
   activeDiceStage: null,
+  activeCutscene: null,
+  vfxBursts: [],
+  customBestiary: loadCustomBestiary(),
   activePoll: null,
   pendingAssists: [],
   selfReady: false,
@@ -451,6 +512,72 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ diceAnimEnabled: next, ...(next ? {} : { activeDiceStage: null }) });
   },
 
+  toggleVfx: () => {
+    const next = !get().vfxEnabled;
+    try {
+      localStorage.setItem(VFX_ENABLED_KEY, next ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+    set({ vfxEnabled: next, ...(next ? {} : { vfxBursts: [] }) });
+  },
+
+  toggleCutscene: () => {
+    const next = !get().cutsceneEnabled;
+    try {
+      localStorage.setItem(CUTSCENE_ENABLED_KEY, next ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+    set({ cutsceneEnabled: next, ...(next ? {} : { activeCutscene: null }) });
+  },
+
+  triggerCutscene: (banner) => {
+    if (!get().cutsceneEnabled) return;
+    const id = generateClientId('cutscene');
+    set({ activeCutscene: { ...banner, id } });
+    if (get().sfxEnabled) {
+      playCutsceneStingSfx(banner.kind);
+    }
+  },
+
+  dismissCutscene: () => set({ activeCutscene: null }),
+
+  pushVfxBurst: (burst) => {
+    if (!get().vfxEnabled) return;
+    const id = generateClientId('vfx');
+    const createdAt = Date.now();
+    const item: VfxBurst = { ...burst, id, createdAt };
+    set((s) => ({ vfxBursts: [...s.vfxBursts.slice(-6), item] }));
+    window.setTimeout(() => {
+      set((s) => ({ vfxBursts: s.vfxBursts.filter((b) => b.id !== id) }));
+    }, 1700);
+  },
+
+  importCustomBestiary: (templates) => {
+    const existing = get().customBestiary;
+    const byId = new Map<string, BestiaryTemplate>();
+    for (const item of existing) byId.set(item.id, item);
+    for (const item of templates) byId.set(item.id, item);
+    const merged = Array.from(byId.values());
+    try {
+      localStorage.setItem(CUSTOM_BESTIARY_KEY, JSON.stringify(merged));
+    } catch {
+      // ignore storage errors
+    }
+    set({ customBestiary: merged });
+    return templates.length;
+  },
+
+  clearCustomBestiary: () => {
+    try {
+      localStorage.removeItem(CUSTOM_BESTIARY_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    set({ customBestiary: [] });
+  },
+
   dismissDiceStage: () => set({ activeDiceStage: null }),
 
   triggerTableEventsFeedback: (events) => {
@@ -474,13 +601,135 @@ export const useAppStore = create<AppStore>((set, get) => ({
           playDiceRollSfx();
         }
       }
-      return;
     }
-    if (get().sfxEnabled) {
-      const hasChime = events.some((e) =>
-        ['CLUE_REVEALED', 'HANDOUT_SHARED', 'CHECK_REQUESTED'].includes(e.eventType)
-      );
-      if (hasChime) playClueChimeSfx();
+
+    // Trigger canvas VFX bursts & dramatic cutscenes (deduplicated per event id)
+    for (const ev of events) {
+      if (seenVfxEventIds.has(ev.id)) continue;
+      seenVfxEventIds.add(ev.id);
+      if (seenVfxEventIds.size > 160) {
+        const first = seenVfxEventIds.values().next().value;
+        if (first) seenVfxEventIds.delete(first);
+      }
+      const p = ev.payload;
+
+      if (ev.eventType === 'SKILL_CHECK_RESOLVED') {
+        if (p.tier === 'critical') {
+          get().pushVfxBurst({
+            kind: 'combat_crit',
+            label: '✨ 大成功！',
+            sublabel: '团队势头 +1'
+          });
+        } else if (p.tier === 'fumble') {
+          get().pushVfxBurst({ kind: 'fumble_recoil', label: '💥 大失败！' });
+        }
+      } else if (ev.eventType === 'COC_COMBAT_RESOLVED') {
+        const dmg = Number(p.damage ?? 0);
+        if (p.winner === 'attacker' && dmg > 0) {
+          get().pushVfxBurst({
+            kind: p.attackTier === 'critical' ? 'combat_crit' : 'combat_hit',
+            label: `${p.attackTier === 'critical' ? '⚡ 暴击 ' : '⚔️ '}-${dmg} HP`,
+            sublabel: String(p.targetName ?? '')
+          });
+        } else if (p.winner === 'defender' && p.defenseMode === 'fight_back' && dmg > 0) {
+          get().pushVfxBurst({
+            kind: 'combat_hit',
+            label: `🛡️ 反击 -${dmg} HP`,
+            sublabel: String(p.actorName ?? '')
+          });
+        }
+      } else if (ev.eventType === 'DND_ATTACK_RESOLVED') {
+        const dmg = Number(p.damage ?? 0);
+        if (p.hit && dmg > 0) {
+          get().pushVfxBurst({
+            kind: p.critical ? 'combat_crit' : 'combat_hit',
+            label: `${p.critical ? '⚡ 暴击 ' : '⚔️ '}-${dmg} HP`,
+            sublabel: String(p.targetName ?? '')
+          });
+        }
+      } else if (ev.eventType === 'SPELL_CAST') {
+        get().pushVfxBurst({
+          kind: 'spell_nova',
+          label: `✨ ${String(p.spellName ?? '奥术法术')}`,
+          sublabel: Number(p.slotLevel ?? 0) > 0 ? `${String(p.slotLevel)} 环法术` : '戏法'
+        });
+      } else if (ev.eventType === 'HEALING_APPLIED' || ev.eventType === 'REST_TAKEN') {
+        const amt = Number(p.amount ?? p.hpRestored ?? 0);
+        if (amt > 0) {
+          get().pushVfxBurst({ kind: 'heal_motes', label: `💚 +${amt} HP`, sublabel: String(p.targetName ?? p.actorName ?? '') });
+          if (get().sfxEnabled) playHealSfx();
+        }
+      } else if (ev.eventType === 'SAN_CHECK_RESOLVED') {
+        const loss = Number(p.sanLoss ?? 0);
+        if (loss > 0) {
+          get().pushVfxBurst({
+            kind: 'san_glitch',
+            label: `🧠 SAN -${loss}`,
+            sublabel: typeof p.madnessSymptom === 'string' && p.madnessSymptom ? p.madnessSymptom : undefined
+          });
+        }
+      } else if (ev.eventType === 'CLUE_REVEALED') {
+        get().pushVfxBurst({
+          kind: 'clue_starburst',
+          label: `🔑 发现线索`,
+          sublabel: String(p.title ?? '')
+        });
+        if (get().sfxEnabled) playClueChimeSfx();
+      } else if (ev.eventType === 'HANDOUT_SHARED' || ev.eventType === 'CHECK_REQUESTED') {
+        if (get().sfxEnabled) playClueChimeSfx();
+      } else if (ev.eventType === 'DESTINY_CARD_DRAWN') {
+        get().pushVfxBurst({
+          kind: 'destiny_card',
+          label: `🃏 ${String(p.title ?? '命运事件')}`,
+          sublabel: String(p.effectSummary ?? '')
+        });
+        if (get().sfxEnabled) playDestinyCardSfx();
+        get().triggerCutscene({
+          kind: 'destiny',
+          eyebrow: 'DESTINY CARD · 命运事件降临',
+          title: String(p.title ?? '命运转折'),
+          subtitle: String(p.summary ?? ''),
+          durationMs: 2200
+        });
+      } else if (ev.eventType === 'MOMENTUM_SPENT') {
+        get().pushVfxBurst({
+          kind: 'momentum_surge',
+          label: '🔥 燃放团队势头！',
+          sublabel: String(p.purpose ?? '奖励骰 / 优势')
+        });
+        if (get().sfxEnabled) playMomentumSfx();
+      } else if (ev.eventType === 'SCENE_CHANGED') {
+        get().triggerCutscene({
+          kind: 'scene',
+          eyebrow: 'SCENE TRANSITION · 场景转场',
+          title: String(p.location ?? '新区域'),
+          subtitle: `${String(p.time ?? '')} · ${String(p.tension ?? '')}`,
+          durationMs: 1900
+        });
+      } else if (ev.eventType === 'INVESTIGATOR_ADDED') {
+        const inv = p.investigator as { name?: string; occupation?: string; isEnemy?: boolean } | undefined;
+        if (inv?.isEnemy) {
+          get().triggerCutscene({
+            kind: 'encounter',
+            eyebrow: 'ENCOUNTER · 遭遇战打响',
+            title: inv.name || '敌对目标现身',
+            subtitle: inv.occupation || '请立即准备检定或展开对抗！',
+            durationMs: 2000
+          });
+        }
+      } else if (ev.eventType === 'CLOCK_ADVANCED') {
+        const cur = Number(p.current ?? 0);
+        const max = Number(p.max ?? 4);
+        if (p.visibility === 'public' && cur >= max) {
+          get().triggerCutscene({
+            kind: 'crisis',
+            eyebrow: 'CLOCK FILLED · 倒计时触发',
+            title: String(p.title ?? '危机降临'),
+            subtitle: typeof p.note === 'string' && p.note ? p.note : '局势已经迈入关键拐点！',
+            durationMs: 2300
+          });
+        }
+      }
     }
   },
 
@@ -711,11 +960,22 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   selectCampaign: async (campaignId) => {
+    const prevId = get().activeCampaignId;
     const camp = get().campaigns.find((c) => c.id === campaignId);
     const nextMode: UiViewMode = !get().seatSession && camp?.mode === 'human_gm' ? 'gm_debug' : 'trpg';
     set({ activeCampaignId: campaignId, campaignState: null, viewMode: nextMode, errorBanner: null, gmDraft: null });
     await get().loadCampaignState(campaignId, undefined, nextMode);
     await get().connectRealtime(campaignId, nextMode);
+    if (camp && prevId && prevId !== campaignId) {
+      const loaded = get().campaignState;
+      get().triggerCutscene({
+        kind: 'chapter',
+        eyebrow: camp.rulesetPackId === 'dnd5e-subset' ? 'D&D 5e CAMPAIGN · 冒险启程' : 'CoC 7e CHRONICLE · 帷幕拉开',
+        title: camp.name,
+        subtitle: loaded ? `${loaded.projectedState.scene.location} · ${loaded.projectedState.scene.time}` : undefined,
+        durationMs: 1850
+      });
+    }
   },
 
   pingMap: (x, y) => {
@@ -934,6 +1194,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ viewMode: nextMode, activeCampaignId: res.campaign.id, gmDraft: null });
     await get().loadCampaignState(res.campaign.id, res.campaign.activeBranchId, nextMode);
     await get().connectRealtime(res.campaign.id, nextMode);
+    get().triggerCutscene({
+      kind: 'chapter',
+      eyebrow: 'PROLOGUE · 新战役序章',
+      title: res.campaign.name,
+      subtitle: get().campaignState?.projectedState.scene.location,
+      durationMs: 2100
+    });
   },
 
   renameCampaign: async (name) => {
@@ -949,6 +1216,23 @@ export const useAppStore = create<AppStore>((set, get) => ({
       return true;
     } catch (err) {
       set({ errorBanner: err instanceof Error ? err.message : '重命名战役失败' });
+      return false;
+    }
+  },
+
+  setCampaignPlayStyle: async (playStyle) => {
+    const st = get().campaignState;
+    if (!st) return false;
+    try {
+      await apiJson<{ campaign: Campaign }>(`/api/campaigns/${st.campaign.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ playStyle })
+      });
+      await get().refreshCampaignList();
+      await get().loadCampaignState(st.campaign.id, st.activeBranch.id);
+      return true;
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : '切换游玩模式失败' });
       return false;
     }
   },
@@ -1033,6 +1317,61 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ viewMode: nextMode, activeCampaignId: res.campaign.id, gmDraft: null });
     await get().loadCampaignState(res.campaign.id, res.campaign.activeBranchId, nextMode);
     await get().connectRealtime(res.campaign.id, nextMode);
+    get().triggerCutscene({
+      kind: 'chapter',
+      eyebrow: res.campaign.rulesetPackId === 'dnd5e-subset' ? 'ADVENTURE BEGINS · D&D 5e 启程' : 'CASE OPENED · CoC 7e 开团',
+      title: res.campaign.name,
+      subtitle: get().campaignState?.projectedState.scene.location,
+      durationMs: 2200
+    });
+  },
+
+  launchTutorial: async () => {
+    const res = await apiJson<{ campaign: Campaign }>('/api/tutorial/launch', {
+      method: 'POST',
+      body: JSON.stringify({ playStyle: 'story' })
+    });
+    await get().refreshCampaignList();
+    set({ viewMode: 'trpg', activeCampaignId: res.campaign.id, gmDraft: null, beginnerMode: true });
+    try {
+      localStorage.setItem(BEGINNER_MODE_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+    await get().loadCampaignState(res.campaign.id, res.campaign.activeBranchId, 'trpg');
+    await get().connectRealtime(res.campaign.id, 'trpg');
+    get().triggerCutscene({
+      kind: 'chapter',
+      eyebrow: 'TUTORIAL QUEST · 2 分钟可玩实训',
+      title: '失窃的星铜怀表',
+      subtitle: '跟着上方 5 步任务栏，亲手完成一次调查寻证与实战对抗！',
+      durationMs: 2300
+    });
+  },
+
+  drawDestinyCard: async (actorId) => {
+    return get().sendTurn({
+      directCommand: {
+        actionType: 'DRAW_DESTINY',
+        seatRole: 'gm',
+        payload: {
+          ...(actorId ? { actorId } : {}),
+          seatRole: 'gm'
+        }
+      }
+    });
+  },
+
+  spendMomentum: async (actorId, purpose) => {
+    return get().sendTurn({
+      directCommand: {
+        actionType: 'SPEND_MOMENTUM',
+        payload: {
+          actorId,
+          purpose: purpose || '获得 +1 奖励骰 / 优势'
+        }
+      }
+    });
   },
 
   importModule: async (payload) => {

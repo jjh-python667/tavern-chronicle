@@ -9,6 +9,7 @@ import {
   LlmSettingsSchema,
   MODULE_GREYSTONE_RUINS,
   ModulePackSchema,
+  TUTORIAL_MODULE_PACK,
   generateCoc7eInvestigator,
   generateDnd5eHero,
   getRulesetPack,
@@ -22,6 +23,7 @@ import type {
   Branch,
   Campaign,
   CampaignMode,
+  CampaignPlayStyle,
   CharacterCard,
   Command,
   DiceSource,
@@ -108,6 +110,7 @@ export class Repository {
       id: String(r.id),
       name: String(r.name),
       mode: r.mode as CampaignMode,
+      playStyle: (r.play_style as CampaignPlayStyle) || 'classic',
       rulesetPackId: String(r.ruleset_pack_id),
       rulesetVersion: String(r.ruleset_version),
       activeBranchId: String(r.active_branch_id),
@@ -123,6 +126,7 @@ export class Repository {
       id: String(r.id),
       name: String(r.name),
       mode: r.mode as CampaignMode,
+      playStyle: (r.play_style as CampaignPlayStyle) || 'classic',
       rulesetPackId: String(r.ruleset_pack_id),
       rulesetVersion: String(r.ruleset_version),
       activeBranchId: String(r.active_branch_id),
@@ -142,6 +146,13 @@ export class Repository {
     if (!camp) throw new NotFoundError(`找不到战役: ${campaignId}`);
     this.db.prepare('UPDATE campaigns SET name = ? WHERE id = ?').run(clean, campaignId);
     return { ...camp, name: clean };
+  }
+
+  updateCampaignPlayStyle(campaignId: string, playStyle: CampaignPlayStyle): Campaign {
+    const camp = this.getCampaign(campaignId);
+    if (!camp) throw new NotFoundError(`找不到战役: ${campaignId}`);
+    this.db.prepare('UPDATE campaigns SET play_style = ? WHERE id = ?').run(playStyle, campaignId);
+    return { ...camp, playStyle };
   }
 
   updateCharacterCard(
@@ -989,6 +1000,7 @@ export class Repository {
   createCampaign(input: {
     name: string;
     mode: CampaignMode;
+    playStyle?: CampaignPlayStyle;
     rulesetPackId: string;
     characterCard?: CharacterCard;
     investigator?: InvestigatorState;
@@ -1016,12 +1028,13 @@ export class Repository {
 
       this.db
         .prepare(
-          'INSERT INTO campaigns (id, name, mode, ruleset_pack_id, ruleset_version, active_branch_id, character_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+          'INSERT INTO campaigns (id, name, mode, play_style, ruleset_pack_id, ruleset_version, active_branch_id, character_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )
         .run(
           campaignId,
           input.name,
           input.mode,
+          input.playStyle ?? 'classic',
           ruleset.manifest.packId,
           ruleset.manifest.version,
           branchId,
@@ -1255,6 +1268,7 @@ export class Repository {
       campaignId: campaign.id,
       campaignName: campaign.name,
       mode: campaign.mode,
+      playStyle: campaign.playStyle ?? 'classic',
       rulesetPackId: campaign.rulesetPackId,
       roomCode: String(row.room_code),
       worldSynopsis,
@@ -1435,6 +1449,7 @@ export class Repository {
   }
 
   getModulePack(moduleId: string): ModulePack | null {
+    if (moduleId === TUTORIAL_MODULE_PACK.id) return TUTORIAL_MODULE_PACK;
     const builtin = BUILTIN_MODULE_PACKS.find((m) => m.id === moduleId);
     if (builtin) return builtin;
     const row = this.db.prepare('SELECT pack_json FROM module_packs WHERE id = ?').get(moduleId) as RawRow | undefined;
@@ -1463,6 +1478,7 @@ export class Repository {
     modulePack: ModulePack;
     name?: string;
     mode?: CampaignMode;
+    playStyle?: CampaignPlayStyle;
   }): Campaign {
     const mod = params.modulePack;
     if (mod.rulesetPackId === 'freeform-tavern' || (params.mode ?? mod.defaultMode) === 'tavern') {
@@ -1497,6 +1513,7 @@ export class Repository {
     return this.createCampaign({
       name: params.name?.trim() || mod.title,
       mode,
+      playStyle: params.playStyle ?? 'classic',
       rulesetPackId: mod.rulesetPackId,
       characterCard: charCard,
       presetInvestigators: presets,

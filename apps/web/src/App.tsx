@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CharacterSheetModal } from './components/CharacterSheetModal';
+import { CinematicCutsceneOverlay } from './components/CinematicCutsceneOverlay';
 import { JoinRoomModal } from './components/JoinRoomModal';
 import { LeftSidebar } from './components/LeftSidebar';
 import { NewCampaignModal, SettingsModal } from './components/Modals';
@@ -8,6 +9,7 @@ import { hasSeenOnboarding, OnboardingGuideModal, type GuideTab } from './compon
 import { RightInspector, type RightInspectorTab } from './components/RightInspector';
 import { RoomModal } from './components/RoomModal';
 import { SessionRecapModal } from './components/SessionRecapModal';
+import { TableVfxLayer } from './components/TableVfxLayer';
 import { TimelinePane } from './components/TimelinePane';
 import { TopBar } from './components/TopBar';
 import { useAppStore } from './store/useAppStore';
@@ -19,7 +21,9 @@ export function App() {
     pendingJoinCode,
     seatSession,
     clearPendingJoinCode,
-    campaignState
+    campaignState,
+    activeCutscene,
+    dismissCutscene
   } = useAppStore();
   const [modal, setModal] = useState<'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | null>(null);
   const [guideTab, setGuideTab] = useState<GuideTab>('quickstart');
@@ -91,7 +95,9 @@ export function App() {
   useEffect(() => {
     function closeTopLayer(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
-      if (showJoinModal) {
+      if (activeCutscene) {
+        dismissCutscene();
+      } else if (showJoinModal) {
         clearPendingJoinCode();
         if (modal === 'join') setModal(null);
       } else if (modal) setModal(null);
@@ -100,7 +106,7 @@ export function App() {
     }
     window.addEventListener('keydown', closeTopLayer);
     return () => window.removeEventListener('keydown', closeTopLayer);
-  }, [showJoinModal, modal, editingSheetInvId, clearPendingJoinCode]);
+  }, [activeCutscene, dismissCutscene, showJoinModal, modal, editingSheetInvId, clearPendingJoinCode]);
 
   const editingInvestigator =
     editingSheetInvId && campaignState
@@ -136,6 +142,8 @@ export function App() {
               onToggleLeftRail={handleToggleLeftRail}
               onToggleRightRail={handleToggleRightRail}
               onOpenRightBranchTab={handleOpenRightBranchTab}
+              onOpenRecap={() => setModal('recap')}
+              onOpenModules={() => setModal('modules')}
             />
             {desktopRightOpen && (
               <RightInspector
@@ -213,6 +221,8 @@ export function App() {
           }}
         />
       )}
+      <TableVfxLayer />
+      <CinematicCutsceneOverlay />
     </div>
   );
 }
