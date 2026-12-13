@@ -455,6 +455,135 @@ export function LeftSidebar({
               </div>
             </div>
 
+            {/* Progress Clocks & NPC Attitudes */}
+            {((projectedState.clocks?.length ?? 0) > 0 || (projectedState.npcTracks?.length ?? 0) > 0) && (
+              <div className="space-y-3 pt-1 border-t border-[var(--border)]/60">
+                {(projectedState.clocks?.length ?? 0) > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-semibold text-[var(--text-muted)]">剧情进度时钟</div>
+                    {(projectedState.clocks ?? []).map((clk) => (
+                      <div
+                        key={clk.id}
+                        className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2 text-xs space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium truncate">
+                            {clk.title}
+                            {clk.visibility === 'gm_only' && (
+                              <span className="ml-1 px-1 py-0.2 rounded bg-[var(--warning)]/20 text-[var(--warning)] text-[10px]">
+                                仅KP
+                              </span>
+                            )}
+                          </span>
+                          <span className="font-mono text-[11px] text-[var(--accent)] shrink-0">
+                            {clk.current}/{clk.max}
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-[var(--bg-input)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[var(--warning)] transition-all"
+                            style={{ width: `${Math.min(100, (clk.current / Math.max(1, clk.max)) * 100)}%` }}
+                          />
+                        </div>
+                        {isHostOrGm && (
+                          <div className="flex justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void sendTurn({
+                                  directCommand: {
+                                    actionType: 'ADVANCE_CLOCK',
+                                    payload: { clockId: clk.id, delta: -1 },
+                                    seatRole: 'gm'
+                                  }
+                                })
+                              }
+                              className="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-panel)] text-[10px] cursor-pointer"
+                            >
+                              -1
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void sendTurn({
+                                  directCommand: {
+                                    actionType: 'ADVANCE_CLOCK',
+                                    payload: { clockId: clk.id, delta: 1 },
+                                    seatRole: 'gm'
+                                  }
+                                })
+                              }
+                              className="px-1.5 py-0.5 rounded border border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)] text-[10px] cursor-pointer"
+                            >
+                              +1
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {(projectedState.npcTracks?.length ?? 0) > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-semibold text-[var(--text-muted)]">关键 NPC 关系</div>
+                    {(projectedState.npcTracks ?? []).map((npc) => {
+                      const attitudeMap: Record<string, string> = {
+                        hostile: '敌对',
+                        wary: '警惕',
+                        neutral: '中立',
+                        friendly: '友善',
+                        trusted: '信任'
+                      };
+                      return (
+                        <div
+                          key={npc.id}
+                          className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium truncate">{npc.name}</span>
+                            {isHostOrGm ? (
+                              <select
+                                value={npc.attitude}
+                                onChange={(e) =>
+                                  void sendTurn({
+                                    directCommand: {
+                                      actionType: 'UPDATE_NPC_ATTITUDE',
+                                      payload: { npcId: npc.id, attitude: e.target.value },
+                                      seatRole: 'gm'
+                                    }
+                                  })
+                                }
+                                className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[10px]"
+                              >
+                                {Object.entries(attitudeMap).map(([k, v]) => (
+                                  <option key={k} value={k}>
+                                    {v}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[10px]">
+                                {attitudeMap[npc.attitude] ?? npc.attitude}
+                              </span>
+                            )}
+                          </div>
+                          {npc.publicSummary && (
+                            <div className="text-[11px] text-[var(--text-muted)] leading-relaxed">{npc.publicSummary}</div>
+                          )}
+                          {isHostOrGm && npc.gmAgenda && (
+                            <div className="text-[10px] text-[var(--warning)] leading-relaxed">
+                              KP 暗线：{npc.gmAgenda}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* AI Companion NPCs */}
             {!seatSession && aiNpcSeats.length > 0 && (
               <div className="space-y-2">

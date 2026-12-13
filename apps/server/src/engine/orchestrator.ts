@@ -163,7 +163,9 @@ export class TurnOrchestrator {
             'SHARE_HANDOUT',
             'CHANGE_SCENE',
             'SET_INITIATIVE',
-            'UPDATE_SUMMARY'
+            'UPDATE_SUMMARY',
+            'ADVANCE_CLOCK',
+            'UPDATE_NPC_ATTITUDE'
           ].includes(actionType)
         ) {
           throw new ForbiddenError(`玩家席位无权直接执行 ${actionType}`);
@@ -353,7 +355,9 @@ export class TurnOrchestrator {
       'SET_INITIATIVE',
       'UPDATE_SUMMARY',
       'UPDATE_CONDITION',
-      'GROW_SKILLS'
+      'GROW_SKILLS',
+      'ADVANCE_CLOCK',
+      'UPDATE_NPC_ATTITUDE'
     ].includes(actionType);
     const skipAiNarratorForHumanGm =
       campaign.mode === 'human_gm';

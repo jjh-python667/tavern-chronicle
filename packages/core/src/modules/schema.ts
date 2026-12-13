@@ -1,6 +1,6 @@
 import type { CharacterCard } from '../types.js';
 import { z } from 'zod';
-import { CheckDifficultySchema, CampaignModeSchema, InvestigatorStateSchema, LoreEntryInputSchema } from '../schemas.js';
+import { CheckDifficultySchema, CampaignModeSchema, InvestigatorStateSchema, LoreEntryInputSchema, NpcAttitudeSchema } from '../schemas.js';
 
 export const ModuleCharacterSchema = z.object({
   id: z.string().min(1),
@@ -18,6 +18,9 @@ export const ModuleLocationSchema = z.object({
   name: z.string().min(1),
   publicDescription: z.string(),
   aliases: z.array(z.string().min(1)).optional(),
+  connectedTo: z.array(z.string().min(1)).optional(),
+  lockedByClueId: z.string().min(1).optional(),
+  tensionHint: z.string().optional(),
   gmNotes: z.string().default('')
 });
 
@@ -33,8 +36,30 @@ export const ModuleClueSchema = z.object({
     difficulty: CheckDifficultySchema.default('regular'),
     locationId: z.string().optional(),
     requires: z.string().optional(),
+    requiresAll: z.array(z.string().min(1)).optional(),
+    requiresAny: z.array(z.string().min(1)).optional(),
+    revealsLocationId: z.string().optional(),
+    clockDelta: z.object({ clockId: z.string().min(1), delta: z.number().int().min(-12).max(12) }).optional(),
     sanFailureLoss: z.enum(['1d3', '1d4', '1d6']).optional()
   }).optional()
+});
+
+export const ModuleClockSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  current: z.number().int().min(0).max(24).default(0),
+  max: z.number().int().min(1).max(24).default(6),
+  visibility: z.enum(['public', 'gm_only']).default('public'),
+  onCompleteNote: z.string().optional()
+});
+
+export const ModuleNpcTrackSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  attitude: NpcAttitudeSchema.default('neutral'),
+  locationId: z.string().optional(),
+  publicSummary: z.string().default(''),
+  gmAgenda: z.string().default('')
 });
 
 export const ModuleAiNpcSchema = z.object({
@@ -65,13 +90,17 @@ export const ModulePackSchema = z.object({
   aiNpcs: z.array(ModuleAiNpcSchema).default([]),
   locations: z.array(ModuleLocationSchema).default([]),
   clues: z.array(ModuleClueSchema).default([]),
+  clocks: z.array(ModuleClockSchema).default([]),
+  npcTracks: z.array(ModuleNpcTrackSchema).default([]),
   loreEntries: z.array(LoreEntryInputSchema).default([])
 });
 
 export function moduleDetails(card: CharacterCard | null) {
   return {
     locations: ModuleLocationSchema.array().safeParse(card?.rawExtensions.locations).data ?? [],
-    clues: ModuleClueSchema.array().safeParse(card?.rawExtensions.clues).data ?? []
+    clues: ModuleClueSchema.array().safeParse(card?.rawExtensions.clues).data ?? [],
+    clocks: ModuleClockSchema.array().safeParse(card?.rawExtensions.clocks).data ?? [],
+    npcTracks: ModuleNpcTrackSchema.array().safeParse(card?.rawExtensions.npcTracks).data ?? []
   };
 }
 

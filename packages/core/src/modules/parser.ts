@@ -1,5 +1,71 @@
 import { randomUUID } from 'node:crypto';
-import type { ModulePack } from './schema.js';
+import { ModulePackSchema, type ModulePack } from './schema.js';
+
+const META_OPEN = '<!-- trpg-module-meta';
+const META_CLOSE = '-->';
+
+export function serializeModuleToMarkdown(pack: ModulePack): string {
+  const lines: string[] = [
+    `# ${pack.title}`,
+    '',
+    `> ${pack.subtitle || pack.synopsis || 'TRPG Chronicle 模组包'}`,
+    '',
+    '## 开场与背景',
+    pack.openingNarration,
+    ''
+  ];
+
+  if (pack.locations.length > 0) {
+    for (const loc of pack.locations) {
+      lines.push(`## 地点：${loc.name}`);
+      lines.push(loc.publicDescription);
+      if (loc.connectedTo && loc.connectedTo.length > 0) {
+        lines.push(`- 连通地点：${loc.connectedTo.join('、')}`);
+      }
+      if (loc.lockedByClueId) {
+        lines.push(`- 解锁前置线索：${loc.lockedByClueId}`);
+      }
+      lines.push('');
+      if (loc.gmNotes?.trim()) {
+        lines.push(`### 【GM秘密】${loc.name} 备注`);
+        lines.push(loc.gmNotes);
+        lines.push('');
+      }
+    }
+  }
+
+  for (const clue of pack.clues) {
+    lines.push(`## 【GM秘密】线索：${clue.title}`);
+    lines.push(clue.summary);
+    if (clue.triggerCondition) {
+      lines.push(`- 触发条件：${clue.triggerCondition}`);
+    }
+    lines.push('');
+  }
+
+  if (pack.clocks && pack.clocks.length > 0) {
+    lines.push('## 进度时钟');
+    for (const clk of pack.clocks) {
+      lines.push(`- ${clk.title} (${clk.current}/${clk.max}, ${clk.visibility === 'gm_only' ? '仅GM' : '公开'})`);
+    }
+    lines.push('');
+  }
+
+  if (pack.npcTracks && pack.npcTracks.length > 0) {
+    lines.push('## 关键 NPC 关系');
+    for (const npc of pack.npcTracks) {
+      lines.push(`- ${npc.name} [${npc.attitude}]：${npc.publicSummary}`);
+    }
+    lines.push('');
+  }
+
+  const encoded = JSON.stringify(pack).replace(/-->/g, '--\\u003e');
+  lines.push(META_OPEN);
+  lines.push(encoded);
+  lines.push(META_CLOSE);
+  lines.push('');
+  return lines.join('\n');
+}
 
 const SECRET_HEADING_RE = /秘密|真相|黑幕|kp|gm|暗格|隐藏|幕后|结局/i;
 
@@ -19,6 +85,20 @@ function extractKeywords(heading: string, body: string): string[] {
  * Separates public setting/scenes from GM-secret sections and automatically binds `unlockClueId` locks.
  */
 export function parseMarkdownScenario(rawText: string, titleHint?: string): ModulePack {
+  const openIdx = rawText.lastIndexOf(META_OPEN);
+  if (openIdx !== -1) {
+    const closeIdx = rawText.indexOf(META_CLOSE, openIdx + META_OPEN.length);
+    if (closeIdx !== -1) {
+      const jsonStr = rawText.slice(openIdx + META_OPEN.length, closeIdx).trim();
+      try {
+        const parsed = ModulePackSchema.parse(JSON.parse(jsonStr));
+        return titleHint?.trim() ? { ...parsed, title: titleHint.trim() } : parsed;
+      } catch {
+        // Fall back to heuristic Markdown parser if metadata block was edited or malformed
+      }
+    }
+  }
+
   const lines = rawText.replace(/\r\n/g, '\n').split('\n');
   let title = titleHint?.trim() || '自定义导入副本';
   let firstH1Consumed = false;
@@ -154,6 +234,8 @@ export function parseMarkdownScenario(rawText: string, titleHint?: string): Modu
     aiNpcs: [],
     locations,
     clues,
+    clocks: [],
+    npcTracks: [],
     loreEntries
   };
 }

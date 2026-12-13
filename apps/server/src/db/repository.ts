@@ -996,6 +996,8 @@ export class Repository {
     openingNarration?: string;
     alternateGreetings?: string[];
     sceneOverride?: WorldState['scene'];
+    clocks?: WorldState['clocks'];
+    npcTracks?: WorldState['npcTracks'];
   }): Campaign {
     return withTransaction(this.db, () => {
       const ruleset = getRulesetPack(input.rulesetPackId);
@@ -1089,7 +1091,9 @@ export class Repository {
       }
       const initialState = ruleset.createInitialState({
         investigators: invMap,
-        scene: input.sceneOverride
+        scene: input.sceneOverride,
+        ...(input.clocks && input.clocks.length > 0 ? { clocks: input.clocks } : {}),
+        ...(input.npcTracks && input.npcTracks.length > 0 ? { npcTracks: input.npcTracks } : {})
       });
       this.db
         .prepare('INSERT INTO snapshots (revision_id, campaign_id, state_json, created_at) VALUES (?, ?, ?, ?)')
@@ -1414,7 +1418,13 @@ export class Repository {
       firstMes: mod.characterCard.firstMes || mod.openingNarration,
       mesExample: mod.characterCard.mesExample,
       narrativeGuidance: mod.characterCard.narrativeGuidance,
-      rawExtensions: { moduleId: mod.id, clues: mod.clues, locations: mod.locations },
+      rawExtensions: {
+        moduleId: mod.id,
+        clues: mod.clues,
+        locations: mod.locations,
+        clocks: mod.clocks ?? [],
+        npcTracks: mod.npcTracks ?? []
+      },
       specVersion: 'custom'
     };
 
@@ -1428,7 +1438,9 @@ export class Repository {
       aiNpcs: mod.aiNpcs,
       loreEntries: mod.loreEntries,
       openingNarration: mod.openingNarration,
-      sceneOverride: mod.scene
+      sceneOverride: mod.scene,
+      clocks: mod.clocks,
+      npcTracks: mod.npcTracks
     });
   }
 
@@ -1497,6 +1509,8 @@ export class Repository {
         .map((s) => ({ id: s.actorId ?? s.id, name: s.name, roleHint: s.roleHint ?? '' })),
       locations: details.locations,
       clues,
+      clocks: state.clocks ?? details.clocks,
+      npcTracks: (state.npcTracks ?? details.npcTracks).map((n) => ({ ...n, gmAgenda: n.gmAgenda ?? '' })),
       loreEntries: lore.map((l) => ({
         title: l.title,
         keys: l.keys,

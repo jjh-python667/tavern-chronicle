@@ -86,7 +86,9 @@ export const ActionTypeSchema = z.enum([
   'CAST_SPELL',
   'DEATH_SAVE',
   'UPDATE_CONDITION',
-  'TAKE_REST'
+  'TAKE_REST',
+  'ADVANCE_CLOCK',
+  'UPDATE_NPC_ATTITUDE'
 ]);
 
 export const SpeakPayloadSchema = z.object({
@@ -284,6 +286,26 @@ export const TakeRestPayloadSchema = z.object({
   actorId: z.string().min(1),
   kind: z.enum(['short', 'long']),
   hitDiceToSpend: z.number().int().min(0).max(20).default(1)
+});
+
+export const NpcAttitudeSchema = z.enum(['hostile', 'wary', 'neutral', 'friendly', 'trusted']);
+
+export const AdvanceClockPayloadSchema = z.object({
+  clockId: z.string().min(1),
+  delta: z.number().int().min(-20).max(20),
+  title: z.string().min(1).max(80).optional(),
+  max: z.number().int().min(1).max(24).optional(),
+  visibility: z.enum(['public', 'gm_only']).optional(),
+  reason: z.string().max(240).optional()
+});
+
+export const UpdateNpcAttitudePayloadSchema = z.object({
+  npcId: z.string().min(1),
+  attitude: NpcAttitudeSchema,
+  name: z.string().min(1).max(64).optional(),
+  locationId: z.string().optional(),
+  publicSummary: z.string().max(400).optional(),
+  reason: z.string().max(240).optional()
 });
 
 export const BurnLuckPayloadSchema = z.object({

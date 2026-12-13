@@ -85,7 +85,9 @@ export type ActionType =
   | 'CAST_SPELL'
   | 'DEATH_SAVE'
   | 'UPDATE_CONDITION'
-  | 'TAKE_REST';
+  | 'TAKE_REST'
+  | 'ADVANCE_CLOCK'
+  | 'UPDATE_NPC_ATTITUDE';
 
 export interface Command {
   commandId: string;
@@ -226,6 +228,26 @@ export interface SecretNote {
   rollSummary?: string;
 }
 
+export type NpcAttitude = 'hostile' | 'wary' | 'neutral' | 'friendly' | 'trusted';
+
+export interface ClockState {
+  id: string;
+  title: string;
+  current: number;
+  max: number;
+  visibility: 'public' | 'gm_only';
+  onCompleteNote?: string;
+}
+
+export interface NpcTrackState {
+  id: string;
+  name: string;
+  attitude: NpcAttitude;
+  locationId?: string;
+  publicSummary: string;
+  gmAgenda?: string;
+}
+
 export interface WorldState {
   tacticalMap?: TacticalMapState | null;
   rulesetPackId: string;
@@ -240,6 +262,8 @@ export interface WorldState {
   discoveredClues: DiscoveredClue[];
   handouts?: HandoutRecord[];
   initiative?: InitiativeState;
+  clocks?: ClockState[];
+  npcTracks?: NpcTrackState[];
   rollingSummary?: string;
   secretNotes: SecretNote[];
   facts: string[];

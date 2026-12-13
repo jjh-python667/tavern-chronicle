@@ -22,7 +22,9 @@ import {
   importCharacterCard,
   importWorldInfoJson,
   listRulesetPacks,
-  parseMarkdownScenario
+  parseMarkdownScenario,
+  serializeModuleToMarkdown,
+  validateModulePack
 } from '@tavern/core';
 import type { AudienceScope, DiceSource, InvestigatorState, ModulePack } from '@tavern/core';
 import { z } from 'zod';
@@ -605,6 +607,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         'CHANGE_SCENE',
         'SET_INITIATIVE',
         'UPDATE_SUMMARY',
+        'ADVANCE_CLOCK',
+        'UPDATE_NPC_ATTITUDE',
         'SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN', 'REMOVE_MAP_TOKEN', 'UPDATE_MAP_FOG'
       ].includes(body.directCommand.actionType)
     ) {
@@ -905,6 +909,24 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return { modules: repo.listModulePacks() };
   });
 
+  app.post('/api/modules/validate', async (req) => {
+    assertHost(req);
+    const parsed = ModulePackSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return {
+        valid: false,
+        issues: [{ severity: 'error', code: 'SCHEMA_INVALID', message: parsed.error.issues[0]?.message ?? '模组结构校验失败' }]
+      };
+    }
+    return validateModulePack(parsed.data);
+  });
+
+  app.post('/api/modules/serialize-markdown', async (req) => {
+    assertHost(req);
+    const pack = ModulePackSchema.parse(req.body);
+    return { markdown: serializeModuleToMarkdown(pack) };
+  });
+
   app.post('/api/modules/import', async (req) => {
     assertHost(req);
     const Body = z.object({
@@ -949,9 +971,14 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
   app.get('/api/campaigns/:id/export-module', async (req) => {
     const { id } = req.params as { id: string };
+    const query = req.query as { format?: string };
     const caller = resolveCaller(req, id);
     if (!caller.isGmAuthorized) throw new AuthError(403, '仅 GM 可导出完整模组包');
-    return { module: repo.exportCampaignAsModule(id) };
+    const mod = repo.exportCampaignAsModule(id);
+    if (query.format === 'markdown') {
+      return { module: mod, markdown: serializeModuleToMarkdown(mod) };
+    }
+    return { module: mod };
   });
 
   app.get('/api/campaigns/:id/export-log', async (req, reply) => {

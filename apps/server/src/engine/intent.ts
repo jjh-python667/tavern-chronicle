@@ -3,7 +3,7 @@ import type { CharacterCard, CheckDifficulty, LoreEntry, WorldState } from '@tav
 import type { IntentProposal, ProposeIntentInput } from '../llm/adapter.js';
 
 export type Consequence = {
-  actionType: 'REVEAL_CLUE' | 'CHANGE_SCENE';
+  actionType: 'REVEAL_CLUE' | 'CHANGE_SCENE' | 'ADVANCE_CLOCK';
   payload: Record<string, unknown>;
 };
 
@@ -18,9 +18,35 @@ export function prepareIntent(
   const isCoc = state.rulesetPackId === 'coc7e-subset';
   const availableSkills = Object.keys(state.investigators[actorId]?.skills ?? {});
   if (isCoc && state.investigators[actorId] && !availableSkills.includes('幸运')) availableSkills.push('幸运');
-  const destination = /(?:前往|走进|进入|赶往|来到|抵达|走到|上到|返回|潜入|穿过|推开|去)/.test(text) && !/(不|别|没|不要)(去|走进|进入|前往)/.test(text)
-    ? locations.find(l => l.name !== state.scene.location && [l.name, ...l.aliases ?? []].some(k => text.includes(k)))
-    : undefined;
+
+  const publicDiscovered = new Set(
+    state.discoveredClues.filter((c) => !c.visibleSeatId).map((c) => c.id)
+  );
+  const currentLoc = locations.find((l) => l.name === state.scene.location);
+  const rawDestination =
+    /(?:前往|走进|进入|赶往|来到|抵达|走到|上到|返回|潜入|穿过|推开|去)/.test(text) &&
+    !/(不|别|没|不要)(去|走进|进入|前往)/.test(text)
+      ? locations.find(
+          (l) => l.name !== state.scene.location && [l.name, ...(l.aliases ?? [])].some((k) => text.includes(k))
+        )
+      : undefined;
+
+  let destination = rawDestination;
+  let movementBlockedReason = '';
+  if (rawDestination) {
+    if (
+      currentLoc?.connectedTo &&
+      currentLoc.connectedTo.length > 0 &&
+      !currentLoc.connectedTo.includes(rawDestination.id)
+    ) {
+      destination = undefined;
+      movementBlockedReason = `当前位置无法直达「${rawDestination.name}」，需要先经由连通路线前往。`;
+    } else if (rawDestination.lockedByClueId && !publicDiscovered.has(rawDestination.lockedByClueId)) {
+      destination = undefined;
+      movementBlockedReason = `前往「${rawDestination.name}」的入口目前受阻，尚未具备进入条件。`;
+    }
+  }
+
   const lockedClues: NonNullable<ProposeIntentInput['lockedClues']> = [];
   for (const entry of lore) {
     const id = entry.unlockClueId;
@@ -28,7 +54,9 @@ export function prepareIntent(
         state.discoveredClues.some(c => c.id === id) || lockedClues.some(c => c.clueId === id)) continue;
     const clue = clues.find(c => c.id === id);
     const gate = clue?.check;
-    if (gate?.requires && !state.discoveredClues.some(c => !c.visibleSeatId && c.id === gate.requires)) continue;
+    if (gate?.requires && !publicDiscovered.has(gate.requires)) continue;
+    if (gate?.requiresAll && !gate.requiresAll.every((reqId) => publicDiscovered.has(reqId))) continue;
+    if (gate?.requiresAny && gate.requiresAny.length > 0 && !gate.requiresAny.some((reqId) => publicDiscovered.has(reqId))) continue;
     if (gate?.locationId && !locations.some(l => l.id === gate.locationId && l.name === state.scene.location)) continue;
     if (gate && !gate.keywords.some(k => text.includes(k))) continue;
     if (gate?.verbs && !gate.verbs.some(v => text.includes(v))) continue;
@@ -46,6 +74,7 @@ export function prepareIntent(
     '仅无检定要求且已确证的线索可用 REVEAL_CLUE 的 payload.clueId。不得透露秘密、生成骰点或变更数值。',
     '角色 ' + actorId + ' 可用技能 ' + availableSkills.join('、'),
     target ? '目的地 ' + JSON.stringify(target) : '',
+    movementBlockedReason ? '移动限制：' + movementBlockedReason : '',
     '候选线索 ' + JSON.stringify(lockedClues)
   ].filter(Boolean).join('\n');
 
@@ -63,18 +92,46 @@ export function prepareIntent(
       difficultyOrder.indexOf(difficulty) >= difficultyOrder.indexOf(gate.difficulty);
     // Legacy modules lack structured gates. Require an actual investigation target, even for direct reveals.
     const entry = lore.find(l => l.enabled && l.visibility === 'gm_secret' && l.unlockClueId === requested);
+    let sceneChanged = false;
     if (candidate && entry && (gate ? matchesCheck : entry.keys.some(k => k.trim() && text.includes(k.trim())))) {
       effects.push({ actionType: 'REVEAL_CLUE', payload: {
         clueId: candidate.clueId, title: candidate.title,
         summary: clue?.summary || '发现了「' + candidate.title + '」。'
       } });
+      if (gate?.clockDelta) {
+        effects.push({
+          actionType: 'ADVANCE_CLOCK',
+          payload: { clockId: gate.clockDelta.clockId, delta: gate.clockDelta.delta }
+        });
+      }
+      if (gate?.revealsLocationId) {
+        const revealedLoc = locations.find((l) => l.id === gate.revealsLocationId);
+        if (revealedLoc) {
+          sceneChanged = true;
+          effects.push({
+            actionType: 'CHANGE_SCENE',
+            payload: {
+              ...state.scene,
+              location: revealedLoc.name,
+              ...(revealedLoc.tensionHint ? { tension: revealedLoc.tensionHint } : {})
+            }
+          });
+        }
+      }
     }
     const locationId = check ? proposal.onSuccess?.locationId : proposal.actionType === 'SPEAK' ? p.locationId : undefined;
-    if (target && locationId === target.id) {
-      effects.push({ actionType: 'CHANGE_SCENE', payload: { ...state.scene, location: target.name } });
+    if (!sceneChanged && target && destination && locationId === target.id) {
+      effects.push({
+        actionType: 'CHANGE_SCENE',
+        payload: {
+          ...state.scene,
+          location: target.name,
+          ...(destination.tensionHint ? { tension: destination.tensionHint } : {})
+        }
+      });
     }
     const failureLoss = candidate && matchesCheck ? gate?.sanFailureLoss : undefined;
-    return { effects, difficulty, skill, failureLoss };
+    return { effects, difficulty, skill, failureLoss, movementBlockedReason };
   }
-  return { instruction, lockedClues, availableSkills, destination: target, resolve };
+  return { instruction, lockedClues, availableSkills, destination: target, movementBlockedReason, resolve };
 }

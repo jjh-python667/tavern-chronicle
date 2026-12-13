@@ -1,5 +1,6 @@
 import { MAP_ACTIONS } from '../schemas.js';
 import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
+import { SCENARIO_ACTIONS, adjudicateScenario, applyScenarioEvent, isScenarioAction, isScenarioEvent, validateScenario } from '../scenario-state.js';
 import {
   AddInvestigatorPayloadSchema,
   AdjustStatPayloadSchema,
@@ -84,6 +85,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
     description: '基于 BRP/d100 调查流派的确定性规则核心：技能等级检定、奖惩骰、理智检定、HP/SAN 状态追踪与线索披露。',
     supportedActions: [
       ...MAP_ACTIONS,
+      ...SCENARIO_ACTIONS,
       'SPEAK',
       'ATTEMPT_CHECK',
       'SAN_CHECK',
@@ -126,6 +128,8 @@ export const Coc7eSubsetRuleset: RulesetPack = {
       discoveredClues: seed?.discoveredClues ?? [],
       handouts: seed?.handouts ?? [],
       initiative: seed?.initiative,
+      ...(seed?.clocks !== undefined ? { clocks: structuredClone(seed.clocks) } : {}),
+      ...(seed?.npcTracks !== undefined ? { npcTracks: structuredClone(seed.npcTracks) } : {}),
       rollingSummary: seed?.rollingSummary,
       secretNotes: seed?.secretNotes ?? [],
       facts: seed?.facts ?? []
@@ -134,6 +138,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
 
   validate(state: WorldState, command: Command, seat: Seat): ValidationResult {
     if (isMapAction(command.actionType)) return validateMap(state, command, seat);
+    if (isScenarioAction(command.actionType)) return validateScenario(state, command, seat);
     switch (command.actionType) {
       case 'SPEAK': {
         const res = SpeakPayloadSchema.safeParse(command.payload);
@@ -331,6 +336,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
 
   adjudicate(state: WorldState, command: Command, rng: DiceSource): EventDraft[] {
     if (isMapAction(command.actionType)) return adjudicateMap(command.actionType, command.payload);
+    if (isScenarioAction(command.actionType)) return adjudicateScenario(state, command);
     switch (command.actionType) {
       case 'SPEAK': {
         const p = SpeakPayloadSchema.parse(command.payload);
@@ -790,6 +796,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
 
   reduce(state: WorldState, event: Pick<GameEvent, 'eventType' | 'payload'>): WorldState {
     if (isMapEvent(event.eventType)) return applyMapEvent(state, event);
+    if (isScenarioEvent(event.eventType)) return applyScenarioEvent(state, event);
     const next: WorldState = structuredClone(state);
     switch (event.eventType) {
       case 'DIALOGUE_SPOKEN': {

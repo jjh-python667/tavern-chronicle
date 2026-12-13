@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { BookOpenCheck, Check, Copy, Download, ExternalLink, FileText, Play, Sparkles, Upload, Users, X } from 'lucide-react';
-import { copyTextSafe } from '../api/client';
+import { apiJson, copyTextSafe } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
-import type { CampaignMode } from '../types/api';
+import type { CampaignMode, ModulePack } from '../types/api';
 
 const SCENARIO_MD_TEMPLATE = `# 雾夜钟楼异响
 ## 开场与背景
@@ -95,7 +95,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 
 export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
   const { modules, activeCampaignId, loadModules, launchModule, importModule, exportCurrentModule } = useAppStore();
-  const [tab, setTab] = useState<'browse' | 'import' | 'resources'>('browse');
+  const [tab, setTab] = useState<'browse' | 'import' | 'editor' | 'resources'>('browse');
   const [launchModeByMod, setLaunchModeByMod] = useState<Record<string, CampaignMode>>({});
   const [mdText, setMdText] = useState('');
   const [mdTitle, setMdTitle] = useState('');
@@ -103,6 +103,60 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editorDraft, setEditorDraft] = useState<ModulePack>(() => ({
+    id: `mod_custom_${Date.now().toString(36)}`,
+    version: '1.0.0',
+    title: '未命名调查剧本',
+    subtitle: '原创 CoC 7e 模组',
+    recommendedPlayers: '1-4人',
+    estimatedDuration: '2小时',
+    tags: ['原创', 'CoC 7e'],
+    rulesetPackId: 'coc7e-subset',
+    defaultMode: 'ai_gm',
+    synopsis: '深夜发生的一桩怪异事件正在等待调查员揭开真相。',
+    openingNarration: '冷雨敲打着老旧建筑的窗棂，你们踏入门厅，空气里弥漫着潮湿的纸墨气息。',
+    scene: { location: '老宅门厅', time: '深夜 23:00', tension: '悬疑探索' },
+    characterCard: {
+      id: `char_custom_${Date.now().toString(36)}`,
+      name: '守密人 · 未命名调查剧本',
+      description: '原创模组守密人',
+      personality: '节奏紧凑、严守秘密边界',
+      scenario: '探索老宅并揭开隐藏真相。',
+      firstMes: '冷雨敲打着老旧建筑的窗棂，你们踏入门厅，空气里弥漫着潮湿的纸墨气息。',
+      mesExample: '',
+      narrativeGuidance: '根据骰点结果推进线索与场景。'
+    },
+    presetInvestigators: [],
+    aiNpcs: [],
+    locations: [
+      { id: 'loc_hall', name: '老宅门厅', aliases: ['门厅'], connectedTo: ['loc_vault'], publicDescription: '陈旧木地板与斑驳壁画。', gmNotes: '' },
+      { id: 'loc_vault', name: '地下密室', aliases: ['密室'], connectedTo: ['loc_hall'], lockedByClueId: 'clue_key', publicDescription: '铁门后弥漫着寒气。', gmNotes: '藏有真相。' }
+    ],
+    clues: [
+      {
+        id: 'clue_key',
+        title: '失踪钥匙与暗门图',
+        summary: '抽屉暗格里记录着地下密室的开启方法。',
+        triggerCondition: '搜查门厅抽屉并通过【侦查】',
+        check: { keywords: ['抽屉', '暗格'], skills: ['侦查'], difficulty: 'regular', locationId: 'loc_hall' }
+      }
+    ],
+    clocks: [{ id: 'clk_omen', title: '异变倒计时', current: 0, max: 6, visibility: 'public' }],
+    npcTracks: [{ id: 'npc_keeper', name: '守门人', attitude: 'wary', locationId: 'loc_hall', publicSummary: '沉默寡言的看守者。', gmAgenda: '阻止外人进入地下密室。' }],
+    loreEntries: [
+      {
+        title: '【GM秘密】失踪钥匙与暗门图',
+        keys: ['抽屉', '暗格', '密室'],
+        content: '只有拿到这把黄铜钥匙，才能安全打开地下密室铁门。',
+        visibility: 'gm_secret',
+        unlockClueId: 'clue_key',
+        priority: 150,
+        enabled: true,
+        constant: false
+      }
+    ]
+  }));
+  const [validationReport, setValidationReport] = useState<{ valid: boolean; issues: Array<{ severity: string; code: string; message: string }> } | null>(null);
 
   useEffect(() => {
     void loadModules();
@@ -235,6 +289,15 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
             }`}
           >
             导入副本 / 一键拆解 TXT·MD 剧本
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('editor')}
+            className={`px-3 py-2 border-b-2 font-medium cursor-pointer ${
+              tab === 'editor' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-[var(--text-muted)]'
+            }`}
+          >
+            制作 / 编辑模组
           </button>
           <button
             type="button"
@@ -401,6 +464,376 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                     <Sparkles className="w-3.5 h-3.5" />
                     拆解并保存到副本库
                   </button>
+                </div>
+              </div>
+            </div>
+          ) : tab === 'editor' ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  可视化编辑地点连通图、线索前置 DAG、时钟与 NPC，并支持 <code className="font-mono">.trpg.json</code> 与 Markdown 双向导出。
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <select
+                    aria-label="载入现有模组"
+                    defaultValue=""
+                    onChange={(e) => {
+                      const picked = modules.find((m) => m.id === e.target.value);
+                      if (picked) {
+                        setEditorDraft(structuredClone({ ...picked, id: `mod_edit_${Date.now().toString(36)}` }));
+                        setValidationReport(null);
+                      }
+                    }}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-xs"
+                  >
+                    <option value="">从已有模组载入模板...</option>
+                    {modules.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError(null);
+                      try {
+                        const rep = await apiJson<{ valid: boolean; issues: Array<{ severity: string; code: string; message: string }> }>(
+                          '/api/modules/validate',
+                          { method: 'POST', body: JSON.stringify(editorDraft) }
+                        );
+                        setValidationReport(rep);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : '校验失败');
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] cursor-pointer"
+                  >
+                    静态校验 DAG
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError(null);
+                      try {
+                        const res = await apiJson<{ markdown: string }>('/api/modules/serialize-markdown', {
+                          method: 'POST',
+                          body: JSON.stringify(editorDraft)
+                        });
+                        const blob = new Blob([res.markdown], { type: 'text/markdown;charset=utf-8' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `${editorDraft.title}.md`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : '导出 Markdown 失败');
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] cursor-pointer"
+                  >
+                    导出 .md
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      const blob = new Blob([JSON.stringify(editorDraft, null, 2)], { type: 'application/json' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `${editorDraft.title}.trpg.json`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] cursor-pointer"
+                  >
+                    导出 .trpg.json
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError(null);
+                      setStatus(null);
+                      try {
+                        const saved = await importModule({ kind: 'module_json', payload: editorDraft });
+                        setStatus(`已保存自定义模组「${saved.title}」，现在可在模组库中开团！`);
+                        setTab('browse');
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : '保存模组失败');
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="px-3 py-1 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer"
+                  >
+                    保存至模组库
+                  </button>
+                </div>
+              </div>
+
+              {validationReport && (
+                <div
+                  className={`rounded-xl border p-2.5 space-y-1 ${
+                    validationReport.valid
+                      ? 'border-[var(--success)]/50 bg-[var(--success)]/10 text-[var(--success)]'
+                      : 'border-[var(--danger)]/50 bg-[var(--danger)]/10 text-[var(--danger)]'
+                  }`}
+                >
+                  <div className="font-semibold">
+                    {validationReport.valid
+                      ? `校验通过（${validationReport.issues.length} 条提示）`
+                      : `发现 ${validationReport.issues.filter((i) => i.severity === 'error').length} 个结构错误`}
+                  </div>
+                  {validationReport.issues.map((issue, idx) => (
+                    <div key={idx} className="text-[11px]">
+                      [{issue.severity === 'error' ? '错误' : '警告'}] {issue.message}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <label className="space-y-1 block">
+                  <span className="text-[11px] text-[var(--text-muted)]">模组标题</span>
+                  <input
+                    type="text"
+                    value={editorDraft.title}
+                    onChange={(e) => setEditorDraft({ ...editorDraft, title: e.target.value })}
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
+                  />
+                </label>
+                <label className="space-y-1 block">
+                  <span className="text-[11px] text-[var(--text-muted)]">规则系统</span>
+                  <select
+                    value={editorDraft.rulesetPackId}
+                    onChange={(e) =>
+                      setEditorDraft({ ...editorDraft, rulesetPackId: e.target.value as 'coc7e-subset' | 'dnd5e-subset' })
+                    }
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="coc7e-subset">CoC 7e</option>
+                    <option value="dnd5e-subset">D&D 5e</option>
+                  </select>
+                </label>
+                <label className="space-y-1 block">
+                  <span className="text-[11px] text-[var(--text-muted)]">开场地点</span>
+                  <input
+                    type="text"
+                    value={editorDraft.scene.location}
+                    onChange={(e) =>
+                      setEditorDraft({ ...editorDraft, scene: { ...editorDraft.scene, location: e.target.value } })
+                    }
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
+                  />
+                </label>
+              </div>
+
+              <label className="space-y-1 block">
+                <span className="text-[11px] text-[var(--text-muted)]">开场白</span>
+                <textarea
+                  rows={2}
+                  value={editorDraft.openingNarration}
+                  onChange={(e) =>
+                    setEditorDraft({
+                      ...editorDraft,
+                      openingNarration: e.target.value,
+                      characterCard: { ...editorDraft.characterCard, firstMes: e.target.value }
+                    })
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
+                />
+              </label>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold">地点连通图 ({editorDraft.locations.length})</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditorDraft({
+                          ...editorDraft,
+                          locations: [
+                            ...editorDraft.locations,
+                            {
+                              id: `loc_${editorDraft.locations.length + 1}`,
+                              name: `新地点 ${editorDraft.locations.length + 1}`,
+                              publicDescription: '地点公开描述',
+                              connectedTo: [],
+                              gmNotes: ''
+                            }
+                          ]
+                        })
+                      }
+                      className="text-[11px] text-[var(--accent)] hover:underline cursor-pointer"
+                    >
+                      + 添加地点
+                    </button>
+                  </div>
+                  {editorDraft.locations.map((loc, idx) => (
+                    <div key={loc.id} className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2 space-y-1.5">
+                      <div className="flex gap-1.5">
+                        <input
+                          value={loc.id}
+                          onChange={(e) => {
+                            const next = [...editorDraft.locations];
+                            next[idx] = { ...loc, id: e.target.value };
+                            setEditorDraft({ ...editorDraft, locations: next });
+                          }}
+                          className="w-24 rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[10px]"
+                          placeholder="地点 ID"
+                        />
+                        <input
+                          value={loc.name}
+                          onChange={(e) => {
+                            const next = [...editorDraft.locations];
+                            next[idx] = { ...loc, name: e.target.value };
+                            setEditorDraft({ ...editorDraft, locations: next });
+                          }}
+                          className="flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[11px]"
+                          placeholder="地点名称"
+                        />
+                      </div>
+                      <div className="flex gap-1.5">
+                        <input
+                          value={(loc.connectedTo ?? []).join(',')}
+                          onChange={(e) => {
+                            const next = [...editorDraft.locations];
+                            const ids = e.target.value.split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean);
+                            next[idx] = { ...loc, connectedTo: ids.length ? ids : undefined };
+                            setEditorDraft({ ...editorDraft, locations: next });
+                          }}
+                          className="flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[10px]"
+                          placeholder="连通地点 ID（逗号分隔）"
+                        />
+                        <input
+                          value={loc.lockedByClueId ?? ''}
+                          onChange={(e) => {
+                            const next = [...editorDraft.locations];
+                            next[idx] = { ...loc, lockedByClueId: e.target.value.trim() || undefined };
+                            setEditorDraft({ ...editorDraft, locations: next });
+                          }}
+                          className="w-28 rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[10px]"
+                          placeholder="上锁线索 ID"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold">线索与前置 DAG ({editorDraft.clues.length})</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cid = `clue_${editorDraft.clues.length + 1}`;
+                        setEditorDraft({
+                          ...editorDraft,
+                          clues: [
+                            ...editorDraft.clues,
+                            {
+                              id: cid,
+                              title: `新线索 ${editorDraft.clues.length + 1}`,
+                              summary: '线索摘要内容',
+                              triggerCondition: '搜查目标并通过检定',
+                              check: { keywords: ['目标'], skills: ['侦查'], difficulty: 'regular' }
+                            }
+                          ],
+                          loreEntries: [
+                            ...editorDraft.loreEntries,
+                            {
+                              title: `【GM秘密】新线索 ${editorDraft.clues.length + 1}`,
+                              keys: ['目标'],
+                              content: '对应 GM 秘密详情',
+                              visibility: 'gm_secret',
+                              unlockClueId: cid,
+                              priority: 140,
+                              enabled: true,
+                              constant: false
+                            }
+                          ]
+                        });
+                      }}
+                      className="text-[11px] text-[var(--accent)] hover:underline cursor-pointer"
+                    >
+                      + 添加线索
+                    </button>
+                  </div>
+                  {editorDraft.clues.map((clue, idx) => (
+                    <div key={clue.id} className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2 space-y-1.5">
+                      <div className="flex gap-1.5">
+                        <input
+                          value={clue.id}
+                          onChange={(e) => {
+                            const next = [...editorDraft.clues];
+                            next[idx] = { ...clue, id: e.target.value };
+                            setEditorDraft({ ...editorDraft, clues: next });
+                          }}
+                          className="w-24 rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[10px]"
+                          placeholder="线索 ID"
+                        />
+                        <input
+                          value={clue.title}
+                          onChange={(e) => {
+                            const next = [...editorDraft.clues];
+                            next[idx] = { ...clue, title: e.target.value };
+                            setEditorDraft({ ...editorDraft, clues: next });
+                          }}
+                          className="flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[11px]"
+                          placeholder="线索标题"
+                        />
+                      </div>
+                      <div className="flex gap-1.5">
+                        <input
+                          value={(clue.check?.requiresAll ?? (clue.check?.requires ? [clue.check.requires] : [])).join(',')}
+                          onChange={(e) => {
+                            const next = [...editorDraft.clues];
+                            const reqs = e.target.value.split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean);
+                            const prevCheck = clue.check ?? { keywords: ['目标'], skills: ['侦查'], difficulty: 'regular' as const };
+                            next[idx] = {
+                              ...clue,
+                              check: {
+                                ...prevCheck,
+                                requires: undefined,
+                                requiresAll: reqs.length ? reqs : undefined
+                              }
+                            };
+                            setEditorDraft({ ...editorDraft, clues: next });
+                          }}
+                          className="flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[10px]"
+                          placeholder="前置线索 ID（逗号分隔）"
+                        />
+                        <input
+                          value={(clue.check?.skills ?? []).join(',')}
+                          onChange={(e) => {
+                            const next = [...editorDraft.clues];
+                            const sks = e.target.value.split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean);
+                            const prevCheck = clue.check ?? { keywords: ['目标'], skills: ['侦查'], difficulty: 'regular' as const };
+                            next[idx] = {
+                              ...clue,
+                              check: { ...prevCheck, skills: sks.length ? sks : ['侦查'] }
+                            };
+                            setEditorDraft({ ...editorDraft, clues: next });
+                          }}
+                          className="w-28 rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[10px]"
+                          placeholder="检定技能"
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>

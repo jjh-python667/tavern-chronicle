@@ -1,5 +1,6 @@
 import { MAP_ACTIONS } from '../schemas.js';
 import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
+import { SCENARIO_ACTIONS, adjudicateScenario, applyScenarioEvent, isScenarioAction, isScenarioEvent, validateScenario } from '../scenario-state.js';
 import {
   ChangeScenePayloadSchema,
   EstablishFactPayloadSchema,
@@ -24,6 +25,7 @@ export const FreeformTavernRuleset: RulesetPack = {
     description: '高自由度沉浸叙事与角色扮演，无需强制掷骰，支持可选正史事实记录与自由骰子。',
     supportedActions: [
       ...MAP_ACTIONS,
+      ...SCENARIO_ACTIONS,
       'SPEAK',
       'ESTABLISH_FACT',
       'ROLL_DICE',
@@ -43,6 +45,8 @@ export const FreeformTavernRuleset: RulesetPack = {
       rulesetVersion: '1.0.0',
       round: seed?.round ?? 0,
       ...(seed?.tacticalMap !== undefined ? { tacticalMap: seed.tacticalMap } : {}),
+      ...(seed?.clocks !== undefined ? { clocks: structuredClone(seed.clocks) } : {}),
+      ...(seed?.npcTracks !== undefined ? { npcTracks: structuredClone(seed.npcTracks) } : {}),
       scene: seed?.scene ?? {
         location: '提灯者酒馆',
         time: '雨夜 21:30',
@@ -57,6 +61,7 @@ export const FreeformTavernRuleset: RulesetPack = {
 
   validate(state: WorldState, command: Command, seat: Seat): ValidationResult {
     if (isMapAction(command.actionType)) return validateMap(state, command, seat);
+    if (isScenarioAction(command.actionType)) return validateScenario(state, command, seat);
     switch (command.actionType) {
       case 'SPEAK': {
         const res = SpeakPayloadSchema.safeParse(command.payload);
@@ -122,8 +127,9 @@ export const FreeformTavernRuleset: RulesetPack = {
     }
   },
 
-  adjudicate(_state: WorldState, command: Command, rng: DiceSource): EventDraft[] {
+  adjudicate(state: WorldState, command: Command, rng: DiceSource): EventDraft[] {
     if (isMapAction(command.actionType)) return adjudicateMap(command.actionType, command.payload);
+    if (isScenarioAction(command.actionType)) return adjudicateScenario(state, command);
     switch (command.actionType) {
       case 'SPEAK': {
         const p = SpeakPayloadSchema.parse(command.payload);
@@ -244,6 +250,7 @@ export const FreeformTavernRuleset: RulesetPack = {
 
   reduce(state: WorldState, event: Pick<GameEvent, 'eventType' | 'payload'>): WorldState {
     if (isMapEvent(event.eventType)) return applyMapEvent(state, event);
+    if (isScenarioEvent(event.eventType)) return applyScenarioEvent(state, event);
     const next: WorldState = structuredClone(state);
     switch (event.eventType) {
       case 'DIALOGUE_SPOKEN': {

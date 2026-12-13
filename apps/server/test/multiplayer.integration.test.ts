@@ -2084,4 +2084,89 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       await srv.app.close().catch(() => {});
     }
   });
+
+  it('enforces v0.8 location locks, multi-prereq DAG, gm_only clock Fog-of-War, and module validate/MD endpoints', async () => {
+    const dbPath = makeTempDb();
+    const srv = await createServerApp({ dbPath, rng: new FixedDiceSource({ d100Results: [15] }) });
+    try {
+      const camp = srv.repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404, mode: 'ai_gm' });
+      const room = srv.repo.getCampaignRoom(camp.id);
+      const p2Seat = srv.repo.getSeats(camp.id).find((s) => s.role === 'player' && !s.claimedBy)!;
+      const joined = await srv.app.inject({
+        method: 'POST',
+        url: '/api/rooms/join',
+        payload: { roomCode: room.roomCode, playerName: '同学B', seatId: p2Seat.id }
+      });
+      expect(joined.statusCode).toBe(200);
+      const token = (joined.json() as { token: string }).token;
+
+      // Trying to enter locked 404 BEFORE unlocking clue_guard_log must stay in lobby!
+      const blockedMove = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        headers: { 'x-seat-token': token },
+        payload: {
+          branchId: camp.activeBranchId,
+          expectedRevisionId: srv.repo.getBranch(camp.activeBranchId)!.headRevisionId,
+          input: '直接进入404实验室'
+        }
+      });
+      expect(blockedMove.statusCode).toBe(200);
+      expect(srv.orchestrator.getCampaignView(camp.id).projectedState.scene.location).not.toContain('404');
+
+      // Guest player gets 403 on ADVANCE_CLOCK; GM advances gm_only clock and player view still never sees it
+      const guestClk = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        headers: { 'x-seat-token': token },
+        payload: {
+          branchId: camp.activeBranchId,
+          expectedRevisionId: srv.repo.getBranch(camp.activeBranchId)!.headRevisionId,
+          directCommand: { actionType: 'ADVANCE_CLOCK', payload: { clockId: 'clk_campus_patrol', delta: 1 } }
+        }
+      });
+      expect(guestClk.statusCode).toBe(403);
+
+      const gmClk = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        payload: {
+          branchId: camp.activeBranchId,
+          expectedRevisionId: srv.repo.getBranch(camp.activeBranchId)!.headRevisionId,
+          directCommand: { actionType: 'ADVANCE_CLOCK', payload: { clockId: 'clk_campus_patrol', delta: 2 }, seatRole: 'gm' }
+        }
+      });
+      expect(gmClk.statusCode).toBe(200);
+
+      const playerStateRes = await srv.app.inject({
+        method: 'GET',
+        url: `/api/campaigns/${camp.id}/state?audience=player`,
+        headers: { 'x-seat-token': token }
+      });
+      expect(playerStateRes.statusCode).toBe(200);
+      const playerJson = JSON.stringify(playerStateRes.json());
+      expect(playerJson).not.toContain('clk_campus_patrol');
+      expect(playerJson).not.toContain('隐瞒自己曾参与五年前失败声学实验');
+      expect(playerJson).toContain('clk_resonance');
+
+      // Validate & Markdown roundtrip endpoints
+      const valRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/modules/validate',
+        payload: MODULE_MIDNIGHT_DORM_404
+      });
+      expect(valRes.statusCode).toBe(200);
+      expect((valRes.json() as { valid: boolean }).valid).toBe(true);
+
+      const mdRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/modules/serialize-markdown',
+        payload: MODULE_MIDNIGHT_DORM_404
+      });
+      expect(mdRes.statusCode).toBe(200);
+      expect((mdRes.json() as { markdown: string }).markdown).toContain('trpg-module-meta');
+    } finally {
+      await srv.app.close();
+    }
+  });
 });

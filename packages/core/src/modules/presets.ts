@@ -105,6 +105,7 @@ export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
       id: 'loc_guard_room',
       aliases: ['值班室'],
       name: '一楼值班室',
+      connectedTo: ['loc_stairwell', 'loc_room_404'],
       publicDescription: '桌上摆着半杯还冒热气的浓茶、一本值班登记簿，墙上挂着全楼备用钥匙串。',
       gmNotes: '登记簿最后一页被撕掉半张，压痕可辨认出“404 钥匙已被周同学借走”。'
     },
@@ -112,6 +113,7 @@ export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
       id: 'loc_stairwell',
       aliases: ['消防楼梯', '楼梯间'],
       name: '三楼至四楼消防楼梯',
+      connectedTo: ['loc_guard_room', 'loc_room_404'],
       publicDescription: '声控灯全部损坏，越往上走空气越潮湿，墙皮剥落处能听到极其微弱的 19Hz 低频震动。',
       gmNotes: '触发【聆听】困难成功可听出墙内并非水管声，而是像录音带倒放的人声。'
     },
@@ -119,8 +121,39 @@ export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
       id: 'loc_room_404',
       aliases: ['404'],
       name: '404 声学隔离实验室',
+      connectedTo: ['loc_stairwell', 'loc_guard_room'],
+      lockedByClueId: 'clue_guard_log',
+      tensionHint: '高频耳鸣与迫近的共鸣失控',
       publicDescription: '厚重隔音门虚掩着，门内暗红色指示灯闪烁，中央摆放着一台仍在运转的改造示波器。',
       gmNotes: '周屿被低频共振催眠在隔音柜后；强行砸毁示波器会让回声实体化，正确做法是找出实验日志里的反相频率。'
+    }
+  ],
+  clocks: [
+    {
+      id: 'clk_resonance',
+      title: '19Hz 共振临界倒计时',
+      current: 1,
+      max: 6,
+      visibility: 'public',
+      onCompleteNote: '声学共振失控，全楼玻璃震碎，实验室回声实体化。'
+    },
+    {
+      id: 'clk_campus_patrol',
+      title: '校警巡楼到达',
+      current: 0,
+      max: 4,
+      visibility: 'gm_only',
+      onCompleteNote: '校警赶到旧理学楼门厅介入调查。'
+    }
+  ],
+  npcTracks: [
+    {
+      id: 'npc_suqing',
+      name: '物理系学姐苏晴',
+      attitude: 'wary',
+      locationId: 'loc_stairwell',
+      publicSummary: '熟悉五年前旧实验楼停用内幕的学姐，言辞闪烁但似乎想阻止惨剧重演。',
+      gmAgenda: '隐瞒自己曾参与五年前失败声学实验的过往，若被信任会透露录音带藏匿处。'
     }
   ],
   clues: [
@@ -277,6 +310,7 @@ export const MODULE_BLACKWOOD_MANOR: ModulePack = {
       id: 'loc_foyer',
       aliases: ['门厅'],
       name: '庄园门厅',
+      connectedTo: ['loc_study'],
       publicDescription: '高耸彩绘玻璃窗被暴雨敲打，螺旋木梯通往二楼漆黑走廊。',
       gmNotes: '管家艾德华故意拖延调查员上楼。'
     },
@@ -284,8 +318,29 @@ export const MODULE_BLACKWOOD_MANOR: ModulePack = {
       id: 'loc_study',
       aliases: ['书房'],
       name: '二楼红木书房',
+      connectedTo: ['loc_foyer'],
       publicDescription: '反锁的橡木门后摆着庞大红木书桌，壁炉灰烬里似乎有未烧尽的纸角。',
       gmNotes: '书桌暗格内藏有 clue_cult_letter 邪教密信。'
+    }
+  ],
+  clocks: [
+    {
+      id: 'clk_midnight_rite',
+      title: '午夜星辰献祭倒计时',
+      current: 1,
+      max: 6,
+      visibility: 'gm_only',
+      onCompleteNote: '地下酒窖祭坛唤醒完成，庄园彻底陷入不可逆异变。'
+    }
+  ],
+  npcTracks: [
+    {
+      id: 'npc_edward',
+      name: '老管家艾德华',
+      attitude: 'wary',
+      locationId: 'loc_foyer',
+      publicSummary: '礼貌而冷峻的庄园老管家，对调查员踏入二楼书房显得格外警惕。',
+      gmAgenda: '替庄园主人隐瞒地下室秘密，拖延调查员直到午夜仪式完成。'
     }
   ],
   clues: [
@@ -429,6 +484,7 @@ export const MODULE_GREYSTONE_RUINS: ModulePack = {
       id: 'loc_ruins_gate',
       aliases: ['门楼'],
       name: '太阳石碎石门楼',
+      connectedTo: ['loc_rune_hall'],
       publicDescription: '两尊风化严重的石像鬼拱卫着拱门，石阶上散落着简陋的骨矛与熄灭了一半的篝火。',
       gmNotes: '两名哥布林哨兵在树冠阴影中打盹，隐匿 DC 12 可偷袭获得先攻优势。'
     },
@@ -436,8 +492,29 @@ export const MODULE_GREYSTONE_RUINS: ModulePack = {
       id: 'loc_rune_hall',
       aliases: ['锻炉', '密室'],
       name: '矮人锻炉密室',
+      connectedTo: ['loc_ruins_gate'],
       publicDescription: '密室中央矗立着半人高的冷铸祭坛，墙壁刻着四盏熄灭的石火盆。',
       gmNotes: '奥秘或调查 DC 15 可发现暗藏符文开关，直接撬动祭坛会触发落石陷阱。'
+    }
+  ],
+  clocks: [
+    {
+      id: 'clk_goblin_alarm',
+      title: '哥布林营地警戒',
+      current: 0,
+      max: 4,
+      visibility: 'public',
+      onCompleteNote: '废墟内的哥布林吹响骨号角，全员集结反扑。'
+    }
+  ],
+  npcTracks: [
+    {
+      id: 'npc_borin_track',
+      name: '矮人铁匠博林',
+      attitude: 'friendly',
+      locationId: 'loc_ruins_gate',
+      publicSummary: '熟知先祖矮人机关的向导，对夺回符文匣抱有执念。',
+      gmAgenda: '希望确保先祖锻炉不被炸毁。'
     }
   ],
   clues: [

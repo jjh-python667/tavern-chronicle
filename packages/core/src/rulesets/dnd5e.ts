@@ -1,5 +1,6 @@
 import { MAP_ACTIONS } from '../schemas.js';
 import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
+import { SCENARIO_ACTIONS, adjudicateScenario, applyScenarioEvent, isScenarioAction, isScenarioEvent, validateScenario } from '../scenario-state.js';
 import {
   AddInvestigatorPayloadSchema,
   AdjustStatPayloadSchema,
@@ -103,6 +104,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
     description: '基于 d20 + 调整值对比 DC 的经典奇幻桌游规则：优势/劣势、大成功/大失败、HP/AC、先攻轮与物证分发。',
     supportedActions: [
       ...MAP_ACTIONS,
+      ...SCENARIO_ACTIONS,
       'SPEAK',
       'ATTEMPT_CHECK',
       'ADJUST_STAT',
@@ -147,6 +149,8 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
       discoveredClues: seed?.discoveredClues ?? [],
       handouts: seed?.handouts ?? [],
       initiative: seed?.initiative,
+      ...(seed?.clocks !== undefined ? { clocks: structuredClone(seed.clocks) } : {}),
+      ...(seed?.npcTracks !== undefined ? { npcTracks: structuredClone(seed.npcTracks) } : {}),
       rollingSummary: seed?.rollingSummary,
       secretNotes: seed?.secretNotes ?? [],
       facts: seed?.facts ?? []
@@ -155,6 +159,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
 
   validate(state: WorldState, command: Command, seat: Seat): ValidationResult {
     if (isMapAction(command.actionType)) return validateMap(state, command, seat);
+    if (isScenarioAction(command.actionType)) return validateScenario(state, command, seat);
     switch (command.actionType) {
       case 'SPEAK': {
         const res = SpeakPayloadSchema.safeParse(command.payload);
@@ -316,6 +321,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
 
   adjudicate(state: WorldState, command: Command, rng: DiceSource): EventDraft[] {
     if (isMapAction(command.actionType)) return adjudicateMap(command.actionType, command.payload);
+    if (isScenarioAction(command.actionType)) return adjudicateScenario(state, command);
     switch (command.actionType) {
       case 'SPEAK': {
         const p = SpeakPayloadSchema.parse(command.payload);
@@ -756,6 +762,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
 
   reduce(state: WorldState, event: Pick<GameEvent, 'eventType' | 'payload'>): WorldState {
     if (isMapEvent(event.eventType)) return applyMapEvent(state, event);
+    if (isScenarioEvent(event.eventType)) return applyScenarioEvent(state, event);
     const next: WorldState = structuredClone(state);
     switch (event.eventType) {
       case 'DIALOGUE_SPOKEN':

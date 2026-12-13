@@ -175,6 +175,10 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
       return `[休整] ${String(p.actorName)} 完成${p.kind === 'long' ? '长休' : '短休'}，回复 ${String(p.hpRestored ?? 0)} HP`;
     case 'CONDITION_UPDATED':
       return `[状态] ${String(p.actorName)} ${p.op === 'add' ? '获得' : '解除'}「${String(p.condition)}」`;
+    case 'CLOCK_ADVANCED':
+      return `[进度时钟] ${String(p.title ?? p.clockId)}: ${String(p.current)}/${String(p.max)}${p.reason ? ` (${String(p.reason)})` : ''}`;
+    case 'NPC_ATTITUDE_UPDATED':
+      return `[NPC 态度] ${String(p.name ?? p.npcId)} -> ${String(p.attitude)}${p.reason ? ` (${String(p.reason)})` : ''}`;
     default:
       return `[事件 ${ev.eventType}] ${JSON.stringify(p)}`;
   }
@@ -221,6 +225,25 @@ function formatAuthoritativeState(state: WorldState, audience: AudienceScope): s
   }
   if (state.facts.length > 0) {
     lines.push(`已确认正史事实: ${state.facts.join('; ')}`);
+  }
+  if (state.clocks && state.clocks.length > 0) {
+    lines.push(
+      `当前进度时钟: ${state.clocks.map((c) => `${c.title}(${c.current}/${c.max})`).join('、')}`
+    );
+  }
+  if (state.npcTracks && state.npcTracks.length > 0) {
+    const attitudeLabel: Record<string, string> = {
+      hostile: '敌对',
+      wary: '警惕',
+      neutral: '中立',
+      friendly: '友善',
+      trusted: '信任'
+    };
+    lines.push(
+      `关键 NPC 态度: ${state.npcTracks
+        .map((n) => `${n.name}[${attitudeLabel[n.attitude] ?? n.attitude}]${audience === 'gm' && n.gmAgenda ? `(密:${n.gmAgenda})` : ''}`)
+        .join('、')}`
+    );
   }
   if (audience === 'gm' && state.secretNotes.length > 0) {
     lines.push(`GM 秘密笔记: ${state.secretNotes.map((n) => `${n.title}:${n.content}`).join('; ')}`);

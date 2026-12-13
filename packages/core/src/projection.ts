@@ -106,6 +106,12 @@ export function projectWorldStateForAudience(
       ? state.handouts.filter(
           (h) => !h.visibleSeatId || (audience === 'player' && Boolean(seatId) && h.visibleSeatId === seatId)
         )
-      : undefined
+      : undefined,
+    ...(state.clocks ? { clocks: state.clocks.filter((c) => c.visibility === 'public') } : {}),
+    ...(state.npcTracks
+      ? {
+          npcTracks: state.npcTracks.map(({ gmAgenda: _omitted, ...pub }) => pub)
+        }
+      : {})
   };
 }
