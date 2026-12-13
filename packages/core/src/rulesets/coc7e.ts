@@ -3,20 +3,24 @@ import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } fr
 import {
   AddInvestigatorPayloadSchema,
   AdjustStatPayloadSchema,
+  ApplyHealingPayloadSchema,
   AttemptCheckPayloadSchema,
   BurnLuckPayloadSchema,
   ChangeScenePayloadSchema,
   EstablishFactPayloadSchema,
   GmPublishNarrationPayloadSchema,
   GmSecretNotePayloadSchema,
+  GrowSkillsPayloadSchema,
   ItemPayloadSchema,
   RequestCheckPayloadSchema,
+  ResolveCocCombatPayloadSchema,
   RevealCluePayloadSchema,
   RollDicePayloadSchema,
   SanCheckPayloadSchema,
   SetInitiativePayloadSchema,
   ShareHandoutPayloadSchema,
   SpeakPayloadSchema,
+  UpdateConditionPayloadSchema,
   UpdateInvestigatorPayloadSchema,
   UpdateSummaryPayloadSchema,
   WhisperPayloadSchema
@@ -25,6 +29,21 @@ import { assertValidDiceNotation, type DiceSource } from '../dice.js';
 import { COC7E_BOUTS_OF_MADNESS } from './chargen.js';
 import type { CheckDifficulty, CheckTier, Command, EventDraft, GameEvent, Seat, WorldState } from '../types.js';
 import type { RulesetPack, ValidationResult } from './interface.js';
+
+const COC_TIER_RANK: Record<CheckTier, number> = {
+  fumble: 0,
+  failure: 1,
+  regular: 2,
+  hard: 3,
+  extreme: 4,
+  critical: 5
+};
+
+function assertCocActorOwned(seat: Seat, actorId: string): ValidationResult {
+  if (seat.role === 'gm') return { ok: true };
+  if (seat.role === 'player' && seat.actorId === actorId) return { ok: true };
+  return { ok: false, error: '仅 GM 或该调查员所属玩家可执行此操作' };
+}
 
 export function evaluateCoc7eTier(roll: number, skillValue: number, difficulty: CheckDifficulty): {
   tier: CheckTier;
@@ -84,7 +103,11 @@ export const Coc7eSubsetRuleset: RulesetPack = {
       'SHARE_HANDOUT',
       'CHANGE_SCENE',
       'SET_INITIATIVE',
-      'UPDATE_SUMMARY'
+      'UPDATE_SUMMARY',
+      'RESOLVE_COC_COMBAT',
+      'APPLY_HEALING',
+      'GROW_SKILLS',
+      'UPDATE_CONDITION'
     ]
   },
 
@@ -242,6 +265,65 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         const res = UpdateSummaryPayloadSchema.safeParse(command.payload);
         return res.success ? { ok: true } : { ok: false, error: res.error.message };
       }
+      case 'RESOLVE_COC_COMBAT': {
+        const res = ResolveCocCombatPayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        const own = assertCocActorOwned(seat, res.data.actorId);
+        if (!own.ok) return own;
+        const attacker = state.investigators[res.data.actorId];
+        if (!attacker) return { ok: false, error: `找不到调查员: ${res.data.actorId}` };
+        if (attacker.skills[res.data.attackSkill] === undefined) {
+          return { ok: false, error: `调查员 ${attacker.name} 没有战斗技能: ${res.data.attackSkill}` };
+        }
+        if (res.data.targetActorId && !state.investigators[res.data.targetActorId]) {
+          return { ok: false, error: `找不到目标调查员: ${res.data.targetActorId}` };
+        }
+        try {
+          assertValidDiceNotation(res.data.damageNotation);
+          if (res.data.damageBonus?.trim()) assertValidDiceNotation(res.data.damageBonus);
+        } catch (err) {
+          return { ok: false, error: err instanceof Error ? err.message : '无效伤害表达式' };
+        }
+        return { ok: true };
+      }
+      case 'APPLY_HEALING': {
+        const res = ApplyHealingPayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        const own = assertCocActorOwned(seat, res.data.actorId);
+        if (!own.ok) return own;
+        if (!state.investigators[res.data.actorId]) return { ok: false, error: `找不到施救者: ${res.data.actorId}` };
+        if (!state.investigators[res.data.targetActorId]) return { ok: false, error: `找不到治疗目标: ${res.data.targetActorId}` };
+        if (res.data.notation) {
+          try {
+            assertValidDiceNotation(res.data.notation);
+          } catch (err) {
+            return { ok: false, error: err instanceof Error ? err.message : '无效治疗骰表达式' };
+          }
+        }
+        return { ok: true };
+      }
+      case 'GROW_SKILLS': {
+        const res = GrowSkillsPayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        const own = assertCocActorOwned(seat, res.data.actorId);
+        if (!own.ok) return own;
+        const inv = state.investigators[res.data.actorId];
+        if (!inv) return { ok: false, error: `找不到调查员: ${res.data.actorId}` };
+        const targets = res.data.skills && res.data.skills.length > 0 ? res.data.skills : (inv.checkedSkills ?? []);
+        if (targets.length === 0) return { ok: false, error: '当前没有可进行幕间成长的已勾选技能' };
+        for (const sk of targets) {
+          if (inv.skills[sk] === undefined) return { ok: false, error: `调查员 ${inv.name} 没有技能: ${sk}` };
+        }
+        return { ok: true };
+      }
+      case 'UPDATE_CONDITION': {
+        const res = UpdateConditionPayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        const own = assertCocActorOwned(seat, res.data.actorId);
+        if (!own.ok) return own;
+        if (!state.investigators[res.data.actorId]) return { ok: false, error: `找不到调查员: ${res.data.actorId}` };
+        return { ok: true };
+      }
       default:
         return { ok: false, error: `未知动作类型: ${command.actionType}` };
     }
@@ -303,6 +385,9 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         }
         const sanLoss = Math.max(0, Math.floor(lossRoll.total));
         const temporaryInsanityTriggered = sanLoss >= 5;
+        const nextSessionLoss = (inv.sanLostInSession ?? 0) + sanLoss;
+        const indefiniteThreshold = Math.max(1, Math.floor(inv.maxSan * 0.2));
+        const indefiniteInsanityTriggered = sanLoss > 0 && nextSessionLoss >= indefiniteThreshold;
         let madnessSymptom: string | undefined;
         if (temporaryInsanityTriggered) {
           const symRoll = rng.roll('1d10').total;
@@ -324,6 +409,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
               lossRolls: lossRoll.rolls,
               sanLoss,
               temporaryInsanityTriggered,
+              indefiniteInsanityTriggered,
               madnessSymptom
             }
           }
@@ -532,6 +618,171 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         const p = UpdateSummaryPayloadSchema.parse(command.payload);
         return [{ visibility: 'public', eventType: 'SUMMARY_UPDATED', payload: p }];
       }
+      case 'RESOLVE_COC_COMBAT': {
+        const p = ResolveCocCombatPayloadSchema.parse(command.payload);
+        const attacker = state.investigators[p.actorId];
+        const target = p.targetActorId ? state.investigators[p.targetActorId] : undefined;
+        const targetName = target?.name ?? p.targetName;
+        const attackSkillValue = attacker.skills[p.attackSkill];
+        const attD100 = rng.rollD100WithModifiers(p.attackBonusDice, p.attackPenaltyDice);
+        const attEval = evaluateCoc7eTier(attD100.total, attackSkillValue, 'regular');
+
+        let defenseRoll: number | null = null;
+        let defenseTier: CheckTier | null = null;
+        let defenseSkillValue: number | null = null;
+        let winner: 'attacker' | 'defender' | 'miss' = 'miss';
+
+        if (p.defenseMode === 'none') {
+          winner = attEval.success ? 'attacker' : 'miss';
+        } else {
+          defenseSkillValue =
+            (target ? target.skills[p.defenseSkill] : undefined) ??
+            p.defenseSkillValue ??
+            (p.defenseMode === 'dodge' ? 35 : 40);
+          const defD100 = rng.rollD100WithModifiers(p.defenseBonusDice, p.defensePenaltyDice);
+          const defEval = evaluateCoc7eTier(defD100.total, defenseSkillValue, 'regular');
+          defenseRoll = defD100.total;
+          defenseTier = defEval.tier;
+
+          if (p.defenseMode === 'dodge') {
+            if (!attEval.success) {
+              winner = 'miss';
+            } else if (!defEval.success) {
+              winner = 'attacker';
+            } else {
+              // CoC 7e: defender wins ties when dodging
+              winner = COC_TIER_RANK[attEval.tier] > COC_TIER_RANK[defEval.tier] ? 'attacker' : 'defender';
+            }
+          } else {
+            // fight_back: attacker wins ties
+            if (!attEval.success && !defEval.success) {
+              winner = 'miss';
+            } else if (
+              attEval.success &&
+              (!defEval.success || COC_TIER_RANK[attEval.tier] >= COC_TIER_RANK[defEval.tier])
+            ) {
+              winner = 'attacker';
+            } else {
+              winner = 'defender';
+            }
+          }
+        }
+
+        let damage = 0;
+        let damageDetail = '';
+        let damagedActorId: string | null = null;
+        let majorWoundTriggered = false;
+        let conCheckSuggested = false;
+
+        if (winner === 'attacker' || (winner === 'defender' && p.defenseMode === 'fight_back')) {
+          const baseRoll = rng.roll(p.damageNotation);
+          const bonusRoll = p.damageBonus?.trim() ? rng.roll(p.damageBonus.trim()) : null;
+          damage = Math.max(0, Math.floor(baseRoll.total + (bonusRoll?.total ?? 0)));
+          damageDetail = bonusRoll
+            ? `${baseRoll.notation}(${baseRoll.total}) + DB ${bonusRoll.notation}(${bonusRoll.total}) = ${damage}`
+            : `${baseRoll.notation} = ${damage}`;
+          damagedActorId = winner === 'attacker' ? (target?.id ?? null) : attacker.id;
+          const victim = damagedActorId ? state.investigators[damagedActorId] : undefined;
+          if (victim && damage >= Math.max(1, Math.floor(victim.maxHp / 2))) {
+            majorWoundTriggered = true;
+            conCheckSuggested = true;
+          }
+        }
+
+        return [
+          {
+            visibility: 'public',
+            eventType: 'COC_COMBAT_RESOLVED',
+            payload: {
+              actorId: attacker.id,
+              actorName: attacker.name,
+              targetActorId: target?.id ?? null,
+              targetName,
+              attackSkill: p.attackSkill,
+              attackSkillValue,
+              attackRoll: attD100.total,
+              attackTier: attEval.tier,
+              attackSuccess: attEval.success,
+              defenseMode: p.defenseMode,
+              defenseSkill: p.defenseMode === 'none' ? null : p.defenseSkill,
+              defenseSkillValue,
+              defenseRoll,
+              defenseTier,
+              winner,
+              damage,
+              damageDetail,
+              damagedActorId,
+              majorWoundTriggered,
+              conCheckSuggested,
+              reason: p.reason ?? ''
+            }
+          }
+        ];
+      }
+      case 'APPLY_HEALING': {
+        const p = ApplyHealingPayloadSchema.parse(command.payload);
+        const healer = state.investigators[p.actorId];
+        const target = state.investigators[p.targetActorId];
+        const notation = p.notation ?? (p.mode === 'first_aid' ? '1' : p.mode === 'medicine' ? '1d3' : '1d6');
+        const roll = rng.roll(notation);
+        const amount = Math.max(0, Math.floor(roll.total));
+        return [
+          {
+            visibility: 'public',
+            eventType: 'HEALING_APPLIED',
+            payload: {
+              actorId: healer.id,
+              actorName: healer.name,
+              targetActorId: target.id,
+              targetName: target.name,
+              mode: p.mode,
+              notation: roll.notation,
+              amount,
+              stabilized: target.hp === 0 || target.conditions.includes('昏迷/濒死'),
+              reason: p.reason ?? ''
+            }
+          }
+        ];
+      }
+      case 'GROW_SKILLS': {
+        const p = GrowSkillsPayloadSchema.parse(command.payload);
+        const inv = state.investigators[p.actorId];
+        const skills = p.skills && p.skills.length > 0 ? p.skills : (inv.checkedSkills ?? []);
+        const results = skills.map((skillName) => {
+          const before = inv.skills[skillName];
+          const checkRoll = rng.rollD100WithModifiers(0, 0).total;
+          const improved = checkRoll > before || checkRoll >= 96;
+          const gain = improved ? Math.min(99 - before, Math.max(0, rng.roll('1d10').total)) : 0;
+          return { skillName, before, checkRoll, improved, gain, after: before + gain };
+        });
+        return [
+          {
+            visibility: 'public',
+            eventType: 'SKILLS_GROWN',
+            payload: {
+              actorId: inv.id,
+              actorName: inv.name,
+              results
+            }
+          }
+        ];
+      }
+      case 'UPDATE_CONDITION': {
+        const p = UpdateConditionPayloadSchema.parse(command.payload);
+        const inv = state.investigators[p.actorId];
+        return [
+          {
+            visibility: 'public',
+            eventType: 'CONDITION_UPDATED',
+            payload: {
+              actorId: inv.id,
+              actorName: inv.name,
+              op: p.op,
+              condition: p.condition
+            }
+          }
+        ];
+      }
       default:
         return [];
     }
@@ -547,6 +798,15 @@ export const Coc7eSubsetRuleset: RulesetPack = {
       }
       case 'SKILL_CHECK_RESOLVED': {
         next.round += 1;
+        if (event.payload.success === true) {
+          const actorId = String(event.payload.actorId ?? '');
+          const skillName = String(event.payload.skillName ?? '');
+          const inv = next.investigators[actorId];
+          if (inv && skillName && skillName !== '幸运' && inv.skills[skillName] !== undefined) {
+            const list = (inv.checkedSkills = inv.checkedSkills ?? []);
+            if (!list.includes(skillName)) list.push(skillName);
+          }
+        }
         return next;
       }
       case 'SAN_CHECK_RESOLVED': {
@@ -556,6 +816,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         const inv = next.investigators[actorId];
         if (inv) {
           inv.san = Math.max(0, Math.min(inv.maxSan, inv.san - sanLoss));
+          inv.sanLostInSession = (inv.sanLostInSession ?? 0) + sanLoss;
           if (event.payload.temporaryInsanityTriggered) {
             if (!inv.conditions.includes('临时性疯狂')) {
               inv.conditions.push('临时性疯狂');
@@ -565,6 +826,72 @@ export const Coc7eSubsetRuleset: RulesetPack = {
               if (!inv.conditions.includes(tag)) inv.conditions.push(tag);
             }
           }
+          if (event.payload.indefiniteInsanityTriggered && !inv.conditions.includes('不定性疯狂')) {
+            inv.conditions.push('不定性疯狂');
+          }
+        }
+        return next;
+      }
+      case 'COC_COMBAT_RESOLVED': {
+        next.round += 1;
+        const actorId = String(event.payload.actorId ?? '');
+        const attackSkill = String(event.payload.attackSkill ?? '');
+        const attacker = next.investigators[actorId];
+        if (attacker && event.payload.attackSuccess === true && attacker.skills[attackSkill] !== undefined) {
+          const list = (attacker.checkedSkills = attacker.checkedSkills ?? []);
+          if (!list.includes(attackSkill)) list.push(attackSkill);
+        }
+        const damagedActorId = typeof event.payload.damagedActorId === 'string' ? event.payload.damagedActorId : '';
+        const damage = Number(event.payload.damage ?? 0);
+        const victim = damagedActorId ? next.investigators[damagedActorId] : undefined;
+        if (victim && damage > 0) {
+          victim.hp = Math.max(0, victim.hp - damage);
+          if (event.payload.majorWoundTriggered && !victim.conditions.includes('重伤')) {
+            victim.conditions.push('重伤');
+          }
+          if (victim.hp === 0 && !victim.conditions.includes('昏迷/濒死')) {
+            victim.conditions.push('昏迷/濒死');
+          }
+        }
+        return next;
+      }
+      case 'HEALING_APPLIED': {
+        const target = next.investigators[String(event.payload.targetActorId ?? '')];
+        const amount = Number(event.payload.amount ?? 0);
+        if (target) {
+          target.hp = Math.max(0, Math.min(target.maxHp, target.hp + amount));
+          if (target.hp > 0) {
+            target.conditions = target.conditions.filter((c) => c !== '昏迷/濒死');
+          }
+        }
+        return next;
+      }
+      case 'SKILLS_GROWN': {
+        const inv = next.investigators[String(event.payload.actorId ?? '')];
+        const results = Array.isArray(event.payload.results)
+          ? (event.payload.results as Array<{ skillName?: string; after?: number }>)
+          : [];
+        if (inv) {
+          const processed = new Set<string>();
+          for (const r of results) {
+            if (typeof r.skillName === 'string' && typeof r.after === 'number') {
+              inv.skills[r.skillName] = Math.max(0, Math.min(99, r.after));
+              processed.add(r.skillName);
+            }
+          }
+          if (inv.checkedSkills) {
+            inv.checkedSkills = inv.checkedSkills.filter((s) => !processed.has(s));
+          }
+        }
+        return next;
+      }
+      case 'CONDITION_UPDATED': {
+        const inv = next.investigators[String(event.payload.actorId ?? '')];
+        const op = String(event.payload.op ?? '');
+        const cond = String(event.payload.condition ?? '').trim();
+        if (inv && cond) {
+          if (op === 'add' && !inv.conditions.includes(cond)) inv.conditions.push(cond);
+          if (op === 'remove') inv.conditions = inv.conditions.filter((c) => c !== cond);
         }
         return next;
       }
@@ -673,6 +1000,8 @@ export const Coc7eSubsetRuleset: RulesetPack = {
             inv.skills = { ...inv.skills, ...(p.skills as Record<string, number>) };
           }
           if (Array.isArray(p.inventory)) inv.inventory = p.inventory.map(String);
+          if (Array.isArray(p.checkedSkills)) inv.checkedSkills = p.checkedSkills.map(String);
+          if (typeof p.sanLostInSession === 'number') inv.sanLostInSession = Math.max(0, p.sanLostInSession);
         }
         return next;
       }

@@ -157,6 +157,24 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
       return `[战斗先攻轮更新] 第 ${String((p.initiative as { round?: number })?.round ?? 1)} 轮`;
     case 'SUMMARY_UPDATED':
       return `[剧情纪要已更新] ${String(p.summary ?? '').slice(0, 180)}`;
+    case 'COC_COMBAT_RESOLVED':
+      return `[CoC 战斗对抗] ${String(p.actorName)} 使用「${String(p.attackSkill)}」(1d100=${String(p.attackRoll)}, ${String(p.attackTier)}) 攻击 ${String(p.targetName)}${p.defenseMode !== 'none' ? ` vs ${String(p.defenseSkill)}(${String(p.defenseRoll)}, ${String(p.defenseTier)})` : ''} -> ${p.winner === 'attacker' ? `命中，伤害 ${String(p.damage)}` : p.winner === 'defender' ? (p.defenseMode === 'fight_back' ? `反击命中，造成 ${String(p.damage)} 点伤害` : '被闪避') : '未命中'}${p.majorWoundTriggered ? '【重伤】' : ''}`;
+    case 'DND_ATTACK_RESOLVED':
+      return `[D&D 攻击] ${String(p.actorName)} 使用「${String(p.attackName)}」攻击 ${String(p.targetName)}(AC ${String(p.targetAc)}): 1d20=${String(p.roll)}+${String(p.attackBonus)}=${String(p.total)} -> ${p.hit ? `${p.critical ? '暴击' : ''}命中，造成 ${String(p.damage)} 点伤害` : '未命中'}${p.concentrationCheckDc ? `（目标需专注豁免 DC ${String(p.concentrationCheckDc)}）` : ''}`;
+    case 'SAVING_THROW_RESOLVED':
+      return `[豁免检定] ${String(p.actorName)} ${String(p.ability)}豁免(DC ${String(p.dc)}): 1d20=${String(p.roll)}${Number(p.modifier) >= 0 ? '+' : ''}${String(p.modifier)}=${String(p.total)} -> ${p.success ? '成功' : '失败'}`;
+    case 'SPELL_CAST':
+      return `[施法] ${String(p.actorName)} 施放 ${Number(p.slotLevel) === 0 ? '戏法' : `${String(p.slotLevel)}环`}「${String(p.spellName)}」${p.concentration ? '（专注）' : ''}`;
+    case 'DEATH_SAVE_RESOLVED':
+      return `[死亡豁免] ${String(p.actorName)} 骰出 1d20=${String(p.roll)} (${String(p.outcome)})`;
+    case 'HEALING_APPLIED':
+      return `[治疗/急救] ${String(p.actorName)} 对 ${String(p.targetName)} 使用 ${String(p.mode)}，回复 ${String(p.amount)} HP`;
+    case 'SKILLS_GROWN':
+      return `[幕间成长] ${String(p.actorName)} 完成技能成长结算`;
+    case 'REST_TAKEN':
+      return `[休整] ${String(p.actorName)} 完成${p.kind === 'long' ? '长休' : '短休'}，回复 ${String(p.hpRestored ?? 0)} HP`;
+    case 'CONDITION_UPDATED':
+      return `[状态] ${String(p.actorName)} ${p.op === 'add' ? '获得' : '解除'}「${String(p.condition)}」`;
     default:
       return `[事件 ${ev.eventType}] ${JSON.stringify(p)}`;
   }
@@ -169,8 +187,14 @@ function formatAuthoritativeState(state: WorldState, audience: AudienceScope): s
   const details: string[] = [];
   for (const inv of Object.values(state.investigators)) {
     const isDnd = inv.ac !== undefined;
+    const slotText =
+      isDnd && inv.spellSlots
+        ? Object.entries(inv.spellSlots)
+            .map(([lv, pool]) => `${lv}环:${pool.current}/${pool.max}`)
+            .join(' ')
+        : '';
     const vitals = isDnd
-      ? `HP ${inv.hp}/${inv.maxHp}, AC ${inv.ac}, Lv.${inv.level ?? 1}`
+      ? `HP ${inv.hp}/${inv.maxHp}${inv.tempHp ? `(+${inv.tempHp}临时)` : ''}, AC ${inv.ac}, Lv.${inv.level ?? 1}${slotText ? `, 法术位[${slotText}]` : ''}`
       : `HP ${inv.hp}/${inv.maxHp}, SAN ${inv.san}/${inv.maxSan}, MP ${inv.mp}/${inv.maxMp}, 幸运 ${inv.luck}`;
     lines.push(
       `角色 ${inv.name}(${inv.occupation}): ${vitals}` +

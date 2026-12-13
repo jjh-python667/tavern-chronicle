@@ -149,6 +149,13 @@ export function generateDnd5eHero(
     luck: 10,
     ac,
     level: 1,
+    tempHp: 0,
+    hitDice: { current: 1, max: 1, die: /法|术|牧/.test(occupation) ? '1d8' : '1d10' },
+    deathSaves: { successes: 0, failures: 0 },
+    savingThrowProficiencies: /法|术|牧/.test(occupation) ? ['智力', '感知'] : ['力量', '体质'],
+    spellSlots: /法|术|牧|圣武|吟游|德鲁伊|游侠/.test(occupation)
+      ? { '1': { current: 2, max: 2 } }
+      : { '1': { current: 2, max: 2 } },
     attributes: {
       力量: str,
       敏捷: dex,

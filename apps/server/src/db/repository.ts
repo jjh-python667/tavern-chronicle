@@ -574,7 +574,9 @@ export class Repository {
 
       const validation = ruleset.validate(currentState, cmd, seat);
       if (!validation.ok) {
-        if (cmd.actionType === 'MOVE_MAP_TOKEN' && seat.role !== 'gm') throw new ForbiddenError(validation.error);
+        if (seat.role !== 'gm' && (cmd.actionType === 'MOVE_MAP_TOKEN' || validation.error.startsWith('仅 '))) {
+          throw new ForbiddenError(validation.error);
+        }
         throw new ValidationFailedError(validation.error);
       }
       if (cmd.actionType === 'SET_TACTICAL_MAP' && typeof cmd.payload.assetId === 'string') {

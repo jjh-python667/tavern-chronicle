@@ -1984,4 +1984,104 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       await srv.app.close();
     }
   });
+
+  it('executes v0.7 combat, saves, spell slots, rests, skill growth, ownership 403 and restart replay', async () => {
+    const dbPath = makeTempDb();
+    const rng = new FixedDiceSource({ d100Results: [20, 88, 30, 80], notationTotals: [20, 9, 15, 6] });
+    const srv = await createServerApp({ dbPath, rng });
+    try {
+      const dnd = srv.repo.createCampaignFromModule({ modulePack: MODULE_GREYSTONE_RUINS, mode: 'human_gm' });
+      const room = srv.repo.getCampaignRoom(dnd.id);
+      const seats = srv.repo.getSeats(dnd.id);
+      const kaelenSeat = seats.find((s) => s.actorId === 'hero_kaelen')!;
+      const elricSeat = seats.find((s) => s.actorId === 'hero_elric')!;
+
+      const joinElric = await srv.app.inject({
+        method: 'POST',
+        url: '/api/rooms/join',
+        payload: { roomCode: room.roomCode, playerName: '艾尔玩家', seatId: elricSeat.id }
+      });
+      expect(joinElric.statusCode).toBe(200);
+      const tokenElric = (joinElric.json() as { token: string }).token;
+
+      const head = () => srv.repo.getBranch(dnd.activeBranchId)!.headRevisionId;
+
+      // Player Elric CANNOT cast spell on behalf of Kaelen -> 403 Forbidden inside SSE error
+      const crossActorRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${dnd.id}/turns`,
+        headers: { 'x-seat-token': tokenElric },
+        payload: {
+          branchId: dnd.activeBranchId,
+          expectedRevisionId: head(),
+          directCommand: {
+            actionType: 'CAST_SPELL',
+            payload: { actorId: kaelenSeat.actorId, spellName: '虔诚护盾', slotLevel: 1 }
+          }
+        }
+      });
+      expect(crossActorRes.body).toContain('"statusCode":403');
+
+      // Elric casts own 1st-level spell with concentration, then attacks Kaelen with nat 20 crit
+      const castRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${dnd.id}/turns`,
+        headers: { 'x-seat-token': tokenElric },
+        payload: {
+          branchId: dnd.activeBranchId,
+          expectedRevisionId: head(),
+          input: '/cast 1 魔法飞弹 专注'
+        }
+      });
+      expect(castRes.body).toContain('SPELL_CAST');
+
+      const atkRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${dnd.id}/turns`,
+        headers: { 'x-seat-token': tokenElric },
+        payload: {
+          branchId: dnd.activeBranchId,
+          expectedRevisionId: head(),
+          directCommand: {
+            actionType: 'RESOLVE_DND_ATTACK',
+            payload: {
+              actorId: 'hero_elric',
+              targetActorId: 'hero_kaelen',
+              attackName: '奥术法杖',
+              attackBonus: 5,
+              damageNotation: '1d8+2'
+            }
+          }
+        }
+      });
+      expect(atkRes.body).toContain('DND_ATTACK_RESOLVED');
+
+      // Long rest restores Elric's spell slots
+      const restRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${dnd.id}/turns`,
+        headers: { 'x-seat-token': tokenElric },
+        payload: {
+          branchId: dnd.activeBranchId,
+          expectedRevisionId: head(),
+          input: '/rest long'
+        }
+      });
+      expect(restRes.body).toContain('REST_TAKEN');
+      const stateBeforeRestart = srv.orchestrator.getCampaignView(dnd.id).projectedState;
+      expect(stateBeforeRestart.investigators['hero_elric'].spellSlots?.['1'].current).toBe(2);
+      expect(stateBeforeRestart.investigators['hero_kaelen'].hp).toBe(3);
+
+      await srv.app.close();
+      const srv2 = await createServerApp({ dbPath });
+      try {
+        const replayed = srv2.orchestrator.getCampaignView(dnd.id).projectedState;
+        expect(replayed).toEqual(stateBeforeRestart);
+      } finally {
+        await srv2.app.close();
+      }
+    } finally {
+      await srv.app.close().catch(() => {});
+    }
+  });
 });

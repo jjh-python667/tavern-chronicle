@@ -77,7 +77,16 @@ export const ActionTypeSchema = z.enum([
   'SHARE_HANDOUT',
   'CHANGE_SCENE',
   'SET_INITIATIVE',
-  'UPDATE_SUMMARY'
+  'UPDATE_SUMMARY',
+  'RESOLVE_COC_COMBAT',
+  'APPLY_HEALING',
+  'GROW_SKILLS',
+  'RESOLVE_DND_ATTACK',
+  'SAVING_THROW',
+  'CAST_SPELL',
+  'DEATH_SAVE',
+  'UPDATE_CONDITION',
+  'TAKE_REST'
 ]);
 
 export const SpeakPayloadSchema = z.object({
@@ -132,6 +141,22 @@ export const WhisperPayloadSchema = z.object({
   text: z.string().min(1)
 });
 
+export const SpellSlotPoolSchema = z.object({
+  current: z.number().int().min(0).max(20),
+  max: z.number().int().min(0).max(20)
+});
+
+export const HitDicePoolSchema = z.object({
+  current: z.number().int().min(0).max(40),
+  max: z.number().int().min(1).max(40),
+  die: z.string().min(2).max(16).default('1d8')
+});
+
+export const DeathSavesSchema = z.object({
+  successes: z.number().int().min(0).max(3).default(0),
+  failures: z.number().int().min(0).max(3).default(0)
+});
+
 export const InvestigatorStateSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -145,6 +170,13 @@ export const InvestigatorStateSchema = z.object({
   luck: z.number().int().min(0).max(99),
   ac: z.number().int().min(1).max(40).optional(),
   level: z.number().int().min(1).max(20).optional(),
+  tempHp: z.number().int().min(0).max(999).optional(),
+  spellSlots: z.record(z.string(), SpellSlotPoolSchema).optional(),
+  hitDice: HitDicePoolSchema.optional(),
+  deathSaves: DeathSavesSchema.optional(),
+  savingThrowProficiencies: z.array(z.string().min(1)).optional(),
+  checkedSkills: z.array(z.string().min(1)).optional(),
+  sanLostInSession: z.number().int().min(0).max(999).optional(),
   attributes: z.record(z.string(), z.number().int()).optional(),
   skills: z.record(z.string(), z.number().int().min(-20).max(99)),
   inventory: z.array(z.string()).default([]),
@@ -165,10 +197,93 @@ export const UpdateInvestigatorPayloadSchema = z.object({
   luck: z.number().int().min(0).max(99).optional(),
   ac: z.number().int().min(1).max(40).optional(),
   level: z.number().int().min(1).max(20).optional(),
+  tempHp: z.number().int().min(0).max(999).optional(),
+  spellSlots: z.record(z.string(), SpellSlotPoolSchema).optional(),
+  hitDice: HitDicePoolSchema.optional(),
+  deathSaves: DeathSavesSchema.optional(),
+  savingThrowProficiencies: z.array(z.string().min(1)).optional(),
+  checkedSkills: z.array(z.string().min(1)).optional(),
+  sanLostInSession: z.number().int().min(0).max(999).optional(),
   attributes: z.record(z.string(), z.number().int()).optional(),
   skills: z.record(z.string(), z.number().int().min(-20).max(99)).optional(),
   inventory: z.array(z.string()).optional(),
   notes: z.string().max(4000).optional()
+});
+
+export const ResolveCocCombatPayloadSchema = z.object({
+  actorId: z.string().min(1),
+  targetActorId: z.string().min(1).optional(),
+  targetName: z.string().min(1).max(64).default('敌对目标'),
+  attackSkill: z.string().min(1).default('格斗'),
+  attackBonusDice: z.number().int().min(0).max(2).default(0),
+  attackPenaltyDice: z.number().int().min(0).max(2).default(0),
+  defenseMode: z.enum(['dodge', 'fight_back', 'none']).default('dodge'),
+  defenseSkill: z.string().min(1).default('闪避'),
+  defenseSkillValue: z.number().int().min(1).max(99).optional(),
+  defenseBonusDice: z.number().int().min(0).max(2).default(0),
+  defensePenaltyDice: z.number().int().min(0).max(2).default(0),
+  damageNotation: z.string().min(1).default('1d3'),
+  damageBonus: z.string().optional(),
+  reason: z.string().max(240).optional()
+});
+
+export const ApplyHealingPayloadSchema = z.object({
+  actorId: z.string().min(1),
+  targetActorId: z.string().min(1),
+  mode: z.enum(['first_aid', 'medicine', 'potion', 'spell']).default('first_aid'),
+  notation: z.string().min(1).optional(),
+  reason: z.string().max(240).optional()
+});
+
+export const GrowSkillsPayloadSchema = z.object({
+  actorId: z.string().min(1),
+  skills: z.array(z.string().min(1)).max(32).optional()
+});
+
+export const ResolveDndAttackPayloadSchema = z.object({
+  actorId: z.string().min(1),
+  targetActorId: z.string().min(1).optional(),
+  targetName: z.string().min(1).max(64).default('目标'),
+  attackName: z.string().min(1).max(64).default('武器攻击'),
+  attackBonus: z.number().int().min(-10).max(30).default(4),
+  targetAc: z.number().int().min(1).max(40).optional(),
+  damageNotation: z.string().min(1).default('1d8+2'),
+  advantage: z.boolean().default(false),
+  disadvantage: z.boolean().default(false),
+  reason: z.string().max(240).optional()
+});
+
+export const SavingThrowPayloadSchema = z.object({
+  actorId: z.string().min(1),
+  ability: z.string().min(1),
+  dc: z.number().int().min(1).max(40).default(12),
+  advantage: z.boolean().default(false),
+  disadvantage: z.boolean().default(false),
+  reason: z.string().max(240).optional()
+});
+
+export const CastSpellPayloadSchema = z.object({
+  actorId: z.string().min(1),
+  spellName: z.string().min(1).max(80),
+  slotLevel: z.number().int().min(0).max(9).default(1),
+  concentration: z.boolean().default(false),
+  note: z.string().max(240).optional()
+});
+
+export const DeathSavePayloadSchema = z.object({
+  actorId: z.string().min(1)
+});
+
+export const UpdateConditionPayloadSchema = z.object({
+  actorId: z.string().min(1),
+  op: z.enum(['add', 'remove']),
+  condition: z.string().trim().min(1).max(64)
+});
+
+export const TakeRestPayloadSchema = z.object({
+  actorId: z.string().min(1),
+  kind: z.enum(['short', 'long']),
+  hitDiceToSpend: z.number().int().min(0).max(20).default(1)
 });
 
 export const BurnLuckPayloadSchema = z.object({

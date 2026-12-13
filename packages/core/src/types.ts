@@ -76,7 +76,16 @@ export type ActionType =
   | 'SHARE_HANDOUT'
   | 'CHANGE_SCENE'
   | 'SET_INITIATIVE'
-  | 'UPDATE_SUMMARY';
+  | 'UPDATE_SUMMARY'
+  | 'RESOLVE_COC_COMBAT'
+  | 'APPLY_HEALING'
+  | 'GROW_SKILLS'
+  | 'RESOLVE_DND_ATTACK'
+  | 'SAVING_THROW'
+  | 'CAST_SPELL'
+  | 'DEATH_SAVE'
+  | 'UPDATE_CONDITION'
+  | 'TAKE_REST';
 
 export interface Command {
   commandId: string;
@@ -167,6 +176,13 @@ export interface InvestigatorState {
   luck: number;
   ac?: number;
   level?: number;
+  tempHp?: number;
+  spellSlots?: Record<string, { current: number; max: number }>;
+  hitDice?: { current: number; max: number; die: string };
+  deathSaves?: { successes: number; failures: number };
+  savingThrowProficiencies?: string[];
+  checkedSkills?: string[];
+  sanLostInSession?: number;
   attributes?: Record<string, number>;
   skills: Record<string, number>;
   inventory: string[];

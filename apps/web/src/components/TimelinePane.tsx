@@ -246,6 +246,7 @@ function EventBadgeCard({
           <div className="font-mono font-semibold text-[var(--warning)]">
             {ok ? '抵抗成功' : '目睹冲击'} · SAN -{String(p.sanLoss)}
             {p.temporaryInsanityTriggered ? ' 【触发临时疯狂】' : ''}
+            {p.indefiniteInsanityTriggered ? ' 【不定性疯狂】' : ''}
           </div>
         </div>
         {p.madnessSymptom ? (
@@ -310,6 +311,177 @@ function EventBadgeCard({
             <img src={imageDataUrl} alt={title} className="max-h-48 object-contain bg-black/30" />
           </button>
         )}
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'COC_COMBAT_RESOLVED') {
+    const cocTierLabel: Record<string, string> = {
+      critical: '大成功',
+      extreme: '极难成功',
+      hard: '困难成功',
+      regular: '常规成功',
+      failure: '失败',
+      fumble: '大失败'
+    };
+    const won = p.winner === 'attacker';
+    const counter = p.winner === 'defender' && p.defenseMode === 'fight_back';
+    return (
+      <div
+        className={`rounded-xl border px-3.5 py-2.5 text-xs space-y-1 ${
+          won || counter
+            ? 'border-[var(--danger)]/50 bg-[var(--danger)]/10'
+            : 'border-[var(--border)] bg-[var(--bg-elevated)]'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-semibold">
+            ⚔️ {String(p.actorName)}（{String(p.attackSkill)} {String(p.attackRoll)} · {cocTierLabel[String(p.attackTier)] ?? String(p.attackTier)}）→ {String(p.targetName)}
+            {p.defenseMode !== 'none'
+              ? ` vs ${String(p.defenseSkill)} (${String(p.defenseRoll)} · ${cocTierLabel[String(p.defenseTier)] ?? String(p.defenseTier)})`
+              : ''}
+          </span>
+          <span className="font-mono font-semibold text-[var(--warning)]">
+            {won
+              ? `命中 · 伤害 ${String(p.damage)}`
+              : counter
+                ? `反击命中 · 伤害 ${String(p.damage)}`
+                : p.winner === 'defender'
+                  ? '被闪避'
+                  : '未命中'}
+            {p.majorWoundTriggered ? ' 【重伤】' : ''}
+          </span>
+        </div>
+        {Boolean(p.damageDetail) && <div className="text-[11px] font-mono text-[var(--text-muted)]">{String(p.damageDetail)}</div>}
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'DND_ATTACK_RESOLVED') {
+    const hit = Boolean(p.hit);
+    return (
+      <div
+        className={`rounded-xl border px-3.5 py-2.5 text-xs space-y-1 ${
+          hit ? 'border-[var(--danger)]/50 bg-[var(--danger)]/10' : 'border-[var(--border)] bg-[var(--bg-elevated)]'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-semibold">
+            ⚔️ {String(p.actorName)} · {String(p.attackName)} → {String(p.targetName)} (AC {String(p.targetAc)})
+          </span>
+          <span className="font-mono font-semibold">
+            1d20({String(p.roll)})+{String(p.attackBonus)}={String(p.total)} ·{' '}
+            <span className={hit ? 'text-[var(--danger)]' : 'text-[var(--text-muted)]'}>
+              {hit ? `${p.critical ? '暴击' : ''}命中 -${String(p.damage)} HP` : '未命中'}
+            </span>
+          </span>
+        </div>
+        {p.concentrationCheckDc ? (
+          <div className="text-[11px] text-[var(--warning)] font-medium">
+            目标处于专注，需通过体质专注豁免（DC {String(p.concentrationCheckDc)}）
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'SAVING_THROW_RESOLVED') {
+    const ok = Boolean(p.success);
+    return (
+      <div
+        className={`rounded-xl border px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2 ${
+          ok ? 'border-[var(--success)]/50 bg-[var(--success)]/10' : 'border-[var(--danger)]/50 bg-[var(--danger)]/10'
+        }`}
+      >
+        <span className="font-semibold">
+          🛡️ {String(p.actorName)} · {String(p.ability)}豁免 (DC {String(p.dc)})
+        </span>
+        <span className="font-mono font-semibold">
+          1d20({String(p.roll)}){Number(p.modifier) >= 0 ? `+${String(p.modifier)}` : String(p.modifier)}={String(p.total)} · {ok ? '成功' : '失败'}
+        </span>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'SPELL_CAST') {
+    return (
+      <div className="rounded-xl border border-[var(--info)]/50 bg-[var(--info)]/10 px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold text-[var(--info)]">
+          ✨ {String(p.actorName)} 施放 {Number(p.slotLevel) === 0 ? '戏法' : `${String(p.slotLevel)} 环`}「{String(p.spellName)}」
+          {p.concentration ? '（专注）' : ''}
+        </span>
+        {p.remainingSlots !== null && p.remainingSlots !== undefined && (
+          <span className="font-mono text-[11px] text-[var(--text-muted)]">剩余 {String(p.remainingSlots)} 环位</span>
+        )}
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'DEATH_SAVE_RESOLVED') {
+    const outcomeLabel: Record<string, string> = {
+      revive: '自然 20 · 苏醒 (1 HP)',
+      success: '成功 (+1)',
+      failure: '失败 (+1)',
+      crit_fail: '自然 1 · 失败 (+2)'
+    };
+    return (
+      <div className="rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold">💀 {String(p.actorName)} · 死亡豁免</span>
+        <span className="font-mono font-semibold text-[var(--warning)]">
+          1d20 = {String(p.roll)} · {outcomeLabel[String(p.outcome)] ?? String(p.outcome)}
+        </span>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'HEALING_APPLIED') {
+    return (
+      <div className="rounded-xl border border-[var(--success)]/50 bg-[var(--success)]/10 px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold text-[var(--success)]">
+          🩹 {String(p.actorName)} → {String(p.targetName)}（{String(p.mode)}）
+        </span>
+        <span className="font-mono font-semibold text-[var(--success)]">
+          +{String(p.amount)} HP{p.stabilized ? ' · 已稳定伤势' : ''}
+        </span>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'SKILLS_GROWN') {
+    const list = Array.isArray(p.results)
+      ? (p.results as Array<{ skillName: string; before: number; after: number; checkRoll: number; improved: boolean; gain: number }>)
+      : [];
+    return (
+      <div className="rounded-xl border border-[var(--accent)]/50 bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs space-y-1">
+        <div className="font-semibold text-[var(--accent)]">📈 {String(p.actorName)} · 幕间技能成长</div>
+        <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+          {list.map((r) => (
+            <span key={r.skillName} className="px-2 py-0.5 rounded bg-[var(--bg-panel)] border border-[var(--border)]">
+              {r.skillName}({r.checkRoll}): {r.improved ? `${r.before}→${r.after} (+${r.gain})` : `${r.before} 未提升`}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'REST_TAKEN') {
+    return (
+      <div className="rounded-xl border border-[var(--success)]/40 bg-[var(--success)]/10 px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold text-[var(--success)]">
+          ⛺ {String(p.actorName)} 完成{p.kind === 'long' ? '长休' : '短休'}
+        </span>
+        <span className="font-mono text-[11px]">
+          回复 {String(p.hpRestored ?? 0)} HP{p.slotsRestored ? ' · 法术位已回满' : ''}
+        </span>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'CONDITION_UPDATED') {
+    return (
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs text-[var(--text-muted)]">
+        🏷️ {String(p.actorName)} {p.op === 'add' ? '附加状态' : '解除状态'}：「{String(p.condition)}」
       </div>
     );
   }

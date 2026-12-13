@@ -3,19 +3,26 @@ import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } fr
 import {
   AddInvestigatorPayloadSchema,
   AdjustStatPayloadSchema,
+  ApplyHealingPayloadSchema,
   AttemptCheckPayloadSchema,
   BurnLuckPayloadSchema,
+  CastSpellPayloadSchema,
   ChangeScenePayloadSchema,
+  DeathSavePayloadSchema,
   EstablishFactPayloadSchema,
   GmPublishNarrationPayloadSchema,
   GmSecretNotePayloadSchema,
   ItemPayloadSchema,
   RequestCheckPayloadSchema,
+  ResolveDndAttackPayloadSchema,
   RevealCluePayloadSchema,
   RollDicePayloadSchema,
+  SavingThrowPayloadSchema,
   SetInitiativePayloadSchema,
   ShareHandoutPayloadSchema,
   SpeakPayloadSchema,
+  TakeRestPayloadSchema,
+  UpdateConditionPayloadSchema,
   UpdateInvestigatorPayloadSchema,
   UpdateSummaryPayloadSchema,
   WhisperPayloadSchema
@@ -23,6 +30,42 @@ import {
 import { assertValidDiceNotation, type DiceSource } from '../dice.js';
 import type { CheckDifficulty, CheckTier, Command, EventDraft, GameEvent, Seat, WorldState } from '../types.js';
 import type { RulesetPack, ValidationResult } from './interface.js';
+
+const DND_ABILITY_ALIASES: Record<string, string> = {
+  str: '力量', 力量: '力量',
+  dex: '敏捷', 敏捷: '敏捷',
+  con: '体质', 体质: '体质',
+  int: '智力', 智力: '智力',
+  wis: '感知', 感知: '感知',
+  cha: '魅力', 魅力: '魅力'
+};
+
+export function normalizeDndAbility(raw: string): string {
+  return DND_ABILITY_ALIASES[raw.trim().toLowerCase()] ?? DND_ABILITY_ALIASES[raw.trim()] ?? raw.trim();
+}
+
+export function doubleDiceNotationForCrit(notation: string): string {
+  return notation.replace(/(\d*)d(\d+)/gi, (_match, countStr: string, sides: string) => {
+    const count = countStr ? parseInt(countStr, 10) : 1;
+    return `${count * 2}d${sides}`;
+  });
+}
+
+function assertDndActorOwned(seat: Seat, actorId: string): ValidationResult {
+  if (seat.role === 'gm') return { ok: true };
+  if (seat.role === 'player' && seat.actorId === actorId) return { ok: true };
+  return { ok: false, error: '仅 DM 或该冒险者所属玩家可执行此操作' };
+}
+
+function dndAbilityMod(inv: WorldState['investigators'][string], ability: string): number {
+  const canonical = normalizeDndAbility(ability);
+  const score = inv.attributes?.[canonical] ?? 10;
+  return Math.floor((score - 10) / 2);
+}
+
+function dndProficiencyBonus(level = 1): number {
+  return Math.floor((Math.max(1, level) - 1) / 4) + 2;
+}
 
 export function evaluateDnd5eDc(
   d20Roll: number,
@@ -78,7 +121,14 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
       'SHARE_HANDOUT',
       'CHANGE_SCENE',
       'SET_INITIATIVE',
-      'UPDATE_SUMMARY'
+      'UPDATE_SUMMARY',
+      'RESOLVE_DND_ATTACK',
+      'SAVING_THROW',
+      'CAST_SPELL',
+      'DEATH_SAVE',
+      'UPDATE_CONDITION',
+      'TAKE_REST',
+      'APPLY_HEALING'
     ]
   },
 
@@ -177,6 +227,87 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
       case 'ESTABLISH_FACT': {
         const res = EstablishFactPayloadSchema.safeParse(command.payload);
         return res.success ? { ok: true } : { ok: false, error: res.error.message };
+      }
+      case 'RESOLVE_DND_ATTACK': {
+        const res = ResolveDndAttackPayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        const own = assertDndActorOwned(seat, res.data.actorId);
+        if (!own.ok) return own;
+        if (!state.investigators[res.data.actorId]) return { ok: false, error: `找不到冒险者: ${res.data.actorId}` };
+        if (res.data.targetActorId && !state.investigators[res.data.targetActorId]) {
+          return { ok: false, error: `找不到攻击目标: ${res.data.targetActorId}` };
+        }
+        try {
+          assertValidDiceNotation(res.data.damageNotation);
+        } catch (err) {
+          return { ok: false, error: err instanceof Error ? err.message : '无效伤害骰表达式' };
+        }
+        return { ok: true };
+      }
+      case 'SAVING_THROW': {
+        const res = SavingThrowPayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        const own = assertDndActorOwned(seat, res.data.actorId);
+        if (!own.ok) return own;
+        if (!state.investigators[res.data.actorId]) return { ok: false, error: `找不到冒险者: ${res.data.actorId}` };
+        return { ok: true };
+      }
+      case 'CAST_SPELL': {
+        const res = CastSpellPayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        const own = assertDndActorOwned(seat, res.data.actorId);
+        if (!own.ok) return own;
+        const inv = state.investigators[res.data.actorId];
+        if (!inv) return { ok: false, error: `找不到冒险者: ${res.data.actorId}` };
+        if (res.data.slotLevel > 0) {
+          const pool = inv.spellSlots?.[String(res.data.slotLevel)];
+          if (!pool || pool.current <= 0) {
+            return { ok: false, error: `${inv.name} 没有剩余的 ${res.data.slotLevel} 环法术位` };
+          }
+        }
+        return { ok: true };
+      }
+      case 'DEATH_SAVE': {
+        const res = DeathSavePayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        const own = assertDndActorOwned(seat, res.data.actorId);
+        if (!own.ok) return own;
+        const inv = state.investigators[res.data.actorId];
+        if (!inv) return { ok: false, error: `找不到冒险者: ${res.data.actorId}` };
+        if (inv.hp > 0) return { ok: false, error: `${inv.name} 当前生命值大于 0，无需进行死亡豁免` };
+        return { ok: true };
+      }
+      case 'UPDATE_CONDITION': {
+        const res = UpdateConditionPayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        const own = assertDndActorOwned(seat, res.data.actorId);
+        if (!own.ok) return own;
+        if (!state.investigators[res.data.actorId]) return { ok: false, error: `找不到冒险者: ${res.data.actorId}` };
+        return { ok: true };
+      }
+      case 'TAKE_REST': {
+        const res = TakeRestPayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        const own = assertDndActorOwned(seat, res.data.actorId);
+        if (!own.ok) return own;
+        if (!state.investigators[res.data.actorId]) return { ok: false, error: `找不到冒险者: ${res.data.actorId}` };
+        return { ok: true };
+      }
+      case 'APPLY_HEALING': {
+        const res = ApplyHealingPayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        const own = assertDndActorOwned(seat, res.data.actorId);
+        if (!own.ok) return own;
+        if (!state.investigators[res.data.actorId]) return { ok: false, error: `找不到施救者: ${res.data.actorId}` };
+        if (!state.investigators[res.data.targetActorId]) return { ok: false, error: `找不到治疗目标: ${res.data.targetActorId}` };
+        if (res.data.notation) {
+          try {
+            assertValidDiceNotation(res.data.notation);
+          } catch (err) {
+            return { ok: false, error: err instanceof Error ? err.message : '无效治疗骰表达式' };
+          }
+        }
+        return { ok: true };
       }
       default:
         return { ok: false, error: `D&D 5e 规则包不支持动作: ${command.actionType}` };
@@ -389,6 +520,235 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
           }
         ];
       }
+      case 'RESOLVE_DND_ATTACK': {
+        const p = ResolveDndAttackPayloadSchema.parse(command.payload);
+        const attacker = state.investigators[p.actorId];
+        const target = p.targetActorId ? state.investigators[p.targetActorId] : undefined;
+        const targetName = target?.name ?? p.targetName;
+        const targetAc = p.targetAc ?? target?.ac ?? 12;
+        const r1 = rng.roll('1d20').total;
+        let roll = r1;
+        let rolls = [r1];
+        if (p.advantage && !p.disadvantage) {
+          const r2 = rng.roll('1d20').total;
+          rolls = [r1, r2];
+          roll = Math.max(r1, r2);
+        } else if (p.disadvantage && !p.advantage) {
+          const r2 = rng.roll('1d20').total;
+          rolls = [r1, r2];
+          roll = Math.min(r1, r2);
+        }
+        const critical = roll === 20;
+        const fumble = roll === 1;
+        const total = roll + p.attackBonus;
+        const hit = critical || (!fumble && total >= targetAc);
+        let damage = 0;
+        let damageNotationUsed = p.damageNotation;
+        let concentrationCheckDc: number | null = null;
+        if (hit) {
+          damageNotationUsed = critical ? doubleDiceNotationForCrit(p.damageNotation) : p.damageNotation;
+          const dmgRoll = rng.roll(damageNotationUsed);
+          damage = Math.max(0, Math.floor(dmgRoll.total));
+          if (target?.conditions.includes('专注') && damage > 0) {
+            concentrationCheckDc = Math.max(10, Math.floor(damage / 2));
+          }
+        }
+        return [
+          {
+            visibility: 'public',
+            eventType: 'DND_ATTACK_RESOLVED',
+            payload: {
+              actorId: attacker.id,
+              actorName: attacker.name,
+              targetActorId: target?.id ?? null,
+              targetName,
+              attackName: p.attackName,
+              attackBonus: p.attackBonus,
+              targetAc,
+              roll,
+              rolls,
+              total,
+              advantage: p.advantage,
+              disadvantage: p.disadvantage,
+              critical,
+              fumble,
+              hit,
+              damage,
+              damageNotation: damageNotationUsed,
+              concentrationCheckDc,
+              reason: p.reason ?? ''
+            }
+          }
+        ];
+      }
+      case 'SAVING_THROW': {
+        const p = SavingThrowPayloadSchema.parse(command.payload);
+        const inv = state.investigators[p.actorId];
+        const ability = normalizeDndAbility(p.ability);
+        const proficient = (inv.savingThrowProficiencies ?? []).map(normalizeDndAbility).includes(ability);
+        const modifier = dndAbilityMod(inv, ability) + (proficient ? dndProficiencyBonus(inv.level) : 0);
+        const r1 = rng.roll('1d20').total;
+        let roll = r1;
+        let rolls = [r1];
+        if (p.advantage && !p.disadvantage) {
+          const r2 = rng.roll('1d20').total;
+          rolls = [r1, r2];
+          roll = Math.max(r1, r2);
+        } else if (p.disadvantage && !p.advantage) {
+          const r2 = rng.roll('1d20').total;
+          rolls = [r1, r2];
+          roll = Math.min(r1, r2);
+        }
+        const total = roll + modifier;
+        const success = total >= p.dc;
+        return [
+          {
+            visibility: 'public',
+            eventType: 'SAVING_THROW_RESOLVED',
+            payload: {
+              actorId: inv.id,
+              actorName: inv.name,
+              ability,
+              proficient,
+              modifier,
+              dc: p.dc,
+              roll,
+              rolls,
+              total,
+              success,
+              reason: p.reason ?? ''
+            }
+          }
+        ];
+      }
+      case 'CAST_SPELL': {
+        const p = CastSpellPayloadSchema.parse(command.payload);
+        const inv = state.investigators[p.actorId];
+        const pool = p.slotLevel > 0 ? inv.spellSlots?.[String(p.slotLevel)] : undefined;
+        return [
+          {
+            visibility: 'public',
+            eventType: 'SPELL_CAST',
+            payload: {
+              actorId: inv.id,
+              actorName: inv.name,
+              spellName: p.spellName,
+              slotLevel: p.slotLevel,
+              remainingSlots: pool ? Math.max(0, pool.current - 1) : null,
+              concentration: p.concentration,
+              note: p.note ?? ''
+            }
+          }
+        ];
+      }
+      case 'DEATH_SAVE': {
+        const p = DeathSavePayloadSchema.parse(command.payload);
+        const inv = state.investigators[p.actorId];
+        const roll = rng.roll('1d20').total;
+        const outcome = roll === 20 ? 'revive' : roll === 1 ? 'crit_fail' : roll >= 10 ? 'success' : 'failure';
+        return [
+          {
+            visibility: 'public',
+            eventType: 'DEATH_SAVE_RESOLVED',
+            payload: {
+              actorId: inv.id,
+              actorName: inv.name,
+              roll,
+              outcome,
+              successesDelta: outcome === 'success' ? 1 : 0,
+              failuresDelta: outcome === 'crit_fail' ? 2 : outcome === 'failure' ? 1 : 0
+            }
+          }
+        ];
+      }
+      case 'UPDATE_CONDITION': {
+        const p = UpdateConditionPayloadSchema.parse(command.payload);
+        const inv = state.investigators[p.actorId];
+        return [
+          {
+            visibility: 'public',
+            eventType: 'CONDITION_UPDATED',
+            payload: {
+              actorId: inv.id,
+              actorName: inv.name,
+              op: p.op,
+              condition: p.condition
+            }
+          }
+        ];
+      }
+      case 'TAKE_REST': {
+        const p = TakeRestPayloadSchema.parse(command.payload);
+        const inv = state.investigators[p.actorId];
+        const hitDice = inv.hitDice ?? { current: inv.level ?? 1, max: inv.level ?? 1, die: '1d8' };
+        if (p.kind === 'short') {
+          const spent = Math.min(Math.max(0, p.hitDiceToSpend), hitDice.current);
+          const conMod = dndAbilityMod(inv, '体质');
+          let healed = 0;
+          const rolls: number[] = [];
+          for (let i = 0; i < spent; i++) {
+            const r = rng.roll(hitDice.die).total;
+            rolls.push(r);
+            healed += Math.max(0, r + conMod);
+          }
+          return [
+            {
+              visibility: 'public',
+              eventType: 'REST_TAKEN',
+              payload: {
+                actorId: inv.id,
+                actorName: inv.name,
+                kind: 'short',
+                hitDiceSpent: spent,
+                rolls,
+                hpRestored: Math.min(inv.maxHp - inv.hp, healed),
+                slotsRestored: false
+              }
+            }
+          ];
+        }
+        const hitDiceRecovered = Math.max(1, Math.floor(hitDice.max / 2));
+        return [
+          {
+            visibility: 'public',
+            eventType: 'REST_TAKEN',
+            payload: {
+              actorId: inv.id,
+              actorName: inv.name,
+              kind: 'long',
+              hitDiceSpent: 0,
+              hitDiceRecovered,
+              hpRestored: Math.max(0, inv.maxHp - inv.hp),
+              slotsRestored: true
+            }
+          }
+        ];
+      }
+      case 'APPLY_HEALING': {
+        const p = ApplyHealingPayloadSchema.parse(command.payload);
+        const healer = state.investigators[p.actorId];
+        const target = state.investigators[p.targetActorId];
+        const notation = p.notation ?? (p.mode === 'potion' ? '2d4+2' : p.mode === 'spell' ? '1d8+3' : '1d4');
+        const roll = rng.roll(notation);
+        const amount = Math.max(0, Math.floor(roll.total));
+        return [
+          {
+            visibility: 'public',
+            eventType: 'HEALING_APPLIED',
+            payload: {
+              actorId: healer.id,
+              actorName: healer.name,
+              targetActorId: target.id,
+              targetName: target.name,
+              mode: p.mode,
+              notation: roll.notation,
+              amount,
+              stabilized: target.hp === 0,
+              reason: p.reason ?? ''
+            }
+          }
+        ];
+      }
       default:
         return [];
     }
@@ -401,6 +761,113 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
       case 'DIALOGUE_SPOKEN':
       case 'SKILL_CHECK_RESOLVED': {
         next.round += 1;
+        return next;
+      }
+      case 'DND_ATTACK_RESOLVED': {
+        next.round += 1;
+        const targetId = typeof event.payload.targetActorId === 'string' ? event.payload.targetActorId : '';
+        const hit = Boolean(event.payload.hit);
+        const damage = Number(event.payload.damage ?? 0);
+        const target = targetId ? next.investigators[targetId] : undefined;
+        if (hit && target && damage > 0) {
+          const temp = target.tempHp ?? 0;
+          const absorbed = Math.min(temp, damage);
+          target.tempHp = temp - absorbed;
+          const remaining = damage - absorbed;
+          target.hp = Math.max(0, target.hp - remaining);
+          if (target.hp === 0) {
+            if (!target.conditions.includes('倒地')) target.conditions.push('倒地');
+            if (!target.conditions.includes('昏迷')) target.conditions.push('昏迷');
+            target.conditions = target.conditions.filter((c) => c !== '专注');
+          }
+        }
+        return next;
+      }
+      case 'SAVING_THROW_RESOLVED': {
+        next.round += 1;
+        return next;
+      }
+      case 'SPELL_CAST': {
+        next.round += 1;
+        const inv = next.investigators[String(event.payload.actorId ?? '')];
+        const slotLevel = Number(event.payload.slotLevel ?? 0);
+        if (inv) {
+          if (slotLevel > 0 && inv.spellSlots?.[String(slotLevel)]) {
+            inv.spellSlots[String(slotLevel)].current = Math.max(0, inv.spellSlots[String(slotLevel)].current - 1);
+          }
+          if (event.payload.concentration && !inv.conditions.includes('专注')) {
+            inv.conditions.push('专注');
+          }
+        }
+        return next;
+      }
+      case 'DEATH_SAVE_RESOLVED': {
+        next.round += 1;
+        const inv = next.investigators[String(event.payload.actorId ?? '')];
+        if (inv) {
+          const ds = (inv.deathSaves = inv.deathSaves ?? { successes: 0, failures: 0 });
+          const outcome = String(event.payload.outcome ?? '');
+          if (outcome === 'revive') {
+            inv.hp = 1;
+            inv.deathSaves = { successes: 0, failures: 0 };
+            inv.conditions = inv.conditions.filter((c) => c !== '昏迷' && c !== '稳定');
+          } else {
+            ds.successes = Math.min(3, ds.successes + Number(event.payload.successesDelta ?? 0));
+            ds.failures = Math.min(3, ds.failures + Number(event.payload.failuresDelta ?? 0));
+            if (ds.successes >= 3 && !inv.conditions.includes('稳定')) inv.conditions.push('稳定');
+            if (ds.failures >= 3 && !inv.conditions.includes('阵亡')) inv.conditions.push('阵亡');
+          }
+        }
+        return next;
+      }
+      case 'CONDITION_UPDATED': {
+        const inv = next.investigators[String(event.payload.actorId ?? '')];
+        const op = String(event.payload.op ?? '');
+        const cond = String(event.payload.condition ?? '').trim();
+        if (inv && cond) {
+          if (op === 'add' && !inv.conditions.includes(cond)) inv.conditions.push(cond);
+          if (op === 'remove') inv.conditions = inv.conditions.filter((c) => c !== cond);
+        }
+        return next;
+      }
+      case 'REST_TAKEN': {
+        const inv = next.investigators[String(event.payload.actorId ?? '')];
+        const kind = String(event.payload.kind ?? '');
+        if (inv) {
+          if (kind === 'short') {
+            const spent = Number(event.payload.hitDiceSpent ?? 0);
+            const restored = Number(event.payload.hpRestored ?? 0);
+            inv.hp = Math.min(inv.maxHp, inv.hp + restored);
+            if (inv.hitDice) {
+              inv.hitDice.current = Math.max(0, inv.hitDice.current - spent);
+            }
+          } else if (kind === 'long') {
+            inv.hp = inv.maxHp;
+            if (inv.spellSlots) {
+              for (const k of Object.keys(inv.spellSlots)) {
+                inv.spellSlots[k].current = inv.spellSlots[k].max;
+              }
+            }
+            if (inv.hitDice) {
+              const recovered = Number(event.payload.hitDiceRecovered ?? Math.max(1, Math.floor(inv.hitDice.max / 2)));
+              inv.hitDice.current = Math.min(inv.hitDice.max, inv.hitDice.current + recovered);
+            }
+            inv.deathSaves = { successes: 0, failures: 0 };
+            inv.conditions = inv.conditions.filter((c) => c !== '昏迷' && c !== '稳定');
+          }
+        }
+        return next;
+      }
+      case 'HEALING_APPLIED': {
+        const target = next.investigators[String(event.payload.targetActorId ?? '')];
+        const amount = Number(event.payload.amount ?? 0);
+        if (target) {
+          target.hp = Math.max(0, Math.min(target.maxHp, target.hp + amount));
+          if (target.hp > 0) {
+            target.deathSaves = { successes: 0, failures: 0 };
+            target.conditions = target.conditions.filter((c) => c !== '昏迷' && c !== '稳定');
+          }
+        }
         return next;
       }
       case 'STAT_CHANGED': {
@@ -441,6 +908,19 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
           if (typeof p.luck === 'number') inv.luck = Math.max(0, Math.min(99, p.luck));
           if (typeof p.ac === 'number') inv.ac = p.ac;
           if (typeof p.level === 'number') inv.level = p.level;
+          if (typeof p.tempHp === 'number') inv.tempHp = Math.max(0, p.tempHp);
+          if (p.spellSlots && typeof p.spellSlots === 'object') {
+            inv.spellSlots = structuredClone(p.spellSlots as Record<string, { current: number; max: number }>);
+          }
+          if (p.hitDice && typeof p.hitDice === 'object') {
+            inv.hitDice = structuredClone(p.hitDice as { current: number; max: number; die: string });
+          }
+          if (p.deathSaves && typeof p.deathSaves === 'object') {
+            inv.deathSaves = structuredClone(p.deathSaves as { successes: number; failures: number });
+          }
+          if (Array.isArray(p.savingThrowProficiencies)) {
+            inv.savingThrowProficiencies = p.savingThrowProficiencies.map(String);
+          }
           if (typeof p.notes === 'string') inv.notes = p.notes;
           if (p.attributes && typeof p.attributes === 'object') {
             inv.attributes = { ...(inv.attributes ?? {}), ...(p.attributes as Record<string, number>) };

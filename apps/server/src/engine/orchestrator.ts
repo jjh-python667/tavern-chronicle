@@ -211,7 +211,7 @@ export class TurnOrchestrator {
     } else {
       const rawText = (params.input ?? '').trim();
       if (!rawText) throw new ValidationFailedError('行动内容不能为空');
-      const parsed = parseSlashCommand(rawText, defaultActorId);
+      const parsed = parseSlashCommand(rawText, defaultActorId, campaign.rulesetPackId);
 
       if (parsed.kind === 'invalid') {
         throw new ValidationFailedError(parsed.error);
@@ -351,7 +351,9 @@ export class TurnOrchestrator {
       'SHARE_HANDOUT',
       'CHANGE_SCENE',
       'SET_INITIATIVE',
-      'UPDATE_SUMMARY'
+      'UPDATE_SUMMARY',
+      'UPDATE_CONDITION',
+      'GROW_SKILLS'
     ].includes(actionType);
     const skipAiNarratorForHumanGm =
       campaign.mode === 'human_gm';
@@ -1064,6 +1066,30 @@ export class TurnOrchestrator {
             lines.push(`> 📊 状态变更：${String(p.stat).toUpperCase()} ${Number(p.delta) >= 0 ? `+${String(p.delta)}` : String(p.delta)}`);
           } else if (ev.eventType === 'FACT_ESTABLISHED') {
             lines.push(`> ✨ 正史设定：${String(p.fact)}`);
+          } else if (ev.eventType === 'COC_COMBAT_RESOLVED') {
+            lines.push(
+              `> ⚔️ **CoC 对抗**：${String(p.actorName)}（${String(p.attackSkill)} ${String(p.attackRoll)}/${String(p.attackTier)}）→ ${String(p.targetName)} · ${p.winner === 'attacker' ? `命中，伤害 ${String(p.damage)}` : p.winner === 'defender' ? (p.defenseMode === 'fight_back' ? `反击命中，伤害 ${String(p.damage)}` : '被闪避') : '未命中'}${p.majorWoundTriggered ? '【重伤】' : ''}`
+            );
+          } else if (ev.eventType === 'DND_ATTACK_RESOLVED') {
+            lines.push(
+              `> ⚔️ **D&D 攻击**：${String(p.actorName)}「${String(p.attackName)}」→ ${String(p.targetName)}(AC ${String(p.targetAc)}) · 1d20(${String(p.roll)})+${String(p.attackBonus)}=${String(p.total)} · ${p.hit ? `${p.critical ? '暴击' : ''}命中，伤害 ${String(p.damage)}` : '未命中'}`
+            );
+          } else if (ev.eventType === 'SAVING_THROW_RESOLVED') {
+            lines.push(
+              `> 🛡️ **豁免**：${String(p.actorName)} ${String(p.ability)}豁免 ${String(p.total)} vs DC ${String(p.dc)} (${p.success ? '成功' : '失败'})`
+            );
+          } else if (ev.eventType === 'SPELL_CAST') {
+            lines.push(
+              `> ✨ **施法**：${String(p.actorName)} 施放 ${Number(p.slotLevel) === 0 ? '戏法' : `${String(p.slotLevel)}环`}「${String(p.spellName)}」`
+            );
+          } else if (ev.eventType === 'DEATH_SAVE_RESOLVED') {
+            lines.push(`> 💀 **死亡豁免**：${String(p.actorName)} 1d20=${String(p.roll)} (${String(p.outcome)})`);
+          } else if (ev.eventType === 'HEALING_APPLIED') {
+            lines.push(`> 🩹 **治疗**：${String(p.actorName)} → ${String(p.targetName)} (+${String(p.amount)} HP)`);
+          } else if (ev.eventType === 'REST_TAKEN') {
+            lines.push(`> ⛺ **休整**：${String(p.actorName)} 完成${p.kind === 'long' ? '长休' : '短休'} (+${String(p.hpRestored ?? 0)} HP)`);
+          } else if (ev.eventType === 'SKILLS_GROWN') {
+            lines.push(`> 📈 **幕间成长**：${String(p.actorName)} 完成技能成长`);
           }
         }
         if (item.activeNarration) {
