@@ -40,6 +40,7 @@ const DND_ABILITY_ALIASES: Record<string, string> = {
   wis: '感知', 感知: '感知',
   cha: '魅力', 魅力: '魅力'
 };
+const DND_ABILITY_KEYS = Object.keys(DND_ABILITY_ALIASES).filter((key) => /^[a-z]+$/.test(key));
 
 export function normalizeDndAbility(raw: string): string {
   return DND_ABILITY_ALIASES[raw.trim().toLowerCase()] ?? DND_ABILITY_ALIASES[raw.trim()] ?? raw.trim();
@@ -60,8 +61,27 @@ function assertDndActorOwned(seat: Seat, actorId: string): ValidationResult {
 
 function dndAbilityMod(inv: WorldState['investigators'][string], ability: string): number {
   const canonical = normalizeDndAbility(ability);
-  const score = inv.attributes?.[canonical] ?? 10;
+  const key = DND_ABILITY_KEYS.find((key) => DND_ABILITY_ALIASES[key] === canonical);
+  const score = inv.attributes?.[canonical] ?? (key ? inv.attributes?.[key.toUpperCase()] ?? inv.attributes?.[key] : undefined) ?? 10;
   return Math.floor((score - 10) / 2);
+}
+
+function dndHitDice(inv: WorldState['investigators'][string]) {
+  return inv.hitDice ?? { current: inv.level ?? 1, max: inv.level ?? 1, die: '1d8' };
+}
+
+function applyDndHpConditions(inv: WorldState['investigators'][string], previousHp: number): void {
+  if (inv.hp === 0) {
+    inv.conditions = inv.conditions.filter((c) => c !== '专注');
+    if (previousHp > 0) {
+      if (!inv.conditions.includes('倒地')) inv.conditions.push('倒地');
+      if (!inv.conditions.includes('昏迷')) inv.conditions.push('昏迷');
+      inv.conditions = inv.conditions.filter((c) => c !== '稳定');
+    }
+  } else if (previousHp === 0) {
+    inv.deathSaves = { successes: 0, failures: 0 };
+    inv.conditions = inv.conditions.filter((c) => c !== '昏迷' && c !== '稳定');
+  }
 }
 
 function dndProficiencyBonus(level = 1): number {
@@ -216,9 +236,17 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
       case 'REQUEST_CHECK':
       case 'SHARE_HANDOUT':
       case 'CHANGE_SCENE':
-      case 'SET_INITIATIVE':
       case 'UPDATE_SUMMARY': {
         if (seat.role !== 'gm') return { ok: false, error: '仅 DM 席位可执行该操作' };
+        return { ok: true };
+      }
+      case 'SET_INITIATIVE': {
+        if (seat.role !== 'gm') return { ok: false, error: '仅 DM 可维护战斗先攻轮' };
+        const res = SetInitiativePayloadSchema.safeParse(command.payload);
+        if (!res.success) return { ok: false, error: res.error.message };
+        if (res.data.rollForInvestigatorIds?.some((id) => !Object.hasOwn(state.investigators, id))) {
+          return { ok: false, error: '先攻名单包含不存在的冒险者' };
+        }
         return { ok: true };
       }
       case 'WHISPER': {
@@ -244,6 +272,8 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
         }
         try {
           assertValidDiceNotation(res.data.damageNotation);
+          const criticalNotation = doubleDiceNotationForCrit(res.data.damageNotation);
+          if (criticalNotation !== res.data.damageNotation) assertValidDiceNotation(criticalNotation);
         } catch (err) {
           return { ok: false, error: err instanceof Error ? err.message : '无效伤害骰表达式' };
         }
@@ -264,6 +294,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
         if (!own.ok) return own;
         const inv = state.investigators[res.data.actorId];
         if (!inv) return { ok: false, error: `找不到冒险者: ${res.data.actorId}` };
+        if (inv.hp === 0) return { ok: false, error: `${inv.name} 当前生命值为 0，无法施法` };
         if (res.data.slotLevel > 0) {
           const pool = inv.spellSlots?.[String(res.data.slotLevel)];
           if (!pool || pool.current <= 0) {
@@ -280,6 +311,12 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
         const inv = state.investigators[res.data.actorId];
         if (!inv) return { ok: false, error: `找不到冒险者: ${res.data.actorId}` };
         if (inv.hp > 0) return { ok: false, error: `${inv.name} 当前生命值大于 0，无需进行死亡豁免` };
+        if (
+          (inv.deathSaves?.successes ?? 0) >= 3 || (inv.deathSaves?.failures ?? 0) >= 3 ||
+          inv.conditions.includes('稳定') || inv.conditions.includes('阵亡')
+        ) {
+          return { ok: false, error: `${inv.name} 的死亡豁免已结束` };
+        }
         return { ok: true };
       }
       case 'UPDATE_CONDITION': {
@@ -295,7 +332,14 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
         if (!res.success) return { ok: false, error: res.error.message };
         const own = assertDndActorOwned(seat, res.data.actorId);
         if (!own.ok) return own;
-        if (!state.investigators[res.data.actorId]) return { ok: false, error: `找不到冒险者: ${res.data.actorId}` };
+        const inv = state.investigators[res.data.actorId];
+        if (!inv) return { ok: false, error: `找不到冒险者: ${res.data.actorId}` };
+        if (inv.conditions.includes('阵亡') || (inv.deathSaves?.failures ?? 0) >= 3 || (res.data.kind === 'long' && inv.hp === 0)) {
+          return { ok: false, error: `${inv.name} 当前无法完成休整` };
+        }
+        if (res.data.kind === 'short' && res.data.hitDiceToSpend > dndHitDice(inv).current) {
+          return { ok: false, error: `${inv.name} 的剩余生命骰不足` };
+        }
         return { ok: true };
       }
       case 'APPLY_HEALING': {
@@ -304,7 +348,11 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
         const own = assertDndActorOwned(seat, res.data.actorId);
         if (!own.ok) return own;
         if (!state.investigators[res.data.actorId]) return { ok: false, error: `找不到施救者: ${res.data.actorId}` };
-        if (!state.investigators[res.data.targetActorId]) return { ok: false, error: `找不到治疗目标: ${res.data.targetActorId}` };
+        const target = state.investigators[res.data.targetActorId];
+        if (!target) return { ok: false, error: `找不到治疗目标: ${res.data.targetActorId}` };
+        if (target.conditions.includes('阵亡') || (target.deathSaves?.failures ?? 0) >= 3) {
+          return { ok: false, error: `${target.name} 已阵亡，无法接受普通治疗` };
+        }
         if (res.data.notation) {
           try {
             assertValidDiceNotation(res.data.notation);
@@ -398,7 +446,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
           {
             visibility: 'public',
             eventType: 'STAT_CHANGED',
-            payload: { actorId: p.actorId, stat: p.stat, delta: p.delta, reason: p.reason ?? '' }
+            payload: { actorId: p.actorId, stat: p.stat, delta: p.delta, reason: p.reason ?? '', applyHpConditions: p.stat === 'hp' }
           }
         ];
       }
@@ -416,7 +464,11 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
           {
             visibility: 'public',
             eventType: 'INVESTIGATOR_UPDATED',
-            payload: { ...p, summary: `更新了 ${p.name ?? state.investigators[p.actorId]?.name ?? p.actorId} 的角色卡数据` }
+            payload: {
+              ...p,
+              applyHpConditions: p.hp !== undefined,
+              summary: `更新了 ${p.name ?? state.investigators[p.actorId]?.name ?? p.actorId} 的角色卡数据`
+            }
           }
         ];
       }
@@ -477,8 +529,18 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
         return [{ visibility: 'public', eventType: 'SCENE_CHANGED', payload: p }];
       }
       case 'SET_INITIATIVE': {
-        const p = SetInitiativePayloadSchema.parse(command.payload);
-        return [{ visibility: 'public', eventType: 'INITIATIVE_UPDATED', payload: { initiative: p } }];
+        const { rollForInvestigatorIds, ...initiative } = SetInitiativePayloadSchema.parse(command.payload);
+        const rolls = rollForInvestigatorIds && [...new Set(rollForInvestigatorIds)].map((actorId) => {
+          const inv = state.investigators[actorId];
+          const roll = rng.roll('1d20').total;
+          return { actorId, name: inv.name, roll, modifier: dndAbilityMod(inv, '敏捷') };
+        });
+        if (rolls) {
+          initiative.entries = rolls.map(({ actorId, name, roll, modifier }) => ({
+            actorId, name, score: roll + modifier, isNpc: false
+          })).sort((a, b) => b.score - a.score);
+        }
+        return [{ visibility: 'public', eventType: 'INITIATIVE_UPDATED', payload: { initiative, ...(rolls ? { rolls } : {}) } }];
       }
       case 'UPDATE_SUMMARY': {
         const p = UpdateSummaryPayloadSchema.parse(command.payload);
@@ -555,7 +617,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
           damageNotationUsed = critical ? doubleDiceNotationForCrit(p.damageNotation) : p.damageNotation;
           const dmgRoll = rng.roll(damageNotationUsed);
           damage = Math.max(0, Math.floor(dmgRoll.total));
-          if (target?.conditions.includes('专注') && damage > 0) {
+          if (target && target.hp > 0 && target.conditions.includes('专注') && damage > 0 && damage < target.hp + (target.tempHp ?? 0)) {
             concentrationCheckDc = Math.max(10, Math.floor(damage / 2));
           }
         }
@@ -686,7 +748,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
       case 'TAKE_REST': {
         const p = TakeRestPayloadSchema.parse(command.payload);
         const inv = state.investigators[p.actorId];
-        const hitDice = inv.hitDice ?? { current: inv.level ?? 1, max: inv.level ?? 1, die: '1d8' };
+        const hitDice = dndHitDice(inv);
         if (p.kind === 'short') {
           const spent = Math.min(Math.max(0, p.hitDiceToSpend), hitDice.current);
           const conMod = dndAbilityMod(inv, '体质');
@@ -707,7 +769,8 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
                 kind: 'short',
                 hitDiceSpent: spent,
                 rolls,
-                hpRestored: Math.min(inv.maxHp - inv.hp, healed),
+                hpRestored: Math.max(0, Math.min(inv.maxHp - inv.hp, healed)),
+                initializeHitDice: !inv.hitDice && spent > 0,
                 slotsRestored: false
               }
             }
@@ -725,7 +788,8 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
               hitDiceSpent: 0,
               hitDiceRecovered,
               hpRestored: Math.max(0, inv.maxHp - inv.hp),
-              slotsRestored: true
+              slotsRestored: true,
+              clearTempHp: true
             }
           }
         ];
@@ -844,12 +908,16 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
           if (kind === 'short') {
             const spent = Number(event.payload.hitDiceSpent ?? 0);
             const restored = Number(event.payload.hpRestored ?? 0);
+            const previousHp = inv.hp;
             inv.hp = Math.min(inv.maxHp, inv.hp + restored);
+            if (event.payload.initializeHitDice && !inv.hitDice) inv.hitDice = dndHitDice(inv);
             if (inv.hitDice) {
               inv.hitDice.current = Math.max(0, inv.hitDice.current - spent);
             }
+            if (restored > 0 && event.payload.initializeHitDice !== undefined) applyDndHpConditions(inv, previousHp);
           } else if (kind === 'long') {
             inv.hp = inv.maxHp;
+            if (event.payload.clearTempHp && inv.tempHp !== undefined) inv.tempHp = 0;
             if (inv.spellSlots) {
               for (const k of Object.keys(inv.spellSlots)) {
                 inv.spellSlots[k].current = inv.spellSlots[k].max;
@@ -882,8 +950,10 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
         const stat = event.payload.stat as 'hp' | 'luck';
         const delta = Number(event.payload.delta ?? 0);
         if (inv) {
+          const previousHp = inv.hp;
           if (stat === 'hp') inv.hp = Math.max(0, Math.min(inv.maxHp, inv.hp + delta));
           if (stat === 'luck') inv.luck = Math.max(0, Math.min(99, inv.luck + delta));
+          if (event.payload.applyHpConditions) applyDndHpConditions(inv, previousHp);
         }
         return next;
       }
@@ -908,6 +978,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
         const inv = next.investigators[String(event.payload.actorId ?? '')];
         if (inv) {
           const p = event.payload as Record<string, unknown>;
+          const previousHp = inv.hp;
           if (typeof p.name === 'string') inv.name = p.name;
           if (typeof p.occupation === 'string') inv.occupation = p.occupation;
           if (typeof p.maxHp === 'number') inv.maxHp = Math.max(1, p.maxHp);
@@ -936,6 +1007,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
             inv.skills = { ...inv.skills, ...(p.skills as Record<string, number>) };
           }
           if (Array.isArray(p.inventory)) inv.inventory = p.inventory.map(String);
+          if (p.applyHpConditions) applyDndHpConditions(inv, previousHp);
         }
         return next;
       }

@@ -46,6 +46,13 @@ function assertCocActorOwned(seat: Seat, actorId: string): ValidationResult {
   return { ok: false, error: '仅 GM 或该调查员所属玩家可执行此操作' };
 }
 
+function cocIsDying(inv: WorldState['investigators'][string]): boolean {
+  return inv.hp === 0 && (
+    inv.conditions.includes('濒死') ||
+    (inv.conditions.includes('昏迷/濒死') && inv.conditions.includes('重伤'))
+  );
+}
+
 export function evaluateCoc7eTier(roll: number, skillValue: number, difficulty: CheckDifficulty): {
   tier: CheckTier;
   requiredThreshold: number;
@@ -286,6 +293,10 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         try {
           assertValidDiceNotation(res.data.damageNotation);
           if (res.data.damageBonus?.trim()) assertValidDiceNotation(res.data.damageBonus);
+          if (res.data.defenseMode === 'fight_back') {
+            assertValidDiceNotation(res.data.counterDamageNotation);
+            if (res.data.counterDamageBonus?.trim()) assertValidDiceNotation(res.data.counterDamageBonus);
+          }
         } catch (err) {
           return { ok: false, error: err instanceof Error ? err.message : '无效伤害表达式' };
         }
@@ -297,7 +308,21 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         const own = assertCocActorOwned(seat, res.data.actorId);
         if (!own.ok) return own;
         if (!state.investigators[res.data.actorId]) return { ok: false, error: `找不到施救者: ${res.data.actorId}` };
-        if (!state.investigators[res.data.targetActorId]) return { ok: false, error: `找不到治疗目标: ${res.data.targetActorId}` };
+        const target = state.investigators[res.data.targetActorId];
+        if (!target) return { ok: false, error: `找不到治疗目标: ${res.data.targetActorId}` };
+        if (target.conditions.includes('阵亡')) return { ok: false, error: `${target.name} 已阵亡，无法治疗` };
+        if (cocIsDying(target) && res.data.mode !== 'first_aid') {
+          return { ok: false, error: `${target.name} 濒死，必须先用急救稳定` };
+        }
+        if (res.data.mode === 'first_aid' && target.hp === 0 && target.conditions.includes('已稳定')) {
+          return { ok: false, error: `${target.name} 已稳定，请使用医学治疗` };
+        }
+        if (res.data.notation && (
+          (res.data.mode === 'first_aid' && res.data.notation.trim() !== '1') ||
+          (res.data.mode === 'medicine' && res.data.notation.trim().toLowerCase() !== '1d3')
+        )) {
+          return { ok: false, error: '急救恢复 1 HP，医学治疗恢复 1d3 HP' };
+        }
         if (res.data.notation) {
           try {
             assertValidDiceNotation(res.data.notation);
@@ -314,10 +339,12 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         if (!own.ok) return own;
         const inv = state.investigators[res.data.actorId];
         if (!inv) return { ok: false, error: `找不到调查员: ${res.data.actorId}` };
-        const targets = res.data.skills && res.data.skills.length > 0 ? res.data.skills : (inv.checkedSkills ?? []);
+        const checked = inv.checkedSkills ?? [];
+        const targets = res.data.skills?.length ? res.data.skills : checked;
         if (targets.length === 0) return { ok: false, error: '当前没有可进行幕间成长的已勾选技能' };
         for (const sk of targets) {
           if (inv.skills[sk] === undefined) return { ok: false, error: `调查员 ${inv.name} 没有技能: ${sk}` };
+          if (!checked.includes(sk)) return { ok: false, error: `技能尚未勾选成长: ${sk}` };
         }
         return { ok: true };
       }
@@ -389,11 +416,14 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         if (!Number.isFinite(lossRoll.total)) {
           throw new Error(`理智损失骰值无效: ${lossNotation}`);
         }
-        const sanLoss = Math.max(0, Math.floor(lossRoll.total));
+        const sanLoss = Math.min(inv.san, Math.max(0, Math.floor(lossRoll.total)));
         const temporaryInsanityTriggered = sanLoss >= 5;
-        const nextSessionLoss = (inv.sanLostInSession ?? 0) + sanLoss;
-        const indefiniteThreshold = Math.max(1, Math.floor(inv.maxSan * 0.2));
-        const indefiniteInsanityTriggered = sanLoss > 0 && nextSessionLoss >= indefiniteThreshold;
+        const priorSessionLoss = inv.sanLostInSession ?? 0;
+        const indefiniteThreshold = Math.max(1, Math.ceil((inv.san + priorSessionLoss) / 5));
+        const indefiniteInsanityTriggered =
+          !inv.conditions.includes('不定性疯狂') &&
+          priorSessionLoss < indefiniteThreshold &&
+          priorSessionLoss + sanLoss >= indefiniteThreshold;
         let madnessSymptom: string | undefined;
         if (temporaryInsanityTriggered) {
           const symRoll = rng.roll('1d10').total;
@@ -632,6 +662,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         const attackSkillValue = attacker.skills[p.attackSkill];
         const attD100 = rng.rollD100WithModifiers(p.attackBonusDice, p.attackPenaltyDice);
         const attEval = evaluateCoc7eTier(attD100.total, attackSkillValue, 'regular');
+        const defenseSkill = p.defenseSkill ?? (p.defenseMode === 'fight_back' ? '格斗' : '闪避');
 
         let defenseRoll: number | null = null;
         let defenseTier: CheckTier | null = null;
@@ -642,7 +673,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
           winner = attEval.success ? 'attacker' : 'miss';
         } else {
           defenseSkillValue =
-            (target ? target.skills[p.defenseSkill] : undefined) ??
+            (target ? target.skills[defenseSkill] : undefined) ??
             p.defenseSkillValue ??
             (p.defenseMode === 'dodge' ? 35 : 40);
           const defD100 = rng.rollD100WithModifiers(p.defenseBonusDice, p.defensePenaltyDice);
@@ -679,19 +710,28 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         let damagedActorId: string | null = null;
         let majorWoundTriggered = false;
         let conCheckSuggested = false;
+        let woundOutcome: 'unconscious' | 'dying' | 'dead' | null = null;
 
         if (winner === 'attacker' || (winner === 'defender' && p.defenseMode === 'fight_back')) {
-          const baseRoll = rng.roll(p.damageNotation);
-          const bonusRoll = p.damageBonus?.trim() ? rng.roll(p.damageBonus.trim()) : null;
+          const counter = winner === 'defender';
+          const baseRoll = rng.roll(counter ? p.counterDamageNotation : p.damageNotation);
+          const bonusNotation = (counter ? p.counterDamageBonus : p.damageBonus)?.trim();
+          const bonusRoll = bonusNotation ? rng.roll(bonusNotation) : null;
           damage = Math.max(0, Math.floor(baseRoll.total + (bonusRoll?.total ?? 0)));
           damageDetail = bonusRoll
             ? `${baseRoll.notation}(${baseRoll.total}) + DB ${bonusRoll.notation}(${bonusRoll.total}) = ${damage}`
             : `${baseRoll.notation} = ${damage}`;
           damagedActorId = winner === 'attacker' ? (target?.id ?? null) : attacker.id;
           const victim = damagedActorId ? state.investigators[damagedActorId] : undefined;
-          if (victim && damage >= Math.max(1, Math.floor(victim.maxHp / 2))) {
-            majorWoundTriggered = true;
-            conCheckSuggested = true;
+          if (victim && damage > 0) {
+            majorWoundTriggered = damage >= Math.ceil(victim.maxHp / 2);
+            if (damage >= victim.maxHp) {
+              woundOutcome = 'dead';
+            } else if (damage >= victim.hp) {
+              woundOutcome = majorWoundTriggered || victim.conditions.includes('重伤') ? 'dying' : 'unconscious';
+            } else {
+              conCheckSuggested = majorWoundTriggered;
+            }
           }
         }
 
@@ -710,7 +750,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
               attackTier: attEval.tier,
               attackSuccess: attEval.success,
               defenseMode: p.defenseMode,
-              defenseSkill: p.defenseMode === 'none' ? null : p.defenseSkill,
+              defenseSkill: p.defenseMode === 'none' ? null : defenseSkill,
               defenseSkillValue,
               defenseRoll,
               defenseTier,
@@ -720,6 +760,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
               damagedActorId,
               majorWoundTriggered,
               conCheckSuggested,
+              woundOutcome,
               reason: p.reason ?? ''
             }
           }
@@ -730,8 +771,10 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         const healer = state.investigators[p.actorId];
         const target = state.investigators[p.targetActorId];
         const notation = p.notation ?? (p.mode === 'first_aid' ? '1' : p.mode === 'medicine' ? '1d3' : '1d6');
-        const roll = rng.roll(notation);
-        const amount = Math.max(0, Math.floor(roll.total));
+        const stabilizeOnly = p.mode === 'first_aid' && cocIsDying(target);
+        const amount = stabilizeOnly
+          ? 0
+          : Math.max(0, Math.min(target.maxHp - target.hp, Math.floor(rng.roll(notation).total)));
         return [
           {
             visibility: 'public',
@@ -742,9 +785,10 @@ export const Coc7eSubsetRuleset: RulesetPack = {
               targetActorId: target.id,
               targetName: target.name,
               mode: p.mode,
-              notation: roll.notation,
+              notation: notation.trim(),
               amount,
-              stabilized: target.hp === 0 || target.conditions.includes('昏迷/濒死'),
+              stabilized: stabilizeOnly || (target.hp === 0 && amount > 0),
+              stabilizeOnly,
               reason: p.reason ?? ''
             }
           }
@@ -753,7 +797,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
       case 'GROW_SKILLS': {
         const p = GrowSkillsPayloadSchema.parse(command.payload);
         const inv = state.investigators[p.actorId];
-        const skills = p.skills && p.skills.length > 0 ? p.skills : (inv.checkedSkills ?? []);
+        const skills = [...new Set(p.skills?.length ? p.skills : (inv.checkedSkills ?? []))];
         const results = skills.map((skillName) => {
           const before = inv.skills[skillName];
           const checkRoll = rng.rollD100WithModifiers(0, 0).total;
@@ -856,8 +900,19 @@ export const Coc7eSubsetRuleset: RulesetPack = {
           if (event.payload.majorWoundTriggered && !victim.conditions.includes('重伤')) {
             victim.conditions.push('重伤');
           }
-          if (victim.hp === 0 && !victim.conditions.includes('昏迷/濒死')) {
-            victim.conditions.push('昏迷/濒死');
+          if (event.payload.woundOutcome === undefined) {
+            if (victim.hp === 0 && !victim.conditions.includes('昏迷/濒死')) victim.conditions.push('昏迷/濒死');
+          } else if (victim.hp === 0) {
+            victim.conditions = victim.conditions.filter((c) => c !== '昏迷/濒死' && c !== '已稳定');
+            if (event.payload.woundOutcome === 'dead') {
+              victim.conditions = victim.conditions.filter((c) => c !== '昏迷' && c !== '濒死');
+              if (!victim.conditions.includes('阵亡')) victim.conditions.push('阵亡');
+            } else if (!victim.conditions.includes('阵亡')) {
+              if (!victim.conditions.includes('昏迷')) victim.conditions.push('昏迷');
+              if (event.payload.woundOutcome === 'dying' && !victim.conditions.includes('濒死')) {
+                victim.conditions.push('濒死');
+              }
+            }
           }
         }
         return next;
@@ -867,7 +922,13 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         const amount = Number(event.payload.amount ?? 0);
         if (target) {
           target.hp = Math.max(0, Math.min(target.maxHp, target.hp + amount));
-          if (target.hp > 0) {
+          if (event.payload.stabilizeOnly) {
+            target.conditions = target.conditions.filter((c) => c !== '濒死' && c !== '昏迷/濒死');
+            if (!target.conditions.includes('昏迷')) target.conditions.push('昏迷');
+            if (!target.conditions.includes('已稳定')) target.conditions.push('已稳定');
+          } else if (target.hp > 0 && event.payload.stabilizeOnly === false) {
+            target.conditions = target.conditions.filter((c) => !['昏迷/濒死', '昏迷', '濒死', '已稳定'].includes(c));
+          } else if (target.hp > 0) {
             target.conditions = target.conditions.filter((c) => c !== '昏迷/濒死');
           }
         }

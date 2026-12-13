@@ -5,6 +5,8 @@ export type SlashParseResult =
   | { kind: 'invalid'; error: string }
   | { kind: 'natural_language'; text: string };
 
+const ATTACK_DAMAGE_NOTATION = /^(?:\d+|\d*d\d+)(?:[+-](?:\d+|\d*d\d+))*$/i;
+
 export function parseSlashCommand(rawInput: string, actorId: string, rulesetPackId?: string): SlashParseResult {
   const input = rawInput.trim();
   if (!input.startsWith('/') && !input.startsWith('.')) {
@@ -234,7 +236,7 @@ export function parseSlashCommand(rawInput: string, actorId: string, rulesetPack
         else if (lower === 'dis' || tok === '劣势') disadvantage = true;
         else if (/^ac[:=]?(\d+)$/i.test(tok)) targetAc = parseInt(tok.replace(/^ac[:=]?/i, ''), 10);
         else if (/^[+-]\d+$/.test(tok)) attackBonus = parseInt(tok, 10);
-        else if (/^\d*d\d+([+-]\d+)?$/i.test(tok)) damageNotation = tok;
+        else if (ATTACK_DAMAGE_NOTATION.test(tok)) damageNotation = tok;
         else nameParts.push(tok);
       }
       if (nameParts[0]) attackName = nameParts[0];
@@ -265,7 +267,7 @@ export function parseSlashCommand(rawInput: string, actorId: string, rulesetPack
       if (lower === 'dodge' || tok === '闪避') defenseMode = 'dodge';
       else if (lower === 'counter' || lower === 'fight_back' || tok === '反击') defenseMode = 'fight_back';
       else if (lower === 'none' || tok === '无防御' || tok === '偷袭') defenseMode = 'none';
-      else if (/^\d*d\d+([+-](\d*d\d+|\d+))?$/i.test(tok)) damageNotation = tok;
+      else if (ATTACK_DAMAGE_NOTATION.test(tok)) damageNotation = tok;
       else textParts.push(tok);
     }
     if (textParts[0]) attackSkill = textParts[0];

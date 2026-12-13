@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { DiceRoll } from '@dice-roller/rpg-dice-roller';
+import { DiceRoll, NumberGenerator } from '@dice-roller/rpg-dice-roller';
 import type { D100RollRecord, DiceRollRecord } from './types.js';
 
 export interface DiceSource {
@@ -15,9 +15,16 @@ export function assertValidDiceNotation(notation: string): void {
     if (!Number.isSafeInteger(val)) throw new Error(`无效整数骰值: ${notation}`);
     return;
   }
-  const rolled = new DiceRoll(clean);
-  if (!Number.isFinite(rolled.total)) {
-    throw new Error(`骰子表达式产生非有限数值: ${notation}`);
+  // A supplied result skips the constructor's live roll. Check the expression
+  // with fixed faces, including constant expressions such as division by zero.
+  const engine = NumberGenerator.generator.engine;
+  try {
+    const probe = new DiceRoll({ notation: clean, rolls: [1] });
+    if (!Number.isFinite(probe.minTotal)) {
+      throw new Error(`骰子表达式产生非有限数值: ${notation}`);
+    }
+  } finally {
+    NumberGenerator.generator.engine = engine;
   }
 }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NumberGenerator } from '@dice-roller/rpg-dice-roller';
 import {
   Coc7eSubsetRuleset,
   DEMO_COC_INVESTIGATOR,
@@ -55,6 +56,28 @@ describe('CoC 7e Subset Ruleset', () => {
       payload: { clueId: 'clue_cult_letter', title: '密信', summary: 'test' }
     };
     expect(Coc7eSubsetRuleset.validate(initial, revealByPlayer, playerSeat).ok).toBe(false);
+  });
+
+  it('validates dice notation without consuming the live dice engine', () => {
+    const initial = Coc7eSubsetRuleset.createInitialState();
+    const command: Command = {
+      commandId: 'cmd_dice',
+      campaignId: 'camp_1',
+      branchId: 'br_1',
+      expectedRevisionId: 'rev_0',
+      seatId: playerSeat.id,
+      actionType: 'ROLL_DICE',
+      payload: { notation: '1d8+2d6+4' }
+    };
+    const previousEngine = NumberGenerator.generator.engine;
+    const noLiveRoll = { next: () => { throw new Error('validation tried to roll a live die'); } };
+    NumberGenerator.generator.engine = noLiveRoll;
+    try {
+      expect(Coc7eSubsetRuleset.validate(initial, command, playerSeat).ok).toBe(true);
+      expect(NumberGenerator.generator.engine).toBe(noLiveRoll);
+    } finally {
+      NumberGenerator.generator.engine = previousEngine;
+    }
   });
 
   it('adjudicates skill check, SAN loss, temporary insanity, and stat clamping deterministically', () => {

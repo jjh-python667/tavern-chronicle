@@ -220,12 +220,14 @@ export const ResolveCocCombatPayloadSchema = z.object({
   attackBonusDice: z.number().int().min(0).max(2).default(0),
   attackPenaltyDice: z.number().int().min(0).max(2).default(0),
   defenseMode: z.enum(['dodge', 'fight_back', 'none']).default('dodge'),
-  defenseSkill: z.string().min(1).default('闪避'),
+  defenseSkill: z.string().min(1).optional(),
   defenseSkillValue: z.number().int().min(1).max(99).optional(),
   defenseBonusDice: z.number().int().min(0).max(2).default(0),
   defensePenaltyDice: z.number().int().min(0).max(2).default(0),
   damageNotation: z.string().min(1).default('1d3'),
   damageBonus: z.string().optional(),
+  counterDamageNotation: z.string().min(1).default('1d3'),
+  counterDamageBonus: z.string().optional(),
   reason: z.string().max(240).optional()
 });
 
@@ -344,6 +346,7 @@ export const SetInitiativePayloadSchema = z.object({
   active: z.boolean().default(true),
   round: z.number().int().min(1).default(1),
   turnIndex: z.number().int().min(0).default(0),
+  rollForInvestigatorIds: z.array(z.string().min(1)).min(1).optional(),
   entries: z
     .array(
       z.object({
