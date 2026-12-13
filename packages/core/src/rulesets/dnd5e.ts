@@ -1,3 +1,5 @@
+import { MAP_ACTIONS } from '../schemas.js';
+import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
 import {
   AddInvestigatorPayloadSchema,
   AdjustStatPayloadSchema,
@@ -57,6 +59,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
     name: 'D&D 5e 冒险规则子集 (d20)',
     description: '基于 d20 + 调整值对比 DC 的经典奇幻桌游规则：优势/劣势、大成功/大失败、HP/AC、先攻轮与物证分发。',
     supportedActions: [
+      ...MAP_ACTIONS,
       'SPEAK',
       'ATTEMPT_CHECK',
       'ADJUST_STAT',
@@ -84,6 +87,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
       rulesetPackId: 'dnd5e-subset',
       rulesetVersion: '1.0.0',
       round: seed?.round ?? 0,
+      ...(seed?.tacticalMap !== undefined ? { tacticalMap: seed.tacticalMap } : {}),
       scene: seed?.scene ?? {
         location: '灰岩镇 · 橡木酒馆大厅',
         time: '黄昏微雨',
@@ -100,6 +104,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
   },
 
   validate(state: WorldState, command: Command, seat: Seat): ValidationResult {
+    if (isMapAction(command.actionType)) return validateMap(state, command, seat);
     switch (command.actionType) {
       case 'SPEAK': {
         const res = SpeakPayloadSchema.safeParse(command.payload);
@@ -179,6 +184,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
   },
 
   adjudicate(state: WorldState, command: Command, rng: DiceSource): EventDraft[] {
+    if (isMapAction(command.actionType)) return adjudicateMap(command.actionType, command.payload);
     switch (command.actionType) {
       case 'SPEAK': {
         const p = SpeakPayloadSchema.parse(command.payload);
@@ -389,6 +395,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
   },
 
   reduce(state: WorldState, event: Pick<GameEvent, 'eventType' | 'payload'>): WorldState {
+    if (isMapEvent(event.eventType)) return applyMapEvent(state, event);
     const next: WorldState = structuredClone(state);
     switch (event.eventType) {
       case 'DIALOGUE_SPOKEN':

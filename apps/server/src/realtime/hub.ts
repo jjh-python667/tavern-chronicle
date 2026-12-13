@@ -1,4 +1,4 @@
-import { filterEventsByAudience, projectWorldStateForAudience } from '@tavern/core';
+import { isMapEvent, filterEventsByAudience, projectWorldStateForAudience } from '@tavern/core';
 import type { GameEvent, Revision, WorldState } from '@tavern/core';
 import type { WebSocket } from 'ws';
 
@@ -6,6 +6,8 @@ export interface RoomConnection {
   socket: WebSocket;
   campaignId: string;
   branchId: string;
+  pinned?: boolean;
+  lastPing?: number;
   seatId: string;
   playerName: string;
   audience: 'gm' | 'player';
@@ -56,6 +58,23 @@ export class RealtimeHub {
     }
   }
 
+  ping(sender: RoomConnection, msg: Record<string, unknown>): void {
+    const { x, y, branchId } = msg;
+    if (branchId !== sender.branchId || typeof x !== 'number' || typeof y !== 'number' ||
+        !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > 16384 || y > 16384) return;
+    const room = this.rooms.get(sender.campaignId);
+    if (!room?.has(sender)) return;
+    const now = performance.now();
+    if (sender.lastPing !== undefined && now - sender.lastPing < 350) return;
+    sender.lastPing = now;
+    const color = typeof msg.color === 'string' && /^#[a-f0-9]{6}$/i.test(msg.color) ? msg.color : '#f6bd55';
+    for (const conn of room) {
+      if (conn.branchId === branchId) {
+        this.sendJson(conn, { type: 'map_ping', branchId, x, y, color, playerName: sender.playerName });
+      }
+    }
+  }
+
   broadcastPresence(campaignId: string): void {
     const set = this.rooms.get(campaignId);
     if (!set) return;
@@ -69,6 +88,7 @@ export class RealtimeHub {
     const set = this.rooms.get(campaignId);
     if (!set) return;
     for (const conn of set) {
+      if (conn.pinned && conn.branchId !== branchId) continue;
       conn.branchId = branchId;
       this.sendJson(conn, {
         type: 'head_updated',
@@ -102,19 +122,23 @@ export class RealtimeHub {
 
   broadcastAdjudicated(
     campaignId: string,
-    payload: { revision: Revision; events: GameEvent[]; state: WorldState }
+    payload: { branchId: string; revision: Revision; events: GameEvent[]; state: WorldState }
   ): void {
     const set = this.rooms.get(campaignId);
     if (!set) return;
     for (const conn of set) {
+      if (conn.branchId !== payload.branchId) continue;
       const { visible } = filterEventsByAudience(payload.events, conn.audience, conn.seatId);
-      if (visible.length === 0 && conn.audience !== 'gm') {
+      const mapOnly = payload.events.length > 0 && payload.events.every(e => isMapEvent(e.eventType));
+      if (!mapOnly && visible.length === 0 && conn.audience !== 'gm') {
         // Skip broadcasting gm_only or another player's seat_scoped events
         continue;
       }
       const projectedState = projectWorldStateForAudience(payload.state, conn.audience, conn.seatId);
       this.sendJson(conn, {
         type: 'turn_adjudicated',
+        branchId: payload.branchId,
+        mapOnly,
         revision: payload.revision,
         events: visible,
         state: projectedState
@@ -151,6 +175,7 @@ export class RealtimeHub {
       if (targetSeatId && conn.audience !== 'gm' && conn.seatId !== targetSeatId) {
         continue;
       }
+      if (conn.pinned && conn.branchId !== branchId) continue;
       conn.branchId = branchId;
       this.sendJson(conn, {
         type: 'state_sync',

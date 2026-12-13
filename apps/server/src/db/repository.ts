@@ -78,6 +78,26 @@ export class Repository {
     private readonly defaultRng: DiceSource = new LiveDiceSource()
   ) {}
 
+  saveAsset(campaignId: string, mimeType: string, data: Buffer) {
+    if (!this.getCampaign(campaignId)) throw new NotFoundError('战役不存在');
+    const assetId = 'map_' + randomUUID();
+    this.db.prepare(`INSERT INTO campaign_assets (id,campaign_id,mime_type,byte_size,data_blob,created_at)
+      VALUES (?, ?, ?, ?, ?, ?)`).run(assetId, campaignId, mimeType, data.length, data, new Date().toISOString());
+    return { assetId, mimeType, byteSize: data.length };
+  }
+
+  assertAsset(campaignId: string, assetId: string) {
+    const row = this.db.prepare('SELECT campaign_id FROM campaign_assets WHERE id = ?').get(assetId);
+    if (!row) throw new NotFoundError('地图资源不存在');
+    if (row.campaign_id !== campaignId) throw new ForbiddenError('无权访问其他战役的资源');
+  }
+
+  getAsset(campaignId: string, assetId: string) {
+    const row = this.db.prepare('SELECT mime_type, data_blob FROM campaign_assets WHERE campaign_id = ? AND id = ?')
+      .get(campaignId, assetId)!;
+    return { mimeType: String(row.mime_type), bytes: Buffer.from(row.data_blob as Uint8Array) };
+  }
+
   listCampaigns(): Campaign[] {
     const rows = this.db
       .prepare('SELECT * FROM campaigns ORDER BY created_at DESC')
@@ -554,7 +574,11 @@ export class Repository {
 
       const validation = ruleset.validate(currentState, cmd, seat);
       if (!validation.ok) {
+        if (cmd.actionType === 'MOVE_MAP_TOKEN' && seat.role !== 'gm') throw new ForbiddenError(validation.error);
         throw new ValidationFailedError(validation.error);
+      }
+      if (cmd.actionType === 'SET_TACTICAL_MAP' && typeof cmd.payload.assetId === 'string') {
+        this.assertAsset(cmd.campaignId, cmd.payload.assetId);
       }
 
       const drafts = ruleset.adjudicate(currentState, cmd, rng);

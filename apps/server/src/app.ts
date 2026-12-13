@@ -8,6 +8,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import mammoth from 'mammoth';
 import {
   ActionTypeSchema,
+  isMapAction,
   CampaignModeSchema,
   DEMO_COC_INVESTIGATOR,
   InvestigatorStateSchema,
@@ -152,6 +153,12 @@ function collectNetworkUrls(host: string, port: number) {
   };
 }
 
+function matchesImage(bytes: Buffer, mime: string): boolean {
+  if (mime === 'image/png') return bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'));
+  if (mime === 'image/jpeg') return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  return mime === 'image/webp' && bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP';
+}
+
 function formatSse(pkt: SsePacket): string {
   return `event: ${pkt.event}\ndata: ${JSON.stringify(pkt.data)}\n\n`;
 }
@@ -215,9 +222,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
     if (seatToken) {
       const resolved = repo.resolveSeatToken(seatToken);
-      if (!resolved || (campaignId && resolved.campaignId !== campaignId)) {
-        throw new AuthError(401, '无效或与当前战役不匹配的席位令牌');
-      }
+      if (!resolved) throw new AuthError(401, '无效的席位令牌');
+      if (campaignId && resolved.campaignId !== campaignId) throw new AuthError(403, '席位不属于该战役');
       return {
         kind: 'seat',
         isHost: false,
@@ -482,10 +488,39 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return orchestrator.getCampaignView(id, query.branchId, audience, caller.seatId);
   });
 
+  const assetLimit = 6 * 1024 * 1024;
+  app.addContentTypeParser(['image/png', 'image/jpeg', 'image/webp'], {
+    parseAs: 'buffer', bodyLimit: assetLimit
+  }, (_req, bytes, done) => done(null, bytes));
+
+  app.post('/api/campaigns/:id/assets', { bodyLimit: assetLimit }, async req => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    if (!caller.isHost && !caller.isGmAuthorized) throw new AuthError(403, '仅主持人可上传地图');
+    const bytes = req.body;
+    const mime = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
+    if (!Buffer.isBuffer(bytes) || !mime || !matchesImage(bytes, mime)) {
+      throw new ValidationFailedError('请选择有效的 PNG、JPEG 或 WebP 图片');
+    }
+    return repo.saveAsset(id, mime, bytes);
+  });
+
+  app.get('/api/campaigns/:id/assets/:assetId', async (req, reply) => {
+    const { id, assetId } = req.params as { id: string; assetId: string };
+    resolveCaller(req, id);
+    repo.assertAsset(id, assetId);
+    const etag = '"' + assetId + '"';
+    reply.header('Cache-Control', 'private, no-cache').header('ETag', etag)
+      .header('X-Content-Type-Options', 'nosniff').header('Vary', 'x-seat-token, x-gm-token, Origin');
+    if (req.headers['if-none-match'] === etag) return reply.code(304).send();
+    const asset = repo.getAsset(id, assetId);
+    return reply.type(asset.mimeType).send(asset.bytes);
+  });
+
   // Realtime WebSocket endpoint with per-seat audience isolation
   app.get('/api/campaigns/:id/ws', { websocket: true }, (socket, req) => {
     const { id } = req.params as { id: string };
-    const q = req.query as { token?: string; gmToken?: string; audience?: string };
+    const q = req.query as { token?: string; gmToken?: string; branchId?: string; audience?: string };
     let caller: CallerContext;
     try {
       caller = resolveCaller(req, id, { token: q.token, gmToken: q.gmToken });
@@ -501,18 +536,28 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const gmSeat = seats.find((s) => s.role === 'gm');
     const fallbackSeat = seats.find((s) => s.role === 'player') ?? seats[0];
 
-    const detach = hub.addConnection({
+    const activeId = repo.getCampaign(id)?.activeBranchId;
+    if (!activeId || (q.branchId && (repo.getBranch(q.branchId)?.campaignId !== id ||
+        (caller.kind === 'seat' && q.branchId !== activeId)))) {
+      socket.close(4003, 'Invalid branch');
+      return;
+    }
+    const connection = {
       socket,
       campaignId: id,
-      branchId: repo.getCampaign(id)?.activeBranchId ?? '',
+      branchId: q.branchId || activeId,
+      pinned: Boolean(q.branchId) && caller.kind !== 'seat',
       seatId: audience === 'gm' ? (gmSeat?.id ?? 'gm') : (caller.seatId ?? fallbackSeat?.id ?? 'host'),
       playerName: caller.playerName,
       audience
-    });
+    } as const;
+    const detach = hub.addConnection(connection);
 
     socket.on('message', (raw: Buffer | string) => {
       try {
-        const msg = JSON.parse(raw.toString()) as { type?: string };
+        if (raw.length > 1024) return;
+        const msg = JSON.parse(raw.toString()) as Record<string, unknown>;
+        if (msg.type === 'map_ping') hub.ping(connection, msg);
         if (msg.type === 'ping') {
           socket.send(JSON.stringify({ type: 'pong' }));
         }
@@ -541,7 +586,9 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         .optional()
     });
     const body = Body.parse(req.body);
-    if (body.directCommand?.seatRole === 'gm' && !caller.isGmAuthorized) {
+    const mapTurn = Boolean(body.directCommand && isMapAction(body.directCommand.actionType));
+    const gmAuthorized = caller.isGmAuthorized || (mapTurn && caller.isHost);
+    if (body.directCommand?.seatRole === 'gm' && !gmAuthorized) {
       throw new AuthError(403, '无权以 GM 身份提交命令');
     }
     if (
@@ -557,7 +604,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         'SHARE_HANDOUT',
         'CHANGE_SCENE',
         'SET_INITIATIVE',
-        'UPDATE_SUMMARY'
+        'UPDATE_SUMMARY',
+        'SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN', 'REMOVE_MAP_TOKEN', 'UPDATE_MAP_FOG'
       ].includes(body.directCommand.actionType)
     ) {
       throw new AuthError(403, `玩家无权执行 ${body.directCommand.actionType}`);
@@ -573,7 +621,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     if (origin && isAllowedOrigin(origin, hostHeader)) {
       sseHeaders['Access-Control-Allow-Origin'] = origin;
     }
-    reply.raw.writeHead(200, sseHeaders);
+    if (!mapTurn) reply.raw.writeHead(200, sseHeaders);
 
     const abortController = new AbortController();
     const onDisconnect = () => {
@@ -589,17 +637,19 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         {
           campaignId: id,
           callerSeatId: caller.seatId,
-          isGmAuthorized: caller.isGmAuthorized,
+          isGmAuthorized: gmAuthorized,
           signal: abortController.signal,
           ...body
         },
         (pkt) => {
           if (!reply.raw.writableEnded) {
+            if (!reply.raw.headersSent) reply.raw.writeHead(200, sseHeaders);
             reply.raw.write(formatSse(pkt));
           }
         }
       );
     } catch (err) {
+      if (!reply.raw.headersSent) throw err;
       if (!reply.raw.writableEnded) {
         reply.raw.write(
           formatSse({
@@ -614,7 +664,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     } finally {
       reply.raw.off('close', onDisconnect);
       req.raw.off('aborted', onDisconnect);
-      if (!reply.raw.writableEnded) {
+      if (reply.raw.headersSent && !reply.raw.writableEnded) {
         reply.raw.end();
       }
     }

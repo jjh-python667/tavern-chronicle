@@ -1,3 +1,5 @@
+import { MAP_ACTIONS } from '../schemas.js';
+import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
 import {
   AddInvestigatorPayloadSchema,
   AdjustStatPayloadSchema,
@@ -62,6 +64,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
     name: 'CoC 7e 调查规则子集',
     description: '基于 BRP/d100 调查流派的确定性规则核心：技能等级检定、奖惩骰、理智检定、HP/SAN 状态追踪与线索披露。',
     supportedActions: [
+      ...MAP_ACTIONS,
       'SPEAK',
       'ATTEMPT_CHECK',
       'SAN_CHECK',
@@ -90,6 +93,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
       rulesetPackId: 'coc7e-subset',
       rulesetVersion: '1.0.0',
       round: seed?.round ?? 0,
+      ...(seed?.tacticalMap !== undefined ? { tacticalMap: seed.tacticalMap } : {}),
       scene: seed?.scene ?? {
         location: '布莱克伍德庄园 · 门厅',
         time: '1924年秋 · 暴雨深夜',
@@ -106,6 +110,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
   },
 
   validate(state: WorldState, command: Command, seat: Seat): ValidationResult {
+    if (isMapAction(command.actionType)) return validateMap(state, command, seat);
     switch (command.actionType) {
       case 'SPEAK': {
         const res = SpeakPayloadSchema.safeParse(command.payload);
@@ -243,6 +248,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
   },
 
   adjudicate(state: WorldState, command: Command, rng: DiceSource): EventDraft[] {
+    if (isMapAction(command.actionType)) return adjudicateMap(command.actionType, command.payload);
     switch (command.actionType) {
       case 'SPEAK': {
         const p = SpeakPayloadSchema.parse(command.payload);
@@ -532,6 +538,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
   },
 
   reduce(state: WorldState, event: Pick<GameEvent, 'eventType' | 'payload'>): WorldState {
+    if (isMapEvent(event.eventType)) return applyMapEvent(state, event);
     const next: WorldState = structuredClone(state);
     switch (event.eventType) {
       case 'DIALOGUE_SPOKEN': {

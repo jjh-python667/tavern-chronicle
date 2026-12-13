@@ -49,7 +49,14 @@ export interface Revision {
   createdAt: string;
 }
 
+export type MapAction = typeof import('./schemas.js').MAP_ACTIONS[number];
+export type TacticalMapState = import('zod').infer<typeof import('./schemas.js').TacticalMapStateSchema>;
+export type MapToken = TacticalMapState['tokens'][number];
+export type FogShape = TacticalMapState['fog']['shapes'][number];
+export type MapPoint = FogShape['points'][number];
+
 export type ActionType =
+  | MapAction
   | 'SPEAK'
   | 'ATTEMPT_CHECK'
   | 'SAN_CHECK'
@@ -204,6 +211,7 @@ export interface SecretNote {
 }
 
 export interface WorldState {
+  tacticalMap?: TacticalMapState | null;
   rulesetPackId: string;
   rulesetVersion: string;
   round: number;

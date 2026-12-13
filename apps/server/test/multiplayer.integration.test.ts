@@ -100,6 +100,139 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
     return join(dir, 'test.db');
   }
 
+  it('keeps assets scoped and syncs projected maps, including hide-after-move, forks and restart', async () => {
+    const dbPath = makeTempDb();
+    const adapter = new MockLlmAdapter();
+    const narration = vi.spyOn(adapter, 'streamNarration');
+    const { app, repo, orchestrator } = await createServerApp({ dbPath, adapterOverride: { narrator: adapter, gmIntent: adapter } });
+    const camp = repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404 });
+    const campaignId = camp.id;
+    const branchId = camp.activeBranchId;
+    const root = repo.getBranch(branchId)!.headRevisionId;
+    const url = '/api/campaigns/' + campaignId;
+    const seats = repo.getSeats(campaignId).filter(s => s.role === 'player' && !s.claimedBy);
+    const roomCode = repo.getCampaignRoom(campaignId).roomCode;
+    const seat = repo.joinRoom({ roomCode, playerName: '阿岚', seatId: seats[0].id });
+    const guest = { 'x-seat-token': seat.token };
+    const other = repo.listCampaigns().find(c => c.id !== campaignId)!;
+    const address = await app.listen({ host: '127.0.0.1', port: 0 });
+    const ws = await connectWs(address.replace('http', 'ws') + url + '/ws?token=' + seat.token);
+    const post = (actionType: string, payload: object, asGuest = false) => app.inject({
+      method: 'POST', url: url + '/turns', headers: asGuest ? guest : {}, payload: {
+        branchId, expectedRevisionId: repo.getBranch(branchId)!.headRevisionId, directCommand: { actionType, payload }
+      }
+    });
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+    const upload = (mime: string, payload = png, headers = {}) => app.inject({
+      method: 'POST', url: url + '/assets', headers: { 'content-type': mime, ...headers }, payload
+    });
+    const gmMap = () => orchestrator.getCampaignView(campaignId, branchId, 'gm').projectedState.tacticalMap!;
+    let finalMap;
+    let forkId = '';
+    try {
+      expect((await upload('image/png', png, guest)).statusCode).toBe(403);
+      expect((await upload('image/jpeg')).statusCode).toBe(400);
+      expect((await upload('image/svg+xml')).statusCode).toBe(415);
+      expect((await upload('image/png', Buffer.alloc(6 * 1024 * 1024 + 1))).statusCode).toBe(413);
+      const asset = (await upload('image/png')).json();
+      expect(asset).toMatchObject({ mimeType: 'image/png', byteSize: png.length });
+      const path = '/assets/' + asset.assetId;
+      const get = await app.inject({ method: 'GET', url: url + path, headers: guest });
+      expect(get.rawPayload).toEqual(png);
+      expect((await app.inject({ method: 'GET', url: url + path, headers: { ...guest, 'if-none-match': String(get.headers.etag) } })).statusCode).toBe(304);
+      for (const headers of [guest, {}]) {
+        expect((await app.inject({ method: 'GET', url: '/api/campaigns/' + other.id + path, headers })).statusCode).toBe(403);
+      }
+      const board = { assetId: asset.assetId, width: 800, height: 600, grid: { size: 50 } };
+      expect((await app.inject({ method: 'POST', url: '/api/campaigns/' + other.id + '/turns',
+        payload: { branchId: other.activeBranchId, expectedRevisionId: repo.getBranch(other.activeBranchId)!.headRevisionId,
+          directCommand: { actionType: 'SET_TACTICAL_MAP', payload: board } } })).statusCode).toBe(403);
+      for (const action of ['SET_TACTICAL_MAP','UPSERT_MAP_TOKEN','REMOVE_MAP_TOKEN','UPDATE_MAP_FOG']) {
+        expect((await post(action, board, true)).statusCode).toBe(403);
+      }
+      expect((await post('SET_TACTICAL_MAP', board)).body).toContain('event: done');
+      const pc = { id: 'hero', label: '调查员', actorId: seat.seat.actorId, kind: 'pc', x: 10, y: 20 };
+      const enemy = { id: 'invisible', label: '暗处的客人', kind: 'monster', x: 60, y: 30, hidden: true };
+      await post('UPSERT_MAP_TOKEN', { tokens: [pc, enemy, { ...pc, id: 'other', actorId: seats[1].actorId }] });
+      const move = { id: 'hero', x: 135, y: 230 };
+      for (const id of ['other', 'invisible', 'absent']) {
+        expect((await post('MOVE_MAP_TOKEN', { ...move, id }, true)).statusCode).toBe(403);
+      }
+      await post('UPSERT_MAP_TOKEN', { ...pc, locked: true });
+      expect((await post('MOVE_MAP_TOKEN', move, true)).statusCode).toBe(403);
+      await post('UPSERT_MAP_TOKEN', pc);
+      const res = await post('MOVE_MAP_TOKEN', move, true);
+      expect(res.body).toContain('event: done');
+      expect(res.body).not.toMatch(/invisible|暗处的客人/);
+      const anchor = repo.getBranch(branchId)!.headRevisionId;
+      const packet = await ws.waitFor(m => m.type === 'turn_adjudicated' && JSON.stringify(m).includes(anchor));
+      expect(packet).toMatchObject({ mapOnly: true, state: { tacticalMap: { tokens: [expect.objectContaining(move), expect.anything()] } } });
+      expect(JSON.stringify(ws.messages)).not.toMatch(/invisible|暗处的客人/);
+      await post('UPSERT_MAP_TOKEN', { ...pc, ...move, hidden: true });
+      const hiddenRev = repo.getBranch(branchId)!.headRevisionId;
+      const hidden = await ws.waitFor(m => m.type === 'turn_adjudicated' && JSON.stringify(m).includes(hiddenRev));
+      expect(JSON.stringify(hidden)).not.toContain('"hero"');
+      expect((await post('MOVE_MAP_TOKEN', move, true)).statusCode).toBe(403);
+      const player = await app.inject({ method: 'GET', url: url + '/state', headers: guest });
+      expect(player.body).not.toMatch(/invisible|暗处的客人|"hero"/);
+      const fog = { enabled: true, shapes: [{ id: 'veil', mode: 'cover', points: [{ x: 0, y: 0 }, { x: 700, y: 0 }, { x: 0, y: 500 }] }] };
+      await post('UPDATE_MAP_FOG', fog);
+      await post('REMOVE_MAP_TOKEN', { id: 'other' });
+      finalMap = gmMap();
+      expect(finalMap.fog).toEqual(fog);
+      expect(finalMap.tokens).toHaveLength(2);
+      expect(narration).not.toHaveBeenCalled();
+      const state = orchestrator.getCampaignView(campaignId, branchId, 'gm').projectedState;
+      expect(state.round).toBe(0);
+      const { allEvents } = repo.reconstructStateAtRevision(camp, repo.getBranch(branchId)!.headRevisionId);
+      expect(JSON.stringify(allEvents)).not.toContain('iVBOR');
+      expect(allEvents).toHaveLength(8);
+      const fork = repo.forkBranch({ campaignId, sourceBranchId: branchId, fromRevisionId: anchor });
+      forkId = fork.id;
+      const before = orchestrator.getCampaignView(campaignId, forkId, 'gm').projectedState.tacticalMap!;
+      expect(before.fog.enabled).toBe(false);
+      expect(before.tokens[0]).toMatchObject({ ...move, hidden: false });
+      await orchestrator.executeTurn({ campaignId, branchId: forkId, expectedRevisionId: anchor, isGmAuthorized: true,
+        directCommand: { actionType: 'SET_TACTICAL_MAP', payload: { ...board, assetId: null } } }, () => {});
+      expect(gmMap()).toEqual(finalMap);
+      await expect(orchestrator.swipeRevision({ campaignId, branchId, revisionId: anchor }, () => {})).rejects.toThrow();
+      expect(gmMap()).toEqual(finalMap);
+      expect(narration).not.toHaveBeenCalled();
+      expect(repo.reconstructStateAtRevision(camp, root).state.tacticalMap).toBeUndefined();
+    } finally { ws.close(); await app.close(); }
+    const restart = await createServerApp({ dbPath });
+    try {
+      expect(restart.orchestrator.getCampaignView(campaignId, branchId, 'gm').projectedState.tacticalMap).toEqual(finalMap);
+      expect(restart.orchestrator.getCampaignView(campaignId, forkId).projectedState.tacticalMap?.tokens).toEqual([]);
+      expect(restart.repo.getAsset(campaignId, finalMap!.assetId!).bytes).toEqual(png);
+    } finally { await restart.app.close(); }
+  });
+
+  it('scopes ephemeral pings to campaign and branch, authenticates names, limits bursts and ignores invalid points', async () => {
+    const { app, repo } = await createServerApp({ dbPath: makeTempDb() });
+    const sockets: RecordedWs[] = [];
+    try {
+      const [a, b] = repo.listCampaigns();
+      const main = repo.getBranch(a.activeBranchId)!;
+      const fork = repo.forkBranch({ campaignId: a.id, sourceBranchId: main.id, fromRevisionId: main.headRevisionId });
+      const before = repo.getAllCampaignRevisionsCount(a.id);
+      const base = (await app.listen({ host: '127.0.0.1', port: 0 })).replace('http', 'ws');
+      for (const [camp, branch] of [[a.id, fork.id], [a.id, fork.id], [a.id, main.id], [b.id, b.activeBranchId]]) {
+        sockets.push(await connectWs(base + '/api/campaigns/' + camp + '/ws?branchId=' + branch));
+      }
+      const send = (x: number, branchId = fork.id) => sockets[0].ws.send(JSON.stringify({
+        type: 'map_ping', x, y: 20, branchId, playerName: '冒名', color: '#998877'
+      }));
+      send(-100); send(100, main.id); send(55); send(99);
+      const ping = await sockets[1].waitFor(m => m.type === 'map_ping');
+      expect(ping).toMatchObject({ x: 55, y: 20, playerName: '房主', color: '#998877', branchId: fork.id });
+      sockets[0].ws.send(JSON.stringify({ type: 'ping' }));
+      await sockets[0].waitFor(m => m.type === 'pong');
+      expect(sockets.map(s => s.messages.filter(m => m.type === 'map_ping').length)).toEqual([1, 1, 0, 0]);
+      expect(repo.getAllCampaignRevisionsCount(a.id)).toBe(before);
+    } finally { for (const s of sockets) s.close(); await app.close(); }
+  });
+
   it('plays 404 to its ending with atomic checks, WS projection, retries, Swipe and restart', async () => {
     const dbPath = makeTempDb();
     const rng = new FixedDiceSource({ d100Results: [97, 14, 12, 19, 100, 20], notationTotals: [3] });

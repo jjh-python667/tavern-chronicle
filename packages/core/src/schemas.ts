@@ -2,7 +2,62 @@ import { z } from 'zod';
 
 export const CampaignModeSchema = z.enum(['tavern', 'ai_gm', 'human_gm']);
 export const CheckDifficultySchema = z.enum(['regular', 'hard', 'extreme']);
+export const MAP_ACTIONS = [
+  'SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN', 'MOVE_MAP_TOKEN', 'REMOVE_MAP_TOKEN', 'UPDATE_MAP_FOG'
+] as const;
+
+const mapId = z.string().regex(/^[A-Za-z0-9_-]{1,96}$/);
+const pixel = z.number().min(0).max(16384);
+const mapColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const point = z.object({ x: pixel, y: pixel }).strict();
+export const MapGridSchema = z.object({
+  enabled: z.boolean().default(true),
+  size: z.number().min(4).max(2048).default(64),
+  unitLabel: z.string().trim().min(1).max(12).default('米'),
+  unitScale: z.number().positive().max(10000).default(1.5),
+  offsetX: z.number().min(-16384).max(16384).default(0),
+  offsetY: z.number().min(-16384).max(16384).default(0),
+  color: mapColor.optional()
+}).strict();
+
+export const MapTokenSchema = point.extend({
+  id: mapId,
+  actorId: z.string().min(1).max(128).nullable().optional(),
+  label: z.string().trim().min(1).max(64),
+  kind: z.enum(['pc', 'npc', 'monster', 'prop']),
+  size: z.number().min(0.25).max(8).default(1),
+  color: mapColor.default('#2c897b'),
+  hidden: z.boolean().default(false),
+  locked: z.boolean().default(false)
+});
+export const FogShapeSchema = z.object({
+  id: mapId,
+  mode: z.enum(['cover', 'reveal']),
+  points: z.array(point).min(3).max(128)
+}).strict();
+export const UpdateMapFogPayloadSchema = z.object({
+  enabled: z.boolean(),
+  shapes: z.array(FogShapeSchema).max(256)
+}).strict();
+export const SetTacticalMapPayloadSchema = z.object({
+  assetId: mapId.nullable(),
+  width: pixel.int().positive(),
+  height: pixel.int().positive(),
+  grid: MapGridSchema,
+  reset: z.boolean().optional()
+}).strict();
+export const TacticalMapStateSchema = SetTacticalMapPayloadSchema.omit({ reset: true }).extend({
+  tokens: z.array(MapTokenSchema).max(256),
+  fog: UpdateMapFogPayloadSchema
+});
+export const UpsertMapTokenPayloadSchema = z.union([
+  MapTokenSchema, z.object({ tokens: z.array(MapTokenSchema).min(1).max(64) }).strict()
+]);
+export const MoveMapTokenPayloadSchema = point.extend({ id: mapId });
+export const RemoveMapTokenPayloadSchema = z.object({ id: mapId }).strict();
+
 export const ActionTypeSchema = z.enum([
+  ...MAP_ACTIONS,
   'SPEAK',
   'ATTEMPT_CHECK',
   'SAN_CHECK',

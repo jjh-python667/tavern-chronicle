@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
   LiveDiceSource,
+  MAP_ACTIONS,
+  isMapAction,
   assembleContext,
   filterEventsByAudience,
   parseSlashCommand,
@@ -144,7 +146,7 @@ export class TurnOrchestrator {
     } else if (params.directCommand) {
       actionType = params.directCommand.actionType;
       payload = { ...params.directCommand.payload };
-      if (params.directCommand.seatRole === 'gm') {
+      if (params.directCommand.seatRole === 'gm' || (isMapAction(actionType) && params.isGmAuthorized)) {
         if (callerIsPlayerSeat) {
           throw new ForbiddenError('玩家席位无权以 GM 身份提交命令');
         }
@@ -304,12 +306,17 @@ export class TurnOrchestrator {
 
     // Short atomic SQLite transaction (never holds DB lock across LLM streaming!)
     const commitRes = this.repo.commitCommandAtomic(cmd, this.rng, effects);
+    const responseAudience = isMapAction(actionType) && params.isGmAuthorized && params.directCommand?.seatRole === 'gm'
+      ? 'gm' : 'player';
     const { visible: publicCommittedEvents } = filterEventsByAudience(
       commitRes.events,
-      'player',
+      responseAudience,
       actingSeat.id
     );
-    const safePlayerState = projectWorldStateForAudience(commitRes.state, 'player', actingSeat.id);
+    const safePlayerState = projectWorldStateForAudience(commitRes.state, responseAudience, actingSeat.id);
+    if (callerIsPlayerSeat && commitRes.idempotentHit && commitRes.revision.id !== branch.headRevisionId) {
+      safePlayerState.tacticalMap = projectWorldStateForAudience(state, 'player', actingSeat.id).tacticalMap;
+    }
 
     emit({
       event: 'adjudicated',
@@ -325,6 +332,7 @@ export class TurnOrchestrator {
     if (!commitRes.idempotentHit) {
       this.hub?.broadcastHeadUpdated(campaign.id, branch.id, commitRes.revision.id);
       this.hub?.broadcastAdjudicated(campaign.id, {
+        branchId: params.branchId,
         revision: commitRes.revision,
         events: commitRes.events,
         state: commitRes.state
@@ -336,6 +344,7 @@ export class TurnOrchestrator {
     const isScopedOnly =
       commitRes.events.length > 0 && commitRes.events.every((e) => e.visibility === 'seat_scoped');
     const isTabletopStateOp = [
+      ...MAP_ACTIONS,
       'UPDATE_INVESTIGATOR',
       'BURN_LUCK',
       'REQUEST_CHECK',
@@ -705,6 +714,7 @@ export class TurnOrchestrator {
 
     this.hub?.broadcastHeadUpdated(campaign.id, params.branchId, commitRes.revision.id);
     this.hub?.broadcastAdjudicated(campaign.id, {
+      branchId: params.branchId,
       revision: commitRes.revision,
       events: commitRes.events,
       state: commitRes.state
@@ -790,6 +800,7 @@ export class TurnOrchestrator {
 
     this.hub?.broadcastHeadUpdated(campaign.id, branch.id, commitRes.revision.id);
     this.hub?.broadcastAdjudicated(campaign.id, {
+      branchId: params.branchId,
       revision: commitRes.revision,
       events: commitRes.events,
       state: commitRes.state
@@ -869,6 +880,7 @@ export class TurnOrchestrator {
 
     this.hub?.broadcastHeadUpdated(campaign.id, branch.id, commitRes.revision.id);
     this.hub?.broadcastAdjudicated(campaign.id, {
+      branchId: params.branchId,
       revision: commitRes.revision,
       events: commitRes.events,
       state: commitRes.state

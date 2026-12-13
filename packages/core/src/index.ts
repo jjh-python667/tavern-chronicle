@@ -9,6 +9,7 @@ export * from './rulesets/chargen.js';
 export * from './rulesets/registry.js';
 export * from './commands/slash.js';
 export * from './projection.js';
+export * from './tactical-map.js';
 export * from './context.js';
 export * from './cards/png-chunk.js';
 export * from './cards/importer.js';

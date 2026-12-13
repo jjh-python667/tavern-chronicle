@@ -1,3 +1,4 @@
+import { isMapEvent } from './tactical-map.js';
 import { moduleDetails } from './modules/schema.js';
 import { filterEventsByAudience, filterLoreByAudience } from './projection.js';
 import type {
@@ -278,6 +279,7 @@ export function assembleContext(input: AssembleContextInput): {
   // Build visible turn texts along current ancestry chain ONLY
   const eventsByRev = new Map<string, GameEvent[]>();
   for (const ev of visibleEvents) {
+    if (isMapEvent(ev.eventType)) continue;
     const arr = eventsByRev.get(ev.revisionId) ?? [];
     arr.push(ev);
     eventsByRev.set(ev.revisionId, arr);

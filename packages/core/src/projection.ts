@@ -94,6 +94,10 @@ export function projectWorldStateForAudience(
   }
   return {
     ...state,
+    ...(state.tacticalMap ? { tacticalMap: {
+      ...state.tacticalMap,
+      tokens: state.tacticalMap.tokens.filter(t => !t.hidden)
+    } } : {}),
     secretNotes: [],
     discoveredClues: state.discoveredClues.filter(
       (c) => !c.visibleSeatId || (audience === 'player' && Boolean(seatId) && c.visibleSeatId === seatId)
