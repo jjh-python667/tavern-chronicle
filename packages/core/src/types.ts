@@ -190,6 +190,22 @@ export interface InvestigatorState {
   inventory: string[];
   conditions: string[];
   notes?: string;
+  isEnemy?: boolean;
+  defaultAttack?: {
+    name: string;
+    skillOrBonus: number;
+    damage: string;
+  };
+}
+
+export interface PublicLocationNode {
+  id: string;
+  name: string;
+  publicDescription: string;
+  connectedTo: string[];
+  locked: boolean;
+  visited: boolean;
+  current: boolean;
 }
 
 export interface DiscoveredClue {

@@ -20,3 +20,5 @@ export * from './modules/schema.js';
 export * from './modules/presets.js';
 export * from './modules/parser.js';
 export * from './modules/validator.js';
+export * from './bestiary.js';
+export * from './recap.js';

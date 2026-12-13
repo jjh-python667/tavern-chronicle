@@ -2569,4 +2569,121 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       await srv.app.close();
     }
   });
+
+  it('serves spoiler-free explorationLocations, syncs WS polls & teammate assists, spawns bestiary enemies, and embeds awards in HTML log', async () => {
+    const { createEnemyFromTemplate } = await import('@tavern/core');
+    const dbPath = makeTempDb();
+    const srv = await createServerApp({
+      dbPath,
+      rng: new FixedDiceSource({ d100Results: [1, 80], notationTotals: [5] })
+    });
+    const sockets: RecordedWs[] = [];
+
+    try {
+      const address = await srv.app.listen({ host: '127.0.0.1', port: 0 });
+      const wsBase = address.replace(/^http/i, 'ws');
+
+      const launchRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/modules/mod_mist_harbor_express/launch',
+        payload: { mode: 'human_gm' }
+      });
+      expect(launchRes.statusCode).toBe(200);
+      const camp = launchRes.json().campaign as { id: string; activeBranchId: string };
+
+      const roomRes = await srv.app.inject({ method: 'GET', url: `/api/campaigns/${camp.id}/room` });
+      const { roomCode, seats } = roomRes.json() as {
+        roomCode: string;
+        seats: Array<{ id: string; role: string; claimedBy: string | null; actorId?: string }>;
+      };
+      const openSeat = seats.find((s) => s.role === 'player' && !s.claimedBy)!;
+      const joinRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/rooms/join',
+        payload: { roomCode, playerName: '队友阿林', seatId: openSeat.id }
+      });
+      const guest = joinRes.json() as { token: string; seat: { id: string; actorId: string } };
+
+      // 1. Spoiler-free explorationLocations on player state
+      const pStateRes = await srv.app.inject({
+        method: 'GET',
+        url: `/api/campaigns/${camp.id}/state?audience=player`,
+        headers: { 'x-seat-token': guest.token }
+      });
+      expect(pStateRes.statusCode).toBe(200);
+      const pState = pStateRes.json() as {
+        explorationLocations: Array<{ id: string; name: string; locked: boolean; publicDescription: string; current: boolean }>;
+      };
+      expect(pState.explorationLocations.length).toBeGreaterThanOrEqual(4);
+      const lockedRoom = pState.explorationLocations.find((l) => l.locked);
+      expect(lockedRoom).toBeTruthy();
+      expect(lockedRoom!.publicDescription).toContain('暂未解锁');
+      expect(JSON.stringify(pState.explorationLocations)).not.toContain('lockedByClueId');
+      expect(JSON.stringify(pState.explorationLocations)).not.toContain('gmNotes');
+
+      // 2. WebSocket party poll + teammate assist sync
+      const wsHost = await connectWs(`${wsBase}/api/campaigns/${camp.id}/ws?audience=player`);
+      const wsGuest = await connectWs(`${wsBase}/api/campaigns/${camp.id}/ws?audience=player&token=${guest.token}`);
+      sockets.push(wsHost, wsGuest);
+      await wsHost.waitFor((m) => m.type === 'presence' && Array.isArray(m.members) && m.members.length === 2);
+
+      wsHost.ws.send(JSON.stringify({ type: 'poll_create', question: '去哪节车厢？', options: ['餐车搜查', '行李车厢'] }));
+      const pollCreated = await wsGuest.waitFor((m) => m.type === 'poll_updated' && Boolean(m.poll));
+      const pollObj = pollCreated.poll as { options: Array<{ id: string }> };
+      wsGuest.ws.send(JSON.stringify({ type: 'poll_vote', optionId: pollObj.options[1].id }));
+      const pollVoted = await wsHost.waitFor(
+        (m) => m.type === 'poll_updated' && JSON.stringify(m.poll).includes('队友阿林')
+      );
+      expect(pollVoted).toBeTruthy();
+      wsHost.ws.send(JSON.stringify({ type: 'poll_close' }));
+      await wsGuest.waitFor((m) => m.type === 'poll_updated' && m.poll === null);
+
+      wsGuest.ws.send(JSON.stringify({ type: 'offer_assist', targetActorId: 'inv_train_shenlan', note: '帮打手电' }));
+      const assistMsg = await wsHost.waitFor(
+        (m) => m.type === 'assists_updated' && JSON.stringify(m.assists).includes('inv_train_shenlan')
+      );
+      expect(assistMsg).toBeTruthy();
+      wsHost.ws.send(JSON.stringify({ type: 'consume_assist', targetActorId: 'inv_train_shenlan' }));
+      await wsGuest.waitFor((m) => m.type === 'assists_updated' && Array.isArray(m.assists) && m.assists.length === 0);
+
+      // 3. Spawn bestiary enemy + critical check & combat hit + HTML export with embedded awards
+      const cultist = createEnemyFromTemplate('coc_cultist', '1', 'enemy_test_cultist')!;
+      const head0 = srv.repo.getBranch(camp.activeBranchId)!.headRevisionId;
+      const spawnRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        payload: {
+          branchId: camp.activeBranchId,
+          expectedRevisionId: head0,
+          directCommand: { actionType: 'ADD_INVESTIGATOR', seatRole: 'gm', payload: { investigator: cultist } }
+        }
+      });
+      expect(spawnRes.statusCode).toBe(200);
+
+      const head1 = srv.repo.getBranch(camp.activeBranchId)!.headRevisionId;
+      const checkRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        headers: { 'x-seat-token': guest.token },
+        payload: {
+          branchId: camp.activeBranchId,
+          expectedRevisionId: head1,
+          input: '/rc 侦查'
+        }
+      });
+      expect(checkRes.statusCode).toBe(200);
+
+      const htmlLog = await srv.app.inject({
+        method: 'GET',
+        url: `/api/campaigns/${camp.id}/export-log?format=html`,
+        headers: { 'x-seat-token': guest.token }
+      });
+      expect(htmlLog.statusCode).toBe(200);
+      expect(htmlLog.body).toContain('全场骰神');
+      expect(htmlLog.body).not.toContain('旧海祭司');
+    } finally {
+      for (const s of sockets) s.close();
+      await srv.app.close();
+    }
+  });
 });

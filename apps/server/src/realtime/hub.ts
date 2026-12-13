@@ -15,8 +15,43 @@ export interface RoomConnection {
   audience: 'gm' | 'player';
 }
 
+export interface TablePoll {
+  id: string;
+  branchId: string;
+  question: string;
+  createdBy: string;
+  createdBySeatId: string;
+  options: Array<{ id: string; label: string }>;
+  votes: Record<string, { optionId: string; playerName: string }>;
+  createdAt: number;
+}
+
+export interface TableAssist {
+  id: string;
+  branchId: string;
+  helperSeatId: string;
+  helperName: string;
+  targetActorId: string;
+  note: string;
+  createdAt: number;
+}
+
 export class RealtimeHub {
   private readonly rooms = new Map<string, Set<RoomConnection>>();
+  private readonly polls = new Map<string, TablePoll>();
+  private readonly assists = new Map<string, TableAssist[]>();
+
+  private scopeKey(campaignId: string, branchId: string): string {
+    return `${campaignId}:${branchId}`;
+  }
+
+  getPoll(campaignId: string, branchId: string): TablePoll | null {
+    return this.polls.get(this.scopeKey(campaignId, branchId)) ?? null;
+  }
+
+  getAssists(campaignId: string, branchId: string): TableAssist[] {
+    return [...(this.assists.get(this.scopeKey(campaignId, branchId)) ?? [])];
+  }
 
   addConnection(conn: RoomConnection): () => void {
     let set = this.rooms.get(conn.campaignId);
@@ -102,6 +137,120 @@ export class RealtimeHub {
           playerName: sender.playerName,
           active: msg.active
         });
+      }
+    }
+  }
+
+  createPoll(sender: RoomConnection, msg: Record<string, unknown>): void {
+    const room = this.rooms.get(sender.campaignId);
+    if (!room?.has(sender)) return;
+    const question = typeof msg.question === 'string' ? msg.question.trim().slice(0, 120) : '';
+    const rawOpts = Array.isArray(msg.options) ? msg.options : [];
+    const options = rawOpts
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .slice(0, 4)
+      .map((label, idx) => ({ id: `opt_${idx + 1}`, label: label.trim().slice(0, 80) }));
+    if (!question || options.length < 2) return;
+    const poll: TablePoll = {
+      id: `poll_${Date.now().toString(36)}`,
+      branchId: sender.branchId,
+      question,
+      createdBy: sender.playerName,
+      createdBySeatId: sender.seatId,
+      options,
+      votes: {},
+      createdAt: Date.now()
+    };
+    this.polls.set(this.scopeKey(sender.campaignId, sender.branchId), poll);
+    for (const conn of room) {
+      if (conn.branchId === sender.branchId) {
+        this.sendJson(conn, { type: 'poll_updated', branchId: sender.branchId, poll });
+      }
+    }
+  }
+
+  votePoll(sender: RoomConnection, msg: Record<string, unknown>): void {
+    const room = this.rooms.get(sender.campaignId);
+    if (!room?.has(sender)) return;
+    const key = this.scopeKey(sender.campaignId, sender.branchId);
+    const poll = this.polls.get(key);
+    if (!poll) return;
+    const optionId = typeof msg.optionId === 'string' ? msg.optionId : '';
+    if (!poll.options.some((o) => o.id === optionId)) return;
+    poll.votes[sender.seatId] = { optionId, playerName: sender.playerName };
+    for (const conn of room) {
+      if (conn.branchId === sender.branchId) {
+        this.sendJson(conn, { type: 'poll_updated', branchId: sender.branchId, poll });
+      }
+    }
+  }
+
+  closePoll(sender: RoomConnection): void {
+    const room = this.rooms.get(sender.campaignId);
+    if (!room?.has(sender)) return;
+    const key = this.scopeKey(sender.campaignId, sender.branchId);
+    const poll = this.polls.get(key);
+    if (!poll) return;
+    if (sender.audience !== 'gm' && sender.seatId !== poll.createdBySeatId && sender.playerName !== '房主') {
+      return;
+    }
+    this.polls.delete(key);
+    for (const conn of room) {
+      if (conn.branchId === sender.branchId) {
+        this.sendJson(conn, { type: 'poll_updated', branchId: sender.branchId, poll: null });
+      }
+    }
+  }
+
+  offerAssist(sender: RoomConnection, msg: Record<string, unknown>): void {
+    const room = this.rooms.get(sender.campaignId);
+    if (!room?.has(sender)) return;
+    const targetActorId = typeof msg.targetActorId === 'string' ? msg.targetActorId.trim().slice(0, 96) : '';
+    if (!targetActorId) return;
+    const note = typeof msg.note === 'string' ? msg.note.trim().slice(0, 120) : '';
+    const helperName =
+      typeof msg.helperName === 'string' && msg.helperName.trim()
+        ? msg.helperName.trim().slice(0, 48)
+        : sender.playerName;
+    const key = this.scopeKey(sender.campaignId, sender.branchId);
+    const prev = this.assists.get(key) ?? [];
+    const filtered = prev.filter((a) => !(a.helperSeatId === sender.seatId && a.targetActorId === targetActorId));
+    filtered.push({
+      id: `assist_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      branchId: sender.branchId,
+      helperSeatId: sender.seatId,
+      helperName,
+      targetActorId,
+      note: note || '在旁配合掩护并留意细节',
+      createdAt: Date.now()
+    });
+    const next = filtered.slice(-16);
+    this.assists.set(key, next);
+    for (const conn of room) {
+      if (conn.branchId === sender.branchId) {
+        this.sendJson(conn, { type: 'assists_updated', branchId: sender.branchId, assists: next });
+      }
+    }
+  }
+
+  consumeAssist(sender: RoomConnection, msg: Record<string, unknown>): void {
+    const room = this.rooms.get(sender.campaignId);
+    if (!room?.has(sender)) return;
+    const key = this.scopeKey(sender.campaignId, sender.branchId);
+    const prev = this.assists.get(key) ?? [];
+    const targetActorId = typeof msg.targetActorId === 'string' ? msg.targetActorId : '';
+    const assistId = typeof msg.assistId === 'string' ? msg.assistId : '';
+    const next = prev.filter((a) => {
+      if (assistId && a.id === assistId) return false;
+      if (!assistId && targetActorId && a.targetActorId === targetActorId) return false;
+      return true;
+    });
+    if (next.length === prev.length) return;
+    if (next.length === 0) this.assists.delete(key);
+    else this.assists.set(key, next);
+    for (const conn of room) {
+      if (conn.branchId === sender.branchId) {
+        this.sendJson(conn, { type: 'assists_updated', branchId: sender.branchId, assists: next });
       }
     }
   }

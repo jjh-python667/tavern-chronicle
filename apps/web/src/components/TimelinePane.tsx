@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Compass,
   Dices,
   Edit3,
   Flame,
@@ -28,12 +29,19 @@ import {
   Target,
   UserCheck,
   UserPlus,
+  Vote,
   Volume2,
   VolumeX,
   X,
   Zap
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
+import { AmbientControl } from './AmbientControl';
+import { AvatarBadge } from './AvatarBadge';
+import { ClockDial } from './ClockDial';
+import { DiceStageOverlay } from './DiceStageOverlay';
+import { ExplorationMap } from './ExplorationMap';
+import { PartyPollBar } from './PartyPollBar';
 import { TacticalTable } from './TacticalTable';
 import { ChronicleProse } from './ChronicleProse';
 import { buildBeginnerActionOptions, explainEventForBeginner } from '../utils/beginnerGuide';
@@ -88,7 +96,10 @@ function EventBadgeCard({
       <div className="flex justify-end">
         <div className="max-w-[82%] rounded-2xl rounded-tr-sm bg-[var(--accent-soft)] border border-[var(--accent)]/40 px-4 py-2.5 text-sm leading-relaxed space-y-1.5">
           <div className="flex items-center justify-between gap-3 text-[11px] text-[var(--accent)] font-medium">
-            <span>{String(p.actorName ?? '调查员')}</span>
+            <span className="inline-flex items-center gap-1.5">
+              <AvatarBadge name={String(p.actorName ?? '调查员')} size="xs" />
+              <span>{String(p.actorName ?? '调查员')}</span>
+            </span>
             {canEdit && !editingDialogue && (
               <button
                 type="button"
@@ -753,8 +764,11 @@ export function TimelinePane({
     isDrafting,
     sfxEnabled,
     beginnerMode,
+    diceAnimEnabled,
+    activePoll,
     typingMembers,
     toggleSfx,
+    toggleDiceAnim,
     sendTyping,
     abortActiveStream,
     clearError,
@@ -773,6 +787,8 @@ export function TimelinePane({
     editEventText
   } = useAppStore();
   const [mapOpen, setMapOpen] = useState(false);
+  const [exploreOpen, setExploreOpen] = useState(false);
+  const [pollComposerOpen, setPollComposerOpen] = useState(false);
   const [input, setInput] = useState('');
   const [whisperTargetSeatId, setWhisperTargetSeatId] = useState('');
   const [gmHint, setGmHint] = useState('');
@@ -1026,10 +1042,50 @@ export function TimelinePane({
           </div>
 
           <div className="scene-controls flex items-center gap-1.5 flex-wrap">
-            <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen(v => !v)}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] text-[11px] cursor-pointer aria-expanded:bg-[var(--accent-soft)] aria-expanded:text-[var(--accent)] aria-expanded:border-[var(--accent)]">
+            {(campaignState.explorationLocations?.length ?? 0) > 0 && (
+              <button
+                type="button"
+                aria-expanded={exploreOpen}
+                onClick={() => {
+                  setExploreOpen((v) => !v);
+                  if (!exploreOpen) setMapOpen(false);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] text-[11px] cursor-pointer aria-expanded:bg-[var(--accent-soft)] aria-expanded:text-[var(--accent)] aria-expanded:border-[var(--accent)]"
+                title="展开或收起可视化探索地点连线图"
+              >
+                <Compass size={14} /> 探索图
+              </button>
+            )}
+            <button
+              type="button"
+              aria-expanded={mapOpen}
+              onClick={() => {
+                setMapOpen((v) => !v);
+                if (!mapOpen) setExploreOpen(false);
+              }}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] text-[11px] cursor-pointer aria-expanded:bg-[var(--accent-soft)] aria-expanded:text-[var(--accent)] aria-expanded:border-[var(--accent)]"
+            >
               <MapIcon size={14} /> 战术地图
               {!mapOpen && projectedState.tacticalMap && <span className="rounded-full size-1.5 bg-[var(--success)]" />}
+            </button>
+            <AmbientControl
+              location={projectedState.scene.location}
+              tension={projectedState.scene.tension}
+              campaignName={campaign.name}
+            />
+            <button
+              type="button"
+              onClick={toggleDiceAnim}
+              aria-pressed={diceAnimEnabled}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] cursor-pointer ${
+                diceAnimEnabled
+                  ? 'border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+              }`}
+              title={diceAnimEnabled ? '关闭全桌掷骰动效弹层' : '开启全桌掷骰动效弹层'}
+            >
+              <Dices className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">骰效</span>
             </button>
             <button
               type="button"
@@ -1123,7 +1179,32 @@ export function TimelinePane({
         )}
       </div>
 
+      {/* Public Crisis Clocks Strip */}
+      {(projectedState.clocks?.filter((c) => c.visibility === 'public').length ?? 0) > 0 && (
+        <div className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-elevated)]/45 px-3 sm:px-6 py-1.5">
+          <div className="max-w-[740px] mx-auto flex flex-wrap items-center gap-3 text-xs">
+            {projectedState.clocks!
+              .filter((c) => c.visibility === 'public')
+              .map((clk) => (
+                <div
+                  key={clk.id}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-panel)] pl-1 pr-2.5 py-0.5"
+                  title={`${clk.title} (${clk.current}/${clk.max})`}
+                >
+                  <ClockDial current={clk.current} max={clk.max} size={22} title={clk.title} />
+                  <span className="text-[11px] font-medium text-[var(--text-main)]">{clk.title}</span>
+                  <span className="font-mono text-[10px] font-semibold text-[var(--accent)]">
+                    {clk.current}/{clk.max}
+                  </span>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
+      {exploreOpen && <ExplorationMap onClose={() => setExploreOpen(false)} />}
       {mapOpen && <TacticalTable key={activeBranch.id} state={campaignState} />}
+      <DiceStageOverlay />
 
       {/* Error Banner */}
       {errorBanner && (
@@ -1742,6 +1823,11 @@ export function TimelinePane({
             </div>
           )}
 
+          <PartyPollBar
+            composerOpen={pollComposerOpen}
+            onCloseComposer={() => setPollComposerOpen(false)}
+          />
+
           {typingMembers.length > 0 && (
             <div className="flex items-center gap-1.5 text-[11px] text-[var(--accent)] px-1">
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
@@ -1847,6 +1933,19 @@ export function TimelinePane({
               ))}
             </div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPollComposerOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] cursor-pointer ${
+                  pollComposerOpen || activePoll
+                    ? 'border-[var(--info)] bg-[var(--info)]/15 text-[var(--info)] font-medium'
+                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text-main)]'
+                }`}
+                title="发起全桌决策投票（适合多人决定分头行动或关键抉择）"
+              >
+                <Vote className="w-3 h-3" />
+                <span>{activePoll ? '表决中' : '表决'}</span>
+              </button>
               {whisperCandidates.length > 0 && (
                 <select
                   aria-label="发送对象"

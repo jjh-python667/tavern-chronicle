@@ -16,6 +16,7 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  Trophy,
   Upload,
   Users,
   X
@@ -28,6 +29,7 @@ interface TopBarProps {
   onOpenNewCampaign: () => void;
   onOpenModules: () => void;
   onOpenRoom: () => void;
+  onOpenRecap: () => void;
   onOpenGuide: () => void;
 }
 
@@ -36,6 +38,7 @@ export function TopBar({
   onOpenNewCampaign,
   onOpenModules,
   onOpenRoom,
+  onOpenRecap,
   onOpenGuide
 }: TopBarProps) {
   const {
@@ -231,15 +234,26 @@ export function TopBar({
               <span className="hidden sm:inline">指南</span>
             </button>
             {campaignState && (
-              <button
-                type="button"
-                onClick={() => void exportSessionLog('html')}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2 py-1 text-xs cursor-pointer"
-                title="导出个人视角 HTML 战报"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">战报</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenRecap}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-amber-400 px-2 py-1 text-xs cursor-pointer"
+                  title="查看本场高光、桌游称号与数据统计"
+                >
+                  <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="hidden sm:inline">高光</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void exportSessionLog('html')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-2 py-1 text-xs cursor-pointer"
+                  title="导出个人视角 HTML 战报"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">战报</span>
+                </button>
+              </>
             )}
             <button
               type="button"
@@ -325,6 +339,17 @@ export function TopBar({
                   </button>
                   {campaignState && (
                     <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          onOpenRecap();
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                      >
+                        <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                        本场高光与桌游称号
+                      </button>
                       <button
                         type="button"
                         onClick={() => {

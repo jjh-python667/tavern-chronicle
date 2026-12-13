@@ -7,6 +7,7 @@ import { ModuleLibraryModal } from './components/ModuleLibraryModal';
 import { hasSeenOnboarding, OnboardingGuideModal, type GuideTab } from './components/OnboardingGuideModal';
 import { RightInspector, type RightInspectorTab } from './components/RightInspector';
 import { RoomModal } from './components/RoomModal';
+import { SessionRecapModal } from './components/SessionRecapModal';
 import { TimelinePane } from './components/TimelinePane';
 import { TopBar } from './components/TopBar';
 import { useAppStore } from './store/useAppStore';
@@ -20,7 +21,7 @@ export function App() {
     clearPendingJoinCode,
     campaignState
   } = useAppStore();
-  const [modal, setModal] = useState<'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | null>(null);
+  const [modal, setModal] = useState<'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | null>(null);
   const [guideTab, setGuideTab] = useState<GuideTab>('quickstart');
   const [leftPinned, setLeftPinned] = useState(true);
   const [rightPinned, setRightPinned] = useState(true);
@@ -113,6 +114,7 @@ export function App() {
         onOpenNewCampaign={() => setModal('new_campaign')}
         onOpenModules={() => setModal('modules')}
         onOpenRoom={() => setModal('room')}
+        onOpenRecap={() => setModal('recap')}
         onOpenGuide={() => {
           setGuideTab('quickstart');
           setModal('guide');
@@ -181,6 +183,7 @@ export function App() {
       {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} />}
       {modal === 'new_campaign' && <NewCampaignModal onClose={() => setModal(null)} />}
       {modal === 'modules' && <ModuleLibraryModal onClose={() => setModal(null)} />}
+      {modal === 'recap' && <SessionRecapModal onClose={() => setModal(null)} />}
       {modal === 'room' && (
         <RoomModal
           onClose={() => setModal(null)}

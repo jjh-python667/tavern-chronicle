@@ -12,6 +12,10 @@
     "./commands/slash": {
       "types": "./dist/commands/slash.d.ts",
       "default": "./dist/commands/slash.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
     }
   },
   "scripts": {

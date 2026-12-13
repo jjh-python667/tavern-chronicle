@@ -183,7 +183,15 @@ export const InvestigatorStateSchema = z.object({
   skills: z.record(z.string(), z.number().int().min(-20).max(99)),
   inventory: z.array(z.string()).default([]),
   conditions: z.array(z.string()).default([]),
-  notes: z.string().max(4000).optional()
+  notes: z.string().max(4000).optional(),
+  isEnemy: z.boolean().optional(),
+  defaultAttack: z
+    .object({
+      name: z.string().min(1).max(64),
+      skillOrBonus: z.number().int().min(-20).max(99),
+      damage: z.string().min(1).max(32)
+    })
+    .optional()
 });
 
 export const UpdateInvestigatorPayloadSchema = z.object({

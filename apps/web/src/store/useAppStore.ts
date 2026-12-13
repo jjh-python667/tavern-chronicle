@@ -15,6 +15,7 @@ import type {
   CampaignMode,
   CampaignStateResponse,
   CampaignsListResponse,
+  DiceStageRoll,
   GameEvent,
   InitiativeState,
   InvestigatorState,
@@ -28,9 +29,20 @@ import type {
   RoomPreview,
   RulesetManifestSummary,
   SeatSession,
+  TableAssist,
+  TablePoll,
   UiViewMode
 } from '../types/api';
-import { getSfxEnabled, playClueChimeSfx, playDiceRollSfx, setSfxEnabled } from '../utils/sfx';
+import {
+  getSfxEnabled,
+  playClueChimeSfx,
+  playCombatHitSfx,
+  playCritSfx,
+  playDiceRollSfx,
+  playFumbleSfx,
+  playSanShockSfx,
+  setSfxEnabled
+} from '../utils/sfx';
 
 function resolveEffectiveAudience(
   mode: UiViewMode,
@@ -53,6 +65,7 @@ function withBoard(st: CampaignStateResponse, headRevisionId: string, tacticalMa
 }
 
 const BEGINNER_MODE_KEY = 'trpg_beginner_mode';
+const DICE_ANIM_KEY = 'trpg_dice_anim';
 
 function loadBeginnerMode(): boolean {
   try {
@@ -62,6 +75,140 @@ function loadBeginnerMode(): boolean {
   }
 }
 
+function loadDiceAnimEnabled(): boolean {
+  try {
+    return localStorage.getItem(DICE_ANIM_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function extractDiceStageRoll(events: GameEvent[]): DiceStageRoll | null {
+  for (const ev of events) {
+    const p = ev.payload;
+    if (ev.eventType === 'SKILL_CHECK_RESOLVED') {
+      const isD20 = p.dieType === 'd20';
+      const tier = String(p.tier ?? '');
+      const ok = Boolean(p.success);
+      const outcome: DiceStageRoll['outcome'] =
+        tier === 'critical' ? 'critical' : tier === 'fumble' ? 'fumble' : ok ? 'success' : 'failure';
+      const badgeMap: Record<string, string> = {
+        critical: isD20 ? '大成功 Nat 20!' : '大成功！',
+        extreme: '极难成功',
+        hard: '困难成功',
+        regular: '检定成功',
+        failure: '检定失败',
+        fumble: isD20 ? '大失败 Nat 1!' : '大失败！'
+      };
+      return {
+        id: ev.id,
+        actorName: String(p.actorName ?? '调查员'),
+        title: `${String(p.skillName ?? '')}检定`,
+        dieLabel: isD20 ? '1d20' : '1d100',
+        value: Number(p.roll ?? 0),
+        maxFace: isD20 ? 20 : 100,
+        formula: isD20
+          ? `1d20(${String(p.roll)}) ${Number(p.modifier ?? 0) >= 0 ? '+' : ''}${String(p.modifier ?? 0)} = ${String(p.total ?? p.roll)} vs DC ${String(p.requiredThreshold)}`
+          : `1d100 = ${String(p.roll)} / ≤${String(p.requiredThreshold)}`,
+        outcome,
+        badgeText: badgeMap[tier] ?? (ok ? '成功' : '失败'),
+        subtitle: typeof p.reason === 'string' && p.reason.trim() ? p.reason.slice(0, 48) : undefined
+      };
+    }
+    if (ev.eventType === 'SAN_CHECK_RESOLVED') {
+      const shock = Boolean(p.temporaryInsanityTriggered) || Boolean(p.indefiniteInsanityTriggered) || Number(p.sanLoss ?? 0) >= 5;
+      return {
+        id: ev.id,
+        actorName: String(p.actorName ?? '调查员'),
+        title: '理智检定 (SAN)',
+        dieLabel: '1d100',
+        value: Number(p.roll ?? 0),
+        maxFace: 100,
+        formula: `${String(p.roll)} / SAN ${String(p.currentSan)} · 损失 -${String(p.sanLoss)}`,
+        outcome: shock ? 'san_shock' : p.success ? 'success' : 'failure',
+        badgeText: shock ? '理智崩塌！' : p.success ? '守住理智' : `SAN -${String(p.sanLoss)}`,
+        subtitle: typeof p.madnessSymptom === 'string' && p.madnessSymptom ? `疯狂症状：${p.madnessSymptom}` : String(p.reason ?? '')
+      };
+    }
+    if (ev.eventType === 'COC_COMBAT_RESOLVED') {
+      const won = p.winner === 'attacker';
+      const counter = p.winner === 'defender' && p.defenseMode === 'fight_back';
+      return {
+        id: ev.id,
+        actorName: String(p.actorName ?? '攻击者'),
+        title: `${String(p.attackSkill ?? '格斗')} → ${String(p.targetName ?? '目标')}`,
+        dieLabel: '1d100',
+        value: Number(p.attackRoll ?? 0),
+        maxFace: 100,
+        formula: won
+          ? `命中 · 造成 ${String(p.damage ?? 0)} 伤害${p.majorWoundTriggered ? '（重伤！）' : ''}`
+          : counter
+            ? `遭反击 · 受 ${String(p.damage ?? 0)} 伤害`
+            : '攻击未命中',
+        outcome: p.attackTier === 'critical' ? 'critical' : p.attackTier === 'fumble' ? 'fumble' : won ? 'success' : 'failure',
+        badgeText: won ? `命中 -${String(p.damage ?? 0)} HP` : counter ? '被反击！' : '未命中'
+      };
+    }
+    if (ev.eventType === 'DND_ATTACK_RESOLVED') {
+      const hit = Boolean(p.hit);
+      return {
+        id: ev.id,
+        actorName: String(p.actorName ?? '冒险者'),
+        title: `${String(p.attackName ?? '攻击')} → ${String(p.targetName ?? '目标')}`,
+        dieLabel: '1d20',
+        value: Number(p.roll ?? 0),
+        maxFace: 20,
+        formula: `1d20(${String(p.roll)})+${String(p.attackBonus ?? 0)}=${String(p.total ?? 0)} vs AC ${String(p.targetAc ?? 12)}`,
+        outcome: p.critical ? 'critical' : Number(p.roll) === 1 ? 'fumble' : hit ? 'success' : 'failure',
+        badgeText: hit ? `${p.critical ? '暴击！' : '命中'} -${String(p.damage ?? 0)} HP` : '未命中'
+      };
+    }
+    if (ev.eventType === 'SAVING_THROW_RESOLVED') {
+      const ok = Boolean(p.success);
+      return {
+        id: ev.id,
+        actorName: String(p.actorName ?? '冒险者'),
+        title: `${String(p.ability ?? '')}豁免`,
+        dieLabel: '1d20',
+        value: Number(p.roll ?? 0),
+        maxFace: 20,
+        formula: `总值 ${String(p.total ?? 0)} vs DC ${String(p.dc ?? 12)}`,
+        outcome: Number(p.roll) === 20 ? 'critical' : Number(p.roll) === 1 ? 'fumble' : ok ? 'success' : 'failure',
+        badgeText: ok ? '豁免成功' : '豁免失败'
+      };
+    }
+    if (ev.eventType === 'DEATH_SAVE_RESOLVED') {
+      const out = String(p.outcome ?? '');
+      return {
+        id: ev.id,
+        actorName: String(p.actorName ?? '冒险者'),
+        title: '死亡豁免',
+        dieLabel: '1d20',
+        value: Number(p.roll ?? 0),
+        maxFace: 20,
+        formula: `1d20 = ${String(p.roll ?? 0)}`,
+        outcome: out === 'revive' ? 'critical' : out === 'crit_fail' ? 'fumble' : out === 'success' ? 'success' : 'failure',
+        badgeText: out === 'revive' ? '奇迹苏醒！' : out === 'crit_fail' ? '双倍失败！' : out === 'success' ? '成功 +1' : '失败 +1'
+      };
+    }
+    if (ev.eventType === 'DICE_ROLLED') {
+      return {
+        id: ev.id,
+        actorName: String(p.label ?? '投骰'),
+        title: String(p.notation ?? '1d100'),
+        dieLabel: String(p.notation ?? 'd'),
+        value: Number(p.total ?? 0),
+        maxFace: String(p.notation ?? '').includes('100') ? 100 : 20,
+        formula: `${String(p.notation)} = ${String(p.total)}`,
+        outcome: 'neutral',
+        badgeText: `结果 ${String(p.total)}`
+      };
+    }
+  }
+  return null;
+}
+
+const seenStageEventIds = new Set<string>();
 let activeStreamController: AbortController | null = null;
 let typingPruneTimer: number | null = null;
 
@@ -100,12 +247,24 @@ interface AppStore {
   isDrafting: boolean;
   sfxEnabled: boolean;
   beginnerMode: boolean;
+  diceAnimEnabled: boolean;
+  activeDiceStage: DiceStageRoll | null;
+  activePoll: TablePoll | null;
+  pendingAssists: TableAssist[];
   selfReady: boolean;
   typingMembers: Array<{ seatId: string; playerName: string; expiresAt: number }>;
 
   setTheme: (theme: 'dark' | 'light') => void;
   toggleSfx: () => void;
   toggleBeginnerMode: () => void;
+  toggleDiceAnim: () => void;
+  dismissDiceStage: () => void;
+  triggerTableEventsFeedback: (events: GameEvent[]) => void;
+  createPoll: (question: string, options: string[]) => boolean;
+  votePoll: (optionId: string) => boolean;
+  closePoll: () => boolean;
+  offerAssist: (targetActorId: string, note?: string, helperName?: string) => boolean;
+  consumeAssist: (targetActorId?: string, assistId?: string) => void;
   toggleReady: () => void;
   sendTyping: (active: boolean) => void;
   abortActiveStream: () => void;
@@ -254,6 +413,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
   isDrafting: false,
   sfxEnabled: getSfxEnabled(),
   beginnerMode: loadBeginnerMode(),
+  diceAnimEnabled: loadDiceAnimEnabled(),
+  activeDiceStage: null,
+  activePoll: null,
+  pendingAssists: [],
   selfReady: false,
   typingMembers: [],
 
@@ -276,6 +439,75 @@ export const useAppStore = create<AppStore>((set, get) => ({
       // ignore storage errors
     }
     set({ beginnerMode: next });
+  },
+
+  toggleDiceAnim: () => {
+    const next = !get().diceAnimEnabled;
+    try {
+      localStorage.setItem(DICE_ANIM_KEY, next ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+    set({ diceAnimEnabled: next, ...(next ? {} : { activeDiceStage: null }) });
+  },
+
+  dismissDiceStage: () => set({ activeDiceStage: null }),
+
+  triggerTableEventsFeedback: (events) => {
+    const stage = extractDiceStageRoll(events);
+    if (stage && !seenStageEventIds.has(stage.id)) {
+      seenStageEventIds.add(stage.id);
+      if (seenStageEventIds.size > 120) {
+        const first = seenStageEventIds.values().next().value;
+        if (first) seenStageEventIds.delete(first);
+      }
+      if (get().diceAnimEnabled) {
+        set({ activeDiceStage: stage });
+      }
+      if (get().sfxEnabled) {
+        if (stage.outcome === 'critical') playCritSfx();
+        else if (stage.outcome === 'fumble') playFumbleSfx();
+        else if (stage.outcome === 'san_shock') playSanShockSfx();
+        else if (events.some((e) => e.eventType === 'COC_COMBAT_RESOLVED' || e.eventType === 'DND_ATTACK_RESOLVED')) {
+          playCombatHitSfx();
+        } else {
+          playDiceRollSfx();
+        }
+      }
+      return;
+    }
+    if (get().sfxEnabled) {
+      const hasChime = events.some((e) =>
+        ['CLUE_REVEALED', 'HANDOUT_SHARED', 'CHECK_REQUESTED'].includes(e.eventType)
+      );
+      if (hasChime) playClueChimeSfx();
+    }
+  },
+
+  createPoll: (question, options) => {
+    const sent = realtime?.send({ type: 'poll_create', question, options });
+    if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法发起队伍表决。' });
+    return Boolean(sent);
+  },
+
+  votePoll: (optionId) => {
+    const sent = realtime?.send({ type: 'poll_vote', optionId });
+    if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法投票。' });
+    return Boolean(sent);
+  },
+
+  closePoll: () => {
+    return Boolean(realtime?.send({ type: 'poll_close' }));
+  },
+
+  offerAssist: (targetActorId, note, helperName) => {
+    const sent = realtime?.send({ type: 'offer_assist', targetActorId, note, helperName });
+    if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法发送协助。' });
+    return Boolean(sent);
+  },
+
+  consumeAssist: (targetActorId, assistId) => {
+    realtime?.send({ type: 'consume_assist', targetActorId, assistId });
   },
 
   toggleReady: () => {
@@ -329,6 +561,16 @@ export const useAppStore = create<AppStore>((set, get) => ({
           if (get().viewMode !== mode) return;
           if (msg.type === 'map_ping') {
             set({ mapPing: { ...msg, time: Date.now() } as MapPing });
+          } else if (msg.type === 'poll_updated') {
+            const st = get().campaignState;
+            if (!st || msg.branchId === st.activeBranch.id) {
+              set({ activePoll: (msg.poll as TablePoll | null) ?? null });
+            }
+          } else if (msg.type === 'assists_updated' && Array.isArray(msg.assists)) {
+            const st = get().campaignState;
+            if (!st || msg.branchId === st.activeBranch.id) {
+              set({ pendingAssists: msg.assists as TableAssist[] });
+            }
           } else if (msg.type === 'turn_adjudicated' && msg.mapOnly) {
             const st = get().campaignState;
             if (st && msg.branchId === st.activeBranch.id) {
@@ -360,8 +602,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
             if (st && st.activeBranch.id === msg.branchId && typeof msg.headRevisionId === 'string') {
               set({ campaignState: { ...st, activeBranch: { ...st.activeBranch, headRevisionId: msg.headRevisionId } } });
             }
-          } else if (!get().isStreaming && (msg.type === 'turn_adjudicated' || msg.type === 'state_sync')) {
-            void get().loadCampaignState(campaignId);
+          } else if (msg.type === 'turn_adjudicated' || msg.type === 'state_sync') {
+            if (msg.type === 'turn_adjudicated' && Array.isArray(msg.events)) {
+              get().triggerTableEventsFeedback(msg.events as GameEvent[]);
+            }
+            if (!get().isStreaming) {
+              void get().loadCampaignState(campaignId);
+            }
           }
         },
         {
@@ -457,6 +704,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({
       campaignState: data,
       activeCampaignId: campaignId,
+      activePoll: data.activePoll ?? null,
+      pendingAssists: data.pendingAssists ?? [],
       onlineMembers: data.onlineMembers ?? get().onlineMembers
     });
   },
@@ -541,16 +790,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
             adjudicated = true;
             if (get().activeCampaignId === startCampaignId) {
               set({ streamingEvents: data.events });
-              if (get().sfxEnabled) {
-                const hasDice = data.events.some((e) =>
-                  ['SKILL_CHECK_RESOLVED', 'SAN_CHECK_RESOLVED', 'DICE_ROLLED', 'LUCK_BURNED'].includes(e.eventType)
-                );
-                const hasChime = data.events.some((e) =>
-                  ['CLUE_REVEALED', 'HANDOUT_SHARED', 'CHECK_REQUESTED'].includes(e.eventType)
-                );
-                if (hasDice) playDiceRollSfx();
-                else if (hasChime) playClueChimeSfx();
-              }
+              get().triggerTableEventsFeedback(data.events);
             }
           },
           onDelta: (delta) => {

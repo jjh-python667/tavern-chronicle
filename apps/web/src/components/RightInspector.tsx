@@ -1,8 +1,27 @@
 import { useState } from 'react';
-import { Activity, CheckCircle2, Dices, Edit3, GitBranch, Minus, Plus, ShieldCheck, Sparkles, Swords, Users, X } from 'lucide-react';
-import { QuickActions } from './QuickActions';
+import { createEnemyFromTemplate, listBestiaryByRuleset } from '@tavern/core/browser';
+import {
+  Activity,
+  CheckCircle2,
+  Dices,
+  Edit3,
+  GitBranch,
+  Handshake,
+  Minus,
+  Plus,
+  ShieldCheck,
+  Skull,
+  Sparkles,
+  Swords,
+  Target,
+  Users,
+  X
+} from 'lucide-react';
+import { AvatarBadge } from './AvatarBadge';
+import { QuickActions, type QuickAttackPreset } from './QuickActions';
 import { useAppStore } from '../store/useAppStore';
 import { DIFFICULTY_EXPLAINERS, MODIFIER_EXPLAINERS } from '../utils/beginnerGuide';
+import { resolveItemAction } from '../utils/itemActions';
 
 const abilities = [
   ['力量', 'STR'], ['敏捷', 'DEX'], ['体质', 'CON'],
@@ -32,7 +51,10 @@ export function RightInspector({
     isStreaming,
     beginnerMode,
     selfReady,
+    pendingAssists,
     toggleReady,
+    offerAssist,
+    consumeAssist,
     sendTurn,
     switchBranch,
     updateInvestigator,
@@ -46,19 +68,26 @@ export function RightInspector({
   const [showAddEnemy, setShowAddEnemy] = useState(false);
   const [enemyName, setEnemyName] = useState('');
   const [enemyScore, setEnemyScore] = useState('15');
+  const [showBestiary, setShowBestiary] = useState(false);
+  const [attackPreset, setAttackPreset] = useState<QuickAttackPreset | null>(null);
 
   if (!campaignState) return null;
 
   const { projectedState, branches, activeBranch, lastTelemetry, seats, campaign } = campaignState;
   const isDnd = campaign.rulesetPackId === 'dnd5e-subset';
-  const investigators = Object.values(projectedState.investigators);
-  const defaultInvId = seatSession?.seat.actorId ?? investigators[0]?.id ?? '';
+  const allActors = Object.values(projectedState.investigators);
+  const investigators = allActors.filter((i) => !i.isEnemy);
+  const enemies = allActors.filter((i) => Boolean(i.isEnemy));
+  const bestiary = listBestiaryByRuleset(campaign.rulesetPackId);
+  const defaultInvId = seatSession?.seat.actorId ?? investigators[0]?.id ?? allActors[0]?.id ?? '';
   const inv =
     investigators.find((i) => i.id === selectedInvId) ??
     investigators.find((i) => i.id === defaultInvId) ??
-    investigators[0];
+    investigators[0] ??
+    allActors[0];
   const viewingOtherSeat = Boolean(seatSession && inv && inv.id !== seatSession.seat.actorId);
-  const canEditInv = !isStreaming && !viewingOtherSeat;
+  const canEditInv = !isStreaming && !viewingOtherSeat && !inv?.isEnemy;
+  const incomingAssist = inv ? pendingAssists.find((a) => a.targetActorId === inv.id) : undefined;
   const dead = inv?.conditions.includes('阵亡') || (inv?.deathSaves?.failures ?? 0) >= 3;
   const stable = inv?.conditions.includes('稳定') || (inv?.deathSaves?.successes ?? 0) >= 3;
   const dying = inv?.conditions.some(c => c.includes('濒死'));
@@ -84,16 +113,35 @@ export function RightInspector({
 
   const initiative = projectedState.initiative;
 
+  const handleSpawnBestiary = async (templateId: string) => {
+    if (isStreaming || seatSession) return;
+    const sameCount = enemies.filter((e) => e.id.includes(templateId)).length;
+    const uniqueId = `enemy_${templateId}_${Date.now().toString(36).slice(-4)}`;
+    const monster = createEnemyFromTemplate(templateId, String(sameCount + 1), uniqueId);
+    if (!monster) return;
+    const ok = await sendTurn({
+      directCommand: {
+        actionType: 'ADD_INVESTIGATOR',
+        seatRole: 'gm',
+        payload: { investigator: monster }
+      }
+    });
+    if (ok) {
+      setAttackPreset({ seq: Date.now(), targetActorId: monster.id });
+    }
+  };
+
   const handleStartInitiative = () => {
+    const activeUnits = [...investigators, ...enemies.filter((e) => e.hp > 0)];
     if (isDnd) {
       void sendTurn({ directCommand: {
         actionType: 'SET_INITIATIVE', seatRole: 'gm',
-        payload: { rollForInvestigatorIds: investigators.map(actor => actor.id) }
+        payload: { rollForInvestigatorIds: activeUnits.map(actor => actor.id) }
       } });
       return;
     }
-    const entries = investigators.map(actor => ({
-      actorId: actor.id, name: actor.name, isNpc: false,
+    const entries = activeUnits.map(actor => ({
+      actorId: actor.id, name: actor.name, isNpc: Boolean(actor.isEnemy),
       score: actor.attributes?.敏捷 ?? actor.attributes?.DEX ?? 50
     })).sort((a, b) => b.score - a.score);
     void updateInitiative({ active: true, round: 1, turnIndex: 0, entries });
@@ -281,11 +329,14 @@ export function RightInspector({
 
                 <div className="character-vitals rounded-xl border border-[var(--border)] p-3 space-y-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-semibold text-sm">{inv.name}</div>
-                      <div className="text-[11px] text-[var(--text-muted)]">{inv.occupation}</div>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <AvatarBadge name={inv.name} isEnemy={Boolean(inv.isEnemy)} size="md" />
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm truncate">{inv.name}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] truncate">{inv.occupation}</div>
+                      </div>
                     </div>
-                    {onOpenCharacterSheet && !viewingOtherSeat && (
+                    {onOpenCharacterSheet && !viewingOtherSeat && !inv.isEnemy && (
                       <button
                         type="button"
                         onClick={() => onOpenCharacterSheet(inv.id)}
@@ -294,6 +345,17 @@ export function RightInspector({
                       >
                         <Edit3 className="w-3 h-3 text-[var(--accent)]" />
                         <span>详情 / .st</span>
+                      </button>
+                    )}
+                    {viewingOtherSeat && !inv.isEnemy && (
+                      <button
+                        type="button"
+                        onClick={() => offerAssist(inv.id, `配合协助 ${inv.name} 完成下一次关键检定`)}
+                        className="px-2 py-1 rounded-md border border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                        title={`协助 ${inv.name}：使其下一次检定自动获得 ${isDnd ? '优势' : '+1 奖励骰'}`}
+                      >
+                        <Handshake className="w-3.5 h-3.5" />
+                        协助 TA
                       </button>
                     )}
                   </div>
@@ -455,37 +517,91 @@ export function RightInspector({
                     </div>
                   )}
 
-                  {!viewingOtherSeat && (
-                    <QuickActions key={campaign.id + inv.id} actor={inv} isDnd={isDnd} busy={isStreaming || dead} beginnerMode={beginnerMode}
-                      targets={investigators.filter(other => other.id !== inv.id)} act={act} />
+                  {!viewingOtherSeat && !inv.isEnemy && (
+                    <QuickActions
+                      key={campaign.id + inv.id}
+                      actor={inv}
+                      isDnd={isDnd}
+                      busy={isStreaming || dead}
+                      beginnerMode={beginnerMode}
+                      attackPreset={attackPreset}
+                      targets={allActors.filter((other) => other.id !== inv.id)}
+                      act={act}
+                    />
                   )}
 
                   <div className="pt-2 border-t border-[var(--border)] space-y-1.5">
-                    <div className="text-[11px] text-[var(--text-muted)]">随身物品 ({inv.inventory.length})</div>
+                    <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                      <span>随身装备与道具 ({inv.inventory.length})</span>
+                      {beginnerMode && <span className="text-[10px]">点徽章可直接使用</span>}
+                    </div>
                     {inv.inventory.length > 0 && (
                       <div className="flex flex-wrap gap-1">
-                        {inv.inventory.map((it, idx) => (
-                          <span
-                            key={`${it}-${idx}`}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[11px]"
-                          >
-                            {it}
-                            {canEditInv && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void updateInvestigator(inv.id, {
-                                    inventory: inv.inventory.filter((_, i) => i !== idx)
-                                  })
-                                }
-                                className="text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
-                                title="移除物品"
-                              >
-                                ×
-                              </button>
-                            )}
-                          </span>
-                        ))}
+                        {inv.inventory.map((it, idx) => {
+                          const itemAction = canEditInv ? resolveItemAction(it, isDnd) : null;
+                          return (
+                            <span
+                              key={`${it}-${idx}`}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[11px]"
+                            >
+                              <span>{it}</span>
+                              {itemAction && (
+                                <button
+                                  type="button"
+                                  disabled={isStreaming || dead}
+                                  onClick={() => {
+                                    if (itemAction.kind === 'heal') {
+                                      void act('APPLY_HEALING', {
+                                        targetActorId: inv.id,
+                                        mode: itemAction.healMode ?? 'first_aid',
+                                        ...(itemAction.healAmount ? { amountNotation: itemAction.healAmount } : {})
+                                      });
+                                    } else if (itemAction.kind === 'attack') {
+                                      setAttackPreset({
+                                        seq: Date.now(),
+                                        attackName: itemAction.weaponName,
+                                        damage: itemAction.damage,
+                                        skillName: itemAction.skillName
+                                      });
+                                    } else if (itemAction.kind === 'check') {
+                                      const skillList = Object.keys(inv.skills);
+                                      const targetSkill =
+                                        (itemAction.skillName && inv.skills[itemAction.skillName] !== undefined
+                                          ? itemAction.skillName
+                                          : skillList[0]) ?? (isDnd ? '察觉' : '侦查');
+                                      void act('ATTEMPT_CHECK', {
+                                        skillName: targetSkill,
+                                        difficulty,
+                                        bonusDice: bonusPenalty === 'b1' || Boolean(incomingAssist) ? 1 : 0,
+                                        penaltyDice: bonusPenalty === 'p1' ? 1 : 0,
+                                        reason: itemAction.hint
+                                      });
+                                      if (incomingAssist) consumeAssist(inv.id, incomingAssist.id);
+                                    }
+                                  }}
+                                  className="px-1 py-0.2 rounded bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-[10px] font-medium cursor-pointer disabled:opacity-40"
+                                  title={itemAction.hint}
+                                >
+                                  {itemAction.buttonLabel}
+                                </button>
+                              )}
+                              {canEditInv && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void updateInvestigator(inv.id, {
+                                      inventory: inv.inventory.filter((_, i) => i !== idx)
+                                    })
+                                  }
+                                  className="text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                                  title="移除物品"
+                                >
+                                  ×
+                                </button>
+                              )}
+                            </span>
+                          );
+                        })}
                       </div>
                     )}
                     {canEditInv && (
@@ -518,8 +634,133 @@ export function RightInspector({
                   </div>
                 </div>
 
+                {/* Encounter Enemies & Bestiary Spawner */}
+                {(enemies.length > 0 || !seatSession) && (
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/60 p-2.5 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--danger)] inline-flex items-center gap-1.5">
+                        <Skull className="w-3.5 h-3.5" />
+                        遭遇敌对单位 ({enemies.length})
+                      </span>
+                      {!seatSession && (
+                        <button
+                          type="button"
+                          onClick={() => setShowBestiary((v) => !v)}
+                          className="text-[11px] text-[var(--accent)] hover:underline cursor-pointer"
+                        >
+                          {showBestiary ? '收起图鉴' : '+ 怪物图鉴'}
+                        </button>
+                      )}
+                    </div>
+
+                    {enemies.length > 0 && (
+                      <div className="space-y-1.5">
+                        {enemies.map((enemy) => {
+                          const defeated = enemy.hp <= 0 || enemy.conditions.includes('阵亡');
+                          return (
+                            <div
+                              key={enemy.id}
+                              className={`rounded-lg border px-2 py-1.5 space-y-1 ${
+                                defeated
+                                  ? 'border-[var(--border)] bg-[var(--bg-panel)]/50 opacity-60'
+                                  : 'border-[var(--danger)]/40 bg-[var(--bg-panel)]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1.5">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <AvatarBadge name={enemy.name} isEnemy={true} size="xs" />
+                                  <span className="font-semibold truncate">{enemy.name}</span>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="font-mono text-[11px] text-[var(--danger)]">
+                                    HP {enemy.hp}/{enemy.maxHp}
+                                    {enemy.ac ? ` · AC${enemy.ac}` : ''}
+                                  </span>
+                                  {!defeated && !viewingOtherSeat && !inv.isEnemy && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setAttackPreset({ seq: Date.now(), targetActorId: enemy.id })}
+                                      className="px-1.5 py-0.5 rounded bg-[var(--danger)]/15 border border-[var(--danger)]/45 text-[var(--danger)] hover:bg-[var(--danger)]/25 text-[10px] font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+                                      title="锁定该敌人为快捷攻击目标"
+                                    >
+                                      <Target className="w-2.5 h-2.5" />
+                                      瞄准
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="w-full h-1 rounded-full bg-[var(--bg-input)] overflow-hidden">
+                                <div
+                                  className="h-full bg-[var(--danger)] transition-all"
+                                  style={{ width: `${Math.max(0, Math.min(100, (enemy.hp / Math.max(1, enemy.maxHp)) * 100))}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {showBestiary && !seatSession && (
+                      <div className="space-y-1.5 pt-1.5 border-t border-[var(--border)]">
+                        <div className="text-[10px] text-[var(--text-muted)]">
+                          点选一键生成真实敌人入场（攻击将自动扣除敌方血量）：
+                        </div>
+                        {bestiary.map((tpl) => (
+                          <div
+                            key={tpl.id}
+                            className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-semibold text-[11px] flex items-center gap-1.5">
+                                <span>{tpl.name}</span>
+                                <span className="px-1 py-0.2 rounded bg-[var(--danger)]/15 text-[var(--danger)] text-[9px]">
+                                  {tpl.threat}
+                                </span>
+                                <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                                  HP {tpl.hp}{tpl.ac ? ` · AC ${tpl.ac}` : ''}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-[var(--text-muted)] truncate">{tpl.summary}</div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={isStreaming}
+                              onClick={() => void handleSpawnBestiary(tpl.id)}
+                              className="px-2 py-1 rounded bg-[var(--danger)] text-white text-[10px] font-semibold cursor-pointer disabled:opacity-40 shrink-0"
+                            >
+                              + 刷怪
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Clickable Skills Grid */}
                 <div className="space-y-2">
+                  {incomingAssist && (
+                    <div className="rounded-lg border border-amber-400/60 bg-amber-500/12 px-2.5 py-2 text-[11px] flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-amber-300 inline-flex items-center gap-1">
+                          <Handshake className="w-3.5 h-3.5 shrink-0" />
+                          <span>「{incomingAssist.helperName}」正在协助你！</span>
+                        </div>
+                        <div className="text-[10px] text-[var(--text-muted)]">
+                          下次点击任意技能将自动附带 <strong>{isDnd ? '优势 (2d20 取高)' : '+1 奖励骰'}</strong>（{incomingAssist.note}）
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => consumeAssist(inv.id, incomingAssist.id)}
+                        className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0 cursor-pointer"
+                        title="取消本次协助"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                     <span className="font-semibold text-[var(--text-muted)]">一键技能检定</span>
                     <div className="flex items-center gap-1">
@@ -560,9 +801,18 @@ export function RightInspector({
                         key={skill}
                         type="button"
                         disabled={!canEditInv}
-                        onClick={() => void act('ATTEMPT_CHECK', {
-                          skillName: skill, difficulty, bonusDice: bonusPenalty === 'b1' ? 1 : 0, penaltyDice: bonusPenalty === 'p1' ? 1 : 0
-                        })}
+                        onClick={() => {
+                          const assisted = Boolean(incomingAssist);
+                          const bonus = Math.min(2, (bonusPenalty === 'b1' ? 1 : 0) + (assisted ? 1 : 0));
+                          void act('ATTEMPT_CHECK', {
+                            skillName: skill,
+                            difficulty,
+                            bonusDice: bonus,
+                            penaltyDice: bonusPenalty === 'p1' ? 1 : 0,
+                            ...(assisted ? { reason: `在「${incomingAssist!.helperName}」协助下进行「${skill}」检定` } : {})
+                          });
+                          if (assisted) consumeAssist(inv.id, incomingAssist!.id);
+                        }}
                         className="flex items-center justify-between px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-xs cursor-pointer disabled:opacity-40"
                       >
                         <span className="truncate">{skill}</span>

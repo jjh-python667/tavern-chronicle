@@ -565,11 +565,16 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
     socket.on('message', (raw: Buffer | string) => {
       try {
-        if (raw.length > 1024) return;
+        if (raw.length > 2048) return;
         const msg = JSON.parse(raw.toString()) as Record<string, unknown>;
         if (msg.type === 'map_ping') hub.ping(connection, msg);
         if (msg.type === 'set_ready') hub.setReady(connection, Boolean(msg.ready));
         if (msg.type === 'typing') hub.typing(connection, msg);
+        if (msg.type === 'poll_create') hub.createPoll(connection, msg);
+        if (msg.type === 'poll_vote') hub.votePoll(connection, msg);
+        if (msg.type === 'poll_close') hub.closePoll(connection);
+        if (msg.type === 'offer_assist') hub.offerAssist(connection, msg);
+        if (msg.type === 'consume_assist') hub.consumeAssist(connection, msg);
         if (msg.type === 'ping') {
           socket.send(JSON.stringify({ type: 'pong' }));
         }

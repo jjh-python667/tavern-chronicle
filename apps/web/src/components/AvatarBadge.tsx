@@ -1,0 +1,54 @@
+const PALETTE = [
+  ['#3b2a1a', '#e6b86e', '#9c6e2f'],
+  ['#1b2e36', '#67d5e8', '#2b7085'],
+  ['#2a1f38', '#c49bf7', '#6c499c'],
+  ['#1d3228', '#6ee0a5', '#2f7a55'],
+  ['#382127', '#f094a8', '#8f3f53'],
+  ['#2e2b1d', '#dfd275', '#877a2e']
+];
+
+function hashName(input: string): number {
+  let h = 0;
+  for (let i = 0; i < input.length; i++) {
+    h = (h * 31 + input.charCodeAt(i)) >>> 0;
+  }
+  return h;
+}
+
+export function AvatarBadge({
+  name,
+  isEnemy = false,
+  size = 'md'
+}: {
+  name: string;
+  isEnemy?: boolean;
+  size?: 'xs' | 'sm' | 'md';
+}) {
+  const clean = name.trim() || '?';
+  const initials = clean.slice(0, 1).toUpperCase();
+  const [bg, fg, border] = isEnemy
+    ? ['#3d1818', '#f87171', '#991b1b']
+    : PALETTE[hashName(clean) % PALETTE.length];
+
+  const dims =
+    size === 'xs'
+      ? 'w-5 h-5 text-[10px]'
+      : size === 'sm'
+        ? 'w-6 h-6 text-[11px]'
+        : 'w-8 h-8 text-xs';
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`${dims} rounded-full inline-flex items-center justify-center font-bold shrink-0 select-none shadow-xs`}
+      style={{
+        backgroundColor: bg,
+        color: fg,
+        border: `1.5px solid ${border}`
+      }}
+      title={clean}
+    >
+      {isEnemy ? '☠' : initials}
+    </span>
+  );
+}

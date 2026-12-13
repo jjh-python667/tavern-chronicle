@@ -4,7 +4,9 @@ import {
   MAP_ACTIONS,
   isMapAction,
   assembleContext,
+  buildSessionRecap,
   filterEventsByAudience,
+  moduleDetails,
   parseSlashCommand,
   projectWorldStateForAudience
 } from '@tavern/core';
@@ -18,6 +20,7 @@ import type {
   DiscoveredClue,
   HandoutRecord,
   Narration,
+  PublicLocationNode,
   Revision
 } from '@tavern/core';
 import { ForbiddenError, NotFoundError, Repository, RevisionConflictError, ValidationFailedError } from '../db/repository.js';
@@ -969,6 +972,28 @@ export class TurnOrchestrator {
     const safeCharacter =
       character && audience !== 'gm' ? { ...character, rawExtensions: undefined } : character;
 
+    // Spoiler-free exploration location graph (Invariant I-4: strips gmNotes & lockedByClueId for players)
+    const visitedLocNames = new Set<string>([projectedState.scene.location]);
+    for (const ev of visibleEvents) {
+      if (ev.eventType === 'SCENE_CHANGED' && typeof ev.payload.location === 'string') {
+        visitedLocNames.add(ev.payload.location);
+      }
+    }
+    const rawLocations = moduleDetails(character).locations;
+    const explorationLocations: PublicLocationNode[] = rawLocations.map((loc) => {
+      const locked = Boolean(loc.lockedByClueId && !revealedIds.has(loc.lockedByClueId));
+      return {
+        id: loc.id,
+        name: loc.name,
+        publicDescription:
+          audience !== 'gm' && locked ? '此区域暂未解锁，需要更多调查线索才能进入。' : loc.publicDescription,
+        connectedTo: [...(loc.connectedTo ?? [])],
+        locked,
+        visited: visitedLocNames.has(loc.name),
+        current: projectedState.scene.location === loc.name
+      };
+    });
+
     const choices = this.repo.getBranchNarrationChoices(activeBranch.id);
     const edits = this.repo.getTextEdits(activeBranch.id);
     const narrations = this.repo.getNarrationsByRevision(ancestry.map(r => r.id), edits);
@@ -1010,6 +1035,9 @@ export class TurnOrchestrator {
       loreEntries: visibleLore,
       projectedState,
       timeline,
+      explorationLocations,
+      activePoll: this.hub?.getPoll(campaign.id, activeBranch.id) ?? null,
+      pendingAssists: this.hub?.getAssists(campaign.id, activeBranch.id) ?? [],
       onlineMembers: this.hub?.getOnlineMembers(campaign.id) ?? [],
       lastTelemetry: audience === 'gm' ? this.getLastTelemetry(campaign.id) : null
     };
@@ -1178,6 +1206,18 @@ export class TurnOrchestrator {
       }
     }
 
+    const visibleTimelineEvents = view.timeline.flatMap((t) => t.events);
+    const recap = buildSessionRecap(visibleTimelineEvents, view.projectedState);
+    const recapAwardsHtml =
+      recap.awards.length > 0
+        ? `<section class="recap"><div class="recap-head">🏆 本场结团称号与数据统计（检定 ${recap.totals.checks} 次 · 成功 ${recap.totals.successes} 次 · 大成功 ${recap.totals.criticals} · 线索 ${recap.totals.cluesFound} 条）</div><div class="awards">${recap.awards
+            .map(
+              (a) =>
+                `<div class="award"><div class="award-title">${escapeHtml(a.badge)} ${escapeHtml(a.title)} · <b>${escapeHtml(a.actorName)}</b></div><div class="award-meta">${escapeHtml(a.metric)} — ${escapeHtml(a.summary)}</div></div>`
+            )
+            .join('')}</div></section>`
+        : '';
+
     const html = `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -1190,6 +1230,12 @@ export class TurnOrchestrator {
   header { border-bottom: 1px solid #352f28; padding-bottom: 16px; margin-bottom: 24px; }
   h1 { margin: 0 0 6px; font-size: 24px; color: #e2b874; }
   .meta { font-size: 13px; color: #a79e90; }
+  .recap { background: #1d1914; border: 1px solid #6b5332; border-radius: 14px; padding: 14px 16px; margin-bottom: 24px; }
+  .recap-head { font-size: 13px; font-weight: 700; color: #e2b874; margin-bottom: 10px; }
+  .awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .award { background: #15120f; border: 1px solid #352f28; border-radius: 10px; padding: 8px 10px; }
+  .award-title { font-size: 13px; color: #f1ece2; }
+  .award-meta { font-size: 12px; color: #a79e90; margin-top: 2px; }
   .turn { margin-bottom: 22px; display: flex; flex-direction: column; gap: 10px; }
   .bubble.player { align-self: flex-end; max-width: 82%; background: #2c241b; border: 1px solid #755832; border-radius: 14px 4px 14px 14px; padding: 10px 14px; }
   .speaker { font-size: 12px; font-weight: 700; color: #e2b874; margin-bottom: 2px; }
@@ -1210,6 +1256,7 @@ export class TurnOrchestrator {
       <h1>${escapeHtml(view.campaign.name)} · 跑团战报</h1>
       <div class="meta">分支：${escapeHtml(view.activeBranch.name)} · 视角：${audience === 'gm' ? '守密人完整视图' : '调查员公开视图'} · 导出时间：${escapeHtml(new Date().toLocaleString('zh-CN'))}</div>
     </header>
+    ${recapAwardsHtml}
     ${blocks.join('\n')}
   </div>
 </body>

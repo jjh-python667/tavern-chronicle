@@ -312,3 +312,27 @@ button:disabled { cursor: not-allowed; opacity: .48; }
   }
   .campaign-picker span { max-height: 4.05em; overflow-y: auto; text-wrap: balance; }
 }
+
+@keyframes diceStageShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+@keyframes dramaticFade {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.dice-stage-shake {
+  animation: diceStageShake 0.42s ease-in-out;
+}
+.dice-san-vignette {
+  background: radial-gradient(circle at center, transparent 48%, rgba(126, 34, 206, 0.34) 82%, rgba(153, 27, 27, 0.48) 100%);
+  animation: dramaticFade 2.2s ease-out forwards;
+}
+.dice-crit-glow {
+  background: radial-gradient(circle at 50% 18%, rgba(251, 191, 36, 0.24), transparent 55%);
+  animation: dramaticFade 1.8s ease-out forwards;
+}

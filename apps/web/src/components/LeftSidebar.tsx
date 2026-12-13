@@ -12,12 +12,16 @@ import {
   Minus,
   Plus,
   ScrollText,
+  Send,
   Sparkles,
+  StickyNote,
   Trash2,
   Timer,
   Users,
   X
 } from 'lucide-react';
+import { ClockDial } from './ClockDial';
+import { AvatarBadge } from './AvatarBadge';
 import { useAppStore } from '../store/useAppStore';
 import type { HandoutRecord } from '../types/api';
 
@@ -43,10 +47,14 @@ export function LeftSidebar({
     sendTurn,
     isStreaming,
     triggerAiNpc,
+    offerAssist,
     refreshRollingSummary
   } = useAppStore();
   const [tab, setTab] = useState<LeftSidebarTab>('clues');
   const [expandedLore, setExpandedLore] = useState<Record<string, boolean>>({});
+  const [clueNotes, setClueNotes] = useState<Record<string, string>>({});
+  const [editingNoteClueId, setEditingNoteClueId] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [title, setTitle] = useState('');
   const [keys, setKeys] = useState('');
@@ -67,6 +75,32 @@ export function LeftSidebar({
     window.addEventListener('keydown', closeOnEscape, true);
     return () => window.removeEventListener('keydown', closeOnEscape, true);
   }, [lightboxHandout]);
+
+  const activeCampId = campaignState?.campaign.id ?? '';
+  useEffect(() => {
+    if (!activeCampId) return;
+    try {
+      const raw = localStorage.getItem(`trpg_clue_notes_${activeCampId}`);
+      setClueNotes(raw ? (JSON.parse(raw) as Record<string, string>) : {});
+    } catch {
+      setClueNotes({});
+    }
+  }, [activeCampId]);
+
+  const saveClueNote = (clueId: string, text: string) => {
+    const next = { ...clueNotes };
+    if (text.trim()) next[clueId] = text.trim();
+    else delete next[clueId];
+    setClueNotes(next);
+    if (activeCampId) {
+      try {
+        localStorage.setItem(`trpg_clue_notes_${activeCampId}`, JSON.stringify(next));
+      } catch {
+        // ignore storage limits
+      }
+    }
+    setEditingNoteClueId(null);
+  };
 
   if (!campaignState) return null;
   const { character, loreEntries, projectedState, campaign, seats } = campaignState;
@@ -305,18 +339,88 @@ export function LeftSidebar({
                   暂无已解锁线索。调查、掷骰成功或 KP 披露后将出现在此。
                 </div>
               ) : (
-                <div className="space-y-1.5">
-                  {projectedState.discoveredClues.map((c) => (
-                    <div key={c.id} className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-semibold text-[var(--accent)]">{c.title}</span>
-                        {c.visibleSeatId && (
-                          <span className="px-1.5 py-0.5 rounded bg-[var(--info)]/15 text-[var(--info)] text-[10px]">私密</span>
+                <div className="space-y-2">
+                  {projectedState.discoveredClues.map((c) => {
+                    const note = clueNotes[c.id];
+                    const editing = editingNoteClueId === c.id;
+                    return (
+                      <div key={c.id} className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs space-y-1.5">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-semibold text-[var(--accent)]">{c.title}</span>
+                          {c.visibleSeatId && (
+                            <span className="px-1.5 py-0.5 rounded bg-[var(--info)]/15 text-[var(--info)] text-[10px]">私密</span>
+                          )}
+                        </div>
+                        <div className="text-[var(--text-muted)] leading-relaxed">{c.summary}</div>
+                        {note && !editing && (
+                          <div className="rounded border border-amber-400/35 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-200 leading-relaxed">
+                            <span className="font-semibold">推理便签：</span>
+                            {note}
+                          </div>
+                        )}
+                        {editing ? (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              saveClueNote(c.id, noteDraft);
+                            }}
+                            className="space-y-1"
+                          >
+                            <input
+                              type="text"
+                              value={noteDraft}
+                              onChange={(e) => setNoteDraft(e.target.value)}
+                              placeholder="写下你的推理猜想（留空清除）"
+                              autoFocus
+                              className="w-full rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px]"
+                            />
+                            <div className="flex justify-end gap-1 text-[10px]">
+                              <button
+                                type="button"
+                                onClick={() => setEditingNoteClueId(null)}
+                                className="px-2 py-0.5 rounded border border-[var(--border)] cursor-pointer"
+                              >
+                                取消
+                              </button>
+                              <button
+                                type="submit"
+                                className="px-2 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer"
+                              >
+                                保存便签
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <div className="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-[var(--border)]/50 text-[10px]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNoteDraft(note ?? '');
+                                setEditingNoteClueId(c.id);
+                              }}
+                              className="inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--accent)] cursor-pointer"
+                            >
+                              <StickyNote className="w-3 h-3" />
+                              {note ? '改便签' : '贴便签'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isStreaming}
+                              onClick={() =>
+                                void sendTurn({
+                                  input: `我重新审视线索「${c.title}」，尝试顺着它追查下一步真相。`
+                                })
+                              }
+                              className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline cursor-pointer disabled:opacity-40"
+                            >
+                              <Send className="w-3 h-3" />
+                              围绕此线索行动
+                            </button>
+                          </div>
                         )}
                       </div>
-                      <div className="text-[var(--text-muted)] mt-0.5 leading-relaxed">{c.summary}</div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -435,12 +539,17 @@ export function LeftSidebar({
               return <div key={clock.id} className={`space-y-2 rounded-lg border bg-[var(--bg-elevated)] p-2.5 text-xs ${
                 isPrivate ? 'border-[var(--warning)]/35' : 'border-[var(--border)]'
               }`}>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="min-w-0 flex-1 font-medium">{clock.title}</span>
-                  {isPrivate && <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--warning)]/35 px-1 text-[10px] text-[var(--warning)]">
-                    <Lock className="size-2.5" />仅 KP
-                  </span>}
-                  <span className="shrink-0 font-mono text-[var(--text-muted)] tabular-nums">{clock.current}/{clock.max}</span>
+                <div className="flex items-center gap-2">
+                  <ClockDial current={clock.current} max={clock.max} size={30} tone={isPrivate ? 'warning' : 'accent'} title={clock.title} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="min-w-0 flex-1 font-medium">{clock.title}</span>
+                      {isPrivate && <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--warning)]/35 px-1 text-[10px] text-[var(--warning)]">
+                        <Lock className="size-2.5" />仅 KP
+                      </span>}
+                      <span className="shrink-0 font-mono text-[var(--text-muted)] tabular-nums">{clock.current}/{clock.max}</span>
+                    </div>
+                  </div>
                 </div>
                 <div role="progressbar" aria-label={clock.title} aria-valuemin={0} aria-valuenow={clock.current} aria-valuemax={clock.max}
                   className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${clock.max}, minmax(0, 1fr))` }}>
@@ -467,6 +576,7 @@ export function LeftSidebar({
             </h3>
             {npcTracks.map((npc) => <div key={npc.id} className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
+                <AvatarBadge name={npc.name} size="xs" />
                 <span className="min-w-0 flex-1 font-medium">{npc.name}</span>
                 {isHostOrGm ? (
                   <select aria-label={`${npc.name}的态度`} value={npc.attitude} disabled={isStreaming} onChange={(e) => void sendTurn({ directCommand: {
@@ -526,21 +636,46 @@ export function LeftSidebar({
                   AI 队友 / 配角 ({aiNpcSeats.length})
                 </div>
                 <div className="space-y-1.5">
-                  {aiNpcSeats.map((npc) => (
-                    <div
-                      key={npc.id}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs flex items-center justify-between gap-2"
-                    >
-                      <span className="font-medium truncate">{npc.name}</span>
-                      <button
-                        type="button"
-                        onClick={() => triggerAiNpc(npc.id)}
-                        className="px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/40 text-[11px] font-medium cursor-pointer shrink-0"
+                  {aiNpcSeats.map((npc) => {
+                    const primaryActorId = Object.values(projectedState.investigators).find((i) => !i.isEnemy)?.id;
+                    return (
+                      <div
+                        key={npc.id}
+                        className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs space-y-1.5"
                       >
-                        让其发言
-                      </button>
-                    </div>
-                  ))}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 font-medium truncate">
+                            <AvatarBadge name={npc.name} size="xs" />
+                            <span className="truncate">{npc.name}</span>
+                          </span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={isStreaming}
+                              onClick={() => void triggerAiNpc(npc.id)}
+                              className="px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/40 text-[10px] font-medium cursor-pointer disabled:opacity-40"
+                            >
+                              发言
+                            </button>
+                            {primaryActorId && (
+                              <button
+                                type="button"
+                                disabled={isStreaming}
+                                onClick={() => {
+                                  offerAssist(primaryActorId, `${npc.name} 主动上前搭手掩护`, npc.name);
+                                  void triggerAiNpc(npc.id, '简短说明你如何协助调查员完成接下来的行动');
+                                }}
+                                className="px-2 py-0.5 rounded border border-amber-400/50 bg-amber-500/15 text-amber-300 text-[10px] font-medium cursor-pointer disabled:opacity-40"
+                                title="让 AI 队友配合发言，并为你的下次检定提供 +1 奖励骰/优势"
+                              >
+                                助阵
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

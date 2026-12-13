@@ -15,6 +15,7 @@ import type {
   LoreEntry,
   ModulePack,
   Narration,
+  PublicLocationNode,
   Revision,
   Seat,
   WorldState
@@ -88,6 +89,40 @@ export interface TimelineEntry {
   narrations: Narration[];
 }
 
+export interface TablePoll {
+  id: string;
+  branchId: string;
+  question: string;
+  createdBy: string;
+  createdBySeatId: string;
+  options: Array<{ id: string; label: string }>;
+  votes: Record<string, { optionId: string; playerName: string }>;
+  createdAt: number;
+}
+
+export interface TableAssist {
+  id: string;
+  branchId: string;
+  helperSeatId: string;
+  helperName: string;
+  targetActorId: string;
+  note: string;
+  createdAt: number;
+}
+
+export interface DiceStageRoll {
+  id: string;
+  actorName: string;
+  title: string;
+  dieLabel: string;
+  value: number;
+  maxFace: number;
+  formula: string;
+  outcome: 'critical' | 'success' | 'failure' | 'fumble' | 'san_shock' | 'neutral';
+  badgeText: string;
+  subtitle?: string;
+}
+
 export interface CampaignStateResponse {
   campaign: Campaign;
   branches: Branch[];
@@ -97,6 +132,9 @@ export interface CampaignStateResponse {
   loreEntries: LoreEntry[];
   projectedState: WorldState;
   timeline: TimelineEntry[];
+  explorationLocations?: PublicLocationNode[];
+  activePoll?: TablePoll | null;
+  pendingAssists?: TableAssist[];
   onlineMembers: OnlineMember[];
   lastTelemetry: ContextTelemetry | null;
 }
@@ -154,6 +192,7 @@ export type {
   LoreEntry,
   ModulePack,
   Narration,
+  PublicLocationNode,
   Revision,
   Seat,
   WorldState
