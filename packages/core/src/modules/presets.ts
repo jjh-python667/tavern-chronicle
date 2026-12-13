@@ -1,4 +1,4 @@
-import { DEMO_COC_CHARACTER, DEMO_COC_INVESTIGATOR, DEMO_COC_LORE, DEMO_TAVERN_CHARACTER, DEMO_TAVERN_LORE } from '../fixtures/blackwood-manor.js';
+import { DEMO_COC_CHARACTER, DEMO_COC_INVESTIGATOR, DEMO_COC_LORE } from '../fixtures/blackwood-manor.js';
 import type { ModulePack } from './schema.js';
 
 export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
@@ -103,18 +103,21 @@ export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
   locations: [
     {
       id: 'loc_guard_room',
+      aliases: ['值班室'],
       name: '一楼值班室',
       publicDescription: '桌上摆着半杯还冒热气的浓茶、一本值班登记簿，墙上挂着全楼备用钥匙串。',
       gmNotes: '登记簿最后一页被撕掉半张，压痕可辨认出“404 钥匙已被周同学借走”。'
     },
     {
       id: 'loc_stairwell',
+      aliases: ['消防楼梯', '楼梯间'],
       name: '三楼至四楼消防楼梯',
       publicDescription: '声控灯全部损坏，越往上走空气越潮湿，墙皮剥落处能听到极其微弱的 19Hz 低频震动。',
       gmNotes: '触发【聆听】困难成功可听出墙内并非水管声，而是像录音带倒放的人声。'
     },
     {
       id: 'loc_room_404',
+      aliases: ['404'],
       name: '404 声学隔离实验室',
       publicDescription: '厚重隔音门虚掩着，门内暗红色指示灯闪烁，中央摆放着一台仍在运转的改造示波器。',
       gmNotes: '周屿被低频共振催眠在隔音柜后；强行砸毁示波器会让回声实体化，正确做法是找出实验日志里的反相频率。'
@@ -123,24 +126,42 @@ export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
   clues: [
     {
       id: 'clue_guard_log',
+      check: { keywords: ['登记簿', '登记本', '值班记录', '登记册'], skills: ['侦查'], difficulty: 'regular' },
       title: '撕碎的值班登记压痕',
       summary: '周屿昨晚十点独自拿走了 404 备用钥匙，备注栏写着“复现19Hz共鸣”。',
       triggerCondition: '搜查值班室登记簿或成功【侦查】'
     },
     {
       id: 'clue_tape_warning',
+      check: { keywords: ['苏晴', '学姐', '储物柜', '录音带'], skills: ['心理学', '话术', '侦查'], difficulty: 'regular' },
       title: '学姐藏起的事故录音带',
       summary: '五年前的声学实验并非设备故障，而是记录下了一种会回应人类耳语的异常波段。',
       triggerCondition: '对苏晴使用【心理学】/【话术】或检查三楼储物柜'
     },
     {
       id: 'clue_inverse_freq',
+      check: { keywords: ['笔记', '实验日志', '示波器', '反相', '公式'], skills: ['物理学', '图书馆使用'], difficulty: 'regular', locationId: 'loc_room_404' },
       title: '反相消除波段公式',
-      summary: '在实验台笔记本夹层找到正确的反相频率参数，可安全关闭示波器救出周屿。',
+      summary: '笔记本夹层标出反相频率 317Hz。把示波器调到 317Hz，或许就能救出周屿。',
       triggerCondition: '在 404 实验室成功通过【图书馆使用】或【物理学】检定'
+    },
+    {
+      id: 'clue_rescue',
+      check: {
+        keywords: ['317', '反相频率'], verbs: ['调', '输入', '设置', '抵消', '关闭', '消除', '启动', '救出'],
+        skills: ['SAN'], difficulty: 'regular', locationId: 'loc_room_404', requires: 'clue_inverse_freq', sanFailureLoss: '1d4'
+      },
+      title: '尾声 · 无声的四〇四',
+      summary: '反相波抵消了回声。隔音柜后的周屿恢复意识，走廊尽头传来校警的敲门声。',
+      triggerCondition: '调谐示波器抵消回声，进行 SAN 检定。成功时救出周屿并收束本幕。'
     }
   ],
   loreEntries: [
+    {
+      title: '【GM秘密】救援结果', keys: ['317', '反相频率'],
+      content: '周屿获救，异常声波消失，本次调查结束。',
+      visibility: 'gm_secret', unlockClueId: 'clue_rescue', priority: 160, enabled: true, constant: false
+    },
     {
       title: '旧理学楼公开背景',
       keys: ['实验楼', '门厅', '值班室', '周屿', '404'],
@@ -254,12 +275,14 @@ export const MODULE_BLACKWOOD_MANOR: ModulePack = {
   locations: [
     {
       id: 'loc_foyer',
+      aliases: ['门厅'],
       name: '庄园门厅',
       publicDescription: '高耸彩绘玻璃窗被暴雨敲打，螺旋木梯通往二楼漆黑走廊。',
       gmNotes: '管家艾德华故意拖延调查员上楼。'
     },
     {
       id: 'loc_study',
+      aliases: ['书房'],
       name: '二楼红木书房',
       publicDescription: '反锁的橡木门后摆着庞大红木书桌，壁炉灰烬里似乎有未烧尽的纸角。',
       gmNotes: '书桌暗格内藏有 clue_cult_letter 邪教密信。'
@@ -268,68 +291,20 @@ export const MODULE_BLACKWOOD_MANOR: ModulePack = {
   clues: [
     {
       id: 'clue_cult_letter',
+      check: { keywords: ['书桌', '暗格'], skills: ['侦查'], difficulty: 'hard' },
       title: '邪教密信',
       summary: '红木书桌暗格内藏着星辰之智慧会的献祭名单。',
       triggerCondition: '搜索书桌暗格并通过【侦查】困难检定'
     },
     {
       id: 'clue_ghoul_lair',
+      check: { keywords: ['酒窖', '地下室'], skills: ['聆听', '侦查'], difficulty: 'regular' },
       title: '地下室掘墓隧道',
       summary: '酒窖石墙后连通着百年地下墓穴。',
       triggerCondition: '进入酒窖并成功【聆听】或【侦查】'
     }
   ],
   loreEntries: DEMO_COC_LORE.map((l) => ({
-    title: l.title,
-    keys: l.keys,
-    secondaryKeys: l.secondaryKeys,
-    content: l.content,
-    visibility: l.visibility,
-    unlockClueId: l.unlockClueId ?? null,
-    priority: l.priority,
-    enabled: l.enabled,
-    constant: Boolean(l.constant)
-  }))
-};
-
-export const MODULE_LANTERN_TAVERN: ModulePack = {
-  id: 'mod_lantern_tavern',
-  version: '1.0.0',
-  title: '雾都夜色：提灯者酒馆',
-  subtitle: '自由叙事群像酒馆 · 1-4人（含 AI 老板娘）',
-  recommendedPlayers: '1-4人',
-  estimatedDuration: '不限时长 / 轻松闲聊',
-  tags: ['自由酒馆', '蒸汽朋克', '角色扮演'],
-  rulesetPackId: 'freeform-tavern',
-  defaultMode: 'tavern',
-  synopsis: '雾都下城区的中立情报酒馆，几位带着各自秘密的旅人在酸雨夜推门而入，围绕昨晚七号码头的幽灵船展开交易与试探。',
-  openingNarration: DEMO_TAVERN_CHARACTER.firstMes,
-  scene: {
-    location: '提灯者酒馆 · 橡木吧台',
-    time: '雨夜 21:30',
-    tension: '微醺与交易'
-  },
-  characterCard: {
-    id: DEMO_TAVERN_CHARACTER.id,
-    name: DEMO_TAVERN_CHARACTER.name,
-    description: DEMO_TAVERN_CHARACTER.description,
-    personality: DEMO_TAVERN_CHARACTER.personality,
-    scenario: DEMO_TAVERN_CHARACTER.scenario,
-    firstMes: DEMO_TAVERN_CHARACTER.firstMes,
-    mesExample: DEMO_TAVERN_CHARACTER.mesExample,
-    narrativeGuidance: DEMO_TAVERN_CHARACTER.narrativeGuidance
-  },
-  presetInvestigators: [],
-  aiNpcs: [
-    {
-      id: 'npc_irene',
-      name: '老板娘艾琳 (AI 角色)',
-      roleHint: '提灯者酒馆老板娘，熟知雾都暗巷线报。'
-    }
-  ],
-  locations: [],
-  clues: [],
-  loreEntries: DEMO_TAVERN_LORE.map((l) => ({
     title: l.title,
     keys: l.keys,
     secondaryKeys: l.secondaryKeys,
@@ -438,12 +413,14 @@ export const MODULE_GREYSTONE_RUINS: ModulePack = {
   locations: [
     {
       id: 'loc_ruins_gate',
+      aliases: ['门楼'],
       name: '太阳石碎石门楼',
       publicDescription: '两尊风化严重的石像鬼拱卫着拱门，石阶上散落着简陋的骨矛与熄灭了一半的篝火。',
       gmNotes: '两名哥布林哨兵在树冠阴影中打盹，隐匿 DC 12 可偷袭获得先攻优势。'
     },
     {
       id: 'loc_rune_hall',
+      aliases: ['锻炉', '密室'],
       name: '矮人锻炉密室',
       publicDescription: '密室中央矗立着半人高的冷铸祭坛，墙壁刻着四盏熄灭的石火盆。',
       gmNotes: '奥秘或调查 DC 15 可发现暗藏符文开关，直接撬动祭坛会触发落石陷阱。'
@@ -452,12 +429,14 @@ export const MODULE_GREYSTONE_RUINS: ModulePack = {
   clues: [
     {
       id: 'clue_goblin_trail',
+      check: { keywords: ['门楼', '足迹', '脚印', '鞋印'], skills: ['调查', '察觉'], difficulty: 'regular' },
       title: '哥布林密道脚印',
       summary: '泥土中除了哥布林足迹，还混杂着一双穿着铁靴的巡林客鞋印通向西侧裂隙。',
       triggerCondition: '在门楼附近通过【调查】或【察觉】DC 12'
     },
     {
       id: 'clue_rune_order',
+      check: { keywords: ['壁画', '铭文', '火盆', '博林'], skills: ['奥秘', '调查', '游说'], difficulty: 'hard' },
       title: '矮人先祖火盆点火顺序',
       summary: '石柱铭文记载先点燃代表「铁、火、泉」的三枚符文可安全降下保护屏障。',
       triggerCondition: '对锻炉壁画通过【奥秘】DC 15 或询问矮人博林'

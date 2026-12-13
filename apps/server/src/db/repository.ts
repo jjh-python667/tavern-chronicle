@@ -12,6 +12,8 @@ import {
   generateCoc7eInvestigator,
   generateDnd5eHero,
   getRulesetPack,
+  moduleDetails,
+  rollingDigest,
   replayState
 } from '@tavern/core';
 import type {
@@ -31,6 +33,7 @@ import type {
   Seat,
   WorldState
 } from '@tavern/core';
+import type { Consequence } from '../engine/intent.js';
 import { withTransaction } from './connection.js';
 
 export class ForbiddenError extends Error {
@@ -449,20 +452,26 @@ export class Repository {
   }
 
   getNarrationsForRevision(revisionId: string): Narration[] {
-    const rows = this.db
-      .prepare('SELECT * FROM narrations WHERE revision_id = ? ORDER BY swipe_index ASC')
-      .all(revisionId) as RawRow[];
-    return rows.map((r) => ({
-      id: String(r.id),
-      campaignId: String(r.campaign_id),
-      revisionId: String(r.revision_id),
-      audience: r.audience as Narration['audience'],
-      swipeIndex: Number(r.swipe_index),
-      isActive: false,
-      content: String(r.content),
-      modelId: String(r.model_id),
-      createdAt: String(r.created_at)
-    }));
+    return this.getNarrationsByRevision([revisionId]).get(revisionId) ?? [];
+  }
+
+  getNarrationsByRevision(ids: string[], edits?: Map<string, string>): Map<string, Narration[]> {
+    const result = new Map<string, Narration[]>();
+    if (!ids.length) return result;
+    const rows = this.db.prepare(`SELECT * FROM narrations WHERE revision_id IN (${ids.map(() => '?').join(',')}) ORDER BY swipe_index`)
+      .all(...ids);
+    for (const r of rows) {
+      const revisionId = String(r.revision_id);
+      const list = result.get(revisionId) ?? [];
+      list.push({
+        id: String(r.id), campaignId: String(r.campaign_id), revisionId,
+        audience: r.audience as Narration['audience'], swipeIndex: Number(r.swipe_index), isActive: false,
+        content: edits?.get(String(r.id)) ?? String(r.content),
+        modelId: String(r.model_id), createdAt: String(r.created_at)
+      });
+      result.set(revisionId, list);
+    }
+    return result;
   }
 
   getBranchNarrationChoices(branchId: string): Record<string, string> {
@@ -478,19 +487,21 @@ export class Repository {
 
   commitCommandAtomic(
     cmd: Command,
-    rng: DiceSource = this.defaultRng
+    rng: DiceSource = this.defaultRng,
+    effects: Consequence[] = []
   ): {
     idempotentHit: boolean;
     revision: Revision;
     events: GameEvent[];
     state: WorldState;
   } {
-    return withTransaction(this.db, () => this.commitCommandWithinTx(cmd, rng));
+    return withTransaction(this.db, () => this.commitCommandWithinTx(cmd, rng, effects));
   }
 
   private commitCommandWithinTx(
     cmd: Command,
-    rng: DiceSource = this.defaultRng
+    rng: DiceSource = this.defaultRng,
+    effects: Consequence[] = []
   ): {
     idempotentHit: boolean;
     revision: Revision;
@@ -537,7 +548,7 @@ export class Repository {
         throw new ValidationFailedError(`无效席位: ${cmd.seatId}`);
       }
 
-      const { ancestry, state: currentState } = this.reconstructStateAtRevision(campaign, branch.headRevisionId);
+      const { ancestry, state: currentState, allEvents } = this.reconstructStateAtRevision(campaign, branch.headRevisionId);
       const headRev = ancestry[ancestry.length - 1];
       const ruleset = getRulesetPack(campaign.rulesetPackId);
 
@@ -547,6 +558,26 @@ export class Repository {
       }
 
       const drafts = ruleset.adjudicate(currentState, cmd, rng);
+      if (campaign.mode === 'ai_gm') {
+        const gm = seats.find(s => s.role === 'gm');
+        const apply = (effect: Consequence | { actionType: 'UPDATE_SUMMARY'; payload: { summary: string } }) => {
+          if (!gm) throw new ValidationFailedError('未找到主持席位');
+          const followup = { ...cmd, ...effect, seatId: gm.id };
+          const valid = ruleset.validate(currentState, followup, gm);
+          if (!valid.ok) throw new ValidationFailedError(valid.error);
+          drafts.push(...ruleset.adjudicate(currentState, followup, rng));
+        };
+        // Effects are server-only arguments, never deserialized from a player command.
+        const check = drafts.find(e => e.eventType === 'SKILL_CHECK_RESOLVED' || e.eventType === 'SAN_CHECK_RESOLVED');
+        if (check?.payload.success === true || cmd.actionType === 'SPEAK') effects.forEach(apply);
+        if (check || cmd.actionType === 'SPEAK') {
+          const interval = this.getSettings().autoSummaryInterval;
+          if (interval && (currentState.round + 1) % interval === 0) {
+            const summary = rollingDigest([...allEvents, ...drafts]);
+            if (summary) apply({ actionType: 'UPDATE_SUMMARY', payload: { summary } });
+          }
+        }
+      }
       const now = new Date().toISOString();
       const newRevId = `rev_${randomUUID().slice(0, 12)}`;
       const newSeqNo = headRev.seqNo + 1;
@@ -755,6 +786,18 @@ export class Repository {
     });
   }
 
+  getTextEdits(branchId: string): Map<string, string> {
+    const rows = this.db.prepare('SELECT record_id, content FROM branch_text_edits WHERE branch_id = ?').all(branchId);
+    return new Map(rows.map(r => [String(r.record_id), String(r.content)]));
+  }
+
+  private saveTextEdit(campaignId: string, row: RawRow, text: string) {
+    const branchId = this.getCampaign(campaignId)!.activeBranchId;
+    this.assertRevisionInBranchAncestry(campaignId, branchId, String(row.revision_id));
+    this.db.prepare('INSERT OR REPLACE INTO branch_text_edits (branch_id, revision_id, record_id, content) VALUES (?, ?, ?, ?)')
+      .run(branchId, String(row.revision_id), String(row.id), text);
+  }
+
   updateNarrationContent(campaignId: string, narrationId: string, content: string): Narration {
     const clean = content.trim();
     if (!clean) throw new ValidationFailedError('叙事文本不能为空');
@@ -762,7 +805,7 @@ export class Repository {
       .prepare('SELECT * FROM narrations WHERE id = ? AND campaign_id = ?')
       .get(narrationId, campaignId) as RawRow | undefined;
     if (!row) throw new NotFoundError(`找不到叙事记录: ${narrationId}`);
-    this.db.prepare('UPDATE narrations SET content = ? WHERE id = ? AND campaign_id = ?').run(clean, narrationId, campaignId);
+    this.saveTextEdit(campaignId, row, clean);
     return {
       id: String(row.id),
       campaignId: String(row.campaign_id),
@@ -789,9 +832,7 @@ export class Repository {
     }
     const payload = JSON.parse(String(row.payload_json)) as Record<string, unknown>;
     payload.text = clean;
-    this.db
-      .prepare('UPDATE events SET payload_json = ? WHERE id = ? AND campaign_id = ?')
-      .run(JSON.stringify(payload), eventId, campaignId);
+    this.saveTextEdit(campaignId, row, clean);
     return {
       id: String(row.id),
       campaignId: String(row.campaign_id),
@@ -861,6 +902,11 @@ export class Repository {
         'INSERT INTO branches (id, campaign_id, name, head_revision_id, parent_branch_id, forked_from_revision_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
       )
       .run(newBranchId, campaignId, name, fromRevisionId, parentBranchId, fromRevisionId, now);
+
+    this.db.prepare(`INSERT INTO branch_text_edits (branch_id, revision_id, record_id, content)
+      SELECT ?, revision_id, record_id, content FROM branch_text_edits
+      WHERE branch_id = ? AND revision_id IN (${ancestry.map(() => '?').join(',')})`)
+      .run(newBranchId, parentBranchId, ...ancestry.map(r => r.id));
 
     for (const ancRev of ancestry) {
       const chosenNarId = parentChoices[ancRev.id];
@@ -1026,9 +1072,7 @@ export class Repository {
       const opening =
         input.openingNarration ||
         input.characterCard?.firstMes ||
-        (input.mode === 'tavern'
-          ? '酒馆壁炉里的火星轻轻跳动，新的故事正在等待开篇。'
-          : '夜幕垂落，调查刚刚开始。你可以直接描述你的行动，或使用 `/rc 侦查` 进行技能检定。');
+        '夜幕垂落，调查刚刚开始。你可以直接描述你的行动，或使用 `/rc 侦查` 进行技能检定。';
 
       const narId = `nar_${randomUUID().slice(0, 10)}`;
       this.db
@@ -1302,7 +1346,7 @@ export class Repository {
       ...(JSON.parse(String(r.pack_json)) as ModulePack),
       isBuiltin: false
     }));
-    return [...builtins, ...custom];
+    return [...builtins, ...custom.filter(m => m.rulesetPackId !== 'freeform-tavern' && m.defaultMode !== 'tavern')];
   }
 
   getModulePack(moduleId: string): ModulePack | null {
@@ -1315,6 +1359,9 @@ export class Repository {
 
   saveCustomModulePack(packInput: unknown): ModulePack {
     const pack = ModulePackSchema.parse(packInput);
+    if (pack.rulesetPackId === 'freeform-tavern' || pack.defaultMode === 'tavern') {
+      throw new ValidationFailedError('仅支持导入 CoC 7e 或 D&D 5e 模组');
+    }
     const now = new Date().toISOString();
     this.db
       .prepare('INSERT OR REPLACE INTO module_packs (id, title, pack_json, is_builtin, created_at) VALUES (?, ?, ?, 0, ?)')
@@ -1328,6 +1375,9 @@ export class Repository {
     mode?: CampaignMode;
   }): Campaign {
     const mod = params.modulePack;
+    if (mod.rulesetPackId === 'freeform-tavern' || (params.mode ?? mod.defaultMode) === 'tavern') {
+      throw new ValidationFailedError('新战役仅支持 CoC 7e 或 D&D 5e');
+    }
     const charCard: CharacterCard = {
       id: `char_${mod.characterCard.id}_${randomUUID().slice(0, 6)}`,
       name: mod.characterCard.name,
@@ -1370,9 +1420,10 @@ export class Repository {
       )
       .get(campaignId) as RawRow | undefined;
 
+    const details = moduleDetails(char);
     const clues = lore
       .filter((l) => l.visibility === 'gm_secret' && l.unlockClueId)
-      .map((l) => ({
+      .map((l) => details.clues.find(c => c.id === l.unlockClueId) ?? ({
         id: l.unlockClueId!,
         title: l.title.replace(/^【GM秘密】/, ''),
         summary: l.content.slice(0, 100),
@@ -1418,7 +1469,7 @@ export class Repository {
       aiNpcs: this.getSeats(campaignId)
         .filter((s) => s.role === 'ai_npc')
         .map((s) => ({ id: s.actorId ?? s.id, name: s.name, roleHint: s.roleHint ?? '' })),
-      locations: [],
+      locations: details.locations,
       clues,
       loreEntries: lore.map((l) => ({
         title: l.title,

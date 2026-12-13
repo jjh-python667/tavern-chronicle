@@ -7,7 +7,9 @@ export interface ProposeIntentInput {
   messages: ChatMessage[];
   actorId: string;
   availableSkills: string[];
-  lockedClues?: Array<{ clueId: string; title: string }>;
+  lockedClues?: Array<{ clueId: string; title: string; skills?: string[]; difficulty?: string; trigger?: string }>;
+  destination?: { id: string; name: string };
+  signal?: AbortSignal;
   userInput: string;
   temperature: number;
   maxTokens: number;

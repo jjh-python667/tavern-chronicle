@@ -128,6 +128,14 @@ export function initSchema(db: DatabaseSync): void {
       PRIMARY KEY (branch_id, revision_id)
     );
 
+    CREATE TABLE IF NOT EXISTS branch_text_edits (
+      branch_id TEXT NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
+      revision_id TEXT NOT NULL REFERENCES revisions(id) ON DELETE CASCADE,
+      record_id TEXT NOT NULL,
+      content TEXT NOT NULL,
+      PRIMARY KEY (branch_id, record_id)
+    );
+
     CREATE TABLE IF NOT EXISTS snapshots (
       revision_id TEXT PRIMARY KEY REFERENCES revisions(id) ON DELETE CASCADE,
       campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,

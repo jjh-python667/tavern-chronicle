@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FixedDiceSource } from '@tavern/core';
+import { estimateTokens, FixedDiceSource, MODULE_BLACKWOOD_MANOR, MODULE_MIDNIGHT_DORM_404, MODULE_GREYSTONE_RUINS } from '@tavern/core';
 import { createServerApp } from '../src/app.js';
 import { extractJsonObject, type LlmAdapter, type StreamNarrationInput } from '../src/llm/adapter.js';
 import { AnthropicAdapter } from '../src/llm/anthropic.js';
@@ -99,6 +99,235 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
     tempDirs.push(dir);
     return join(dir, 'test.db');
   }
+
+  it('plays 404 to its ending with atomic checks, WS projection, retries, Swipe and restart', async () => {
+    const dbPath = makeTempDb();
+    const rng = new FixedDiceSource({ d100Results: [97, 14, 12, 19, 100, 20], notationTotals: [3] });
+    const { app, repo, orchestrator } = await createServerApp({ dbPath, rng });
+    const campaign = repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404 });
+    const id = campaign.id;
+    const branchId = campaign.activeBranchId;
+    const root = repo.getBranch(branchId)!.headRevisionId;
+    const view = () => orchestrator.getCampaignView(id, branchId);
+    const address = await app.listen({ host: '127.0.0.1', port: 0 });
+    const room = repo.getCampaignRoom(id);
+    const joined = await app.inject({ method: 'POST', url: '/api/rooms/join', payload: {
+      roomCode: room.roomCode, playerName: '夏', seatId: repo.getSeats(id).find(s => s.actorId === 'inv_dorm_linxia')!.id
+    } });
+    const token = joined.json().token;
+    const ws = await connectWs(address.replace(/^http/, 'ws') + '/api/campaigns/' + id + '/ws?audience=player&token=' + token);
+    const turn = async (input: string, expectedRevisionId = view().activeBranch.headRevisionId) => {
+      const res = await app.inject({ method: 'POST', url: '/api/campaigns/' + id + '/turns',
+        headers: { 'x-seat-token': token }, payload: { input, branchId, expectedRevisionId, commandId: 'try-' + expectedRevisionId } });
+      expect(res.body).not.toContain('event: error');
+      expect(res.body).toContain('"telemetry":null');
+      return view().timeline.at(-1)!;
+    };
+    let finalState;
+    try {
+      const fail = await turn('走进值班室检查登记簿');
+      expect(fail.events.map(e => e.eventType)).toEqual(['SKILL_CHECK_RESOLVED']);
+      expect(view().projectedState.scene.location).toContain('门厅');
+      const success = await turn('走进值班室检查登记簿');
+      expect(success.events.map(e => e.eventType)).toEqual(['SKILL_CHECK_RESOLVED', 'CLUE_REVEALED', 'SCENE_CHANGED']);
+      expect(success.activeNarration?.content).toContain('404 备用钥匙');
+      const packet = await ws.waitFor(m => m.type === 'turn_adjudicated' && JSON.stringify(m).includes('clue_guard_log'));
+      expect(packet.events).toEqual(success.events);
+      expect(JSON.stringify(packet)).not.toMatch(/SECRET_|317Hz|gmNotes/);
+      expect((await turn('走进值班室检查登记簿', fail.revision.id)).revision.id).toBe(success.revision.id);
+      await turn('检查三楼储物柜');
+      await turn('进入404实验室');
+      expect((await turn('翻阅实验日志')).activeNarration?.content).toContain('317Hz');
+      const failure = await turn('把示波器调到317Hz');
+      expect(failure.events).toHaveLength(1);
+      expect(failure.events[0].payload).toMatchObject({ success: false, sanLoss: 3, lossNotation: '1d4' });
+      const end = await turn('把示波器调到317Hz');
+      expect(end.events.map(e => e.eventType)).toEqual(['SAN_CHECK_RESOLVED', 'CLUE_REVEALED']);
+      expect(end.activeNarration?.content).toContain('周屿恢复意识');
+      finalState = view().projectedState;
+      expect(finalState.discoveredClues).toHaveLength(4);
+      await orchestrator.swipeRevision({ campaignId: id, branchId, revisionId: success.revision.id }, () => {});
+      const fork = orchestrator.getCampaignView(id);
+      expect(fork.activeBranch.id).not.toBe(branchId);
+      for (const path of ['state', 'export-log']) {
+        const other = await app.inject({ method: 'GET', headers: { 'x-seat-token': token },
+          url: '/api/campaigns/' + id + '/' + path + '?branchId=' + branchId });
+        expect(other.statusCode).toBe(403);
+      }
+      expect(fork.projectedState.discoveredClues).toHaveLength(1);
+      expect(fork.timeline.at(-1)?.events).toEqual(success.events);
+      expect(JSON.stringify(fork)).not.toContain('317Hz');
+      expect(view().projectedState).toEqual(finalState);
+      const rewind = repo.forkBranch({ campaignId: id, sourceBranchId: branchId, fromRevisionId: root });
+      expect(orchestrator.getCampaignView(id, rewind.id).projectedState.discoveredClues).toEqual([]);
+    } finally {
+      ws.close();
+      await app.close();
+    }
+    const restarted = await createServerApp({ dbPath });
+    try {
+      expect(restarted.orchestrator.getCampaignView(id, branchId).projectedState).toEqual(finalState);
+    } finally { await restarted.app.close(); }
+  });
+
+  it('keeps public state through 36 turns in a 4K window, including an automatic summary without private events', async () => {
+    const prompts: string[] = [];
+    const adapter = new MockLlmAdapter();
+    adapter.streamNarration = async input => {
+      const prompt = input.messages.map(m => m.content).join('\n');
+      expect(estimateTokens(prompt) + input.maxTokens).toBeLessThanOrEqual(4096);
+      prompts.push(prompt);
+      return '叙事正文'.repeat(600);
+    };
+    const { app, repo, orchestrator } = await createServerApp({
+      dbPath: makeTempDb(), rng: new FixedDiceSource({ d100Results: [20] }),
+      adapterOverride: { narrator: adapter, gmIntent: adapter }
+    });
+    try {
+      const camp = repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404 });
+      const campaignId = camp.id;
+      const branchId = camp.activeBranchId;
+      repo.saveSettings({ ...repo.getSettings(), contextWindowTokens: 4096, maxOutputTokens: 768,
+        autoSummaryInterval: 12, customSystemPrompt: '风格'.repeat(2000) });
+      const tick = (input: string) => orchestrator.executeTurn({ campaignId, branchId,
+        expectedRevisionId: repo.getBranch(branchId)!.headRevisionId, input, isGmAuthorized: true }, () => {});
+      await tick('走进值班室检查登记簿');
+      await tick('/rh 1d6 机密暗骰');
+      const seats = repo.getSeats(campaignId);
+      await orchestrator.executeTurn({ campaignId, branchId, expectedRevisionId: repo.getBranch(branchId)!.headRevisionId,
+        directCommand: { actionType: 'WHISPER', payload: { targetSeatId: seats.at(-1)!.id, text: '机密私聊' } } }, () => {});
+      for (let i = 2; i <= 36; i++) await tick('记下门牌编号' + i);
+      const view = orchestrator.getCampaignView(campaignId);
+      expect(view.lastTelemetry).toBeNull();
+      expect(view.projectedState.rollingSummary).toContain('门牌编号36');
+      expect(view.timeline.flatMap(t => t.events).filter(e => e.eventType === 'SUMMARY_UPDATED')).toHaveLength(3);
+      expect(prompts).toHaveLength(36);
+      expect(prompts.join('')).not.toMatch(/机密私聊|机密暗骰|SECRET_TAPE|317Hz/);
+      for (const text of ['一楼值班室', '撕碎的值班登记压痕', 'SAN ', '门牌编号35', '门牌编号36']) {
+        expect(prompts.at(-1)).toContain(text);
+      }
+    } finally { await app.close(); }
+  });
+
+  it('rejects forged outcomes, invalid skills and unearned D&D clues, including direct-command payloads', async () => {
+    const adapter = new MockLlmAdapter();
+    adapter.streamNarration = async () => '继续';
+    const rng = new FixedDiceSource({ notationTotals: [19] });
+    const { app, repo, orchestrator } = await createServerApp({ dbPath: makeTempDb(), rng,
+      adapterOverride: { narrator: adapter, gmIntent: adapter } });
+    try {
+      const camp = repo.createCampaignFromModule({ modulePack: MODULE_GREYSTONE_RUINS });
+      const campaignId = camp.id;
+      const branchId = camp.activeBranchId;
+      const view = () => orchestrator.getCampaignView(campaignId);
+      const params = () => ({ campaignId, branchId, expectedRevisionId: view().activeBranch.headRevisionId });
+      const clueId = 'clue_goblin_trail';
+      const payload = { actorId: 'forged', skillName: '察觉', roll: 1, onSuccess: { clueId } };
+      await orchestrator.executeTurn({ ...params(), directCommand: { actionType: 'ATTEMPT_CHECK', payload: {
+        ...payload, actorId: Object.keys(view().projectedState.investigators)[0] } } }, () => {});
+      expect(view().projectedState.discoveredClues).toEqual([]);
+      for (const actionType of ['SAN_CHECK', 'REVEAL_CLUE', 'ATTEMPT_CHECK'] as const) {
+        adapter.proposeIntent = async () => ({ actionType, payload: { ...payload, clueId, skillName: '伪造' }, onSuccess: { clueId } });
+        await orchestrator.executeTurn({ ...params(), input: '检查门楼' }, () => {});
+        expect(view().timeline.at(-1)?.events.map(e => e.eventType)).toEqual(['DIALOGUE_SPOKEN']);
+      }
+      adapter.proposeIntent = async () => ({ actionType: 'ATTEMPT_CHECK', payload,
+        onSuccess: { clueId, locationId: 'loc_rune_hall' } });
+      await orchestrator.executeTurn({ ...params(), input: '查看营地' }, () => {});
+      expect(view().projectedState.discoveredClues).toEqual([]);
+      await orchestrator.executeTurn({ ...params(), input: '仔细检查门楼' }, () => {});
+      const events = view().timeline.at(-1)!.events;
+      expect(events.map(e => e.eventType)).toEqual(['SKILL_CHECK_RESOLVED', 'CLUE_REVEALED']);
+      expect(events[0].payload).toMatchObject({ dieType: 'd20', roll: 19, reason: '仔细检查门楼' });
+      expect(view().projectedState.scene.location).toBe(MODULE_GREYSTONE_RUINS.scene.location);
+    } finally { await app.close(); }
+  });
+
+  it('keeps text corrections on their branch without modifying original records', async () => {
+    const { repo, orchestrator, app } = await createServerApp({ dbPath: makeTempDb() });
+    try {
+      const camp = repo.createCampaignFromModule({ modulePack: MODULE_BLACKWOOD_MANOR, mode: 'human_gm' });
+      const campaignId = camp.id;
+      const sourceBranchId = camp.activeBranchId;
+      await orchestrator.executeTurn({ campaignId, branchId: sourceBranchId,
+        expectedRevisionId: repo.getBranch(sourceBranchId)!.headRevisionId, input: '原始发言' }, () => {});
+      const view = () => orchestrator.getCampaignView(campaignId);
+      const ev = view().timeline.at(-1)!.events[0];
+      const opening = view().timeline[0].activeNarration!;
+      const branch = repo.forkBranch({ campaignId, sourceBranchId, fromRevisionId: ev.revisionId });
+      repo.updateDialogueEventText(campaignId, ev.id, '校对稿');
+      repo.updateNarrationContent(campaignId, opening.id, '开场校对');
+      expect(view().timeline.at(-1)?.events[0].payload.text).toBe('校对稿');
+      expect(view().timeline[0].activeNarration?.content).toBe('开场校对');
+      expect(repo.getEventsForRevisions([ev.revisionId])[0].payload.text).toBe('原始发言');
+      expect(JSON.stringify(orchestrator.getCampaignView(campaignId, sourceBranchId))).not.toContain('校对');
+      repo.forkBranch({ campaignId, sourceBranchId: branch.id, fromRevisionId: ev.revisionId });
+      expect(view().timeline.at(-1)?.events[0].payload.text).toBe('校对稿');
+    } finally { await app.close(); }
+  });
+
+  it('isolates the judge key and prompt from the narrator using actual OpenAI-compatible request bodies', async () => {
+    const { repo, orchestrator, app } = await createServerApp({ dbPath: makeTempDb(), rng: new FixedDiceSource({ d100Results: [9] }) });
+    const calls: Array<{ url: string; auth: string | null; body: string }> = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      calls.push({ url: String(url), auth: new Headers(init?.headers).get('authorization'), body: String(init?.body) });
+      if (String(url).includes('127.0.0.1')) {
+        return Response.json({ choices: [{ message: { content: JSON.stringify({
+          actionType: 'ATTEMPT_CHECK', payload: { skillName: '侦查', difficulty: 'hard', roll: 99, bonusDice: 2 },
+          onSuccess: { clueId: 'clue_cult_letter', title: '模型伪造内容' }
+        }) } }] });
+      }
+      return new Response('data: {"choices":[{"delta":{"content":"你找到了信。"}}]}\n\ndata: [DONE]\n\n');
+    });
+    try {
+      repo.saveSettings({ ...repo.getSettings(), provider: 'openai-compat', apiKey: 'narrator-key',
+        baseUrl: 'https://example.invalid/v1', model: 'story', gmIntentBaseUrl: 'http://127.0.0.1:11434/v1', gmIntentModel: 'fast' });
+      const camp = repo.createCampaignFromModule({ modulePack: MODULE_BLACKWOOD_MANOR, mode: 'ai_gm' });
+      const branchId = camp.activeBranchId;
+      await orchestrator.executeTurn({ campaignId: camp.id, branchId, expectedRevisionId: repo.getBranch(branchId)!.headRevisionId,
+        input: '搜查书桌暗格' }, () => {});
+      expect(calls).toHaveLength(2);
+      expect(calls[0].auth).toBeNull();
+      expect(calls[0].body).toContain('onSuccess');
+      expect(calls[1].auth).toBe('Bearer narrator-key');
+      expect(calls[1].body).toContain('搜查书桌暗格');
+      expect(calls[1].body).toContain('献祭名单');
+      expect(calls[1].body).not.toMatch(/模型伪造内容|SECRET_GHOUL|候选线索/);
+      const result = orchestrator.getCampaignView(camp.id).timeline.at(-1)!;
+      expect(result.events[0].payload).toMatchObject({ roll: 9, bonusDice: 0 });
+      expect(result.activeNarration?.content).toBe('你找到了信。');
+    } finally { fetchSpy.mockRestore(); await app.close(); }
+  });
+
+  it('aborts before committing an intent and keeps a retryable revision if narration fails after commit', async () => {
+    const adapter = new MockLlmAdapter();
+    const abort = new AbortController();
+    const { app, repo, orchestrator } = await createServerApp({ dbPath: makeTempDb(),
+      adapterOverride: { gmIntent: adapter, narrator: adapter } });
+    try {
+      const camp = repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404 });
+      const branchId = camp.activeBranchId;
+      const expectedRevisionId = repo.getBranch(branchId)!.headRevisionId;
+      const params = { campaignId: camp.id, branchId, expectedRevisionId };
+      adapter.proposeIntent = async input => {
+        expect(input.signal).toBe(abort.signal);
+        abort.abort();
+        return { actionType: 'SPEAK', payload: {} };
+      };
+      await expect(orchestrator.executeTurn({ ...params, input: '行动', signal: abort.signal }, () => {})).rejects.toThrow();
+      expect(repo.getBranch(branchId)!.headRevisionId).toBe(expectedRevisionId);
+      adapter.streamNarration = async () => { throw new Error('upstream-private-debug'); };
+      await orchestrator.executeTurn({ ...params, input: '/rc 侦查' }, () => {});
+      const view = () => orchestrator.getCampaignView(camp.id);
+      const turn = view().timeline.at(-1)!;
+      expect(turn.activeNarration?.content).toContain('无需再次投骰');
+      expect(JSON.stringify(view())).not.toContain('upstream-private-debug');
+      adapter.streamNarration = async () => '重新叙事';
+      await orchestrator.swipeRevision({ ...params, revisionId: turn.revision.id }, () => {});
+      expect(view().timeline.at(-1)?.events).toEqual(turn.events);
+      expect(view().timeline.at(-1)?.activeNarration?.content).toBe('重新叙事');
+    } finally { await app.close(); }
+  });
 
   it('lists preset modules, imports Markdown scenarios with secrets, launches campaigns, and exports modules', async () => {
     const dbPath = makeTempDb();

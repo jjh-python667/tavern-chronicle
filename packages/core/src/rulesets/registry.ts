@@ -18,5 +18,5 @@ export function getRulesetPack(packId: string): RulesetPack {
 }
 
 export function listRulesetPacks(): RulesetPack[] {
-  return Object.values(REGISTRY);
+  return [Coc7eSubsetRuleset, Dnd5eSubsetRuleset];
 }

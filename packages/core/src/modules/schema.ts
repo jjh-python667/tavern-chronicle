@@ -1,5 +1,6 @@
+import type { CharacterCard } from '../types.js';
 import { z } from 'zod';
-import { CampaignModeSchema, InvestigatorStateSchema, LoreEntryInputSchema } from '../schemas.js';
+import { CheckDifficultySchema, CampaignModeSchema, InvestigatorStateSchema, LoreEntryInputSchema } from '../schemas.js';
 
 export const ModuleCharacterSchema = z.object({
   id: z.string().min(1),
@@ -16,6 +17,7 @@ export const ModuleLocationSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   publicDescription: z.string(),
+  aliases: z.array(z.string().min(1)).optional(),
   gmNotes: z.string().default('')
 });
 
@@ -23,7 +25,16 @@ export const ModuleClueSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   summary: z.string(),
-  triggerCondition: z.string().default('')
+  triggerCondition: z.string().default(''),
+  check: z.object({
+    verbs: z.array(z.string().min(1)).optional(),
+    keywords: z.array(z.string().min(1)).min(1),
+    skills: z.array(z.string().min(1)).min(1),
+    difficulty: CheckDifficultySchema.default('regular'),
+    locationId: z.string().optional(),
+    requires: z.string().optional(),
+    sanFailureLoss: z.enum(['1d3', '1d4', '1d6']).optional()
+  }).optional()
 });
 
 export const ModuleAiNpcSchema = z.object({
@@ -56,5 +67,12 @@ export const ModulePackSchema = z.object({
   clues: z.array(ModuleClueSchema).default([]),
   loreEntries: z.array(LoreEntryInputSchema).default([])
 });
+
+export function moduleDetails(card: CharacterCard | null) {
+  return {
+    locations: ModuleLocationSchema.array().safeParse(card?.rawExtensions.locations).data ?? [],
+    clues: ModuleClueSchema.array().safeParse(card?.rawExtensions.clues).data ?? []
+  };
+}
 
 export type ModulePack = z.infer<typeof ModulePackSchema>;

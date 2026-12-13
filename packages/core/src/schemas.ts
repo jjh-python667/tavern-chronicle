@@ -229,16 +229,15 @@ export const LlmSettingsSchema = z.object({
   contextWindowTokens: z.number().int().min(4096).max(200000).default(32768),
   maxOutputTokens: z.number().int().min(128).max(8192).default(1024),
   temperature: z.number().min(0).max(2).default(0.8)
-});
+}).transform(s => ({ ...s, maxOutputTokens: Math.min(s.maxOutputTokens, s.contextWindowTokens - 2048) }));
 
 export const IntentProposalSchema = z.object({
   actionType: ActionTypeSchema,
   payload: z.record(z.string(), z.unknown()),
   stakes: z.string().optional(),
-  preRollRevealClue: z.object({
-    clueId: z.string(),
-    title: z.string(),
-    summary: z.string()
+  onSuccess: z.object({
+    clueId: z.string().optional(),
+    locationId: z.string().optional()
   }).optional()
 });
 

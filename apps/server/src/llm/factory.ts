@@ -30,10 +30,12 @@ export function resolveAdapters(settings: LlmSettings): {
 } {
   const narrator = buildAdapter(settings.provider, settings.baseUrl, settings.apiKey, settings.model);
   const gmProvider = settings.gmIntentProvider ?? settings.provider;
+  const gmUrl = settings.gmIntentBaseUrl?.trim() || (gmProvider === settings.provider ? settings.baseUrl : '');
+  const sharedEndpoint = gmProvider === settings.provider && gmUrl.replace(/\/+$/, '') === settings.baseUrl.replace(/\/+$/, '');
   const gmIntent = buildAdapter(
     gmProvider,
-    settings.gmIntentBaseUrl || settings.baseUrl,
-    settings.gmIntentApiKey || settings.apiKey,
+    gmUrl,
+    settings.gmIntentApiKey || (sharedEndpoint ? settings.apiKey : ''),
     settings.gmIntentModel || settings.model
   );
   return { narrator, gmIntent };

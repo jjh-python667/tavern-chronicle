@@ -15,13 +15,13 @@ import type {
   DiceSource,
   DiscoveredClue,
   HandoutRecord,
-  LoreEntry,
   Narration,
   Revision
 } from '@tavern/core';
 import { ForbiddenError, NotFoundError, Repository, RevisionConflictError, ValidationFailedError } from '../db/repository.js';
 import type { IntentProposal, LlmAdapter } from '../llm/adapter.js';
 import { stripThinkTags } from '../llm/adapter.js';
+import { prepareIntent, type Consequence } from './intent.js';
 import { resolveAdapters } from '../llm/factory.js';
 import type { RealtimeHub } from '../realtime/hub.js';
 
@@ -55,92 +55,18 @@ export class TurnOrchestrator {
   }
 
   private buildNarrationMap(branchId: string, ancestry: Revision[]): Record<string, Narration | undefined> {
+    const edits = this.repo.getTextEdits(branchId);
     const choices = this.repo.getBranchNarrationChoices(branchId);
+    const narrations = this.repo.getNarrationsByRevision(ancestry.map(r => r.id), edits);
     const map: Record<string, Narration | undefined> = {};
     for (const rev of ancestry) {
-      const list = this.repo.getNarrationsForRevision(rev.id);
+      const list = narrations.get(rev.id) ?? [];
       if (list.length === 0) continue;
       const chosenId = choices[rev.id];
       const active = list.find((n) => n.id === chosenId) ?? list.find((n) => n.swipeIndex === 0) ?? list[0];
       map[rev.id] = { ...active, isActive: true };
     }
     return map;
-  }
-
-  private sanitizeAiGmProposal(params: {
-    proposal: IntentProposal;
-    defaultActorId: string;
-    playerName: string;
-    availableSkills: string[];
-    rawPlayerText: string;
-    loreEntries: LoreEntry[];
-    playerSeatId: string;
-    gmSeatId: string;
-  }): { actionType: ActionType; payload: Record<string, unknown>; seatId: string } {
-    const { proposal, defaultActorId, playerName, availableSkills, rawPlayerText, loreEntries, playerSeatId, gmSeatId } = params;
-    const p = proposal.payload;
-
-    switch (proposal.actionType) {
-      case 'ATTEMPT_CHECK': {
-        const reqSkill = String(p.skillName ?? '');
-        const skillName =
-          reqSkill === '幸运' || availableSkills.includes(reqSkill)
-            ? reqSkill
-            : availableSkills[0] ?? '侦查';
-        const diff = p.difficulty === 'hard' || p.difficulty === 'extreme' ? p.difficulty : 'regular';
-        return {
-          actionType: 'ATTEMPT_CHECK',
-          seatId: playerSeatId,
-          payload: {
-            actorId: defaultActorId,
-            skillName,
-            difficulty: diff,
-            bonusDice: typeof p.bonusDice === 'number' ? Math.max(0, Math.min(2, Math.trunc(p.bonusDice))) : 0,
-            penaltyDice: typeof p.penaltyDice === 'number' ? Math.max(0, Math.min(2, Math.trunc(p.penaltyDice))) : 0,
-            pushed: Boolean(p.pushed),
-            reason: rawPlayerText
-          }
-        };
-      }
-      case 'SAN_CHECK':
-        return {
-          actionType: 'SAN_CHECK',
-          seatId: playerSeatId,
-          payload: {
-            actorId: defaultActorId,
-            successLoss: typeof p.successLoss === 'string' && p.successLoss.trim() ? p.successLoss.trim() : '0',
-            failureLoss: typeof p.failureLoss === 'string' && p.failureLoss.trim() ? p.failureLoss.trim() : '1d6',
-            reason: rawPlayerText
-          }
-        };
-      case 'REVEAL_CLUE': {
-        const clueId = typeof p.clueId === 'string' ? p.clueId : '';
-        const matched = loreEntries.find((l) => l.unlockClueId && l.unlockClueId === clueId);
-        if (matched) {
-          const cleanTitle = matched.title.replace(/^【GM秘密】/, '');
-          return {
-            actionType: 'REVEAL_CLUE',
-            seatId: gmSeatId,
-            payload: {
-              clueId,
-              title: cleanTitle,
-              summary: `调查取得突破，解锁了「${cleanTitle}」。`
-            }
-          };
-        }
-        return {
-          actionType: 'SPEAK',
-          seatId: playerSeatId,
-          payload: { actorId: defaultActorId, actorName: playerName, text: rawPlayerText }
-        };
-      }
-      default:
-        return {
-          actionType: 'SPEAK',
-          seatId: playerSeatId,
-          payload: { actorId: defaultActorId, actorName: playerName, text: rawPlayerText }
-        };
-    }
   }
 
   async executeTurn(
@@ -191,6 +117,7 @@ export class TurnOrchestrator {
     const totalCampaignRevs = this.repo.getAllCampaignRevisionsCount(campaign.id);
     const excludedCrossBranchCount = Math.max(0, totalCampaignRevs - ancestry.length);
 
+    let effects: Consequence[] = [];
     let actionType: ActionType;
     let payload: Record<string, unknown>;
     let seatId = actingSeat.id;
@@ -207,11 +134,7 @@ export class TurnOrchestrator {
       }
       if (
         callerIsPlayerSeat &&
-        existingCommandRec.seatId !== actingSeat.id &&
-        (existingCommandRec.seatId !== gmSeat.id ||
-          ['ADD_INVESTIGATOR', 'GM_SECRET_NOTE', 'REVEAL_CLUE', 'GM_PUBLISH_NARRATION', 'WHISPER'].includes(
-            existingCommandRec.actionType
-          ))
+        existingCommandRec.seatId !== actingSeat.id
       ) {
         throw new ForbiddenError('无权访问其他席位的命令记录');
       }
@@ -293,6 +216,9 @@ export class TurnOrchestrator {
       } else if (parsed.kind === 'direct') {
         actionType = parsed.actionType;
         payload = parsed.payload;
+        if (params.isGmAuthorized && (actionType === 'REVEAL_CLUE' || (actionType === 'ROLL_DICE' && payload.secret))) {
+          seatId = gmSeat.id;
+        }
         if (callerIsPlayerSeat && actionType === 'ROLL_DICE' && Boolean(payload.secret)) {
           throw new ForbiddenError('仅 GM 可投暗骰');
         }
@@ -303,7 +229,9 @@ export class TurnOrchestrator {
         // Path A: Natural language AI-GM Two-Phase Intent Proposal (GM audience)
         usedPath = 'ai_gm_two_phase';
         const narMap = this.buildNarrationMap(branch.id, ancestry);
+        const intent = prepareIntent(characterCard, loreEntries, state, defaultActorId, parsed.text);
         const gmCtx = assembleContext({
+          intentInstruction: intent.instruction,
           campaign,
           projectedState: state,
           revisionChain: ancestry,
@@ -314,33 +242,22 @@ export class TurnOrchestrator {
           audience: 'gm',
           purpose: 'intent',
           tokenLimit: settings.contextWindowTokens,
-          maxOutputTokens: settings.maxOutputTokens,
+          maxOutputTokens: Math.min(512, settings.maxOutputTokens),
           latestUserInput: parsed.text,
           userPersonaName: settings.userPersonaName,
           userPersonaDesc: settings.userPersonaDesc,
           excludedCrossBranchCount
         });
 
-        const inv = state.investigators[defaultActorId];
-        const availableSkills = inv ? Object.keys(inv.skills) : ['侦查'];
-        const discoveredSet = new Set(state.discoveredClues.map((c) => c.id));
-        const lockedClueMap = new Map<string, string>();
-        for (const l of loreEntries) {
-          if (l.visibility === 'gm_secret' && l.unlockClueId && !discoveredSet.has(l.unlockClueId)) {
-            if (!lockedClueMap.has(l.unlockClueId)) {
-              lockedClueMap.set(l.unlockClueId, l.title.replace(/^【GM秘密】/, '').trim() || l.unlockClueId);
-            }
-          }
-        }
-        const lockedClues = Array.from(lockedClueMap.entries()).map(([clueId, title]) => ({ clueId, title }));
-
         let proposal: IntentProposal;
         try {
           proposal = await adapters.gmIntent.proposeIntent({
             messages: gmCtx.messages,
             actorId: defaultActorId,
-            availableSkills,
-            lockedClues,
+            availableSkills: intent.availableSkills,
+            lockedClues: intent.lockedClues,
+            destination: intent.destination,
+            signal: params.signal,
             userInput: parsed.text,
             temperature: settings.temperature,
             maxTokens: settings.maxOutputTokens
@@ -353,19 +270,24 @@ export class TurnOrchestrator {
           };
         }
 
-        const sanitized = this.sanitizeAiGmProposal({
-          proposal,
-          defaultActorId,
-          playerName: actingActorName,
-          availableSkills,
-          rawPlayerText: parsed.text,
-          loreEntries,
-          playerSeatId: actingSeat.id,
-          gmSeatId: gmSeat.id
-        });
-        actionType = sanitized.actionType;
-        payload = sanitized.payload;
-        seatId = sanitized.seatId;
+        params.signal?.throwIfAborted();
+        if (callerIsPlayerSeat && this.repo.getCampaign(campaign.id)?.activeBranchId !== branch.id) {
+          throw new RevisionConflictError('主持人已切换时间线，请刷新后重试');
+        }
+        const result = intent.resolve(proposal);
+        if (proposal.actionType === 'ATTEMPT_CHECK' && intent.availableSkills.includes(result.skill)) {
+          actionType = 'ATTEMPT_CHECK';
+          payload = { actorId: defaultActorId, skillName: result.skill, difficulty: result.difficulty, reason: parsed.text };
+          effects = result.effects;
+        } else if (proposal.actionType === 'SAN_CHECK' && campaign.rulesetPackId === 'coc7e-subset') {
+          actionType = 'SAN_CHECK';
+          payload = { actorId: defaultActorId, successLoss: '0', failureLoss: result.failureLoss ?? '1d6', reason: parsed.text };
+          effects = result.effects;
+        } else {
+          actionType = 'SPEAK';
+          payload = { actorId: defaultActorId, actorName: actingActorName, text: parsed.text };
+          if (proposal.actionType === 'REVEAL_CLUE' || proposal.actionType === 'SPEAK') effects = result.effects;
+        }
       }
     }
 
@@ -381,7 +303,7 @@ export class TurnOrchestrator {
     };
 
     // Short atomic SQLite transaction (never holds DB lock across LLM streaming!)
-    const commitRes = this.repo.commitCommandAtomic(cmd, this.rng);
+    const commitRes = this.repo.commitCommandAtomic(cmd, this.rng, effects);
     const { visible: publicCommittedEvents } = filterEventsByAudience(
       commitRes.events,
       'player',
@@ -423,7 +345,7 @@ export class TurnOrchestrator {
       'UPDATE_SUMMARY'
     ].includes(actionType);
     const skipAiNarratorForHumanGm =
-      campaign.mode === 'human_gm' && actionType === 'SPEAK' && !params.directCommand;
+      campaign.mode === 'human_gm';
 
     if (isSecretOnly || isScopedOnly || isTabletopStateOp || skipAiNarratorForHumanGm) {
       if (!commitRes.idempotentHit) {
@@ -439,7 +361,7 @@ export class TurnOrchestrator {
           narration: null,
           activeBranch: this.repo.getBranch(branch.id),
           autoForked: false,
-          telemetry: this.getLastTelemetry(campaign.id)
+          telemetry: null
         }
       });
       return;
@@ -461,7 +383,7 @@ export class TurnOrchestrator {
           narration: { ...nar, isActive: true },
           activeBranch: this.repo.getBranch(branch.id),
           autoForked: false,
-          telemetry: this.getLastTelemetry(campaign.id)
+          telemetry: null
         }
       });
       return;
@@ -479,7 +401,7 @@ export class TurnOrchestrator {
           narration: nar,
           activeBranch: this.repo.getBranch(branch.id),
           autoForked: false,
-          telemetry: this.getLastTelemetry(campaign.id)
+          telemetry: null
         }
       });
       return;
@@ -528,13 +450,13 @@ export class TurnOrchestrator {
           (delta) => {
             streamedSoFar += delta;
             emit({ event: 'narration_delta', data: { delta } });
-            this.hub?.broadcastNarrationDelta(campaign.id, commitRes.revision.id, delta);
+            this.hub?.broadcastNarrationDelta(campaign.id, branch.id, commitRes.revision.id, delta);
           }
         );
         streamedSoFar = content.trim() || streamedSoFar.trim();
-      } catch (err) {
+      } catch {
         if (!params.signal?.aborted) {
-          throw err;
+          streamedSoFar = '（本轮裁决已保存，旁白连接中断。请用回合菜单重写旁白，无需再次投骰。）';
         }
       }
 
@@ -558,7 +480,9 @@ export class TurnOrchestrator {
       this.pendingInitialNarrations.delete(commitRes.revision.id);
     }
 
-    this.hub?.broadcastRefresh(campaign.id, branch.id);
+    if (this.repo.getCampaign(campaign.id)?.activeBranchId === branch.id) {
+      this.hub?.broadcastRefresh(campaign.id, branch.id);
+    }
     emit({
       event: 'done',
       data: {
@@ -566,7 +490,7 @@ export class TurnOrchestrator {
         narration: savedNarration,
         activeBranch: this.repo.getBranch(branch.id),
         autoForked: false,
-        telemetry: narratorCtx.telemetry
+        telemetry: callerIsPlayerSeat ? null : narratorCtx.telemetry
       }
     });
   }
@@ -962,7 +886,11 @@ export class TurnOrchestrator {
     const campaign = this.repo.getCampaign(campaignId);
     if (!campaign) throw new NotFoundError(`找不到战役: ${campaignId}`);
 
-    const branches = this.repo.getBranches(campaign.id);
+    const guest = audience === 'player' && Boolean(viewerSeatId);
+    if (guest && branchIdParam && branchIdParam !== campaign.activeBranchId) {
+      throw new ForbiddenError('访客只能查看当前活跃时间线');
+    }
+    const branches = this.repo.getBranches(campaign.id).filter(b => !guest || b.id === campaign.activeBranchId);
     const activeBranch: Branch =
       (branchIdParam ? branches.find((b) => b.id === branchIdParam) : undefined) ??
       branches.find((b) => b.id === campaign.activeBranchId) ??
@@ -978,6 +906,7 @@ export class TurnOrchestrator {
     const { visible: visibleEvents } = filterEventsByAudience(allEvents, audience, effectiveSeatId);
 
     const revealedIds = new Set<string>();
+    // IDs are collected only after seat-scoped filtering.
     const visibleClueMap = new Map<string, DiscoveredClue>();
     const visibleHandoutMap = new Map<string, HandoutRecord>();
     for (const ev of visibleEvents) {
@@ -1006,7 +935,7 @@ export class TurnOrchestrator {
     const visibleLore =
       audience === 'gm'
         ? allLore
-        : allLore.filter((l) => l.visibility === 'public' || (l.unlockClueId && revealedIds.has(l.unlockClueId)));
+        : allLore.filter((l) => l.enabled && (l.visibility === 'public' || (l.unlockClueId && revealedIds.has(l.unlockClueId))));
 
     const projectedState = projectWorldStateForAudience(state, audience, effectiveSeatId);
     if (audience !== 'gm') {
@@ -1018,10 +947,18 @@ export class TurnOrchestrator {
       character && audience !== 'gm' ? { ...character, rawExtensions: undefined } : character;
 
     const choices = this.repo.getBranchNarrationChoices(activeBranch.id);
+    const edits = this.repo.getTextEdits(activeBranch.id);
+    const narrations = this.repo.getNarrationsByRevision(ancestry.map(r => r.id), edits);
+    const byRevision = new Map<string, typeof visibleEvents>();
+    for (const e of visibleEvents) {
+      const group = byRevision.get(e.revisionId) ?? [];
+      group.push(edits.has(e.id) ? { ...e, payload: { ...e.payload, text: edits.get(e.id) } } : e);
+      byRevision.set(e.revisionId, group);
+    }
     const timeline = ancestry
       .map((rev) => {
-        const revEvents = visibleEvents.filter((e) => e.revisionId === rev.id);
-        const rawNars = this.repo.getNarrationsForRevision(rev.id);
+        const revEvents = byRevision.get(rev.id) ?? [];
+        const rawNars = narrations.get(rev.id) ?? [];
         const nars = audience === 'gm' ? rawNars : rawNars.filter((n) => n.audience === 'public');
         const chosenId = choices[rev.id];
         const activeNar = nars.find((n) => n.id === chosenId) ?? nars.find((n) => n.swipeIndex === 0) ?? nars[0] ?? null;
@@ -1051,7 +988,7 @@ export class TurnOrchestrator {
       projectedState,
       timeline,
       onlineMembers: this.hub?.getOnlineMembers(campaign.id) ?? [],
-      lastTelemetry: this.getLastTelemetry(campaign.id)
+      lastTelemetry: audience === 'gm' ? this.getLastTelemetry(campaign.id) : null
     };
   }
 

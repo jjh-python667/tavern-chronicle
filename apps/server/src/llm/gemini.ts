@@ -39,17 +39,13 @@ export class GeminiAdapter implements LlmAdapter {
 
   async proposeIntent(input: ProposeIntentInput): Promise<IntentProposal> {
     const body = this.toContents(input.messages);
-    const clueHint =
-      input.lockedClues && input.lockedClues.length > 0
-        ? ` 尚未解锁线索 clueId: ${input.lockedClues.map((c) => `${c.clueId}(${c.title})`).join(', ')}（仅确认发现时才 REVEAL_CLUE）。`
-        : '';
-    body.systemInstruction.parts[0].text += `\n\n请仅输出结构化 JSON 命令。actionType 可选 "SPEAK" | "ATTEMPT_CHECK" | "SAN_CHECK" | "REVEAL_CLUE" | "ESTABLISH_FACT"（日常无风险对话或动作请用 SPEAK）。可用技能: ${input.availableSkills.join(', ')}。actorId="${input.actorId}"。${clueHint}`;
     const res = await fetch(this.endpoint('generateContent'), {
       method: 'POST',
+      signal: input.signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ...body,
-        generationConfig: { temperature: Math.min(0.4, input.temperature), maxOutputTokens: 512 }
+        generationConfig: { temperature: Math.min(0.4, input.temperature), maxOutputTokens: Math.min(512, input.maxTokens) }
       })
     });
     if (!res.ok) throw new Error(`Gemini 错误 (${res.status}): ${await res.text()}`);

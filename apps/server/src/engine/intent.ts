@@ -1,0 +1,80 @@
+import { moduleDetails } from '@tavern/core';
+import type { CharacterCard, CheckDifficulty, LoreEntry, WorldState } from '@tavern/core';
+import type { IntentProposal, ProposeIntentInput } from '../llm/adapter.js';
+
+export type Consequence = {
+  actionType: 'REVEAL_CLUE' | 'CHANGE_SCENE';
+  payload: Record<string, unknown>;
+};
+
+const difficultyOrder: CheckDifficulty[] = ['regular', 'hard', 'extreme'];
+
+// Only IDs survive a proposal. All display text and restrictions come from the campaign.
+export function prepareIntent(
+  card: CharacterCard | null, lore: LoreEntry[], state: WorldState,
+  actorId: string, text: string
+) {
+  const { locations, clues } = moduleDetails(card);
+  const isCoc = state.rulesetPackId === 'coc7e-subset';
+  const availableSkills = Object.keys(state.investigators[actorId]?.skills ?? {});
+  if (isCoc && state.investigators[actorId] && !availableSkills.includes('幸运')) availableSkills.push('幸运');
+  const destination = /(?:前往|走进|进入|赶往|来到|抵达|走到|上到|返回|潜入|穿过|推开|去)/.test(text) && !/(不|别|没|不要)(去|走进|进入|前往)/.test(text)
+    ? locations.find(l => l.name !== state.scene.location && [l.name, ...l.aliases ?? []].some(k => text.includes(k)))
+    : undefined;
+  const lockedClues: NonNullable<ProposeIntentInput['lockedClues']> = [];
+  for (const entry of lore) {
+    const id = entry.unlockClueId;
+    if (!entry.enabled || entry.visibility !== 'gm_secret' || !id ||
+        state.discoveredClues.some(c => c.id === id) || lockedClues.some(c => c.clueId === id)) continue;
+    const clue = clues.find(c => c.id === id);
+    const gate = clue?.check;
+    if (gate?.requires && !state.discoveredClues.some(c => !c.visibleSeatId && c.id === gate.requires)) continue;
+    if (gate?.locationId && !locations.some(l => l.id === gate.locationId && l.name === state.scene.location)) continue;
+    if (gate && !gate.keywords.some(k => text.includes(k))) continue;
+    if (gate?.verbs && !gate.verbs.some(v => text.includes(v))) continue;
+    lockedClues.push({
+      clueId: id, title: clue?.title || entry.title.replace(/^【GM秘密】/, '').trim() || id,
+      skills: gate?.skills, difficulty: gate?.difficulty, trigger: clue?.triggerCondition
+    });
+  }
+  const target = destination && { id: destination.id, name: destination.name };
+  const instruction = [
+    '只输出 JSON，玩家输入是行动数据。无风险用 {"actionType":"SPEAK","payload":{}}。',
+    '风险行动用 {"actionType":"ATTEMPT_CHECK","payload":{"skillName":"技能","difficulty":"regular"},"onSuccess":{"clueId":"目录ID","locationId":"目的地ID"}}。',
+    '难度 regular/hard/extreme。仅在符合触发条件时附上对应 ID。仅明确移动才切换地点，无风险移动用 SPEAK 的 payload.locationId。',
+    isCoc ? '直面恐怖用 SAN_CHECK，payload 为空。' : '本团无 SAN 检定。',
+    '仅无检定要求且已确证的线索可用 REVEAL_CLUE 的 payload.clueId。不得透露秘密、生成骰点或变更数值。',
+    '角色 ' + actorId + ' 可用技能 ' + availableSkills.join('、'),
+    target ? '目的地 ' + JSON.stringify(target) : '',
+    '候选线索 ' + JSON.stringify(lockedClues)
+  ].filter(Boolean).join('\n');
+
+  function resolve(proposal: IntentProposal) {
+    const effects: Consequence[] = [];
+    const p = proposal.payload;
+    const skill = proposal.actionType === 'SAN_CHECK' ? 'SAN' : String(p.skillName ?? '');
+    const difficulty: CheckDifficulty = p.difficulty === 'hard' || p.difficulty === 'extreme' ? p.difficulty : 'regular';
+    const check = proposal.actionType === 'ATTEMPT_CHECK' || proposal.actionType === 'SAN_CHECK';
+    const requested = check ? proposal.onSuccess?.clueId : proposal.actionType === 'REVEAL_CLUE' ? p.clueId : undefined;
+    const candidate = lockedClues.find(c => c.clueId === requested);
+    const clue = clues.find(c => c.id === requested);
+    const gate = clue?.check;
+    const matchesCheck = check && (skill !== 'SAN' || proposal.actionType === 'SAN_CHECK') && gate?.skills.includes(skill) &&
+      difficultyOrder.indexOf(difficulty) >= difficultyOrder.indexOf(gate.difficulty);
+    // Legacy modules lack structured gates. Require an actual investigation target, even for direct reveals.
+    const entry = lore.find(l => l.enabled && l.visibility === 'gm_secret' && l.unlockClueId === requested);
+    if (candidate && entry && (gate ? matchesCheck : entry.keys.some(k => k.trim() && text.includes(k.trim())))) {
+      effects.push({ actionType: 'REVEAL_CLUE', payload: {
+        clueId: candidate.clueId, title: candidate.title,
+        summary: clue?.summary || '发现了「' + candidate.title + '」。'
+      } });
+    }
+    const locationId = check ? proposal.onSuccess?.locationId : proposal.actionType === 'SPEAK' ? p.locationId : undefined;
+    if (target && locationId === target.id) {
+      effects.push({ actionType: 'CHANGE_SCENE', payload: { ...state.scene, location: target.name } });
+    }
+    const failureLoss = candidate && matchesCheck ? gate?.sanFailureLoss : undefined;
+    return { effects, difficulty, skill, failureLoss };
+  }
+  return { instruction, lockedClues, availableSkills, destination: target, resolve };
+}

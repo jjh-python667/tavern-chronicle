@@ -30,7 +30,7 @@ import { NotFoundError, Repository, RevisionConflictError, ValidationFailedError
 import { initSchema } from './db/schema.js';
 import { TurnOrchestrator, type SsePacket } from './engine/orchestrator.js';
 import type { LlmAdapter } from './llm/adapter.js';
-import { buildAdapter } from './llm/factory.js';
+import { resolveAdapters } from './llm/factory.js';
 import { RealtimeHub } from './realtime/hub.js';
 
 export interface RuntimeNetworkState {
@@ -376,8 +376,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     assertHost(req);
     const Body = z.object({
       name: z.string().min(1),
-      mode: CampaignModeSchema,
-      rulesetPackId: z.string().min(1),
+      mode: z.enum(['ai_gm', 'human_gm']),
+      rulesetPackId: z.enum(['coc7e-subset', 'dnd5e-subset']),
       investigatorName: z.string().optional(),
       investigatorOccupation: z.string().optional(),
       investigator: InvestigatorStateSchema.optional(),
@@ -504,6 +504,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const detach = hub.addConnection({
       socket,
       campaignId: id,
+      branchId: repo.getCampaign(id)?.activeBranchId ?? '',
       seatId: audience === 'gm' ? (gmSeat?.id ?? 'gm') : (caller.seatId ?? fallbackSeat?.id ?? 'host'),
       playerName: caller.playerName,
       audience
@@ -954,9 +955,10 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         ? rawAlt.map((g) => expandRoleplayMacros(String(g ?? ''), macroVars)).filter(Boolean)
         : [];
       const campaign = repo.createCampaign({
-        name: `${parsed.character.name} · 酒馆剧场`,
-        mode: 'tavern',
-        rulesetPackId: 'freeform-tavern',
+        name: `${parsed.character.name} · 调查团`,
+        mode: 'ai_gm',
+        rulesetPackId: 'coc7e-subset',
+        investigator: structuredClone(DEMO_COC_INVESTIGATOR),
         characterCard: parsed.character,
         loreEntries: parsed.loreEntries,
         openingNarration: expandRoleplayMacros(parsed.character.firstMes, macroVars),
@@ -993,8 +995,11 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   app.post('/api/settings/test', async (req) => {
     assertHost(req);
     const cfg = LlmSettingsSchema.parse(req.body);
-    const adapter = buildAdapter(cfg.provider, cfg.baseUrl, cfg.apiKey, cfg.model);
-    return adapter.testConnection(cfg);
+    const { narrator, gmIntent } = resolveAdapters(cfg);
+    const main = await narrator.testConnection(cfg);
+    if (!main.ok || !(cfg.gmIntentProvider || cfg.gmIntentModel || cfg.gmIntentBaseUrl || cfg.gmIntentApiKey)) return main;
+    const judge = await gmIntent.testConnection(cfg);
+    return { ok: judge.ok, detail: '叙事 · ' + main.detail + ' / 判官 · ' + judge.detail };
   });
 
   app.get('/api/settings/local-models', async (req) => {

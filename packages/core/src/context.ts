@@ -1,3 +1,4 @@
+import { moduleDetails } from './modules/schema.js';
 import { filterEventsByAudience, filterLoreByAudience } from './projection.js';
 import type {
   AudienceScope,
@@ -6,6 +7,7 @@ import type {
   ChatMessage,
   ContextTelemetry,
   GameEvent,
+  EventDraft,
   LoreEntry,
   Narration,
   Revision,
@@ -32,6 +34,47 @@ export function stripReasoningTags(raw: string): string {
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/<think>[\s\S]*$/gi, '')
     .trim();
+}
+
+// Keep the latest public anchor (including a KP's manual summary) and only new public beats.
+export function rollingDigest(events: EventDraft[]): string {
+  const lines: string[] = [];
+  for (let i = events.length - 1; i >= 0 && lines.length < 16; i--) {
+    const ev = events[i];
+    if (ev.visibility !== 'public') continue;
+    const p = ev.payload;
+    if (ev.eventType === 'SUMMARY_UPDATED') {
+      lines.unshift(...String(p.summary).split('\n').slice(-(16 - lines.length)));
+      break;
+    }
+    let beat: string;
+    switch (ev.eventType) {
+      case 'SKILL_CHECK_RESOLVED':
+      case 'SAN_CHECK_RESOLVED':
+        beat = `${p.actorName} · ${p.skillName ?? '理智'}${p.success ? '成功' : '失败'} ${p.reason ?? ''}`;
+        break;
+      case 'SCENE_CHANGED': beat = '抵达 ' + p.location; break;
+      case 'CLUE_REVEALED': beat = '发现 ' + p.title; break;
+      case 'FACT_ESTABLISHED': beat = '确认 ' + p.fact; break;
+      case 'DIALOGUE_SPOKEN': beat = `${p.actorName ?? p.actorId}说「${p.text}」`; break;
+      default: continue;
+    }
+    const line = stripReasoningTags(beat).replace(/\s+/g, ' ').slice(0, 64);
+    if (line && !lines.includes(line)) lines.unshift(line);
+  }
+  return [...new Set(lines.reverse())].reverse().join('\n').slice(-720);
+}
+
+function fit(text: string, budget: number): string {
+  if (budget < 3) return '';
+  if (estimateTokens(text) <= budget) return text;
+  let lo = 0, hi = text.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (estimateTokens(text.slice(0, mid) + '…') <= budget) lo = mid;
+    else hi = mid - 1;
+  }
+  return text.slice(0, lo) + '…';
 }
 
 export function expandRoleplayMacros(
@@ -61,6 +104,7 @@ export interface AssembleContextInput {
   maxOutputTokens: number;
   latestUserInput?: string;
   customSystemPrompt?: string;
+  intentInstruction?: string;
   userPersonaName?: string;
   userPersonaDesc?: string;
   excludedCrossBranchCount?: number;
@@ -74,12 +118,12 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
     case 'SKILL_CHECK_RESOLVED': {
       if (p.dieType === 'd20') {
         const mod = Number(p.modifier ?? 0);
-        return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(DC ${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d20=${String(p.roll)} (${mod >= 0 ? `+${mod}` : mod}) = ${String(p.total)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}`;
+        return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(DC ${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d20=${String(p.roll)} (${mod >= 0 ? `+${mod}` : mod}) = ${String(p.total)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}`;
       }
-      return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(目标≤${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d100=${String(p.roll)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}`;
+      return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(目标≤${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d100=${String(p.roll)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}`;
     }
     case 'SAN_CHECK_RESOLVED':
-      return `[理智检定] ${String(p.actorName)} (${String(p.reason)}) 骰出 ${String(p.roll)}/${String(p.currentSan)}, ${p.success ? '成功' : '失败'}, 理智损失 ${String(p.sanLoss)}${p.temporaryInsanityTriggered ? '【触发临时性疯狂】' : ''}`;
+      return `[理智检定] ${String(p.actorName)} (${String(p.reason).slice(0, 140)}) 骰出 ${String(p.roll)}/${String(p.currentSan)}, ${p.success ? '成功' : '失败'}, 理智损失 ${String(p.sanLoss)}${p.temporaryInsanityTriggered ? '【触发临时性疯狂】' : ''}`;
     case 'STAT_CHANGED':
       return `[状态变更] ${String(p.actorId)} ${String(p.stat).toUpperCase()} ${Number(p.delta) >= 0 ? '+' : ''}${String(p.delta)}${p.reason ? ` (${String(p.reason)})` : ''}`;
     case 'INVENTORY_CHANGED':
@@ -121,29 +165,28 @@ function formatAuthoritativeState(state: WorldState, audience: AudienceScope): s
   const lines: string[] = [
     `[当前权威状态投影 — 回合 ${state.round} | 场景: ${state.scene.location} (${state.scene.time})]`
   ];
+  const details: string[] = [];
   for (const inv of Object.values(state.investigators)) {
     const isDnd = inv.ac !== undefined;
-    const topSkills = Object.entries(inv.skills)
-      .map(([k, v]) => (isDnd ? `${k}:${v >= 0 ? `+${v}` : v}` : `${k}:${v}`))
-      .join(', ');
     const vitals = isDnd
       ? `HP ${inv.hp}/${inv.maxHp}, AC ${inv.ac}, Lv.${inv.level ?? 1}`
       : `HP ${inv.hp}/${inv.maxHp}, SAN ${inv.san}/${inv.maxSan}, MP ${inv.mp}/${inv.maxMp}, 幸运 ${inv.luck}`;
     lines.push(
       `角色 ${inv.name}(${inv.occupation}): ${vitals}` +
-        (inv.conditions.length ? `, 状态:[${inv.conditions.join(',')}]` : '') +
-        (inv.inventory.length ? `, 物品:[${inv.inventory.join(',')}]` : '') +
-        (topSkills ? ` | 技能: ${topSkills}` : '')
+        (inv.conditions.length ? ', 状态 ' + inv.conditions.join(',').slice(0, 64) : '')
     );
+    if (inv.inventory.length) details.push(inv.name + ' 携带 ' + inv.inventory.join('、'));
   }
   if (state.discoveredClues.length > 0) {
-    lines.push(`已公开线索: ${state.discoveredClues.map((c) => `${c.title}(${c.summary})`).join('; ')}`);
+    const clues = [...state.discoveredClues].reverse();
+    lines.push('已公开线索: ' + clues.map(c => c.title).join('、'));
+    details.push(...clues.map(c => c.title + ' · ' + c.summary.slice(0, 100)));
   }
   if (state.handouts && state.handouts.length > 0) {
-    lines.push(`已分发物证/图片线索: ${state.handouts.map((h) => h.title).join(', ')}`);
+    details.push(`已分发物证/图片线索: ${state.handouts.map((h) => h.title).join(', ')}`);
   }
   if (state.rollingSummary) {
-    lines.push(`[长团剧情纪要]\n${state.rollingSummary}`);
+    lines.push('[长团剧情纪要]\n' + state.rollingSummary.slice(-480));
   }
   if (state.initiative?.active && state.initiative.entries.length > 0) {
     const order = state.initiative.entries
@@ -157,7 +200,7 @@ function formatAuthoritativeState(state: WorldState, audience: AudienceScope): s
   if (audience === 'gm' && state.secretNotes.length > 0) {
     lines.push(`GM 秘密笔记: ${state.secretNotes.map((n) => `${n.title}:${n.content}`).join('; ')}`);
   }
-  return lines.join('\n');
+  return [...lines, ...details].join('\n');
 }
 
 export function triggerWorldInfo(visibleLore: LoreEntry[], scanText: string): LoreEntry[] {
@@ -213,7 +256,7 @@ function triggerWorldInfoDetailed(
  * 1. Audience Projection (Invariant I-4)
  * 2. Ancestry-scoped Visible Turn Extraction (Invariant I-3)
  * 3. WorldInfo Triggering (on visible history ONLY)
- * 4. Token Budgeting (Reserve -> 50% recent turns / 30% lore / 20% persona)
+ * 4. Reserve rules, state and input first. Unused lore/persona budget returns to recent turns.
  * 5. Model Message Formatting (with sandboxed character guidance)
  */
 export function assembleContext(input: AssembleContextInput): {
@@ -241,8 +284,9 @@ export function assembleContext(input: AssembleContextInput): {
   }
 
   const turnMessages: ChatMessage[] = [];
+  let previousNarration = '';
   for (const rev of input.revisionChain) {
-    const revEvents = eventsByRev.get(rev.id) ?? [];
+    const revEvents = (eventsByRev.get(rev.id) ?? []).filter(e => e.eventType !== 'SUMMARY_UPDATED');
     const dialogueEvents = revEvents.filter((e) => e.eventType === 'DIALOGUE_SPOKEN');
     const ruleEvents = revEvents.filter((e) => e.eventType !== 'DIALOGUE_SPOKEN');
 
@@ -258,9 +302,10 @@ export function assembleContext(input: AssembleContextInput): {
     }
 
     const activeNar = input.activeNarrationsByRevision[rev.id];
-    if (activeNar && (input.audience === 'gm' || activeNar.audience === 'public')) {
+    if (activeNar && !revEvents.some(e => e.eventType === 'GM_NARRATION_PUBLISHED' && e.payload.text === activeNar.content) && (input.audience === 'gm' || activeNar.audience === 'public')) {
       const cleanNar = stripReasoningTags(activeNar.content);
-      if (cleanNar) {
+      if (cleanNar && cleanNar !== previousNarration) {
+        previousNarration = cleanNar;
         turnMessages.push({ role: 'assistant', content: cleanNar });
       }
     }
@@ -271,7 +316,13 @@ export function assembleContext(input: AssembleContextInput): {
     ...turnMessages.slice(-6).map((m) => m.content),
     input.latestUserInput ?? ''
   ].join('\n');
-  const triggeredDetailed = triggerWorldInfoDetailed(visibleLore, scanCorpus);
+  const freshIds = new Set(eventsByRev.get(headRev?.id)
+    ?.filter(e => e.eventType === 'CLUE_REVEALED').map(e => e.payload.clueId));
+  const freshLore = visibleLore.filter(l => l.unlockClueId && freshIds.has(l.unlockClueId));
+  const triggeredDetailed = [
+    ...freshLore.map(entry => ({ entry, reason: '本回合公开' })),
+    ...triggerWorldInfoDetailed(visibleLore.filter(l => !freshLore.includes(l)), scanCorpus)
+  ];
 
   // Stage 4: Token Budgeting
   const baseSystemPrompt =
@@ -281,46 +332,27 @@ export function assembleContext(input: AssembleContextInput): {
           '职责：判断玩家行动是否需要规则检定、理智检定、状态变更或揭示线索。',
           '严禁编造骰点结果——所有骰点由服务端确定性引擎执行。'
         ].join('\n')
-      : input.campaign.mode === 'tavern'
-        ? [
-            `你是「${input.campaign.name}」的自由叙事主持人。`,
-            '请结合当下场景与设定细腻描写氛围与互动，严禁擅自更改数值或编造未发生的骰点。'
-          ].join('\n')
-        : [
+      : [
             `你是「${input.campaign.name}」的桌面跑团主持人 / KP（Audience: ${input.audience}）。`,
             '必须严格依据已落库的骰点结果、角色状态与已解锁线索展开第二人称沉浸描写：',
             '1) 绝不自己编造掷骰点数，绝不替玩家角色擅自做决定或说出未经宣言的行动；',
             '2) 严禁剧透任何尚未解锁的 GM 秘密，若检定失败则推进合乎逻辑的阻碍或代价；',
-            '3) 每次旁白结尾顺带给出 1-2 处自然的环境异常或待交互焦点，便于玩家继续调查与抉择。'
+            '3) 直接承接本次行动，写出新发现或阻碍，不复述上段、重检或重复提问。仅以本轮事件确认解锁与转场。给出一个可行动的细节，已达结局则收束。'
           ].join('\n');
 
-  const hostSystemPrompt = input.customSystemPrompt?.trim()
-    ? `${baseSystemPrompt}\n\n<custom_style_guidance>\n${input.customSystemPrompt.trim()}\n</custom_style_guidance>`
-    : baseSystemPrompt;
-
-  const stateSnapshotBlock = formatAuthoritativeState(input.projectedState, input.audience);
-  const latestActionBlock = input.latestUserInput ? `当前回合行动：\n${input.latestUserInput}` : '';
-
-  const fixedCoreText = [hostSystemPrompt, stateSnapshotBlock, latestActionBlock].filter(Boolean).join('\n\n');
-  const fixedReservedTokens = input.maxOutputTokens + estimateTokens(fixedCoreText) + 120;
-  const remainingBudget = Math.max(600, input.tokenLimit - fixedReservedTokens);
-
-  const recentBudget = Math.floor(remainingBudget * 0.5);
+  const budget = Math.max(0, input.tokenLimit - input.maxOutputTokens - 120);
+  const instructions = fit([baseSystemPrompt, input.intentInstruction, input.customSystemPrompt?.trim()]
+    .filter(Boolean).join('\n\n'), Math.floor(budget * 0.35));
+  const latestActionBlock = fit(input.latestUserInput ?? '', Math.floor(budget * 0.2));
+  const available = budget - estimateTokens(instructions) - estimateTokens(latestActionBlock);
+  const scene = moduleDetails(input.characterCard ?? null).locations.find(l => l.name === input.projectedState.scene.location);
+  const snapshot = [formatAuthoritativeState(input.projectedState, input.audience), scene?.publicDescription].filter(Boolean).join('\n');
+  const stateSnapshotBlock = fit(snapshot, Math.floor(available * 0.58));
+  const fixedReservedTokens = input.maxOutputTokens + 120 + estimateTokens(instructions) +
+    estimateTokens(stateSnapshotBlock) + estimateTokens(latestActionBlock);
+  const remainingBudget = Math.max(0, input.tokenLimit - fixedReservedTokens);
   const loreBudget = Math.floor(remainingBudget * 0.3);
-  const personaBudget = Math.max(200, remainingBudget - recentBudget - loreBudget);
-
-  // Select recent turns (newest first, never truncate mid-message)
-  const selectedTurns: ChatMessage[] = [];
-  let recentTurnsTokens = 0;
-  for (let i = turnMessages.length - 1; i >= 0; i--) {
-    const t = estimateTokens(turnMessages[i].content);
-    if (recentTurnsTokens + t <= recentBudget || selectedTurns.length < 2) {
-      selectedTurns.unshift(turnMessages[i]);
-      recentTurnsTokens += t;
-    } else {
-      break;
-    }
-  }
+  const personaBudget = Math.floor(remainingBudget * 0.15);
 
   const macroVars = {
     charName: input.characterCard?.name ?? input.campaign.name,
@@ -384,8 +416,10 @@ export function assembleContext(input: AssembleContextInput): {
       ]
         .filter(Boolean)
         .join('\n');
-      personaBlock = compactPersona;
-      personaTokens = estimateTokens(compactPersona);
+      if (estimateTokens(compactPersona) <= personaBudget) {
+        personaBlock = compactPersona;
+        personaTokens = estimateTokens(compactPersona);
+      }
     }
   }
 
@@ -411,12 +445,23 @@ export function assembleContext(input: AssembleContextInput): {
 
   const loreText = selectedLoreBlocks.join('\n\n');
 
-  const systemContent = [hostSystemPrompt, stateSnapshotBlock, loreText, personaBlock, userPersonaBlock]
+  const systemContent = [instructions, stateSnapshotBlock, loreText, personaBlock, userPersonaBlock]
     .filter(Boolean)
     .join('\n\n');
+  const recentBudget = budget - estimateTokens(systemContent) - estimateTokens(latestActionBlock);
+  const selectedTurns: ChatMessage[] = [];
+  let recentTurnsTokens = 0;
+  for (let i = turnMessages.length - 1; i >= 0; i--) {
+    const t = turnMessages[i];
+    const content = i === turnMessages.length - 1 ? fit(t.content, recentBudget - 4) : t.content;
+    const cost = estimateTokens(content) + 4;
+    if (!content || recentTurnsTokens + cost > recentBudget) break;
+    selectedTurns.unshift({ role: t.role, content });
+    recentTurnsTokens += cost;
+  }
   const messages: ChatMessage[] = [{ role: 'system', content: systemContent }, ...selectedTurns];
-  if (input.latestUserInput) {
-    messages.push({ role: 'user', content: input.latestUserInput });
+  if (latestActionBlock) {
+    messages.push({ role: 'user', content: latestActionBlock });
   }
 
   const totalPromptTokens = messages.reduce((sum, m) => sum + estimateTokens(m.content), 0);

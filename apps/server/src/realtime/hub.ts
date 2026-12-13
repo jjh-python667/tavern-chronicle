@@ -5,6 +5,7 @@ import type { WebSocket } from 'ws';
 export interface RoomConnection {
   socket: WebSocket;
   campaignId: string;
+  branchId: string;
   seatId: string;
   playerName: string;
   audience: 'gm' | 'player';
@@ -68,6 +69,7 @@ export class RealtimeHub {
     const set = this.rooms.get(campaignId);
     if (!set) return;
     for (const conn of set) {
+      conn.branchId = branchId;
       this.sendJson(conn, {
         type: 'head_updated',
         branchId,
@@ -122,6 +124,7 @@ export class RealtimeHub {
 
   broadcastNarrationDelta(
     campaignId: string,
+    branchId: string,
     revisionId: string,
     delta: string,
     targetSeatId?: string | null
@@ -129,6 +132,7 @@ export class RealtimeHub {
     const set = this.rooms.get(campaignId);
     if (!set) return;
     for (const conn of set) {
+      if (conn.branchId !== branchId) continue;
       if (targetSeatId && conn.audience !== 'gm' && conn.seatId !== targetSeatId) {
         continue;
       }
@@ -147,6 +151,7 @@ export class RealtimeHub {
       if (targetSeatId && conn.audience !== 'gm' && conn.seatId !== targetSeatId) {
         continue;
       }
+      conn.branchId = branchId;
       this.sendJson(conn, {
         type: 'state_sync',
         branchId
