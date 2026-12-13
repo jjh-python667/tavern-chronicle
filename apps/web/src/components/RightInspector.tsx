@@ -94,6 +94,7 @@ export function RightInspector({
   const [enemyScore, setEnemyScore] = useState('15');
   const [showBestiary, setShowBestiary] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [advancedSheetOpen, setAdvancedSheetOpen] = useState(false);
   const [attackPreset, setAttackPreset] = useState<QuickAttackPreset | null>(null);
   const [oocDraft, setOocDraft] = useState('');
 
@@ -141,6 +142,8 @@ export function RightInspector({
   };
 
   const initiative = projectedState.initiative;
+  const showBranchesTab = !beginnerMode || branches.length > 1 || viewMode === 'gm_debug';
+  const effectiveTab: RightInspectorTab = !showBranchesTab && currentTab === 'branches' ? 'sheet' : currentTab;
 
   const handleSpawnBestiary = async (tpl: BestiaryTemplate) => {
     if (isStreaming || seatSession) return;
@@ -491,13 +494,17 @@ export function RightInspector({
         </div>
       )}
 
-      {/* Inspector Tabs */}
-      <div className="px-2.5 py-2 border-b border-[var(--border)] bg-[var(--bg-elevated)]/40 grid grid-cols-3 gap-1 shrink-0 text-[11px]">
+      {/* Inspector Tabs (progressive disclosure: hide Branches tab for solo beginners until forked) */}
+      <div
+        className={`px-2.5 py-2 border-b border-[var(--border)] bg-[var(--bg-elevated)]/40 grid gap-1 shrink-0 text-[11px] ${
+          showBranchesTab ? 'grid-cols-3' : 'grid-cols-2'
+        }`}
+      >
         <button
           type="button"
           onClick={() => setTab('sheet')}
           className={`py-1 px-1.5 rounded-md font-medium truncate cursor-pointer ${
-            currentTab === 'sheet'
+            effectiveTab === 'sheet'
               ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
               : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
           }`}
@@ -508,30 +515,32 @@ export function RightInspector({
           type="button"
           onClick={() => setTab('dice')}
           className={`py-1 px-1.5 rounded-md font-medium truncate cursor-pointer inline-flex items-center justify-center gap-1 ${
-            currentTab === 'dice'
+            effectiveTab === 'dice'
               ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
               : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
           }`}
         >
-          <span>骰盘先攻</span>
+          <span>{beginnerMode ? '自由掷骰' : '骰盘先攻'}</span>
           {initiative?.active && <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] animate-pulse" />}
         </button>
-        <button
-          type="button"
-          onClick={() => setTab('branches')}
-          className={`py-1 px-1.5 rounded-md font-medium truncate cursor-pointer ${
-            currentTab === 'branches'
-              ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-          }`}
-        >
-          {viewMode === 'gm_debug' ? '分支遥测' : `分支(${branches.length})`}
-        </button>
+        {showBranchesTab && (
+          <button
+            type="button"
+            onClick={() => setTab('branches')}
+            className={`py-1 px-1.5 rounded-md font-medium truncate cursor-pointer ${
+              effectiveTab === 'branches'
+                ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+            }`}
+          >
+            {viewMode === 'gm_debug' ? '分支遥测' : `分支(${branches.length})`}
+          </button>
+        )}
       </div>
 
       {/* Tab Body */}
       <div className="inspector-body flex-1 overflow-y-auto p-2.5 sm:p-3 space-y-2.5">
-        {currentTab === 'sheet' && (
+        {effectiveTab === 'sheet' && (
           <>
             {inv ? (
               <div className="space-y-2.5">
@@ -556,7 +565,9 @@ export function RightInspector({
                         );
                       })}
                     </div>
-                    <span className="text-[10px] font-mono text-[var(--text-muted)]">R{projectedState.round}</span>
+                    <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                      {beginnerMode ? `第 ${projectedState.round} 回合` : `R${projectedState.round}`}
+                    </span>
                   </div>
                 )}
 
@@ -568,7 +579,9 @@ export function RightInspector({
                         <div className="font-semibold text-sm truncate flex items-center gap-1.5">
                           <span className="truncate">{inv.name}</span>
                           {investigators.length <= 1 && (
-                            <span className="text-[10px] font-mono font-normal text-[var(--text-muted)]">R{projectedState.round}</span>
+                            <span className="text-[10px] font-mono font-normal text-[var(--text-muted)]">
+                              {beginnerMode ? `第 ${projectedState.round} 回合` : `R${projectedState.round}`}
+                            </span>
                           )}
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)] truncate">{inv.occupation}</div>
@@ -684,45 +697,72 @@ export function RightInspector({
                         <span title="护甲等级：敌人攻击总值 ≥ AC 才会命中">AC <b>{inv.ac ?? 12}</b></span>
                         <span>等级 <b>{inv.level ?? 1}</b></span>
                       </div>
-                      <div>
-                        <div className="flex justify-between text-[10px] text-[var(--text-muted)] mb-1">
-                          <span>属性豁免</span><span className="font-mono">DC 12</span>
-                        </div>
-                        <div className="ability-grid">
-                          {abilities.map(([name, key]) => {
-                            const score = inv.attributes?.[name] ?? inv.attributes?.[key] ?? inv.attributes?.[key.toLowerCase()] ?? 10;
-                            return (
-                              <button key={key} type="button" disabled={!canEditInv}
-                                title={name + '豁免 · DC 12'}
-                                onClick={() => void act('SAVING_THROW', { ability: name, dc: 12 })}>
-                                {name}<b>{score}</b>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                      {!viewingOtherSeat && <div className="sheet-buttons">
-                        {inv.hp === 0 ? (
+                      {!viewingOtherSeat && inv.hp === 0 && (
+                        <div className="sheet-buttons">
                           <button type="button" className="death-save" disabled={isStreaming || dead || stable}
                             title="0 HP 时每回合掷 1d20：≥10 成功，<10 失败；3 成稳定，3 败阵亡"
                             onClick={() => void act('DEATH_SAVE')}>
                             {dead ? '阵亡' : stable ? '已稳定' : '死亡豁免'} · {inv.deathSaves?.successes ?? 0} 成 / {inv.deathSaves?.failures ?? 0} 败
                           </button>
-                        ) : <>
-                          <button type="button" disabled={isStreaming || dead}
-                            title={hitDice ? '短休：消耗 1 枚生命骰恢复 HP' : '短休（无剩余生命骰）'}
-                            onClick={() => void act('TAKE_REST', { kind: 'short', hitDiceToSpend: hitDice > 0 ? 1 : 0 })}>
-                            短休 · 余 {hitDice} 骰
-                          </button>
-                          <button type="button" disabled={isStreaming || dead}
-                            title="长休：恢复全部 HP、法术位与一半生命骰"
-                            onClick={() => void act('TAKE_REST', { kind: 'long' })}>
-                            长休
-                          </button>
-                        </>}
-                      </div>}
+                        </div>
+                      )}
+                      {beginnerMode && !advancedSheetOpen ? (
+                        <button
+                          type="button"
+                          onClick={() => setAdvancedSheetOpen(true)}
+                          className="w-full py-1 rounded-md border border-dashed border-[var(--border)] text-[10px] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                        >
+                          展开六维豁免与短休/长休工具 ▾
+                        </button>
+                      ) : (
+                        <>
+                          <div>
+                            <div className="flex justify-between text-[10px] text-[var(--text-muted)] mb-1">
+                              <span>属性豁免</span>
+                              <span className="inline-flex items-center gap-2">
+                                <span className="font-mono">DC 12</span>
+                                {beginnerMode && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setAdvancedSheetOpen(false)}
+                                    className="text-[var(--accent)] hover:underline cursor-pointer"
+                                  >
+                                    收起
+                                  </button>
+                                )}
+                              </span>
+                            </div>
+                            <div className="ability-grid">
+                              {abilities.map(([name, key]) => {
+                                const score = inv.attributes?.[name] ?? inv.attributes?.[key] ?? inv.attributes?.[key.toLowerCase()] ?? 10;
+                                return (
+                                  <button key={key} type="button" disabled={!canEditInv}
+                                    title={name + '豁免 · DC 12'}
+                                    onClick={() => void act('SAVING_THROW', { ability: name, dc: 12 })}>
+                                    {name}<b>{score}</b>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                          {!viewingOtherSeat && inv.hp > 0 && (
+                            <div className="sheet-buttons">
+                              <button type="button" disabled={isStreaming || dead}
+                                title={hitDice ? '短休：消耗 1 枚生命骰恢复 HP' : '短休（无剩余生命骰）'}
+                                onClick={() => void act('TAKE_REST', { kind: 'short', hitDiceToSpend: hitDice > 0 ? 1 : 0 })}>
+                                短休 · 余 {hitDice} 骰
+                              </button>
+                              <button type="button" disabled={isStreaming || dead}
+                                title="长休：恢复全部 HP、法术位与一半生命骰"
+                                onClick={() => void act('TAKE_REST', { kind: 'long' })}>
+                                长休
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
                     </div>
-                  ) : !viewingOtherSeat && (
+                  ) : !viewingOtherSeat && (!beginnerMode || inv.hp < inv.maxHp || Boolean(inv.checkedSkills?.length) || advancedSheetOpen) ? (
                     <div className="sheet-buttons">
                       <button type="button" disabled={!canEditInv || dead || inv.hp >= inv.maxHp || inv.conditions.includes('已稳定')}
                         title="急救：立即回 1 HP 或稳住濒死伤势"
@@ -740,7 +780,7 @@ export function RightInspector({
                         成长 · {inv.checkedSkills?.length ?? 0}
                       </button>
                     </div>
-                  )}
+                  ) : null}
 
                   {inv.conditions.length > 0 && (
                     <div className="flex flex-wrap gap-1 pt-0.5">
@@ -870,6 +910,7 @@ export function RightInspector({
                       <select
                         value={difficulty}
                         onChange={(e) => setDifficulty(e.target.value as 'regular' | 'hard' | 'extreme')}
+                        title={isDnd ? DIFFICULTY_EXPLAINERS.dnd[difficulty] : DIFFICULTY_EXPLAINERS.coc[difficulty]}
                         className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[11px]"
                       >
                         <option value="regular">{isDnd ? '常规 DC 12' : '常规'}</option>
@@ -879,6 +920,7 @@ export function RightInspector({
                       <select
                         value={bonusPenalty}
                         onChange={(e) => setBonusPenalty(e.target.value as 'none' | 'b1' | 'p1')}
+                        title={isDnd ? MODIFIER_EXPLAINERS.dnd[bonusPenalty] : MODIFIER_EXPLAINERS.coc[bonusPenalty]}
                         className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[11px]"
                       >
                         <option value="none">平骰</option>
@@ -890,14 +932,6 @@ export function RightInspector({
                   {viewingOtherSeat && (
                     <div className="text-[11px] text-[var(--warning)]">
                       正在查看队友的角色卡，切回本人即可检定。
-                    </div>
-                  )}
-                  {beginnerMode && (
-                    <div className="text-[10px] leading-snug text-[var(--text-muted)] px-0.5">
-                      {isDnd ? DIFFICULTY_EXPLAINERS.dnd[difficulty] : DIFFICULTY_EXPLAINERS.coc[difficulty]}
-                      {bonusPenalty !== 'none'
-                        ? ` ${isDnd ? MODIFIER_EXPLAINERS.dnd[bonusPenalty] : MODIFIER_EXPLAINERS.coc[bonusPenalty]}`
-                        : ''}
                     </div>
                   )}
                   <div className="grid grid-cols-2 gap-1.5">
@@ -935,8 +969,8 @@ export function RightInspector({
                   </div>
                 </div>
 
-                {/* Encounter Enemies & Bestiary Spawner */}
-                {(enemies.length > 0 || !seatSession) && (
+                {/* Encounter Enemies & Bestiary Spawner (show immediately in combat or Veteran mode) */}
+                {(enemies.length > 0 || (!seatSession && !beginnerMode)) && (
                   <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/60 p-2.5 space-y-2 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-[var(--danger)] inline-flex items-center gap-1.5">
@@ -1175,7 +1209,7 @@ export function RightInspector({
           </>
         )}
 
-        {currentTab === 'dice' && (
+        {effectiveTab === 'dice' && (
           <div className="space-y-4">
             {/* Quick Dice Tray */}
             <div className="space-y-2">
@@ -1351,7 +1385,7 @@ export function RightInspector({
           </div>
         )}
 
-        {currentTab === 'branches' && (
+        {effectiveTab === 'branches' && (
           <div className="space-y-4">
             {/* Branch Tree Switcher */}
             <div className="space-y-2">

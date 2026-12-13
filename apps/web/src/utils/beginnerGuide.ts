@@ -4,6 +4,11 @@ export interface BeginnerActionOption {
   id: string;
   label: string;
   actionText: string;
+  iconKind: 'search' | 'talk' | 'listen' | 'discuss' | 'specialty' | 'heal';
+  shortPitch: string;
+  skillBadge?: string;
+  oddsPercent?: number | null;
+  oddsLabel: string;
   risk: 'safe' | 'check' | 'risky';
   riskLabel: string;
   howItWorks: string;
@@ -144,6 +149,28 @@ function pickBestSpecialtySkill(inv: InvestigatorState | undefined, isDnd: boole
   return { name: sorted[0][0], value: sorted[0][1] };
 }
 
+function computeOdds(
+  skillVal: number | undefined,
+  isDnd: boolean,
+  dc = 12
+): { percent: number; label: string } {
+  if (skillVal === undefined) {
+    return { percent: 55, label: '胜算中等' };
+  }
+  const pct = isDnd
+    ? Math.max(5, Math.min(95, Math.round(((21 - (dc - skillVal)) / 20) * 100)))
+    : Math.max(5, Math.min(95, Math.round(skillVal)));
+  const label =
+    pct >= 75
+      ? `很有把握 ${pct}%`
+      : pct >= 55
+        ? `胜算不错 ${pct}%`
+        : pct >= 40
+          ? `五五开 ${pct}%`
+          : `险中求胜 ${pct}%`;
+  return { percent: pct, label };
+}
+
 /**
  * Builds spoiler-free beginner action cards strictly from already-projected public state (Invariant I-4).
  */
@@ -164,14 +191,20 @@ export function buildBeginnerActionOptions(
   const searchVal = selfInv?.skills[searchSkill];
   const searchValText =
     searchVal === undefined ? '' : isDnd ? ` (${searchVal >= 0 ? `+${searchVal}` : searchVal})` : ` (${searchVal})`;
+  const searchOdds = computeOdds(searchVal, isDnd, 12);
 
   const options: BeginnerActionOption[] = [
     {
       id: 'investigate_scene',
-      label: isDnd ? `勘察「${location}」环境` : `仔细搜查「${location}」`,
+      label: isDnd ? `勘察「${location}」` : `细查「${location}」`,
       actionText: isDnd
         ? `我放慢脚步，仔细勘察「${location}」周围的可疑痕迹、机关、符文与隐藏路径。`
         : `我打起精神，仔细搜查「${location}」里的异常痕迹、物件与可能被忽略的细节。`,
+      iconKind: 'search',
+      shortPitch: '找隐藏物证、暗格或机关，是推动剧情最稳的一步。',
+      skillBadge: `${searchSkill}${searchValText}`,
+      oddsPercent: searchOdds.percent,
+      oddsLabel: searchOdds.label,
       risk: 'check',
       riskLabel: '需掷骰检定',
       howItWorks: isDnd
@@ -182,22 +215,40 @@ export function buildBeginnerActionOptions(
   ];
 
   if (visibleNpc) {
+    const socialSkill = isDnd
+      ? (selfInv?.skills['游说'] !== undefined ? '游说' : '洞悉')
+      : (selfInv?.skills['说服'] !== undefined ? '说服' : selfInv?.skills['话术'] !== undefined ? '话术' : '心理学');
+    const socialVal = selfInv?.skills[socialSkill];
+    const socialOdds = computeOdds(socialVal, isDnd, 12);
     options.push({
       id: 'talk_npc',
-      label: `向「${visibleNpc.name}」打听情况`,
+      label: `找「${visibleNpc.name}」套话`,
       actionText: `我走近「${visibleNpc.name}」，礼貌地自我介绍并打听这里刚刚发生了什么异常。`,
+      iconKind: 'talk',
+      shortPitch: '主动搭话套出内幕，拉近好感或察觉对方是否在隐瞒。',
+      skillBadge: socialVal !== undefined ? `${socialSkill} ${isDnd && socialVal >= 0 ? `+${socialVal}` : socialVal}` : socialSkill,
+      oddsPercent: socialOdds.percent,
+      oddsLabel: socialOdds.label,
       risk: 'check',
       riskLabel: '社交检定',
       howItWorks: isDnd
-        ? '若对方有所隐瞒，会触发「说服 / 洞悉」1d20 检定决定对方是否松口。'
+        ? '若对方有所隐瞒，会触发「游说 / 洞悉」1d20 检定决定对方是否松口。'
         : '若对方紧张或隐瞒，会触发「说服 / 话术 / 心理学」1d100 检定判断是否察觉破绽。',
       consequence: '成功：NPC 态度变好并透露关键情报；失败：可能引起对方警惕，甚至拒绝继续合作。'
     });
   } else if (latestClue) {
+    const studySkill = isDnd ? '调查' : '图书馆使用';
+    const studyVal = selfInv?.skills[studySkill];
+    const studyOdds = computeOdds(studyVal, isDnd, 12);
     options.push({
       id: 'follow_clue',
-      label: `深挖线索「${latestClue.title}」`,
+      label: `深挖「${latestClue.title}」`,
       actionText: `我重新审视刚才发现的线索「${latestClue.title}」，尝试顺着它的指向寻找下一步突破口。`,
+      iconKind: 'search',
+      shortPitch: '顺着刚拿到的线索往深处追查，撬开下一幕真相。',
+      skillBadge: studyVal !== undefined ? `${studySkill} ${isDnd && studyVal >= 0 ? `+${studyVal}` : studyVal}` : '线索推理',
+      oddsPercent: studyOdds.percent,
+      oddsLabel: studyOdds.label,
       risk: 'check',
       riskLabel: '推理推进',
       howItWorks: isDnd
@@ -206,12 +257,20 @@ export function buildBeginnerActionOptions(
       consequence: '成功：推进核心剧情或解锁新地点；失败：需要换个角度或找同伴配合尝试。'
     });
   } else {
+    const listenSkill = isDnd ? '察觉' : '聆听';
+    const listenVal = selfInv?.skills[listenSkill];
+    const listenOdds = computeOdds(listenVal, isDnd, 12);
     options.push({
       id: 'listen_scout',
-      label: isDnd ? '警戒四周并探听动静' : '倾听动静并检查退路',
+      label: isDnd ? '先警戒四周动静' : '停步倾听周围声响',
       actionText: isDnd
         ? '我贴近墙边倾听前方动静，同时确认身后的掩体与撤退路线。'
         : '我停下脚步仔细聆听四周的微弱声响，同时确认门锁与撤退路线是否安全。',
+      iconKind: 'listen',
+      shortPitch: '摸清暗处有没有脚步声或埋伏，先稳住退路不踩雷。',
+      skillBadge: listenVal !== undefined ? `${listenSkill} ${isDnd && listenVal >= 0 ? `+${listenVal}` : listenVal}` : listenSkill,
+      oddsPercent: listenOdds.percent,
+      oddsLabel: listenOdds.label,
       risk: 'check',
       riskLabel: '警戒检定',
       howItWorks: isDnd
@@ -223,8 +282,12 @@ export function buildBeginnerActionOptions(
 
   options.push({
     id: 'team_discuss',
-    label: '与同伴商量行动方案',
+    label: '和同伴商量对策',
     actionText: '我压低声音把刚才观察到的情况分享给身边的同伴，询问大家打算先从哪里入手。',
+    iconKind: 'discuss',
+    shortPitch: '交换情报、分工合作，不掉血也不掉理智的安心交流。',
+    oddsPercent: null,
+    oddsLabel: '零风险对话',
     risk: 'safe',
     riskLabel: '安全零风险',
     howItWorks: '纯角色对话交流，一般不会触发掷骰，文字会直接同步给所有联机队友与主持人。',
@@ -236,8 +299,13 @@ export function buildBeginnerActionOptions(
       isDnd
         ? {
             id: 'quick_rest',
-            label: '原地短休恢复体力',
+            label: '就地短休恢复体力',
             actionText: '/rest short 1',
+            iconKind: 'heal',
+            shortPitch: '喘口气包扎伤口，立刻回复生命值避免倒地。',
+            skillBadge: '消耗 1 生命骰',
+            oddsPercent: null,
+            oddsLabel: '稳定回血',
             risk: 'safe',
             riskLabel: '消耗生命骰',
             howItWorks: '执行 `/rest short 1`：消耗 1 枚生命骰并加上体质调整值直接回复 HP。',
@@ -247,6 +315,11 @@ export function buildBeginnerActionOptions(
             id: 'quick_first_aid',
             label: '立刻为自己紧急包扎',
             actionText: '/heal 急救',
+            iconKind: 'heal',
+            shortPitch: '赶紧止血包扎，把血线拉回来防止重伤昏迷。',
+            skillBadge: '急救止血',
+            oddsPercent: null,
+            oddsLabel: '立即急救',
             risk: 'safe',
             riskLabel: '急救止血',
             howItWorks: '执行 `/heal 急救`：由规则引擎立即结算急救回血（或先稳住濒死伤势）。',
@@ -257,10 +330,16 @@ export function buildBeginnerActionOptions(
     const scoreText = isDnd
       ? `${bestSkill.value >= 0 ? `+${bestSkill.value}` : bestSkill.value}`
       : `${bestSkill.value}`;
+    const specOdds = computeOdds(bestSkill.value, isDnd, 13);
     options.push({
       id: 'use_specialty',
-      label: `发挥专长「${bestSkill.name}」主动破局`,
+      label: `亮出绝活「${bestSkill.name}」破局`,
       actionText: `我决定发挥最擅长的「${bestSkill.name}」，针对眼前「${location}」最可疑的地方大胆展开专业操作。`,
+      iconKind: 'specialty',
+      shortPitch: '发挥你的招牌专长大胆尝试，往往能直接打开隐藏突破口！',
+      skillBadge: `${bestSkill.name} ${scoreText}`,
+      oddsPercent: specOdds.percent,
+      oddsLabel: specOdds.label,
       risk: 'risky',
       riskLabel: '高收益有风险',
       howItWorks: isDnd

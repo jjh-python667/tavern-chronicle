@@ -20,7 +20,7 @@ import { useAppStore } from '../store/useAppStore';
 
 export type GuideTab = 'quickstart' | 'multiplayer' | 'antisp' | 'commands';
 
-const ONBOARDING_SEEN_KEY = 'tavern_onboarding_seen_v1';
+const ONBOARDING_SEEN_KEY = 'tavern_welcome_hall_seen_v2';
 
 export function hasSeenOnboarding(): boolean {
   try {

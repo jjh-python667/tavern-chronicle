@@ -9,20 +9,25 @@ import {
   ChevronUp,
   Compass,
   Dices,
+  Ear,
   Edit3,
   Flame,
   GitBranch,
+  HeartPulse,
+  HelpCircle,
   Image as ImageIcon,
   KeyRound,
   Lock,
   MapPin,
   Map as MapIcon,
   Megaphone,
+  MessageCircle,
   MoreHorizontal,
   PanelLeft,
   PanelRight,
   RefreshCw,
   ScrollText,
+  Search,
   Send,
   Sparkles,
   Square,
@@ -30,6 +35,7 @@ import {
   Target,
   UserCheck,
   UserPlus,
+  Users,
   Vote,
   WifiOff,
   X,
@@ -42,11 +48,13 @@ import { ClockDial } from './ClockDial';
 import { DiceStageOverlay } from './DiceStageOverlay';
 import { ExplorationMap } from './ExplorationMap';
 import { PartyPollBar } from './PartyPollBar';
+import { SceneStageBanner } from './SceneStageBanner';
 import { TacticalTable } from './TacticalTable';
 import { TutorialQuestHud } from './TutorialQuestHud';
 import { ChronicleProse } from './ChronicleProse';
 import { buildBeginnerActionOptions, explainEventForBeginner } from '../utils/beginnerGuide';
 import { compressImageFileToDataUrl } from '../utils/imageCompress';
+import { playUiSoftTapSfx } from '../utils/sfx';
 import type { GameEvent, InvestigatorState } from '../types/api';
 
 function EventBadgeCard({
@@ -83,23 +91,49 @@ function EventBadgeCard({
   const [editingDialogue, setEditingDialogue] = useState(false);
   const [dialogueDraft, setDialogueDraft] = useState('');
   const [editBusy, setEditBusy] = useState(false);
+  const [showRuleHelp, setShowRuleHelp] = useState(false);
   const p = ev.payload;
   const beginnerNote = beginnerMode ? explainEventForBeginner(ev) : null;
   const renderBeginnerNote = () =>
     beginnerNote ? (
-      <div className="pt-1.5 mt-1 border-t border-[var(--border)]/50 text-[11px] leading-relaxed text-[var(--text-muted)]">
-        {beginnerNote}
+      <div className="pt-1">
+        {showRuleHelp ? (
+          <div className="rounded-lg border border-[var(--border)]/70 bg-[var(--bg-elevated)]/80 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--text-muted)] flex items-start justify-between gap-2">
+            <span>{beginnerNote}</span>
+            <button
+              type="button"
+              onClick={() => setShowRuleHelp(false)}
+              className="text-[10px] text-[var(--accent)] hover:underline shrink-0 cursor-pointer"
+            >
+              收起
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowRuleHelp(true)}
+            className="inline-flex items-center gap-1 text-[10px] text-[var(--text-muted)] hover:text-[var(--accent)] cursor-pointer"
+          >
+            <HelpCircle className="w-3 h-3" />
+            <span>看懂这次判定与后果</span>
+          </button>
+        )}
       </div>
     ) : null;
 
   if (ev.eventType === 'DIALOGUE_SPOKEN') {
     const rawText = String(p.text ?? '');
+    const speakerInv = p.actorId ? getActorInv(String(p.actorId)) : undefined;
     return (
-      <div className="flex justify-end">
-        <div className="max-w-[82%] rounded-2xl rounded-tr-sm bg-[var(--accent-soft)] border border-[var(--accent)]/40 px-4 py-2.5 text-sm leading-relaxed space-y-1.5">
+      <div className="chronicle-beat-in flex justify-end">
+        <div className="max-w-[84%] rounded-2xl rounded-tr-sm bg-[var(--accent-soft)] border border-[var(--accent)]/40 px-4 py-2.5 text-sm leading-relaxed space-y-1.5 shadow-xs">
           <div className="flex items-center justify-between gap-3 text-[11px] text-[var(--accent)] font-medium">
             <span className="inline-flex items-center gap-1.5">
-              <AvatarBadge name={String(p.actorName ?? '调查员')} size="xs" />
+              <AvatarBadge
+                name={String(p.actorName ?? '调查员')}
+                avatarDataUrl={speakerInv?.avatarDataUrl}
+                size="xs"
+              />
               <span>{String(p.actorName ?? '调查员')}</span>
             </span>
             {canEdit && !editingDialogue && (
@@ -180,9 +214,17 @@ function EventBadgeCard({
     const canAct = !isStreaming && actorId !== '' && canActForActor(actorId);
     const showBurnLuck = !isD20 && !ok && String(p.tier) !== 'fumble' && canAct && actorInv && luckDiff > 0 && actorInv.luck >= luckDiff;
     const showPushRoll = !isD20 && !ok && String(p.tier) !== 'fumble' && canAct && !p.pushed;
+    // Visual pass/fail meter (0-100 for CoC lower-is-better; 0-25 for D&D higher-is-better)
+    const totalNum = Number(p.total ?? rollNum);
+    const meterPassPct = isD20
+      ? Math.max(8, Math.min(92, Math.round((thresholdNum / 25) * 100)))
+      : Math.max(5, Math.min(95, thresholdNum));
+    const meterNeedlePct = isD20
+      ? Math.max(3, Math.min(97, Math.round((totalNum / 25) * 100)))
+      : Math.max(2, Math.min(98, rollNum));
 
     return (
-      <div className="rule-card space-y-2">
+      <div className="chronicle-beat-in rule-card space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Dices className={`w-4 h-4 ${ok ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`} />
@@ -203,12 +245,58 @@ function EventBadgeCard({
               </span>
             )}
             <span
-              className={`px-2 py-0.5 rounded ${
+              className={`px-2 py-0.5 rounded-full ${
                 ok ? 'bg-[var(--success)]/20 text-[var(--success)]' : 'bg-[var(--danger)]/20 text-[var(--danger)]'
               }`}
             >
               {tierMap[String(p.tier)] ?? String(p.tier)}
             </span>
+          </div>
+        </div>
+        {/* Intuitive Visual Roll Meter: see at a glance whether the die landed in the pass zone */}
+        <div
+          className="space-y-0.5"
+          title={
+            isD20
+              ? `总值 ${totalNum} 需 ≥ 目标难度 ${thresholdNum}（右侧绿色区为成功区）`
+              : `骰出 ${rollNum} 需 ≤ 技能阈值 ${thresholdNum}（左侧绿色区为成功区）`
+          }
+        >
+          <div className="relative h-2 rounded-full bg-[var(--bg-input)] border border-[var(--border)]/70 overflow-hidden">
+            {isD20 ? (
+              <div
+                className="absolute inset-y-0 right-0 bg-[var(--success)]/35"
+                style={{ width: `${Math.max(8, 100 - meterPassPct)}%` }}
+              />
+            ) : (
+              <div
+                className="absolute inset-y-0 left-0 bg-[var(--success)]/35"
+                style={{ width: `${meterPassPct}%` }}
+              />
+            )}
+            <div
+              className="absolute top-0 bottom-0 w-0.5 bg-[var(--text-muted)]/75"
+              style={{ left: `${meterPassPct}%` }}
+            />
+            <div
+              className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full border border-white shadow ${
+                ok ? 'bg-[var(--success)]' : 'bg-[var(--danger)]'
+              }`}
+              style={{ left: `${meterNeedlePct}%` }}
+            />
+          </div>
+          <div className="flex justify-between text-[10px] text-[var(--text-muted)]">
+            <span>{isD20 ? '失手区' : `成功区 (≤${thresholdNum})`}</span>
+            <span className="font-medium text-[var(--text-main)]">
+              {isD20
+                ? ok
+                  ? `超出难度 +${totalNum - thresholdNum}`
+                  : `还差 ${thresholdNum - totalNum} 点`
+                : ok
+                  ? `低于阈值 ${thresholdNum - rollNum} 点`
+                  : `仅高出 ${rollNum - thresholdNum} 点`}
+            </span>
+            <span>{isD20 ? `成功区 (≥${thresholdNum})` : '失手区'}</span>
           </div>
         </div>
         {String(p.reason ?? '').trim() && (
@@ -539,12 +627,14 @@ function EventBadgeCard({
 
   if (ev.eventType === 'SCENE_CHANGED') {
     return (
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs flex flex-wrap items-center justify-center gap-2 text-[var(--text-muted)]">
-        <MapPin className="w-3.5 h-3.5 text-[var(--accent)]" />
-        <span>
-          场景切换：<strong className="text-[var(--text-main)]">{String(p.location)}</strong> · {String(p.time)} · 氛围：
-          {String(p.tension)}
+      <div className="chronicle-beat-in py-1 flex items-center gap-3 text-xs text-[var(--text-muted)]">
+        <div className="flex-1 h-px bg-gradient-to-r from-transparent via-[var(--border-strong)] to-transparent" />
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[var(--accent)]/40 bg-[var(--bg-panel)] shadow-xs">
+          <MapPin className="w-3.5 h-3.5 text-[var(--accent)]" />
+          <strong className="font-chronicle text-[var(--text-main)]">{String(p.location)}</strong>
+          <span className="opacity-80">· {String(p.time)}</span>
         </span>
+        <div className="flex-1 h-px bg-gradient-to-r from-transparent via-[var(--border-strong)] to-transparent" />
       </div>
     );
   }
@@ -583,12 +673,12 @@ function EventBadgeCard({
 
   if (ev.eventType === 'CLUE_REVEALED') {
     return (
-      <div className="rule-card space-y-0.5">
-        <div className="font-semibold text-[var(--info)] flex items-center gap-1.5">
+      <div className="chronicle-beat-in rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/12 via-[var(--bg-panel)] to-[var(--bg-panel)] px-3.5 py-2.5 text-xs space-y-1 shadow-xs">
+        <div className="font-semibold text-[var(--accent)] flex items-center gap-1.5">
           <KeyRound className="w-3.5 h-3.5" />
-          线索公开：{String(p.title)}
+          ✦ 发现关键线索：{String(p.title)}
         </div>
-        <div className="text-[var(--text-muted)]">{String(p.summary)}</div>
+        <div className="text-[var(--text-main)]/90 leading-relaxed">{String(p.summary)}</div>
         {renderBeginnerNote()}
       </div>
     );
@@ -809,6 +899,7 @@ export function TimelinePane({
     campaignState,
     viewMode,
     seatSession,
+    onlineMembers,
     isStreaming,
     streamingText,
     streamingEvents,
@@ -881,6 +972,7 @@ export function TimelinePane({
 
   const [isNearBottom, setIsNearBottom] = useState(true);
   const [beginnerTipsDismissed, setBeginnerTipsDismissed] = useState(false);
+  const [choicesExpanded, setChoicesExpanded] = useState(true);
   const [selectedBeginnerOptId, setSelectedBeginnerOptId] = useState<string | null>(null);
   const nearBottomRef = useRef(true);
   const typingIdleRef = useRef<number | null>(null);
@@ -1331,28 +1423,24 @@ export function TimelinePane({
             setIsNearBottom(near);
           }
         }}
-        className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
+        className="chronicle-stage-bg flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
       >
-        {projectedState.scene.backdropDataUrl && (
-          <div className="max-w-[780px] mx-auto relative rounded-2xl overflow-hidden border border-[var(--border)] h-36 sm:h-44 shadow-md">
-            <img
-              src={projectedState.scene.backdropDataUrl}
-              alt={projectedState.scene.location}
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex flex-col justify-end p-3.5 sm:p-4">
-              <div className="text-[10px] uppercase tracking-[0.18em] text-amber-300/90 font-semibold">
-                SCENE BACKDROP · 剧场舞台
-              </div>
-              <div className="font-chronicle text-lg sm:text-xl font-bold text-white drop-shadow">
-                {projectedState.scene.location}
-              </div>
-              <div className="text-[11px] text-slate-200/90">
-                {projectedState.scene.time} · 氛围：{projectedState.scene.tension}
-              </div>
-            </div>
-          </div>
-        )}
+        <SceneStageBanner
+          campaignName={campaign.name}
+          rulesetPackId={campaign.rulesetPackId}
+          location={projectedState.scene.location}
+          time={projectedState.scene.time}
+          tension={projectedState.scene.tension}
+          backdropDataUrl={projectedState.scene.backdropDataUrl}
+          canEditScene={!seatSession}
+          onOpenSceneEditor={() => {
+            setSceneLocation(projectedState.scene.location);
+            setSceneTime(projectedState.scene.time);
+            setSceneTension(projectedState.scene.tension);
+            setSceneBackdrop(projectedState.scene.backdropDataUrl ?? null);
+            setSceneEditorOpen(true);
+          }}
+        />
 
         {campaignState.isTutorial && (
           <TutorialQuestHud
@@ -1362,38 +1450,19 @@ export function TimelinePane({
           />
         )}
 
-        {showBeginnerStrip && !campaignState.isTutorial && (
-          <div className="max-w-[780px] mx-auto rounded-xl border border-[var(--success)]/35 bg-[var(--success)]/8 px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span className="font-semibold text-[var(--success)] inline-flex items-center gap-1 shrink-0">
-                <Sparkles className="w-3.5 h-3.5" />
-                新手起手三步：
-              </span>
-              {[
-                { label: '① 选下方建议或输入行动', done: didFirstAction },
-                { label: '② 体验一次掷骰检定', done: didFirstCheck },
-                { label: '③ 发现首条线索', done: foundFirstClue }
-              ].map((step) => (
-                <span
-                  key={step.label}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] ${
-                    step.done
-                      ? 'border-[var(--success)]/50 bg-[var(--success)]/15 text-[var(--success)] line-through opacity-80'
-                      : 'border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-main)]'
-                  }`}
-                >
-                  {step.done && <Check className="w-3 h-3" />}
-                  {step.label}
-                </span>
-              ))}
-            </div>
+        {showBeginnerStrip && !campaignState.isTutorial && !didFirstAction && (
+          <div className="chronicle-beat-in max-w-[780px] mx-auto rounded-xl border border-[var(--accent)]/35 bg-[var(--accent-soft)]/55 px-3.5 py-2 text-xs flex items-center justify-between gap-2">
+            <span className="text-[var(--text-main)] inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+              <span>故事已经开场——点下方任意一张<strong>故事选择卡</strong>，或直接打字说出你想做什么即可开始！</span>
+            </span>
             <button
               type="button"
               onClick={() => setBeginnerTipsDismissed(true)}
               className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer shrink-0"
-              title="暂时隐藏进度提示"
+              title="收起提示"
             >
-              隐藏
+              知道了
             </button>
           </div>
         )}
@@ -1426,16 +1495,18 @@ export function TimelinePane({
 
               {/* Active Narration Card with Swipe & Compact Turn Actions */}
               {activeNarration && (
-                <div className="group rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] px-4 sm:px-5 py-3.5 sm:py-4 shadow-sm space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]/50 text-xs text-[var(--text-muted)]">
+                <div className="chronicle-beat-in group rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)]/95 px-4 sm:px-6 py-4 sm:py-4.5 shadow-sm space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]/45 text-xs text-[var(--text-muted)]">
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-6 h-6 rounded-md bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center text-[10px] font-bold text-[var(--accent)] shrink-0">
+                      <div className="w-6 h-6 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/40 flex items-center justify-center text-[10px] font-bold text-[var(--accent)] shrink-0">
                         {campaign.rulesetPackId === 'dnd5e-subset' ? 'DM' : 'KP'}
                       </div>
                       <span className="font-semibold text-[var(--accent)] text-xs sm:text-sm truncate">
-                        {campaign.rulesetPackId === 'dnd5e-subset' ? '地下城主叙事' : '守密人叙事'}
+                        {campaign.rulesetPackId === 'dnd5e-subset' ? '地下城主' : '守密人'}
                       </span>
-                      <span className="font-mono text-[10px] opacity-70">#{revision.seqNo}</span>
+                      {!beginnerMode && (
+                        <span className="font-mono text-[10px] opacity-65">#{revision.seqNo}</span>
+                      )}
                     </div>
 
                     {!seatSession && (
@@ -1601,11 +1672,11 @@ export function TimelinePane({
                 onPreviewHandout={setLightboxHandout}
               />
             ))}
-            <div className="rounded-2xl border border-[var(--accent)]/60 bg-[var(--bg-panel)] px-4 sm:px-5 py-3.5 space-y-2">
+            <div className="rounded-2xl border border-[var(--accent)]/60 bg-[var(--bg-panel)] px-4 sm:px-6 py-4 space-y-2 shadow-sm">
               <div className="text-xs text-[var(--accent)] font-medium flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse" />
-                  正在推演并流式叙事...
+                  ✦ {campaign.rulesetPackId === 'dnd5e-subset' ? '地下城主' : '守密人'}正在执笔描绘现场…
                 </span>
                 <button
                   type="button"
@@ -1617,7 +1688,7 @@ export function TimelinePane({
                 </button>
               </div>
               <ChronicleProse
-                content={streamingText || '正在等待服务端裁决与模型首字...'}
+                content={streamingText || '命运的丝线正在编织…'}
                 isStreaming={true}
               />
             </div>
@@ -2034,27 +2105,30 @@ export function TimelinePane({
             </div>
           )}
 
-          {beginnerMode && !whisperTargetSeatId && beginnerOptions.length > 0 && (
+          {beginnerMode && !whisperTargetSeatId && beginnerOptions.length > 0 && !isStreaming && (
             <div className="space-y-1.5">
-              {/* Focused Single-Card Mechanic & Consequence Preview when an option chip is clicked */}
-              {selectedBeginnerOpt && (
-                <div className="rounded-xl border border-[var(--accent)]/45 bg-[var(--bg-elevated)] px-3 py-2 text-[11px] space-y-1.5 shadow-sm">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <span className="text-[11px] font-semibold text-[var(--accent)] inline-flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" />
+                  接下来你想做什么？（点卡片直接行动，或直接在下方自由输入）
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setChoicesExpanded((v) => !v)}
+                  className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
+                >
+                  {choicesExpanded ? '收起选项' : '展开建议'}
+                  {choicesExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
+                </button>
+              </div>
+
+              {/* Optional Mechanic & Consequence Preview Popover when user clicks "?" on a card */}
+              {choicesExpanded && selectedBeginnerOpt && (
+                <div className="chronicle-beat-in rounded-xl border border-[var(--accent)]/45 bg-[var(--bg-elevated)] px-3 py-2 text-[11px] space-y-1.5 shadow-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Sparkles className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                      <span className="font-semibold text-[var(--text-main)] truncate">{selectedBeginnerOpt.label}</span>
-                      <span
-                        className={`px-1.5 py-0.2 rounded-full border text-[10px] shrink-0 ${
-                          selectedBeginnerOpt.risk === 'safe'
-                            ? 'border-[var(--success)]/45 bg-[var(--success)]/12 text-[var(--success)]'
-                            : selectedBeginnerOpt.risk === 'risky'
-                              ? 'border-[var(--danger)]/45 bg-[var(--danger)]/12 text-[var(--danger)]'
-                              : 'border-[var(--warning)]/45 bg-[var(--warning)]/12 text-[var(--warning)]'
-                        }`}
-                      >
-                        {selectedBeginnerOpt.riskLabel}
-                      </span>
-                    </div>
+                    <span className="font-semibold text-[var(--text-main)] truncate">
+                      {selectedBeginnerOpt.label} · 规则与后果透视
+                    </span>
                     <button
                       type="button"
                       onClick={() => setSelectedBeginnerOptId(null)}
@@ -2074,125 +2148,157 @@ export function TimelinePane({
                       {selectedBeginnerOpt.consequence}
                     </div>
                   </div>
-                  <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-[var(--border)]/50">
-                    <button
-                      type="button"
-                      disabled={isStreaming}
-                      onClick={() => {
-                        setInput(selectedBeginnerOpt.actionText);
-                        notifyTyping(selectedBeginnerOpt.actionText);
-                        setSelectedBeginnerOptId(null);
-                        textareaRef.current?.focus();
-                      }}
-                      className="px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] cursor-pointer disabled:opacity-40"
-                    >
-                      填入编辑
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isStreaming}
-                      onClick={() => {
-                        const textToRun = selectedBeginnerOpt.actionText;
-                        setSelectedBeginnerOptId(null);
-                        void sendTurn({ input: textToRun });
-                      }}
-                      className="px-2.5 py-0.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-[11px] cursor-pointer disabled:opacity-40"
-                    >
-                      直接执行
-                    </button>
-                  </div>
                 </div>
               )}
 
-              {/* Compact Single-Row Action Suggestion Ribbon */}
-              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
-                <span className="text-[10px] font-semibold text-[var(--success)] inline-flex items-center gap-1 shrink-0">
-                  <Sparkles className="w-3 h-3" />
-                  建议：
-                </span>
-                {beginnerOptions.map((opt) => {
-                  const active = selectedBeginnerOpt?.id === opt.id;
-                  const dotColor =
-                    opt.risk === 'safe'
-                      ? 'bg-[var(--success)]'
-                      : opt.risk === 'risky'
-                        ? 'bg-[var(--danger)]'
-                        : 'bg-[var(--warning)]';
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-expanded={active}
-                      onClick={() => setSelectedBeginnerOptId(active ? null : opt.id)}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                        active
-                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                          : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-main)] hover:border-[var(--accent)]/60'
-                      }`}
-                      title={`点击查看「${opt.label}」的运行方式与可能后果`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {/* Disco Elysium / BG3 Style Interactive Story Choice Cards (2x2 Grid, zero horizontal clip) */}
+              {choicesExpanded && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {beginnerOptions.map((opt) => {
+                    const ChoiceIcon =
+                      opt.iconKind === 'search'
+                        ? Search
+                        : opt.iconKind === 'talk'
+                          ? MessageCircle
+                          : opt.iconKind === 'listen'
+                            ? Ear
+                            : opt.iconKind === 'discuss'
+                              ? Users
+                              : opt.iconKind === 'heal'
+                                ? HeartPulse
+                                : Sparkles;
+                    const oddsTone =
+                      opt.oddsPercent === null || opt.oddsPercent === undefined
+                        ? 'border-[var(--info)]/40 bg-[var(--info)]/10 text-[var(--info)]'
+                        : opt.oddsPercent >= 70
+                          ? 'border-[var(--success)]/45 bg-[var(--success)]/12 text-[var(--success)]'
+                          : opt.oddsPercent >= 50
+                            ? 'border-[var(--warning)]/45 bg-[var(--warning)]/12 text-[var(--warning)]'
+                            : 'border-[var(--danger)]/45 bg-[var(--danger)]/12 text-[var(--danger)]';
+                    const inspecting = selectedBeginnerOpt?.id === opt.id;
+                    return (
+                      <div
+                        key={opt.id}
+                        className={`choice-card-lift group relative rounded-xl border bg-[var(--bg-elevated)]/90 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/35 flex items-stretch overflow-hidden ${
+                          inspecting ? 'border-[var(--accent)]' : 'border-[var(--border)]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          disabled={isStreaming}
+                          onClick={() => {
+                            playUiSoftTapSfx();
+                            setSelectedBeginnerOptId(null);
+                            void sendTurn({ input: opt.actionText });
+                          }}
+                          className="flex-1 text-left px-2.5 py-2 min-w-0 space-y-1 cursor-pointer disabled:opacity-45"
+                        >
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-main)] group-hover:text-[var(--accent)] truncate">
+                              <ChoiceIcon className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                              <span className="truncate">{opt.label}</span>
+                            </span>
+                            <span className={`px-1.5 py-0.2 rounded-full border text-[10px] font-medium shrink-0 ${oddsTone}`}>
+                              {opt.oddsLabel}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-[var(--text-muted)] line-clamp-1">
+                            {opt.skillBadge ? `${opt.skillBadge} · ` : ''}
+                            {opt.shortPitch}
+                          </div>
+                        </button>
+                        <div className="flex flex-col border-l border-[var(--border)]/60 bg-[var(--bg-panel)]/45 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInput(opt.actionText);
+                              notifyTyping(opt.actionText);
+                              textareaRef.current?.focus();
+                            }}
+                            title="填入输入框自行修改台词"
+                            className="flex-1 px-1.5 hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--accent)] cursor-pointer flex items-center justify-center"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBeginnerOptId(inspecting ? null : opt.id)}
+                            title="查看此选项的骰点机制与可能后果"
+                            className={`flex-1 px-1.5 border-t border-[var(--border)]/60 hover:bg-[var(--bg-elevated)] cursor-pointer flex items-center justify-center ${
+                              inspecting ? 'text-[var(--accent)] bg-[var(--accent-soft)]' : 'text-[var(--text-muted)] hover:text-[var(--accent)]'
+                            }`}
+                          >
+                            <HelpCircle className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
-          <div className="composer-tools">
-            <div className="command-strip">
-              <label className="command-menu">
-                <Zap size={13} />快捷指令<ChevronDown size={12} />
-                <select value="" aria-label="快捷指令" disabled={isStreaming || Boolean(whisperTargetSeatId)}
-                  onChange={e => useQuickCommand(quickChips[Number(e.target.value)])}>
-                  <option value="" disabled>快捷指令</option>
-                  {quickChips.map((chip, index) => (
-                    <option key={chip.label} value={index}>{chip.insert ?? chip.label}</option>
-                  ))}
-                </select>
-              </label>
-              {!beginnerMode &&
-                quickChips.slice(0, 5).map(chip => (
-                  <button key={chip.label} type="button" disabled={isStreaming || Boolean(whisperTargetSeatId)}
-                    title={whisperTargetSeatId ? '切回公开行动后使用' : chip.insert ?? chip.run}
-                    onClick={() => useQuickCommand(chip)}
-                    className="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)]">
-                    {chip.label}
+          {(!beginnerMode || onlineMembers.length > 1) && (
+            <div className="composer-tools">
+              <div className="command-strip">
+                {!beginnerMode && (
+                  <>
+                    <label className="command-menu">
+                      <Zap size={13} />快捷指令<ChevronDown size={12} />
+                      <select value="" aria-label="快捷指令" disabled={isStreaming || Boolean(whisperTargetSeatId)}
+                        onChange={e => useQuickCommand(quickChips[Number(e.target.value)])}>
+                        <option value="" disabled>快捷指令</option>
+                        {quickChips.map((chip, index) => (
+                          <option key={chip.label} value={index}>{chip.insert ?? chip.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                    {quickChips.slice(0, 5).map(chip => (
+                      <button key={chip.label} type="button" disabled={isStreaming || Boolean(whisperTargetSeatId)}
+                        title={whisperTargetSeatId ? '切回公开行动后使用' : chip.insert ?? chip.run}
+                        onClick={() => useQuickCommand(chip)}
+                        className="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)]">
+                        {chip.label}
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                {(!beginnerMode || onlineMembers.length > 1) && (
+                  <button
+                    type="button"
+                    onClick={() => setPollComposerOpen((v) => !v)}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] cursor-pointer ${
+                      pollComposerOpen || activePoll
+                        ? 'border-[var(--info)] bg-[var(--info)]/15 text-[var(--info)] font-medium'
+                        : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text-main)]'
+                    }`}
+                    title="发起全桌决策投票（适合多人决定分头行动或关键抉择）"
+                  >
+                    <Vote className="w-3 h-3" />
+                    <span>{activePoll ? '表决中' : '表决'}</span>
                   </button>
-                ))}
+                )}
+                {whisperCandidates.length > 0 && (
+                  <select
+                    aria-label="发送对象"
+                    value={whisperTargetSeatId}
+                    onChange={(e) => setWhisperTargetSeatId(e.target.value)}
+                    className="max-w-[58vw] rounded-md border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] text-[var(--text-main)]"
+                  >
+                    <option value="">公开行动</option>
+                    {whisperCandidates.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.role === 'gm' ? `私聊给 GM (${s.name})` : `私聊给 ${s.name}`}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPollComposerOpen((v) => !v)}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] cursor-pointer ${
-                  pollComposerOpen || activePoll
-                    ? 'border-[var(--info)] bg-[var(--info)]/15 text-[var(--info)] font-medium'
-                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text-main)]'
-                }`}
-                title="发起全桌决策投票（适合多人决定分头行动或关键抉择）"
-              >
-                <Vote className="w-3 h-3" />
-                <span>{activePoll ? '表决中' : '表决'}</span>
-              </button>
-              {whisperCandidates.length > 0 && (
-                <select
-                  aria-label="发送对象"
-                  value={whisperTargetSeatId}
-                  onChange={(e) => setWhisperTargetSeatId(e.target.value)}
-                  className="max-w-[58vw] rounded-md border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] text-[var(--text-main)]"
-                >
-                  <option value="">公开行动</option>
-                  {whisperCandidates.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.role === 'gm' ? `私聊给 GM (${s.name})` : `私聊给 ${s.name}`}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-          </div>
+          )}
 
           <form onSubmit={handleSubmit} className="flex gap-2 items-end">
             <textarea
@@ -2216,7 +2322,7 @@ export function TimelinePane({
                   : campaign.mode === 'human_gm'
                     ? '用大白话描述你的行动，等待主持人裁决…'
                     : beginnerMode
-                      ? '用大白话描述你想做什么（例：我仔细检查桌上的旧日记），或直接点上方建议卡片…'
+                      ? '用大白话描述你想做什么（例：我蹲下仔细摸摸地上的痕迹），或点上方卡片直接行动…'
                       : isDnd ? '描述行动，或输入 /rc 察觉…' : '描述行动，或输入 /rc 侦查…'
               }
               className="min-w-0 flex-1 min-h-[44px] max-h-36 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"

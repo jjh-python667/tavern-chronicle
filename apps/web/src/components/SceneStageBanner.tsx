@@ -1,0 +1,120 @@
+import { useEffect, useState } from 'react';
+import { Image as ImageIcon, MapPin, Music, Sparkles, Volume2 } from 'lucide-react';
+import {
+  AMBIENT_PRESET_LABELS,
+  detectAmbientPreset,
+  isAmbientRunning,
+  startAmbient,
+  stopAmbient
+} from '../utils/ambientAudio';
+import { detectSceneArtTheme, SceneIllustration } from './SceneIllustration';
+
+interface SceneStageBannerProps {
+  campaignName: string;
+  rulesetPackId: string;
+  location: string;
+  time: string;
+  tension: string;
+  backdropDataUrl?: string | null;
+  canEditScene?: boolean;
+  onOpenSceneEditor?: () => void;
+}
+
+export function SceneStageBanner({
+  campaignName,
+  rulesetPackId,
+  location,
+  time,
+  tension,
+  backdropDataUrl,
+  canEditScene,
+  onOpenSceneEditor
+}: SceneStageBannerProps) {
+  const [audioPlaying, setAudioPlaying] = useState(() => isAmbientRunning());
+  const artTheme = detectSceneArtTheme(campaignName, location, rulesetPackId);
+  const ambientPreset = detectAmbientPreset(location, tension, campaignName);
+
+  useEffect(() => {
+    const sync = () => setAudioPlaying(isAmbientRunning());
+    const id = window.setInterval(sync, 1200);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const toggleSceneAudio = () => {
+    if (isAmbientRunning()) {
+      stopAmbient();
+      setAudioPlaying(false);
+    } else {
+      const ok = startAmbient(ambientPreset);
+      setAudioPlaying(ok);
+    }
+  };
+
+  return (
+    <div className="group max-w-[780px] mx-auto relative rounded-2xl overflow-hidden border border-[var(--border)] h-36 sm:h-40 shadow-lg select-none">
+      {backdropDataUrl ? (
+        <img
+          src={backdropDataUrl}
+          alt={location}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        <SceneIllustration theme={artTheme} />
+      )}
+
+      {/* Atmospheric vignette & warm reading scrim */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/38 to-black/15 flex flex-col justify-between p-3.5 sm:p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/50 border border-white/15 backdrop-blur-xs text-[10px] font-medium text-amber-200/95 tracking-wide">
+            <Sparkles className="w-3 h-3 text-amber-300" />
+            <span>{tension || '沉浸剧场'}</span>
+          </span>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleSceneAudio}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border backdrop-blur-xs text-[11px] font-medium transition-all cursor-pointer ${
+                audioPlaying
+                  ? 'border-amber-300/70 bg-amber-400/20 text-amber-200 shadow-sm'
+                  : 'border-white/20 bg-black/45 text-slate-200 hover:border-amber-300/60 hover:text-white'
+              }`}
+              title={
+                audioPlaying
+                  ? `正在播放「${AMBIENT_PRESET_LABELS[ambientPreset]}」，点击静音`
+                  : `一键开启离线场景氛围音（${AMBIENT_PRESET_LABELS[ambientPreset]}）`
+              }
+            >
+              {audioPlaying ? <Volume2 className="w-3 h-3 animate-pulse" /> : <Music className="w-3 h-3" />}
+              <span>{audioPlaying ? `${AMBIENT_PRESET_LABELS[ambientPreset]}中` : `听氛围音`}</span>
+            </button>
+
+            {canEditScene && onOpenSceneEditor && (
+              <button
+                type="button"
+                onClick={onOpenSceneEditor}
+                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 inline-flex items-center gap-1 px-2 py-1 rounded-full border border-white/20 bg-black/50 text-slate-200 hover:border-amber-300/60 hover:text-white text-[10px] backdrop-blur-xs transition-opacity cursor-pointer"
+                title="更换场景底图或地点描述"
+              >
+                <ImageIcon className="w-3 h-3" />
+                <span>换景</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-1.5 text-white drop-shadow">
+            <MapPin className="w-4 h-4 text-amber-300 shrink-0" />
+            <h2 className="font-chronicle text-lg sm:text-xl font-bold tracking-wide truncate">
+              {location}
+            </h2>
+          </div>
+          <div className="text-[11px] text-slate-200/85 pl-5.5 truncate">
+            {time} · {campaignName}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

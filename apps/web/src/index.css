@@ -397,7 +397,60 @@ button:disabled { cursor: not-allowed; opacity: .48; }
   .cutscene-line-expand,
   .vfx-float-callout,
   .vfx-san-glitch,
-  .dice-stage-shake {
+  .dice-stage-shake,
+  .chronicle-beat-in,
+  .dice-poly-tumble,
+  .dice-poly-land {
     animation: none !important;
   }
+}
+
+/* Warm theatrical depth & micro-interactions */
+.chronicle-stage-bg {
+  background-image:
+    radial-gradient(ellipse 68% 42% at 50% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%),
+    radial-gradient(ellipse 52% 36% at 50% 100%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 76%);
+}
+
+@keyframes chronicleBeatIn {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.chronicle-beat-in {
+  animation: chronicleBeatIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes dicePolyTumble {
+  0% { transform: rotate(-18deg) scale(0.92); }
+  25% { transform: rotate(14deg) scale(1.04) translateY(-3px); }
+  50% { transform: rotate(-12deg) scale(0.96) translateY(2px); }
+  75% { transform: rotate(16deg) scale(1.03) translateY(-2px); }
+  100% { transform: rotate(-18deg) scale(0.92); }
+}
+@keyframes dicePolyLand {
+  0% { transform: scale(1.18) rotate(-8deg); }
+  55% { transform: scale(0.95) rotate(2deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.dice-poly-tumble {
+  animation: dicePolyTumble 0.34s ease-in-out infinite;
+}
+.dice-poly-land {
+  animation: dicePolyLand 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.choice-card-lift {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+.choice-card-lift:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  box-shadow: 0 8px 22px -12px color-mix(in srgb, var(--accent) 50%, black);
+}
+.choice-card-lift:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.prose-quote {
+  color: color-mix(in srgb, var(--accent) 42%, var(--text-main));
+  font-weight: 500;
 }

@@ -37,7 +37,7 @@ function splitThinkSegments(raw: string): Segment[] {
   return segments;
 }
 
-const INLINE_PATTERN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\n]+\*)/;
+const INLINE_PATTERN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\n]+\*|“[^”\n]{2,}”)/;
 
 function renderInline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -80,6 +80,12 @@ function renderInline(text: string): ReactNode[] {
         <em key={key++} className="italic text-[var(--text-muted)]">
           {tok.slice(1, -1)}
         </em>
+      );
+    } else if (tok.startsWith('“') && tok.endsWith('”')) {
+      out.push(
+        <span key={key++} className="prose-quote">
+          {tok}
+        </span>
       );
     } else {
       out.push(tok);
@@ -168,6 +174,12 @@ export function ChronicleProse({
         ) : (
           <ProseBlock key={`prose-${idx}`} text={seg.text} />
         )
+      )}
+      {isStreaming && (
+        <span
+          aria-hidden="true"
+          className="inline-block w-1.5 h-4 ml-1 align-middle rounded-xs bg-[var(--accent)] animate-pulse"
+        />
       )}
     </div>
   );

@@ -27,6 +27,7 @@ import { useAppStore } from '../store/useAppStore';
 import type { UiViewMode } from '../types/api';
 
 interface TopBarProps {
+  onOpenWelcome?: () => void;
   onOpenSettings: () => void;
   onOpenNewCampaign: () => void;
   onOpenModules: () => void;
@@ -37,6 +38,7 @@ interface TopBarProps {
 }
 
 export function TopBar({
+  onOpenWelcome,
   onOpenSettings,
   onOpenNewCampaign,
   onOpenModules,
@@ -107,28 +109,35 @@ export function TopBar({
 
   const aiBadge =
     !settings || settings.provider === 'mock'
-      ? 'Mock'
+      ? '内置引擎'
       : settings.baseUrl.includes('127.0.0.1') || settings.baseUrl.includes('localhost')
-        ? '本机'
-        : settings.provider === 'anthropic'
-          ? 'Claude'
-          : settings.provider === 'gemini'
-            ? 'Gemini'
-            : 'API';
+        ? '本机 AI'
+        : settings.baseUrl.includes('deepseek')
+          ? 'DeepSeek'
+          : settings.provider === 'anthropic'
+            ? 'Claude'
+            : settings.provider === 'gemini'
+              ? 'Gemini'
+              : '真实 AI';
 
   return (
     <header className="h-13 shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)] px-2.5 sm:px-4 flex items-center justify-between gap-2 z-30">
-      {/* Left: Brand + Campaign Switching & Module Library */}
+      {/* Left: Brand (opens Welcome Hall) + Campaign Switching & Module Library */}
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-        <div className="hidden sm:flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={onOpenWelcome}
+          className="hidden sm:flex items-center gap-2 shrink-0 rounded-lg px-1 py-0.5 hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer text-left"
+          title="打开故事启程大厅（挑剧本 / 切新手或老手模式）"
+        >
           <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center font-bold text-xs sm:text-sm shadow-sm">
             骰
           </div>
           <div className="hidden xl:block leading-tight">
             <div className="text-sm font-bold tracking-tight">跑团编年史</div>
-            <div className="text-[10px] text-[var(--text-muted)]">TRPG Chronicle</div>
+            <div className="text-[10px] text-[var(--text-muted)]">点击回启程大厅</div>
           </div>
-        </div>
+        </button>
 
         {seatSession ? (
           <div className="flex items-center gap-1.5 text-xs min-w-0">
@@ -181,20 +190,22 @@ export function TopBar({
               <span className="hidden md:inline">模组库</span>
             </button>
 
-            <button
-              type="button"
-              onClick={onOpenNewCampaign}
-              className="hidden sm:inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] p-1.5 text-xs font-medium cursor-pointer shrink-0"
-              title="空白新建战役"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
+            {!beginnerMode && (
+              <button
+                type="button"
+                onClick={onOpenNewCampaign}
+                className="hidden sm:inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] p-1.5 text-xs font-medium cursor-pointer shrink-0"
+                title="空白新建战役"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            )}
           </>
         )}
       </div>
 
-      {/* Center: Mode Switcher (Host only) */}
-      {!seatSession && (
+      {/* Center: Mode Switcher (Veteran mode or already in KP view, Host only) */}
+      {!seatSession && (!beginnerMode || viewMode === 'gm_debug') && (
         <div className="flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-input)] p-0.5 shrink-0">
           {modes.map((m) => {
             const Icon = m.icon;
@@ -232,13 +243,13 @@ export function TopBar({
           }`}
           title={
             beginnerMode
-              ? '当前已开启新手引导：显示行动选项运作机制、后果与规则白话解读（点击切换为完整简洁桌面）'
-              : '当前为完整桌面：点击开启新手引导（显示选项机制、后果与规则解读）'
+              ? '当前为「新手模式」：界面清爽无术语，提供带胜率的故事选择卡（点击一键切换至「老手桌面」展开全部高阶工具）'
+              : '当前为「老手桌面」：已展开 KP 幕后、快捷指令与完整属性（点击可切回清爽的「新手模式」）'
           }
         >
           <Sparkles className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden md:inline">{beginnerMode ? '新手引导' : '完整桌面'}</span>
-          <span className="md:hidden">{beginnerMode ? '引导' : '桌面'}</span>
+          <span className="hidden md:inline">{beginnerMode ? '新手模式' : '老手桌面'}</span>
+          <span className="md:hidden">{beginnerMode ? '新手' : '老手'}</span>
         </button>
 
         {seatSession ? (
@@ -343,6 +354,19 @@ export function TopBar({
 
               {moreOpen && (
                 <div className="absolute right-0 mt-1.5 w-56 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl py-1.5 text-xs z-50">
+                  {onOpenWelcome && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        onOpenWelcome();
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer font-medium text-[var(--accent)]"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+                      打开故事启程大厅
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -360,7 +384,7 @@ export function TopBar({
                       setMoreOpen(false);
                       onOpenNewCampaign();
                     }}
-                    className="sm:hidden w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                    className={`${beginnerMode ? '' : 'sm:hidden '}w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer`}
                   >
                     <Plus className="w-3.5 h-3.5" />
                     新建空白战役

@@ -1,0 +1,360 @@
+import { useState } from 'react';
+import {
+  ArrowRight,
+  BookOpenCheck,
+  Cpu,
+  GraduationCap,
+  Play,
+  Sparkles,
+  Swords,
+  Users,
+  X
+} from 'lucide-react';
+import { useAppStore } from '../store/useAppStore';
+import { markOnboardingSeen } from './OnboardingGuideModal';
+import { SceneIllustration, type SceneArtTheme } from './SceneIllustration';
+
+interface StoryPoster {
+  id: string;
+  kind: 'tutorial' | 'module';
+  moduleId?: string;
+  theme: SceneArtTheme;
+  badge: string;
+  badgeTone: string;
+  title: string;
+  subtitle: string;
+  meta: string;
+  pitch: string;
+}
+
+const FEATURED_POSTERS: StoryPoster[] = [
+  {
+    id: 'poster_tutorial',
+    kind: 'tutorial',
+    theme: 'tutorial',
+    badge: '零基础推荐 · 2 分钟',
+    badgeTone: 'bg-amber-400/95 text-slate-950',
+    title: '《失窃的星铜怀表》',
+    subtitle: '互动探案初体验',
+    meta: '单人教学 · 含实战对抗',
+    pitch: '不用读说明书！跟着剧情点 4 下，亲手体验行动宣言、掷骰找线索、推门追踪与抓捕窃贼。'
+  },
+  {
+    id: 'poster_dorm_404',
+    kind: 'module',
+    moduleId: 'mod_midnight_dorm_404',
+    theme: 'campus',
+    badge: '同学开黑首推',
+    badgeTone: 'bg-rose-500/90 text-white',
+    title: '《子夜四〇四》',
+    subtitle: '旧实验楼校园微恐',
+    meta: 'CoC 7e · 1–4 人 · 4 张预设卡',
+    pitch: '暴雨停电的周五深夜，封闭五年的 404 声学实验室亮起暗红灯，失踪的室友去哪了？'
+  },
+  {
+    id: 'poster_greystone',
+    kind: 'module',
+    moduleId: 'mod_greystone_ruins',
+    theme: 'dnd_ruins',
+    badge: '剑与魔法冒险',
+    badgeTone: 'bg-emerald-500/90 text-slate-950',
+    title: '《灰岩哨站：哥布林遗迹》',
+    subtitle: '经典地城探索与战斗',
+    meta: 'D&D 5e · 1–4 人 · 战法牧贼齐全',
+    pitch: '圣武士、法师、游荡者与牧师全员就位！潜入太阳石废墟，挥剑施法夺回镇子失窃的符文匣。'
+  },
+  {
+    id: 'poster_fog_train',
+    kind: 'module',
+    moduleId: 'mod_fogharbor_train',
+    theme: 'train',
+    badge: '暴风雪密室推理',
+    badgeTone: 'bg-sky-400/90 text-slate-950',
+    title: '《雾港末班车》',
+    subtitle: '1928 蒸汽列车悬疑',
+    meta: 'CoC 7e · 1–4 人 · 强沉浸推理',
+    pitch: '浓雾锁死铁轨，午夜特快的第七节车厢离奇空无一人，各怀心事的乘客背后藏着什么真相？'
+  }
+];
+
+export function WelcomeHallModal({
+  open,
+  isGuest,
+  onClose,
+  onOpenJoin,
+  onOpenModules,
+  onOpenSettings,
+  onOpenManual
+}: {
+  open: boolean;
+  isGuest: boolean;
+  onClose: () => void;
+  onOpenJoin: () => void;
+  onOpenModules: () => void;
+  onOpenSettings: () => void;
+  onOpenManual: () => void;
+}) {
+  const { beginnerMode, toggleBeginnerMode, launchTutorial, launchModule, settings } = useAppStore();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!open) return null;
+
+  const setExperienceMode = (wantBeginner: boolean) => {
+    if (beginnerMode !== wantBeginner) {
+      toggleBeginnerMode();
+    }
+  };
+
+  const handleClose = () => {
+    markOnboardingSeen();
+    onClose();
+  };
+
+  const handleStartPoster = async (poster: StoryPoster) => {
+    if (busyId) return;
+    setBusyId(poster.id);
+    setError(null);
+    markOnboardingSeen();
+    try {
+      if (poster.kind === 'tutorial') {
+        await launchTutorial();
+      } else if (poster.moduleId) {
+        await launchModule(poster.moduleId, {
+          mode: 'ai_gm',
+          playStyle: beginnerMode ? 'story' : 'classic'
+        });
+      }
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '开团失败，请稍后重试');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const usingBuiltin = !settings || settings.provider === 'mock';
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+      onClick={handleClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="欢迎来到跑团编年史"
+        onClick={(e) => e.stopPropagation()}
+        className="chronicle-beat-in w-full max-w-4xl max-h-[92dvh] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col"
+      >
+        {/* Theatrical Hero Header */}
+        <div className="relative px-5 sm:px-7 pt-5 pb-4 border-b border-[var(--border)] bg-gradient-to-br from-[var(--accent-soft)] via-[var(--bg-panel)] to-[var(--bg-elevated)] shrink-0">
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="关闭启程大厅"
+            className="absolute right-4 top-4 p-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+
+          <div className="space-y-2 pr-8">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--accent)]">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>跑团编年史 · TRPG CHRONICLE</span>
+            </div>
+            <h1 className="font-chronicle text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-wide">
+              欢迎入座，今晚想开启哪一段故事？
+            </h1>
+            <p className="text-xs sm:text-[13px] text-[var(--text-muted)] leading-relaxed max-w-2xl">
+              无需背规则、无需先配 API Key，挑一张故事海报 10 秒直接开演——既可以一个人沉浸探案，也可以随时生成二维码邀请同宿舍或异地同学扫码入桌。
+            </p>
+          </div>
+
+          {/* Beginner vs Veteran Instant Experience Toggle */}
+          <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setExperienceMode(true)}
+              aria-pressed={beginnerMode}
+              className={`text-left rounded-xl border px-3.5 py-2.5 flex items-start gap-2.5 cursor-pointer transition-all ${
+                beginnerMode
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-sm'
+                  : 'border-[var(--border)] bg-[var(--bg-elevated)]/70 hover:border-[var(--border-strong)]'
+              }`}
+            >
+              <GraduationCap className={`w-4 h-4 mt-0.5 shrink-0 ${beginnerMode ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`} />
+              <div className="min-w-0">
+                <div className="font-semibold text-[var(--text-main)] flex items-center gap-1.5">
+                  <span>我是跑团新手 · 沉浸剧场模式</span>
+                  {beginnerMode && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[10px] font-bold">
+                      已选
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  界面干净无术语，提供带实时胜率的故事选择卡，边玩边懂规则。
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setExperienceMode(false)}
+              aria-pressed={!beginnerMode}
+              className={`text-left rounded-xl border px-3.5 py-2.5 flex items-start gap-2.5 cursor-pointer transition-all ${
+                !beginnerMode
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-sm'
+                  : 'border-[var(--border)] bg-[var(--bg-elevated)]/70 hover:border-[var(--border-strong)]'
+              }`}
+            >
+              <Swords className={`w-4 h-4 mt-0.5 shrink-0 ${!beginnerMode ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`} />
+              <div className="min-w-0">
+                <div className="font-semibold text-[var(--text-main)] flex items-center gap-1.5">
+                  <span>我是老手 / KP · 完整桌面</span>
+                  {!beginnerMode && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[10px] font-bold">
+                      已选
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  直接展开完整属性、快捷斜杠指令、先攻图鉴、战术迷雾与 KP 幕后台。
+                </div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        {/* Illustrated Story Posters Grid */}
+        <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-4 space-y-3">
+          {error && (
+            <div className="rounded-xl border border-[var(--danger)]/50 bg-[var(--danger)]/10 px-3.5 py-2 text-xs text-[var(--danger)]">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {FEATURED_POSTERS.map((poster) => {
+              const isLoading = busyId === poster.id;
+              return (
+                <button
+                  key={poster.id}
+                  type="button"
+                  disabled={Boolean(busyId) || isGuest}
+                  onClick={() => void handleStartPoster(poster)}
+                  className="choice-card-lift group text-left rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] overflow-hidden flex flex-col cursor-pointer disabled:opacity-60"
+                >
+                  {/* Illustrated Poster Cover */}
+                  <div className="relative h-28 sm:h-32 w-full overflow-hidden">
+                    <SceneIllustration theme={poster.theme} className="transition-transform duration-500 group-hover:scale-105" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/30 to-transparent p-3 flex flex-col justify-between">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shadow-sm ${poster.badgeTone}`}>
+                          {poster.badge}
+                        </span>
+                        <span className="text-[10px] text-slate-200/90 bg-black/45 px-2 py-0.5 rounded-full backdrop-blur-xs">
+                          {poster.meta}
+                        </span>
+                      </div>
+                      <div>
+                        <div className="font-chronicle text-base sm:text-lg font-bold text-white leading-tight drop-shadow">
+                          {poster.title}
+                        </div>
+                        <div className="text-[11px] text-amber-200/90">{poster.subtitle}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Poster Pitch + Play CTA */}
+                  <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+                    <p className="text-xs text-[var(--text-muted)] leading-relaxed">{poster.pitch}</p>
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-[var(--border)]/60">
+                      <span className="text-[11px] text-[var(--text-muted)]">
+                        {poster.kind === 'tutorial' ? '最适合第一次接触跑团' : '开箱即玩 · 支持好友联机'}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] group-hover:translate-x-0.5 transition-transform">
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>{isLoading ? '正在布置剧场...' : '立刻开演'}</span>
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Warm Quick-Action Footer */}
+        <div className="px-5 sm:px-7 py-3 border-t border-[var(--border)] bg-[var(--bg-elevated)]/65 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                markOnboardingSeen();
+                onClose();
+                onOpenJoin();
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] font-semibold hover:brightness-110 cursor-pointer"
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>我有邀请码，加入同学房间</span>
+            </button>
+            {!isGuest && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    markOnboardingSeen();
+                    onClose();
+                    onOpenModules();
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-main)] cursor-pointer"
+                >
+                  <BookOpenCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  <span>全部 5 套模组 / 导入剧本</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    markOnboardingSeen();
+                    onClose();
+                    onOpenSettings();
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                  title="接入 DeepSeek / 硅基流动 / 本地 Ollama 让剧情更加天马行空"
+                >
+                  <Cpu className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  <span>{usingBuiltin ? '接入真实 AI (30 秒)' : 'AI 模型设置'}</span>
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                markOnboardingSeen();
+                onClose();
+                onOpenManual();
+              }}
+              className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] underline cursor-pointer"
+            >
+              联机与规则手册
+            </button>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] font-medium cursor-pointer"
+            >
+              <span>进入当前桌面</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

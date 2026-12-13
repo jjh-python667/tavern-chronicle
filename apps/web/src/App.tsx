@@ -13,6 +13,7 @@ import { SessionRecapModal } from './components/SessionRecapModal';
 import { TableVfxLayer } from './components/TableVfxLayer';
 import { TimelinePane } from './components/TimelinePane';
 import { TopBar } from './components/TopBar';
+import { WelcomeHallModal } from './components/WelcomeHallModal';
 import { useAppStore } from './store/useAppStore';
 
 export function App() {
@@ -26,7 +27,7 @@ export function App() {
     activeCutscene,
     dismissCutscene
   } = useAppStore();
-  const [modal, setModal] = useState<'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | null>(null);
+  const [modal, setModal] = useState<'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | null>(null);
   const [guideTab, setGuideTab] = useState<GuideTab>('quickstart');
   const [leftPinned, setLeftPinned] = useState(true);
   const [rightPinned, setRightPinned] = useState(true);
@@ -56,8 +57,7 @@ export function App() {
     if (!loading && !checkedFirstVisitRef.current) {
       checkedFirstVisitRef.current = true;
       if (!pendingJoinCode && !seatSession && !hasSeenOnboarding()) {
-        setGuideTab('quickstart');
-        setModal('guide');
+        setModal('welcome');
       }
     }
   }, [loading, pendingJoinCode, seatSession]);
@@ -117,6 +117,7 @@ export function App() {
   return (
     <div className="h-dvh w-screen flex flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-main)]">
       <TopBar
+        onOpenWelcome={() => setModal('welcome')}
         onOpenSettings={() => setModal('settings')}
         onOpenNewCampaign={() => setModal('new_campaign')}
         onOpenModules={() => setModal('modules')}
@@ -210,6 +211,18 @@ export function App() {
           }}
         />
       )}
+      <WelcomeHallModal
+        open={modal === 'welcome'}
+        isGuest={Boolean(seatSession)}
+        onClose={() => setModal(null)}
+        onOpenJoin={() => setModal('join')}
+        onOpenModules={() => setModal('modules')}
+        onOpenSettings={() => setModal('settings')}
+        onOpenManual={() => {
+          setGuideTab('quickstart');
+          setModal('guide');
+        }}
+      />
       <OnboardingGuideModal
         open={modal === 'guide'}
         initialTab={guideTab}

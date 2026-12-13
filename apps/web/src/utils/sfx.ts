@@ -69,13 +69,88 @@ function playTone(
   }
 }
 
+function playWoodClick(delaySec: number, pitchHz: number, gainPeak: number): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    const startAt = ctx.currentTime + delaySec;
+    // Short filtered noise transient + woody resonant body for realistic dice clack on wood
+    const len = Math.max(1, Math.floor(ctx.sampleRate * 0.028));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.pow(1 - i / len, 3.2);
+      ch[i] = (Math.random() * 2 - 1) * env;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(pitchHz * 2.4, startAt);
+    bp.Q.value = 2.6;
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(gainPeak, startAt);
+    nGain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.032);
+    noise.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(startAt);
+
+    // Subtle wooden thud body
+    playTone(pitchHz, pitchHz * 0.55, 0.045, 'triangle', gainPeak * 0.55, delaySec);
+  } catch {
+    // ignore before gesture
+  }
+}
+
 export function playDiceRollSfx(): void {
   if (!getSfxEnabled()) {
     return;
   }
-  playTone(320, 170, 0.055, 'triangle', 0.05, 0);
-  playTone(430, 220, 0.055, 'triangle', 0.045, 0.065);
-  playTone(280, 140, 0.075, 'sine', 0.055, 0.13);
+  // 5 decaying wooden-table polyhedral bounces (fast rattle -> heavy final settle)
+  playWoodClick(0.0, 520, 0.09);
+  playWoodClick(0.055, 640, 0.075);
+  playWoodClick(0.115, 480, 0.085);
+  playWoodClick(0.195, 590, 0.065);
+  playWoodClick(0.305, 420, 0.095);
+}
+
+export function playUiSoftTapSfx(): void {
+  if (!getSfxEnabled()) return;
+  playWoodClick(0, 560, 0.035);
+}
+
+export function playPageTurnSfx(): void {
+  if (!getSfxEnabled()) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    const startAt = ctx.currentTime;
+    const len = Math.floor(ctx.sampleRate * 0.16);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      const env = Math.sin(Math.PI * t) * (1 - t * 0.4);
+      ch[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1400, startAt);
+    bp.frequency.exponentialRampToValueAtTime(2600, startAt + 0.14);
+    bp.Q.value = 1.1;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.04, startAt);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.16);
+    src.connect(bp);
+    bp.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(startAt);
+  } catch {
+    // ignore
+  }
 }
 
 export function playClueChimeSfx(): void {

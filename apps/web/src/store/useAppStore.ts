@@ -54,6 +54,7 @@ import {
   playFumbleSfx,
   playHealSfx,
   playMomentumSfx,
+  playPageTurnSfx,
   playSanShockSfx,
   setSfxEnabled
 } from '../utils/sfx';
@@ -744,6 +745,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         });
         if (get().sfxEnabled) playMomentumSfx();
       } else if (ev.eventType === 'SCENE_CHANGED') {
+        if (get().sfxEnabled) playPageTurnSfx();
         get().triggerCutscene({
           kind: 'scene',
           eyebrow: 'SCENE TRANSITION · 场景转场',

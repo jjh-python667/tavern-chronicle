@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { getPlayStyleMeta } from '@tavern/core/browser';
-import { BookOpen, Dices, LogIn, MapPin, RotateCcw, Shield, Sparkles, Users, X } from 'lucide-react';
+import { BookOpen, Dices, LogIn, MapPin, RotateCcw, Shield, Sparkles, Users, X, Zap } from 'lucide-react';
 import { getRecoverableSeatSession } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 import type { InvestigatorState, RoomPreview, SeatSession } from '../types/api';
 import { COC_BEGINNER_ARCHETYPES, DND_BEGINNER_ARCHETYPES, MODE_EXPLAINERS } from '../utils/beginnerGuide';
+import { detectSceneArtTheme, SceneIllustration } from './SceneIllustration';
 
 const RANDOM_NAMES = ['陆遥', '沈知意', '顾言', '叶岚', '周景行', '林清晏'];
 const RANDOM_OCCUPATIONS = ['私家侦探', '民俗学者', '摄影记者', '法医助理', '古籍修复师', '无线电爱好者'];
@@ -199,59 +200,117 @@ export function JoinRoomModal({
 
           {preview && (
             <form onSubmit={handleJoin} className="space-y-4 pt-2 border-t border-[var(--border)]">
-              {/* Public Worldview & Rule Overview Card (strictly spoiler-free) */}
-              <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--bg-elevated)] p-3.5 text-xs space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-bold text-sm text-[var(--accent)] inline-flex items-center gap-1.5">
-                    <BookOpen className="w-4 h-4 shrink-0" />
-                    {preview.campaignName}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                    <span className="px-2 py-0.5 rounded-full bg-[var(--info)]/15 text-[var(--info)] border border-[var(--info)]/30 font-semibold">
-                      {isDnd ? 'D&D 5e 奇幻冒险' : 'CoC 7e 悬疑调查'}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-[var(--bg-panel)] border border-[var(--border)] text-[var(--text-muted)]">
-                      {preview.mode === 'human_gm' ? '真人 KP 主持' : 'AI-GM 主持'}
-                    </span>
-                    {preview.playStyle && (() => {
-                      const style = getPlayStyleMeta(preview.playStyle);
-                      return (
-                        <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/40 text-[var(--accent)] font-medium">
-                          {style.badge} {style.name}
+              {/* Atmospheric Invitation Poster Header (strictly spoiler-free) */}
+              <div className="rounded-2xl border border-[var(--accent)]/40 bg-[var(--bg-elevated)] overflow-hidden text-xs">
+                <div className="relative h-28 w-full overflow-hidden">
+                  <SceneIllustration
+                    theme={detectSceneArtTheme(preview.campaignName, preview.scene?.location ?? '', preview.rulesetPackId)}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/15 p-3.5 flex flex-col justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                      <span className="px-2 py-0.5 rounded-full bg-amber-400/90 text-slate-950 font-bold">
+                        ✦ 跑团入桌邀请函
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="px-2 py-0.5 rounded-full bg-black/55 text-sky-200 border border-white/15 font-medium backdrop-blur-xs">
+                          {isDnd ? 'D&D 5e 奇幻冒险' : 'CoC 7e 悬疑调查'}
                         </span>
-                      );
-                    })()}
+                        <span className="px-2 py-0.5 rounded-full bg-black/55 border border-white/15 text-slate-200 backdrop-blur-xs">
+                          {preview.mode === 'human_gm' ? '真人 KP 主持' : 'AI-GM 主持'}
+                        </span>
+                        {preview.playStyle && (() => {
+                          const style = getPlayStyleMeta(preview.playStyle);
+                          return (
+                            <span className="px-2 py-0.5 rounded-full bg-black/55 border border-amber-300/40 text-amber-200 font-medium backdrop-blur-xs">
+                              {style.badge} {style.name}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="font-chronicle font-bold text-base sm:text-lg text-white inline-flex items-center gap-1.5 drop-shadow">
+                        <BookOpen className="w-4 h-4 text-amber-300 shrink-0" />
+                        <span>{preview.campaignName}</span>
+                      </div>
+                      {preview.scene && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-200/85 mt-0.5">
+                          <MapPin className="w-3 h-3 text-amber-300" />
+                          <span>{preview.scene.location}</span>
+                          <span>· {preview.scene.time}</span>
+                          <span>· {preview.scene.tension}</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                {preview.worldSynopsis && (
-                  <p className="text-[var(--text-main)] leading-relaxed">{preview.worldSynopsis}</p>
-                )}
+                <div className="p-3.5 space-y-2">
+                  {preview.worldSynopsis && (
+                    <p className="text-[var(--text-main)] leading-relaxed">{preview.worldSynopsis}</p>
+                  )}
 
-                {preview.scene && (
-                  <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-                    <MapPin className="w-3.5 h-3.5 text-[var(--accent)]" />
-                    <span>当前舞台：{preview.scene.location}</span>
-                    <span>· {preview.scene.time}</span>
-                    <span>· 氛围：{preview.scene.tension}</span>
-                  </div>
-                )}
-
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] px-2.5 py-2 text-[11px] text-[var(--text-muted)] space-y-0.5 leading-relaxed">
-                  <div>
-                    <strong className="text-[var(--text-main)]">怎么玩：</strong>
-                    {isDnd
-                      ? '输入大白话行动或点下方建议卡即可游玩。检定掷 1d20 + 加值 ≥ DC 算成功（越高越好），法术位消耗后长休回满。'
-                      : '输入大白话行动或点下方建议卡即可游玩。检定掷 1d100 ≤ 技能值算成功（越低越好），目睹怪异会扣 SAN，失败可烧幸运救场。'}
-                  </div>
-                  <div>
-                    <strong className="text-[var(--text-main)]">本房模式：</strong>
-                    {preview.mode === 'human_gm'
-                      ? MODE_EXPLAINERS.human_gm.howItWorks
-                      : MODE_EXPLAINERS.ai_gm.howItWorks}
+                  <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] px-2.5 py-2 text-[11px] text-[var(--text-muted)] space-y-0.5 leading-relaxed">
+                    <div>
+                      <strong className="text-[var(--text-main)]">新手秒懂玩法：</strong>
+                      {isDnd
+                        ? '用大白话输入想法或直接点故事选择卡即可！掷 1d20 + 加值达到目标就成功，法术用完长休回满。'
+                        : '用大白话输入想法或直接点故事选择卡即可！掷 1d100 不超过技能值就成功，差一点还能烧幸运翻盘。'}
+                    </div>
+                    <div>
+                      <strong className="text-[var(--text-main)]">本房模式：</strong>
+                      {preview.mode === 'human_gm'
+                        ? MODE_EXPLAINERS.human_gm.howItWorks
+                        : MODE_EXPLAINERS.ai_gm.howItWorks}
+                    </div>
                   </div>
                 </div>
               </div>
+
+              {/* 3-Second Quick Seat Picker Banner for First-Timers */}
+              {preview.seats.some((s) => !s.claimedBy) && (
+                <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)]/60 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="font-semibold text-[var(--accent)] inline-flex items-center gap-1">
+                      <Zap className="w-3.5 h-3.5" />
+                      懒得纠结？3 秒极速随机就座
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      自动取一个响亮昵称并认领空闲预设角色，马上开始跑团！
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      const openSeat = preview.seats.find((s) => !s.claimedBy);
+                      if (!openSeat) return;
+                      const pickedName =
+                        playerName.trim() || RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
+                      setPlayerName(pickedName);
+                      setSelectedSeatId(openSeat.id);
+                      setBusy(true);
+                      setError(null);
+                      try {
+                        await joinRoom({
+                          roomCode: preview.roomCode,
+                          playerName: pickedName,
+                          seatId: openSeat.id
+                        });
+                        onClose();
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : '快速加入房间失败');
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-xs inline-flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-40 shadow-sm"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    一键直接入桌
+                  </button>
+                </div>
+              )}
 
               {/* Player Nickname */}
               <div className="space-y-1">

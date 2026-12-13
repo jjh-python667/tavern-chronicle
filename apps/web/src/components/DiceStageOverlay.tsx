@@ -2,6 +2,119 @@ import { useEffect, useState } from 'react';
 import { Dices, Flame, ShieldAlert, Sparkles, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 
+function PolyhedralDieGraphic({
+  isD20,
+  value,
+  dieLabel,
+  landed,
+  strokeColor,
+  fillTop,
+  fillMid,
+  fillBot,
+  textClass
+}: {
+  isD20: boolean;
+  value: number;
+  dieLabel: string;
+  landed: boolean;
+  strokeColor: string;
+  fillTop: string;
+  fillMid: string;
+  fillBot: string;
+  textClass: string;
+}) {
+  return (
+    <div
+      className={`relative w-20 h-20 flex items-center justify-center shrink-0 select-none ${
+        landed ? 'dice-poly-land' : 'dice-poly-tumble'
+      }`}
+    >
+      <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_6px_14px_rgba(0,0,0,0.48)]" aria-hidden="true">
+        {isD20 ? (
+          <>
+            {/* Outer icosahedron hexagon */}
+            <polygon
+              points="50,5 91,27 91,73 50,95 9,73 9,27"
+              fill={fillMid}
+              stroke={strokeColor}
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+            />
+            {/* Top specular facets */}
+            <polygon points="50,5 91,27 50,24 9,27" fill={fillTop} opacity="0.88" />
+            {/* Side shaded facets */}
+            <polygon points="9,27 28,66 9,73" fill={fillBot} opacity="0.72" />
+            <polygon points="91,27 72,66 91,73" fill={fillBot} opacity="0.78" />
+            <polygon points="50,95 9,73 28,66 72,66 91,73" fill={fillBot} opacity="0.92" />
+            {/* Center crisp face triangle */}
+            <polygon
+              points="50,22 76,66 24,66"
+              fill={fillTop}
+              fillOpacity="0.34"
+              stroke={strokeColor}
+              strokeWidth="1.5"
+              strokeOpacity="0.8"
+            />
+            {/* Inner facet ribs */}
+            <g stroke={strokeColor} strokeWidth="1.1" strokeOpacity="0.45">
+              <line x1="50" y1="5" x2="50" y2="22" />
+              <line x1="9" y1="27" x2="24" y2="66" />
+              <line x1="91" y1="27" x2="76" y2="66" />
+              <line x1="9" y1="73" x2="24" y2="66" />
+              <line x1="91" y1="73" x2="76" y2="66" />
+              <line x1="50" y1="95" x2="24" y2="66" />
+              <line x1="50" y1="95" x2="76" y2="66" />
+            </g>
+          </>
+        ) : (
+          <>
+            {/* Faceted decahedron / d100 gemstone emblem */}
+            <polygon
+              points="50,4 94,44 76,92 24,92 6,44"
+              fill={fillMid}
+              stroke={strokeColor}
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+            />
+            {/* Top sunlit kite facets */}
+            <polygon points="50,4 94,44 50,36 6,44" fill={fillTop} opacity="0.85" />
+            {/* Lower deep facets */}
+            <polygon points="6,44 26,64 24,92" fill={fillBot} opacity="0.78" />
+            <polygon points="94,44 74,64 76,92" fill={fillBot} opacity="0.82" />
+            <polygon points="24,92 26,64 74,64 76,92" fill={fillBot} opacity="0.95" />
+            {/* Center diamond face */}
+            <polygon
+              points="50,24 76,52 50,82 24,52"
+              fill={fillTop}
+              fillOpacity="0.3"
+              stroke={strokeColor}
+              strokeWidth="1.4"
+              strokeOpacity="0.8"
+            />
+            <g stroke={strokeColor} strokeWidth="1" strokeOpacity="0.45">
+              <line x1="50" y1="4" x2="50" y2="24" />
+              <line x1="6" y1="44" x2="24" y2="52" />
+              <line x1="94" y1="44" x2="76" y2="52" />
+              <line x1="50" y1="82" x2="24" y2="92" />
+              <line x1="50" y1="82" x2="76" y2="92" />
+            </g>
+          </>
+        )}
+      </svg>
+
+      {/* Die value overlay */}
+      <div className={`absolute inset-0 flex flex-col items-center justify-center ${textClass}`}>
+        <span className="text-[8px] font-mono uppercase tracking-widest opacity-80 -mb-0.5">
+          {dieLabel}
+        </span>
+        <span className="text-2xl font-mono font-black tabular-nums leading-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]">
+          {value}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function DiceStageOverlay() {
   const { activeDiceStage, dismissDiceStage } = useAppStore();
   const [displayNum, setDisplayNum] = useState<number>(0);
@@ -11,25 +124,33 @@ export function DiceStageOverlay() {
     if (!activeDiceStage) return;
     setLanded(false);
     const maxFace = Math.max(4, activeDiceStage.maxFace || 100);
-    let ticks = 0;
-    const maxTicks = 10;
-    const spinTimer = window.setInterval(() => {
-      ticks += 1;
-      if (ticks >= maxTicks) {
-        window.clearInterval(spinTimer);
+    // Decelerating physical bounce cadence so the final settle feels weighty and dramatic
+    const delays = [38, 42, 48, 56, 68, 84, 108, 145];
+    let stepIdx = 0;
+    let tickTimer: number | null = null;
+    let cancelled = false;
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      if (stepIdx >= delays.length) {
         setDisplayNum(activeDiceStage.value);
         setLanded(true);
-      } else {
-        setDisplayNum(Math.floor(Math.random() * maxFace) + 1);
+        return;
       }
-    }, 48);
+      setDisplayNum(Math.floor(Math.random() * maxFace) + 1);
+      const wait = delays[stepIdx];
+      stepIdx += 1;
+      tickTimer = window.setTimeout(scheduleNext, wait);
+    };
+    scheduleNext();
 
     const dismissTimer = window.setTimeout(() => {
       dismissDiceStage();
-    }, 2600);
+    }, 3000);
 
     return () => {
-      window.clearInterval(spinTimer);
+      cancelled = true;
+      if (tickTimer !== null) window.clearTimeout(tickTimer);
       window.clearTimeout(dismissTimer);
     };
   }, [activeDiceStage, dismissDiceStage]);
@@ -40,47 +161,84 @@ export function DiceStageOverlay() {
   const isFumble = landed && activeDiceStage.outcome === 'fumble';
   const isSanShock = landed && activeDiceStage.outcome === 'san_shock';
   const isSuccess = landed && activeDiceStage.outcome === 'success';
+  const isD20 = activeDiceStage.dieLabel.toLowerCase().includes('20') || activeDiceStage.maxFace === 20;
 
-  const cardTone = isCrit
-    ? 'border-amber-400 bg-[var(--bg-panel)] shadow-[0_0_40px_rgba(245,158,11,0.38)]'
+  const palette = isCrit
+    ? {
+        stroke: '#fbbf24',
+        top: '#f59e0b',
+        mid: '#451a03',
+        bot: '#271104',
+        text: 'text-amber-200',
+        card: 'border-amber-400 bg-[var(--bg-panel)]/96 shadow-[0_0_48px_rgba(245,158,11,0.42)]',
+        badge: 'bg-amber-400/20 text-amber-300 border-amber-400/60',
+        moodLine: '✨ 命运眷顾，惊艳全场！'
+      }
     : isFumble
-      ? 'border-[var(--danger)] bg-[var(--bg-panel)] shadow-[0_0_36px_rgba(239,68,68,0.35)] dice-stage-shake'
+      ? {
+          stroke: '#f87171',
+          top: '#dc2626',
+          mid: '#450a0a',
+          bot: '#260606',
+          text: 'text-rose-200',
+          card: 'border-[var(--danger)] bg-[var(--bg-panel)]/96 shadow-[0_0_42px_rgba(239,68,68,0.4)] dice-stage-shake',
+          badge: 'bg-[var(--danger)]/20 text-[var(--danger)] border-[var(--danger)]/60',
+          moodLine: '💀 厄运降临，小心意外变故！'
+        }
       : isSanShock
-        ? 'border-purple-400 bg-[var(--bg-panel)] shadow-[0_0_40px_rgba(168,85,247,0.42)] dice-stage-shake'
+        ? {
+            stroke: '#c084fc',
+            top: '#9333ea',
+            mid: '#2e1065',
+            bot: '#1a083a',
+            text: 'text-purple-200',
+            card: 'border-purple-400 bg-[var(--bg-panel)]/96 shadow-[0_0_44px_rgba(168,85,247,0.45)] dice-stage-shake',
+            badge: 'bg-purple-500/20 text-purple-300 border-purple-400/60',
+            moodLine: '👁️ 寒意浸透脊背，理智剧烈震颤！'
+          }
         : isSuccess
-          ? 'border-[var(--success)]/70 bg-[var(--bg-panel)] shadow-2xl'
-          : 'border-[var(--border-strong)] bg-[var(--bg-panel)] shadow-2xl';
-
-  const badgeTone = isCrit
-    ? 'bg-amber-400/20 text-amber-300 border-amber-400/60'
-    : isFumble
-      ? 'bg-[var(--danger)]/20 text-[var(--danger)] border-[var(--danger)]/60'
-      : isSanShock
-        ? 'bg-purple-500/20 text-purple-300 border-purple-400/60'
-        : isSuccess
-          ? 'bg-[var(--success)]/20 text-[var(--success)] border-[var(--success)]/50'
-          : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border)]';
+          ? {
+              stroke: '#4ade80',
+              top: '#16a34a',
+              mid: '#052e16',
+              bot: '#031d0e',
+              text: 'text-emerald-200',
+              card: 'border-[var(--success)]/75 bg-[var(--bg-panel)]/96 shadow-2xl',
+              badge: 'bg-[var(--success)]/20 text-[var(--success)] border-[var(--success)]/50',
+              moodLine: '🎯 漂亮！稳稳拿下这一步'
+            }
+          : landed
+            ? {
+                stroke: '#94a3b8',
+                top: '#475569',
+                mid: '#1e293b',
+                bot: '#0f172a',
+                text: 'text-slate-100',
+                card: 'border-[var(--border-strong)] bg-[var(--bg-panel)]/96 shadow-2xl',
+                badge: 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border)]',
+                moodLine: isD20 ? '💨 差之毫厘，换个思路试试看' : '💨 差了一点，下方可看能否烧幸运翻盘'
+              }
+            : {
+                stroke: '#e2ab53',
+                top: '#b45309',
+                mid: '#1c1917',
+                bot: '#0c0a09',
+                text: 'text-amber-100',
+                card: 'border-[var(--accent)]/70 bg-[var(--bg-panel)]/96 shadow-2xl',
+                badge: 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/50',
+                moodLine: '🎲 命运的骰子在木桌上翻滚...'
+              };
 
   return (
     <div className="pointer-events-none fixed inset-0 z-40 flex items-start justify-center pt-16 px-4">
-      {isSanShock && (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 pointer-events-none dice-san-vignette"
-        />
-      )}
-      {isCrit && (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 pointer-events-none dice-crit-glow"
-        />
-      )}
+      {isSanShock && <div aria-hidden="true" className="fixed inset-0 pointer-events-none dice-san-vignette" />}
+      {isCrit && <div aria-hidden="true" className="fixed inset-0 pointer-events-none dice-crit-glow" />}
 
       <div
         role="status"
         aria-live="polite"
         onClick={dismissDiceStage}
-        className={`pointer-events-auto relative w-full max-w-sm rounded-2xl border-2 px-4 py-3.5 transition-all cursor-pointer select-none ${cardTone}`}
+        className={`pointer-events-auto relative w-full max-w-md rounded-2xl border-2 px-4 py-3.5 backdrop-blur-md transition-all cursor-pointer select-none ${palette.card}`}
         title="点击立即收起掷骰动画"
       >
         <button
@@ -96,32 +254,19 @@ export function DiceStageOverlay() {
         </button>
 
         <div className="flex items-center gap-3.5">
-          {/* Animated Die Face */}
-          <div
-            className={`w-16 h-16 rounded-2xl border-2 flex flex-col items-center justify-center shrink-0 transition-transform ${
-              !landed ? 'scale-95 rotate-3 border-[var(--accent)]/60 bg-[var(--bg-elevated)]' : 'scale-100 rotate-0'
-            } ${
-              isCrit
-                ? 'border-amber-400 bg-amber-500/15 text-amber-300'
-                : isFumble
-                  ? 'border-[var(--danger)] bg-[var(--danger)]/15 text-[var(--danger)]'
-                  : isSanShock
-                    ? 'border-purple-400 bg-purple-500/15 text-purple-300'
-                    : isSuccess
-                      ? 'border-[var(--success)] bg-[var(--success)]/15 text-[var(--success)]'
-                      : 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-            }`}
-          >
-            <span className="text-[9px] font-mono uppercase tracking-wider opacity-80">
-              {activeDiceStage.dieLabel}
-            </span>
-            <span className="text-2xl font-mono font-extrabold tabular-nums leading-none mt-0.5">
-              {displayNum}
-            </span>
-          </div>
+          <PolyhedralDieGraphic
+            isD20={isD20}
+            value={displayNum}
+            dieLabel={activeDiceStage.dieLabel}
+            landed={landed}
+            strokeColor={palette.stroke}
+            fillTop={palette.top}
+            fillMid={palette.mid}
+            fillBot={palette.bot}
+            textClass={palette.text}
+          />
 
-          {/* Roll Context & Outcome */}
-          <div className="min-w-0 flex-1 space-y-1 pr-4">
+          <div className="min-w-0 flex-1 space-y-1.5 pr-4">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-main)] truncate">
               {isCrit ? (
                 <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -138,14 +283,15 @@ export function DiceStageOverlay() {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className={`px-2 py-0.5 rounded-full border text-[11px] font-bold ${badgeTone}`}>
-                {landed ? activeDiceStage.badgeText : '骰子滚动中...'}
+              <span className={`px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${palette.badge}`}>
+                {landed ? activeDiceStage.badgeText : '命运落定中...'}
               </span>
               <span className="text-[11px] font-mono text-[var(--text-muted)] truncate">
                 {activeDiceStage.formula}
               </span>
             </div>
 
+            <div className="text-[11px] text-[var(--text-main)]/85 truncate">{palette.moodLine}</div>
             {activeDiceStage.subtitle && (
               <div className="text-[10px] text-[var(--text-muted)] truncate">{activeDiceStage.subtitle}</div>
             )}
