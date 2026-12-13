@@ -8,15 +8,15 @@ export function RightInspector({
   isDrawer = false,
   onCloseDrawer,
   onOpenCharacterSheet,
-  activeTab,
-  onTabChange
+  activeTab: currentTab,
+  onTabChange: setTab
 }: {
   isDrawer?: boolean;
   onCloseDrawer?: () => void;
   onOpenCharacterSheet?: (actorId: string) => void;
-  activeTab?: RightInspectorTab;
-  onTabChange?: (tab: RightInspectorTab) => void;
-} = {}) {
+  activeTab: RightInspectorTab;
+  onTabChange: (tab: RightInspectorTab) => void;
+}) {
   const {
     campaignState,
     viewMode,
@@ -28,12 +28,6 @@ export function RightInspector({
     updateInvestigator,
     updateInitiative
   } = useAppStore();
-  const [localTab, setLocalTab] = useState<RightInspectorTab>('sheet');
-  const currentTab = activeTab ?? localTab;
-  const setTab = (next: RightInspectorTab) => {
-    setLocalTab(next);
-    onTabChange?.(next);
-  };
 
   const [difficulty, setDifficulty] = useState<'regular' | 'hard' | 'extreme'>('regular');
   const [bonusPenalty, setBonusPenalty] = useState<'none' | 'b1' | 'p1'>('none');
@@ -667,6 +661,7 @@ export function RightInspector({
                     <button
                       key={br.id}
                       type="button"
+                      disabled={Boolean(seatSession) || active || isStreaming}
                       onClick={() => switchBranch(br.id)}
                       className={`w-full text-left rounded-lg border px-2.5 py-2 text-xs flex items-center justify-between cursor-pointer ${
                         active

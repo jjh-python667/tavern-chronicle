@@ -42,6 +42,7 @@ body,
 #root {
   height: 100%;
   overscroll-behavior: none;
+  overflow-wrap: anywhere;
   background-color: var(--bg-app);
   color: var(--text-main);
   font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;

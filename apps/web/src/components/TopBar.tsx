@@ -102,7 +102,7 @@ export function TopBar({
     <header className="h-13 shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)] px-2.5 sm:px-4 flex items-center justify-between gap-2 z-30">
       {/* Left: Brand + Campaign Switching & Module Library */}
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="hidden sm:flex items-center gap-2 shrink-0">
           <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center font-bold text-xs sm:text-sm shadow-sm">
             骰
           </div>
@@ -117,7 +117,7 @@ export function TopBar({
             <span className="font-semibold truncate max-w-[120px] sm:max-w-[180px]">
               {campaignState?.campaign.name ?? '联机房间'}
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] font-medium shrink-0">
+            <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] font-medium max-w-[24vw] truncate">
               {seatSession.playerName}
             </span>
           </div>
@@ -127,7 +127,7 @@ export function TopBar({
               aria-label="选择战役"
               value={activeCampaignId ?? ''}
               onChange={(e) => selectCampaign(e.target.value)}
-              className="max-w-[118px] sm:max-w-[190px] lg:max-w-[230px] truncate rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-xs sm:text-sm text-[var(--text-main)] focus:outline-none focus:border-[var(--accent)]"
+              className="min-w-0 max-w-[118px] sm:max-w-[190px] lg:max-w-[230px] truncate rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-xs sm:text-sm text-[var(--text-main)] focus:outline-none focus:border-[var(--accent)]"
             >
               {campaigns.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -250,7 +250,7 @@ export function TopBar({
             >
               <Cpu className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span className="hidden sm:inline">模型</span>
-              <span className="px-1.5 py-0.2 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[10px] text-[var(--text-muted)] font-mono">
+              <span className="hidden sm:inline px-1.5 py-0.2 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[10px] text-[var(--text-muted)] font-mono">
                 {aiBadge}
               </span>
             </button>

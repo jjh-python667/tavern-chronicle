@@ -537,7 +537,7 @@ export function TimelinePane({
 
   // Phase 3 & P0/P1 Layout Controls
   const [kpExpanded, setKpExpanded] = useState(false);
-  const [quickChipsOpen, setQuickChipsOpen] = useState(true);
+  const [quickChipsOpen, setQuickChipsOpen] = useState(() => window.matchMedia('(min-width: 640px)').matches);
   const [openTurnMenuId, setOpenTurnMenuId] = useState<string | null>(null);
   const [kpTab, setKpTab] = useState<'draft' | 'check' | 'handout'>('draft');
   const [reqTargetSeatId, setReqTargetSeatId] = useState('all');
@@ -597,18 +597,6 @@ export function TimelinePane({
     }
   }, [gmDraft]);
 
-  useEffect(() => {
-    setWhisperTargetSeatId('');
-    setGmTargetSeatId('');
-    setGmText('');
-    setGmHint('');
-    setEditingNarrationId(null);
-    setSceneEditorOpen(false);
-    setOpenTurnMenuId(null);
-    setKpExpanded(false);
-    nearBottomRef.current = true;
-    setIsNearBottom(true);
-  }, [campaignState?.campaign.id]);
 
   useEffect(() => {
     if (!openTurnMenuId) return;
@@ -637,7 +625,7 @@ export function TimelinePane({
   const gmSeat = seats.find((s) => s.role === 'gm');
   const selfSeatId = seatSession?.seat.id ?? gmSeat?.id ?? '';
   const whisperCandidates = seats.filter((s) => s.id !== selfSeatId);
-  const showHumanGmCopilot = !seatSession && (campaign.mode === 'human_gm' || viewMode === 'gm_debug');
+  const showHumanGmCopilot = !seatSession && viewMode === 'gm_debug';
   const playerTargetSeats = seats.filter((s) => s.role === 'player' || s.role === 'ai_npc');
   const getActorInv = (actorId: string) => projectedState.investigators[actorId];
   const canActForActor = (actorId: string) => !seatSession || seatSession.seat.actorId === actorId;
@@ -674,8 +662,8 @@ export function TimelinePane({
     if (ok) setInput('');
   };
 
-  const quickChips =
-    campaign.rulesetPackId === 'dnd5e-subset'
+  const isDnd = campaign.rulesetPackId === 'dnd5e-subset';
+  const quickChips = isDnd
       ? [
           { label: '/rc 察觉', run: '/rc 察觉' },
           { label: '/rc 调查', run: '/rc 调查' },
@@ -1076,7 +1064,7 @@ export function TimelinePane({
       )}
 
       {/* Input Composer */}
-      <div className="shrink-0 border-t border-[var(--border)] bg-[var(--bg-panel)] px-3 sm:px-6 py-2.5">
+      <div className="shrink-0 max-h-[52dvh] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg-panel)] px-3 sm:px-6 py-2.5">
         <div className="max-w-[740px] mx-auto space-y-2">
           {showHumanGmCopilot && (
             <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/5 overflow-hidden">
@@ -1425,9 +1413,10 @@ export function TimelinePane({
             <div className="flex items-center gap-2">
               {whisperCandidates.length > 0 && (
                 <select
+                  aria-label="发送对象"
                   value={whisperTargetSeatId}
                   onChange={(e) => setWhisperTargetSeatId(e.target.value)}
-                  className="rounded-md border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] text-[var(--text-main)]"
+                  className="max-w-[58vw] rounded-md border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] text-[var(--text-main)]"
                 >
                   <option value="">公开行动</option>
                   {whisperCandidates.map((s) => (
@@ -1456,10 +1445,10 @@ export function TimelinePane({
                 whisperTargetSeatId
                   ? '输入私聊密语（仅目标席位与 GM 可见，不触发 AI 公开旁白）...'
                   : campaign.mode === 'human_gm'
-                    ? '描述你的调查行动，或输入 /rc 侦查、/sc 1/1d6（等待真人 KP 裁决/叙事）...'
-                    : '描述你的调查行动（AI-GM 自动裁决），或输入 /rc 侦查、/sc 1/1d6、/hp -2...'
+                    ? '描述行动，等待主持人裁决…'
+                    : isDnd ? '描述行动，或输入 /rc 察觉…' : '描述行动，或输入 /rc 侦查…'
               }
-              className="flex-1 min-h-[44px] max-h-36 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"
+              className="min-w-0 flex-1 min-h-[44px] max-h-36 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"
             />
             {isStreaming ? (
               <button

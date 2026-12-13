@@ -6,7 +6,7 @@ import type { CampaignMode, InvestigatorState, LlmPreset, LlmProviderKind, LlmSe
 function ModalShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-xl rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="w-full min-w-0 [overflow-wrap:anywhere] max-w-xl rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
           <h2 className="text-base font-semibold">{title}</h2>
           <button type="button" onClick={onClose} className="p-1 rounded hover:bg-[var(--bg-elevated)] cursor-pointer">
@@ -56,7 +56,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const [showLocalScan, setShowLocalScan] = useState(false);
   const [presetName, setPresetName] = useState('');
   const [showDualModel, setShowDualModel] = useState(
-    Boolean(settings?.gmIntentProvider || settings?.gmIntentModel || settings?.gmIntentBaseUrl)
+    Boolean(settings?.gmIntentProvider || settings?.gmIntentModel !== undefined || settings?.gmIntentBaseUrl || settings?.gmIntentApiKey)
   );
   const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,7 +85,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
       ...(form.gmIntentProvider ? { gmIntentProvider: form.gmIntentProvider } : {}),
       ...(form.gmIntentBaseUrl ? { gmIntentBaseUrl: form.gmIntentBaseUrl } : {}),
       ...(form.gmIntentApiKey ? { gmIntentApiKey: form.gmIntentApiKey } : {}),
-      ...(form.gmIntentModel ? { gmIntentModel: form.gmIntentModel } : {})
+      ...(showDualModel ? { gmIntentModel: form.gmIntentModel } : {})
     };
     setForm((prev) => ({
       ...prev,
@@ -95,7 +95,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   };
 
   const applySavedPreset = (p: LlmPreset) => {
-    setShowDualModel(Boolean(p.gmIntentProvider || p.gmIntentModel || p.gmIntentBaseUrl));
+    setShowDualModel(Boolean(p.gmIntentProvider || p.gmIntentModel !== undefined || p.gmIntentBaseUrl || p.gmIntentApiKey));
     setForm((prev) => ({
       ...prev,
       provider: p.provider,
@@ -183,9 +183,14 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    await saveSettings(form);
-    setBusy(false);
-    onClose();
+    try {
+      await saveSettings(form);
+      onClose();
+    } catch (err) {
+      setTestResult({ ok: false, detail: err instanceof Error ? err.message : '设置保存失败' });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -193,8 +198,8 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
       <form onSubmit={handleSave} className="space-y-4 text-xs sm:text-sm">
         <div className="flex gap-1.5 border-b border-[var(--border)] pb-2.5">
           {[
-            { id: 'connection' as const, label: '模型连接（API / 本地）' },
-            { id: 'engine' as const, label: '跑团引擎（文风 / 上下文 / 双模型）' }
+            { id: 'connection' as const, label: '模型连接' },
+            { id: 'engine' as const, label: '跑团引擎' }
           ].map((t) => (
             <button
               key={t.id}
@@ -214,7 +219,17 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
         {tab === 'connection' ? (
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <div className="text-xs text-[var(--text-muted)]">快速预设</div>
+              {showDualModel && (
+                <label className="flex items-center justify-between text-xs gap-2">
+                  本机检测与远程列表填入
+                  <select className="bg-[var(--bg-input)] border border-[var(--border)] rounded-md px-2 py-1" value={remoteTarget}
+                    onChange={e => setRemoteTarget(e.target.value === 'gmIntent' ? 'gmIntent' : 'primary')}>
+                    <option value="primary">主模型 · 公屏叙事</option>
+                    <option value="gmIntent">轻量模型 · 意图判官</option>
+                  </select>
+                </label>
+              )}
+              <div className="text-xs text-[var(--text-muted)]">主模型预设</div>
               <div className="flex flex-wrap gap-1.5">
                 {presets.map((p) => (
                   <button
@@ -226,7 +241,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                         provider: p.provider,
                         baseUrl: p.baseUrl,
                         model: p.model,
-                        ...(p.clearKey ? { apiKey: '' } : {})
+                        ...(p.clearKey || p.baseUrl !== form.baseUrl ? { apiKey: '' } : {})
                       });
                       setRemoteModels([]);
                       setRemoteStatus(null);
@@ -247,7 +262,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 <select
                   value={form.provider}
                   onChange={(e) => {
-                    setForm({ ...form, provider: e.target.value as LlmProviderKind });
+                    setForm({ ...form, provider: e.target.value as LlmProviderKind, apiKey: '' });
                     setRemoteModels([]);
                     setRemoteStatus(null);
                     setRemoteFilter('');
@@ -279,7 +294,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                     <input
                       type="text"
                       value={form.baseUrl}
-                      onChange={(e) => setForm({ ...form, baseUrl: e.target.value })}
+                      onChange={(e) => setForm({ ...form, baseUrl: e.target.value, apiKey: '' })}
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
                     />
                   </label>
@@ -348,32 +363,6 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                             placeholder={`筛选模型（共 ${remoteModels.length} 个），例如 deepseek / claude / gemini...`}
                             className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1 text-xs outline-none focus:border-[var(--accent)]"
                           />
-                          {showDualModel && (
-                            <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-[11px] shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => setRemoteTarget('primary')}
-                                className={`px-2 py-1 cursor-pointer ${
-                                  remoteTarget === 'primary'
-                                    ? 'bg-[var(--accent)] text-[var(--bg-main)] font-semibold'
-                                    : 'bg-[var(--bg-panel)] text-[var(--text-muted)]'
-                                }`}
-                              >
-                                填入主模型
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setRemoteTarget('gmIntent')}
-                                className={`px-2 py-1 cursor-pointer ${
-                                  remoteTarget === 'gmIntent'
-                                    ? 'bg-[var(--accent)] text-[var(--bg-main)] font-semibold'
-                                    : 'bg-[var(--bg-panel)] text-[var(--text-muted)]'
-                                }`}
-                              >
-                                填入意图模型
-                              </button>
-                            </div>
-                          )}
                         </div>
 
                         {filtered.length === 0 ? (
@@ -389,7 +378,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                                   type="button"
                                   onClick={() => {
                                     if (showDualModel && remoteTarget === 'gmIntent') {
-                                      setForm((prev) => ({ ...prev, gmIntentModel: m }));
+                                      setForm(prev => ({ ...prev, gmIntentModel: m, gmIntentProvider: undefined, gmIntentBaseUrl: undefined, gmIntentApiKey: undefined }));
                                     } else {
                                       setForm((prev) => ({ ...prev, model: m }));
                                     }
@@ -397,7 +386,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                                   }}
                                   className={`px-2 py-0.5 rounded-md border font-mono text-[11px] cursor-pointer transition-colors ${
                                     isSelected
-                                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--bg-main)] font-semibold'
+                                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
                                       : 'border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-main)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
                                   }`}
                                 >
@@ -430,7 +419,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 >
                   {showLocalScan ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                   <Cpu className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  <span>本机免费离线模型（Ollama / LM Studio / KoboldCPP）</span>
+                  <span>本机模型 · Ollama / LM Studio</span>
                 </button>
                 <button
                   type="button"
@@ -439,7 +428,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                     setShowLocalScan(true);
                     void handleScanLocal();
                   }}
-                  className="px-2.5 py-1 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                  className="shrink-0 px-2.5 py-1 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
                 >
                   {scanBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                   {scanBusy ? '扫描中...' : '检测本机'}
@@ -480,18 +469,14 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                                   key={m}
                                   type="button"
                                   onClick={() => {
-                                    setForm((prev) => ({
-                                      ...prev,
-                                      provider: 'openai-compat',
-                                      baseUrl: rt.baseUrl,
-                                      apiKey: '',
-                                      model: m
-                                    }));
+                                    setForm(prev => showDualModel && remoteTarget === 'gmIntent'
+                                      ? { ...prev, gmIntentProvider: 'openai-compat', gmIntentBaseUrl: rt.baseUrl, gmIntentApiKey: undefined, gmIntentModel: m }
+                                      : { ...prev, provider: 'openai-compat', baseUrl: rt.baseUrl, apiKey: '', model: m });
                                     setTestResult(null);
                                   }}
                                   className="px-2 py-0.5 rounded-md border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 font-mono text-[11px] cursor-pointer"
                                 >
-                                  选择 {m}
+                                  {showDualModel && remoteTarget === 'gmIntent' ? '判官' : '主模型'} · {m}
                                 </button>
                               ))}
                             </div>
@@ -621,11 +606,11 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                   </span>
                   <input
                     type="range"
-                    min={8192}
+                    min={4096}
                     max={131072}
                     step={4096}
                     value={form.contextWindowTokens}
-                    onChange={(e) => setForm({ ...form, contextWindowTokens: Number(e.target.value) })}
+                    onChange={(e) => setForm({ ...form, contextWindowTokens: Number(e.target.value), maxOutputTokens: Math.min(form.maxOutputTokens, Number(e.target.value) - 2048) })}
                     className="w-full accent-[var(--accent)]"
                   />
                 </label>
@@ -634,7 +619,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                   <input
                     type="range"
                     min={256}
-                    max={4096}
+                    max={Math.min(4096, form.contextWindowTokens - 2048)}
                     step={256}
                     value={form.maxOutputTokens}
                     onChange={(e) => setForm({ ...form, maxOutputTokens: Number(e.target.value) })}
@@ -657,7 +642,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 />
               </label>
               <label className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-xs">
-                <span className="text-[var(--text-muted)]">长团自动更新剧情纪要间隔（每 N 回合自动总结，0 = 仅手动）</span>
+                <span className="text-[var(--text-muted)]">长团自动更新剧情纪要间隔（AI 主持每 N 轮整理公开事件，0 = 仅手动）</span>
                 <input
                   type="number"
                   min={0}
@@ -684,7 +669,10 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                   onChange={(e) => {
                     const checked = e.target.checked;
                     setShowDualModel(checked);
-                    if (!checked) {
+                    if (checked) {
+                      setForm(prev => ({ ...prev, gmIntentModel: '' }));
+                    } else {
+                      setRemoteTarget('primary');
                       setForm((prev) => ({
                         ...prev,
                         gmIntentProvider: undefined,
@@ -698,8 +686,9 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 />
               </label>
               <p className="text-[11px] text-[var(--text-muted)]">
-                开启后，可用更快更省的轻量模型判定技能检定与隐藏线索解锁（可读 GM 秘密），主模型专注公屏叙事。
+                推荐用擅长中文叙事的主模型写公屏旁白，搭配能稳定输出 JSON 的轻量判官。判官可读 GM 秘密，建议选可信接口或本机模型。
               </p>
+              {showDualModel && <p className="text-xs text-[var(--accent)]">例如用本机 Qwen2.5 7B 判定，搭配云端中文叙事模型。回到「模型连接」选择填入判官，即可从检测结果选用。若共用中转站，只填判官模型名即可。</p>}
               {showDualModel && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                   <label className="space-y-1 block">
@@ -709,6 +698,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                       onChange={(e) =>
                         setForm({
                           ...form,
+                          gmIntentApiKey: undefined,
                           gmIntentProvider: (e.target.value || undefined) as LlmProviderKind | undefined
                         })
                       }
@@ -727,7 +717,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                       type="text"
                       placeholder="留空跟随主模型（如 deepseek-chat / gpt-4o-mini）"
                       value={form.gmIntentModel ?? ''}
-                      onChange={(e) => setForm({ ...form, gmIntentModel: e.target.value || undefined })}
+                      onChange={(e) => setForm({ ...form, gmIntentModel: e.target.value })}
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
                     />
                   </label>
@@ -737,7 +727,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                       type="text"
                       placeholder="留空跟随主模型"
                       value={form.gmIntentBaseUrl ?? ''}
-                      onChange={(e) => setForm({ ...form, gmIntentBaseUrl: e.target.value || undefined })}
+                      onChange={(e) => setForm({ ...form, gmIntentBaseUrl: e.target.value || undefined, gmIntentApiKey: undefined })}
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
                     />
                   </label>
@@ -745,7 +735,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                     <span className="text-[11px] text-[var(--text-muted)]">意图 API Key</span>
                     <input
                       type="password"
-                      placeholder="留空跟随主模型"
+                      placeholder="仅同一协议和地址可共用主密钥"
                       value={form.gmIntentApiKey ?? ''}
                       onChange={(e) => setForm({ ...form, gmIntentApiKey: e.target.value || undefined })}
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"

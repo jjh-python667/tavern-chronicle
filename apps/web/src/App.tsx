@@ -35,9 +35,18 @@ export function App() {
   }, [bootstrap]);
 
   useEffect(() => {
-    const onResize = () => setWinWidth(window.innerWidth);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer('none'); };
+    window.addEventListener('keydown', onKey);
+    const onResize = () => {
+      const width = window.innerWidth;
+      setWinWidth(width);
+      setDrawer(d => width >= 1280 || (d === 'right' && width >= 1024) ? 'none' : d);
+    };
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   useEffect(() => {
@@ -73,7 +82,7 @@ export function App() {
 
   const handleOpenRightBranchTab = () => {
     setRightTab('branches');
-    if (winWidth >= 1024) {
+    if (canPinRight) {
       setRightPinned(true);
     } else {
       setDrawer('right');
@@ -108,6 +117,7 @@ export function App() {
           <div className="flex-1 flex min-h-0 overflow-hidden">
             {desktopLeftOpen && <LeftSidebar />}
             <TimelinePane
+              key={campaignState?.campaign.id}
               leftRailOpen={desktopLeftOpen || drawer === 'left'}
               rightRailOpen={desktopRightOpen || drawer === 'right'}
               onToggleLeftRail={handleToggleLeftRail}

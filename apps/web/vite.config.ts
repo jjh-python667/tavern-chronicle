@@ -21,7 +21,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const clean = id.replace(/\\/g, '/');
-          if (clean.includes('node_modules/react-dom') || clean.includes('node_modules/react/')) {
+          if (clean.includes('node_modules/react-dom') || clean.includes('node_modules/react/') || clean.includes('node_modules/scheduler/')) {
             return 'vendor-react';
           }
           if (clean.includes('node_modules/lucide-react')) {

@@ -33,31 +33,17 @@ import { getSfxEnabled, playClueChimeSfx, playDiceRollSfx, setSfxEnabled } from 
 
 function resolveEffectiveAudience(
   mode: UiViewMode,
-  campaignMode: CampaignMode | undefined,
   hasSeatSession: boolean
 ): 'player' | 'gm' {
   if (hasSeatSession) return 'player';
-  if (mode === 'gm_debug' || campaignMode === 'human_gm') return 'gm';
+  if (mode === 'gm_debug') return 'gm';
   return 'player';
 }
 
 let stateRequestSeq = 0;
 let wsSessionSeq = 0;
-let pendingSync = false;
 let wsCleanup: (() => void) | null = null;
 let activeStreamController: AbortController | null = null;
-
-function sanitizeStateForPlayerView(cs: CampaignStateResponse): CampaignStateResponse {
-  return {
-    ...cs,
-    loreEntries: cs.loreEntries.filter((l) => l.visibility !== 'gm_secret'),
-    projectedState: { ...cs.projectedState, secretNotes: [] },
-    timeline: cs.timeline.map((item) => ({
-      ...item,
-      events: item.events.filter((e) => e.visibility === 'public' || e.visibility === 'seat_scoped')
-    }))
-  };
-}
 
 interface AppStore {
   loading: boolean;
@@ -252,16 +238,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   setViewMode: async (mode) => {
     if (get().seatSession && mode === 'gm_debug') return;
-    const isHumanGmHost = !get().seatSession && get().campaignState?.campaign.mode === 'human_gm';
-    set((s) => ({
-      viewMode: mode,
-      campaignState:
-        mode !== 'gm_debug' && !isHumanGmHost && s.campaignState
-          ? sanitizeStateForPlayerView(s.campaignState)
-          : s.campaignState
-    }));
     const id = get().activeCampaignId;
     const branchId = get().campaignState?.activeBranch.id;
+    if (mode === get().viewMode) return;
+    set({ viewMode: mode, campaignState: null, gmDraft: null });
     if (id) {
       await get().loadCampaignState(id, branchId, mode);
       await get().connectRealtime(id, mode);
@@ -279,9 +259,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       wsCleanup = null;
     }
     const mode = modeOverride ?? get().viewMode;
-    const campMode =
-      get().campaigns.find((c) => c.id === campaignId)?.mode ?? get().campaignState?.campaign.mode;
-    const audience = resolveEffectiveAudience(mode, campMode, Boolean(get().seatSession));
+    const audience = resolveEffectiveAudience(mode, Boolean(get().seatSession));
     try {
       const cleanup = await connectCampaignWebSocket(
         campaignId,
@@ -290,45 +268,19 @@ export const useAppStore = create<AppStore>((set, get) => ({
           if (mySeq !== wsSessionSeq || get().activeCampaignId !== campaignId) return;
           if (msg.type === 'presence' && Array.isArray(msg.members)) {
             set({ onlineMembers: msg.members as OnlineMember[] });
-          } else if (msg.type === 'head_updated') {
-            const branchId = typeof msg.branchId === 'string' ? msg.branchId : undefined;
-            const headRevisionId = typeof msg.headRevisionId === 'string' ? msg.headRevisionId : undefined;
+          } else if (!get().isStreaming && msg.type === 'head_updated') {
             const st = get().campaignState;
-            if (get().isStreaming) {
-              pendingSync = true;
-            } else if (st && branchId && headRevisionId && st.activeBranch.id === branchId) {
-              set({
-                campaignState: {
-                  ...st,
-                  activeBranch: { ...st.activeBranch, headRevisionId }
-                }
-              });
-            } else {
-              void get().loadCampaignState(campaignId, branchId);
+            if (st && st.activeBranch.id === msg.branchId && typeof msg.headRevisionId === 'string') {
+              set({ campaignState: { ...st, activeBranch: { ...st.activeBranch, headRevisionId: msg.headRevisionId } } });
             }
-          } else if (msg.type === 'turn_adjudicated') {
-            if (get().isStreaming) {
-              pendingSync = true;
-            } else {
-              const rev = msg.revision as { id?: string } | undefined;
-              if (rev?.id) {
-                void get().loadCampaignState(campaignId, get().campaignState?.activeBranch.id);
-              }
-            }
-          } else if (msg.type === 'state_sync') {
-            if (get().isStreaming) {
-              pendingSync = true;
-            } else {
-              const branchId =
-                typeof msg.branchId === 'string' ? msg.branchId : get().campaignState?.activeBranch.id;
-              void get().loadCampaignState(campaignId, branchId);
-            }
+          } else if (!get().isStreaming && (msg.type === 'turn_adjudicated' || msg.type === 'state_sync')) {
+            void get().loadCampaignState(campaignId);
           }
         },
         {
           onReconnect: () => {
             if (mySeq === wsSessionSeq && get().activeCampaignId === campaignId) {
-              void get().loadCampaignState(campaignId, get().campaignState?.activeBranch.id);
+              void get().loadCampaignState(campaignId);
             }
           },
           onAuthRevoked: () => {
@@ -407,17 +359,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
   loadCampaignState: async (campaignId, branchId, modeOverride) => {
     const seq = ++stateRequestSeq;
     const mode = modeOverride ?? get().viewMode;
-    const campMode =
-      get().campaigns.find((c) => c.id === campaignId)?.mode ?? get().campaignState?.campaign.mode;
-    const audience = resolveEffectiveAudience(mode, campMode, Boolean(get().seatSession));
+    const audience = resolveEffectiveAudience(mode, Boolean(get().seatSession));
     const qs = new URLSearchParams({ audience });
     if (branchId) qs.set('branchId', branchId);
     const data = await apiJson<CampaignStateResponse>(`/api/campaigns/${campaignId}/state?${qs.toString()}`);
     if (seq !== stateRequestSeq) return;
     if (get().activeCampaignId && get().activeCampaignId !== campaignId) return;
-    const currentCampMode =
-      get().campaigns.find((c) => c.id === campaignId)?.mode ?? data.campaign.mode;
-    const expectedAudience = resolveEffectiveAudience(get().viewMode, currentCampMode, Boolean(get().seatSession));
+    const expectedAudience = resolveEffectiveAudience(get().viewMode, Boolean(get().seatSession));
     if (expectedAudience !== audience) return;
     set({
       campaignState: data,
@@ -430,7 +378,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const camp = get().campaigns.find((c) => c.id === campaignId);
     const nextMode: UiViewMode = !get().seatSession && camp?.mode === 'human_gm' ? 'gm_debug' : 'trpg';
     set({ activeCampaignId: campaignId, campaignState: null, viewMode: nextMode, errorBanner: null, gmDraft: null });
-    await get().loadCampaignState(campaignId, camp?.activeBranchId, nextMode);
+    await get().loadCampaignState(campaignId, undefined, nextMode);
     await get().connectRealtime(campaignId, nextMode);
   },
 
@@ -439,8 +387,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (!st || get().isStreaming) return false;
     const startCampaignId = st.campaign.id;
     const startBranchId = st.activeBranch.id;
-    let resolvedBranchId = startBranchId;
     let hadError = false;
+    let adjudicated = false;
     const controller = new AbortController();
     activeStreamController = controller;
     set({ isStreaming: true, streamingText: '', streamingEvents: [], errorBanner: null });
@@ -458,6 +406,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         },
         {
           onAdjudicated: (data) => {
+            adjudicated = true;
             if (get().activeCampaignId === startCampaignId) {
               set({ streamingEvents: data.events });
               if (get().sfxEnabled) {
@@ -477,10 +426,6 @@ export const useAppStore = create<AppStore>((set, get) => ({
               set((s) => ({ streamingText: s.streamingText + delta }));
             }
           },
-          onDone: (data) => {
-            const b = data.activeBranch as { id?: string } | undefined;
-            if (b?.id) resolvedBranchId = b.id;
-          },
           onError: (msg) => {
             hadError = true;
             set({ errorBanner: msg });
@@ -488,30 +433,19 @@ export const useAppStore = create<AppStore>((set, get) => ({
         },
         { signal: controller.signal }
       );
-      if (get().activeCampaignId === startCampaignId) {
-        const currentBranch = get().campaignState?.activeBranch.id ?? resolvedBranchId;
-        await get().loadCampaignState(
-          startCampaignId,
-          currentBranch === startBranchId ? resolvedBranchId : currentBranch
-        );
-      }
       return !hadError;
     } catch (err) {
       if (!controller.signal.aborted) {
         set({ errorBanner: err instanceof Error ? err.message : '发送回合失败' });
       }
-      if (get().activeCampaignId === startCampaignId) {
-        void get().loadCampaignState(startCampaignId, get().campaignState?.activeBranch.id);
-      }
-      return controller.signal.aborted;
+      return adjudicated;
     } finally {
       if (activeStreamController === controller) {
         activeStreamController = null;
       }
       set({ isStreaming: false, streamingText: '', streamingEvents: [] });
-      if (pendingSync && get().activeCampaignId === startCampaignId) {
-        pendingSync = false;
-        void get().loadCampaignState(startCampaignId, get().campaignState?.activeBranch.id);
+      if (get().activeCampaignId === startCampaignId) {
+        await get().loadCampaignState(startCampaignId).catch(() => set({ errorBanner: '回合同步失败，请检查连接后刷新时间线。' }));
       }
     }
   },
@@ -524,7 +458,6 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const controller = new AbortController();
     activeStreamController = controller;
     set({ isStreaming: true, streamingText: '', errorBanner: null });
-    let nextBranchId = startBranchId;
 
     try {
       await streamPostSse(
@@ -536,28 +469,22 @@ export const useAppStore = create<AppStore>((set, get) => ({
               set((s) => ({ streamingText: s.streamingText + delta }));
             }
           },
-          onDone: (data) => {
-            const b = data.activeBranch as { id?: string } | undefined;
-            if (b?.id) nextBranchId = b.id;
-          },
           onError: (msg) => set({ errorBanner: msg })
         },
         { signal: controller.signal }
       );
-      if (get().activeCampaignId === startCampaignId) {
-        await get().loadCampaignState(startCampaignId, nextBranchId);
-      }
     } catch (err) {
       if (!controller.signal.aborted) {
         set({ errorBanner: err instanceof Error ? err.message : '重写旁白失败' });
-      } else if (get().activeCampaignId === startCampaignId) {
-        void get().loadCampaignState(startCampaignId, nextBranchId);
       }
     } finally {
       if (activeStreamController === controller) {
         activeStreamController = null;
       }
       set({ isStreaming: false, streamingText: '' });
+      if (get().activeCampaignId === startCampaignId) {
+        await get().loadCampaignState(startCampaignId).catch(() => set({ errorBanner: '回合同步失败，请检查连接后刷新时间线。' }));
+      }
     }
   },
 
@@ -824,7 +751,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   exportSessionLog: async (format) => {
     const st = get().campaignState;
     if (!st) return;
-    const audience = resolveEffectiveAudience(get().viewMode, st.campaign.mode, Boolean(get().seatSession));
+    const audience = resolveEffectiveAudience(get().viewMode, Boolean(get().seatSession));
     const qs = new URLSearchParams({
       format,
       audience,

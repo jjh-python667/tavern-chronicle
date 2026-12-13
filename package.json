@@ -2,7 +2,7 @@
   "name": "tavern-chronicle",
   "version": "0.1.0",
   "private": true,
-  "description": "Unified AI Tavern & TRPG standalone desktop client",
+  "description": "TRPG Chronicle · CoC 7e and D&D 5e desktop and LAN tabletop",
   "scripts": {
     "build": "pnpm --filter @tavern/core build && pnpm --filter @tavern/server build && pnpm --filter @tavern/web build",
     "test": "pnpm --filter @tavern/core test && pnpm --filter @tavern/server test",

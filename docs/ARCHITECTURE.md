@@ -69,6 +69,40 @@ flowchart LR
 3. **流式旁白**：仅使用 `public_narrator` 投影后的公开状态与触发的世界书调用 `streamNarration`（若开启推理模式则保留 `<think>` 折叠显示，历史上下文与导出战报则自动剥离推理过程只保留正文）。
 4. **断连保护**：服务端基于响应流 `reply.raw.on('close')` 与 `req.raw.on('aborted')` 监测客户端真实断连（而非 `req.raw.close`），确保长耗时 API 生成稳定完整返回。
 
+### 检定后果与长团记忆
+
+三个网络适配器和 Mock 共用判官输入。判官会看到 GM 上下文，请只使用可信服务。公屏旁白单独组装上下文，按当前修订的祖先链过滤。模型请求均在 SQLite 事务外进行。
+
+```json
+{
+  "actionType": "ATTEMPT_CHECK",
+  "payload": { "skillName": "侦查", "difficulty": "hard" },
+  "onSuccess": { "clueId": "clue_cult_letter" }
+}
+```
+
+- `onSuccess` 只接受候选线索和目的地 ID。行动者取自席位，标题、摘要、地点取自本地模组。模型提供的骰面、奖励骰、任意数值和叙事文本均不进入裁决。CoC 自然语言 SAN 检定默认为 0/1d6，模组可指定失败损失 1d3、1d4 或 1d6。手动 `/sc` 仍使用玩家明确输入的表达式。
+- 模组 `clues[].check` 支持目标关键词、动作词、技能、最低难度、地点与一条公开前置线索。判官不能直接揭开带检定条件的线索。禁用、已公开、已定向分发的条目不再作为候选。旧模组不具备结构化条件时，服务端要求命中对应词条关键词，是否满足自然语言条件由判官判断。导入文本不会自动获得完整的剧情依赖图。
+- 规则包实际判定成功后，服务端以主持席位校验并裁决后续命令，同一修订按顺序记录检定、线索、转场、纪要。失败仍保留骰面与规则产生的 SAN 损失。无风险移动需明确提到模组地点或别名。直接指令不会消费玩家提交的 `onSuccess`。
+- AI 主持默认每 12 个发言或检定回合提炼最近公开事件，最多保留 16 条、720 个字符串单元，设为 0 时关闭自动整理。手动生成纪要继续使用公屏模型。上下文先预留系统规则、输入和状态，未用完的设定预算返还给最近回合。Token 数为估算值。
+- `branch_text_edits` 单独保存当前分支的发言、旁白校对稿，分叉仅继承锚点及之前的校对。校对不重新裁决、不改写原始事件或既有纪要。访客只能读取和导出活跃分支。
+- 旧 SQLite 的自由叙事规则包继续支持回放。新建和导入战役限 CoC 7e、D&D 5e。旧卡片导入接口默认建立带调查员的 CoC 战役。
+
+### 可选本机推理接口草案（尚未实现）
+
+优先使用已安装的 Ollama 或 LM Studio。若未来支持按需下载 GGUF，建议由桌面端单独管理推理进程，服务端继续使用 `openai-compat` 适配器。基础安装包不包含模型权重，局域网访客无权触发下载或启动进程。
+
+```ts
+interface LocalInferenceRuntime {
+  list(): Promise<Array<{ id: string; bytes: number; installed: boolean; license: string }>>;
+  install(id: string, progress: (received: number) => void, signal: AbortSignal): Promise<void>;
+  start(id: string): Promise<{ baseUrl: string; model: string; apiKey: string }>;
+  stop(): Promise<void>;
+}
+```
+
+桌面端展示许可证、磁盘需求与预计内存后，由用户发起安装。可信清单固定引擎版本、文件大小和 SHA-256。下载写入用户数据目录的临时文件，支持续传，校验后原子替换。启动时只监听回环地址的动态端口，健康检查通过后返回临时凭据。退出时停止进程。引擎不可用时保留用户原有的 API 配置。
+
 ---
 
 ## 四、目录结构
