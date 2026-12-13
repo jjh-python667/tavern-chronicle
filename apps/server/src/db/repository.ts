@@ -13,6 +13,7 @@ import {
   generateDnd5eHero,
   getRulesetPack,
   moduleDetails,
+  projectWorldStateForAudience,
   rollingDigest,
   replayState,
   validateModulePack
@@ -1198,13 +1199,66 @@ export class Repository {
     }
     const campaign = this.getCampaign(String(row.campaign_id));
     if (!campaign) throw new NotFoundError('战役不存在');
-    const seats = this.getSeats(campaign.id).filter((s) => s.role === 'player');
+    const charCard = this.getCharacter(campaign.characterId);
+    const activeBranch = this.getBranch(campaign.activeBranchId);
+    // Strict public projection (Invariant I-4): zero GM secrets / hidden tokens / gmAgenda
+    const safeState = activeBranch
+      ? projectWorldStateForAudience(
+          this.reconstructStateAtRevision(campaign, activeBranch.headRevisionId).state,
+          'player'
+        )
+      : null;
+    const rawModuleId =
+      charCard?.rawExtensions && typeof charCard.rawExtensions.moduleId === 'string'
+        ? charCard.rawExtensions.moduleId
+        : null;
+    const matchedMod = rawModuleId ? this.getModulePack(rawModuleId) : null;
+    const worldSynopsis = (
+      matchedMod?.synopsis ||
+      charCard?.scenario ||
+      charCard?.description ||
+      ''
+    ).trim();
+
+    const seats = this.getSeats(campaign.id)
+      .filter((s) => s.role === 'player')
+      .map((s) => {
+        const inv = s.actorId && safeState ? safeState.investigators[s.actorId] : undefined;
+        const topSkills = inv
+          ? Object.entries(inv.skills)
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 4)
+              .map(([name, value]) => ({ name, value }))
+          : [];
+        return {
+          ...s,
+          investigator: inv
+            ? {
+                id: inv.id,
+                name: inv.name,
+                occupation: inv.occupation,
+                hp: inv.hp,
+                maxHp: inv.maxHp,
+                san: inv.san,
+                maxSan: inv.maxSan,
+                luck: inv.luck,
+                ac: inv.ac,
+                level: inv.level,
+                topSkills,
+                notes: inv.notes
+              }
+            : undefined
+        };
+      });
+
     return {
       campaignId: campaign.id,
       campaignName: campaign.name,
       mode: campaign.mode,
       rulesetPackId: campaign.rulesetPackId,
       roomCode: String(row.room_code),
+      worldSynopsis,
+      scene: safeState?.scene,
       seats
     };
   }

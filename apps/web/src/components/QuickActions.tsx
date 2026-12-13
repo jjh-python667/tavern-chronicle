@@ -1,16 +1,18 @@
 import { useState, type FormEvent } from 'react';
 import { ChevronDown, Swords, WandSparkles } from 'lucide-react';
 import type { InvestigatorState } from '../types/api';
+import { COC_DEFENSE_EXPLAINERS } from '../utils/beginnerGuide';
 
 interface Props {
   actor: InvestigatorState;
   targets: InvestigatorState[];
   isDnd: boolean;
   busy: boolean;
+  beginnerMode?: boolean;
   act: (action: string, payload?: Record<string, unknown>) => Promise<boolean>;
 }
 
-export function QuickActions({ actor, targets, isDnd, busy, act }: Props) {
+export function QuickActions({ actor, targets, isDnd, busy, beginnerMode = false, act }: Props) {
   const [mode, setMode] = useState<'attack' | 'cast' | null>(null);
   const [defense, setDefense] = useState('dodge');
   const [targetId, setTargetId] = useState('');
@@ -116,6 +118,17 @@ export function QuickActions({ actor, targets, isDnd, busy, act }: Props) {
       <button type="submit" disabled={busy || (casting && (depleted || actor.hp === 0))}>
         {casting ? '施放法术' : isDnd ? '发起攻击' : '发起对抗'}
       </button>
+      {beginnerMode && (
+        <div className="col-span-2 rounded-md border border-[var(--border)] bg-[var(--bg-panel)] px-2 py-1.5 text-[10px] leading-relaxed text-[var(--text-muted)]">
+          {casting
+            ? level === '0'
+              ? '戏法不消耗法术位，可无限施放；勾选「维持专注」后同时只能保持 1 个专注法术，受伤须过体质豁免否则中断。'
+              : `消耗 1 个 ${level} 环法术位（长休后回满）；勾选「维持专注」后受伤须通过体质豁免，否则法术中断。`
+            : isDnd
+              ? '机制：掷 1d20 + 命中加值 ≥ 目标 AC 即命中（骰出 20 暴击伤害骰翻倍）。优势掷 2 颗取高，劣势取低。'
+              : COC_DEFENSE_EXPLAINERS[defense] ?? COC_DEFENSE_EXPLAINERS.dodge}
+        </div>
+      )}
     </form>}
   </div>;
 }

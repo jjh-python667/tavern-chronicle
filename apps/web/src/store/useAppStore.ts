@@ -52,7 +52,18 @@ function withBoard(st: CampaignStateResponse, headRevisionId: string, tacticalMa
     projectedState: { ...st.projectedState, tacticalMap } };
 }
 
+const BEGINNER_MODE_KEY = 'trpg_beginner_mode';
+
+function loadBeginnerMode(): boolean {
+  try {
+    return localStorage.getItem(BEGINNER_MODE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
 let activeStreamController: AbortController | null = null;
+let typingPruneTimer: number | null = null;
 
 interface AppStore {
   mapBusy: boolean;
@@ -88,9 +99,15 @@ interface AppStore {
   } | null;
   isDrafting: boolean;
   sfxEnabled: boolean;
+  beginnerMode: boolean;
+  selfReady: boolean;
+  typingMembers: Array<{ seatId: string; playerName: string; expiresAt: number }>;
 
   setTheme: (theme: 'dark' | 'light') => void;
   toggleSfx: () => void;
+  toggleBeginnerMode: () => void;
+  toggleReady: () => void;
+  sendTyping: (active: boolean) => void;
   abortActiveStream: () => void;
   setViewMode: (mode: UiViewMode) => Promise<void>;
   clearError: () => void;
@@ -236,6 +253,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   gmDraft: null,
   isDrafting: false,
   sfxEnabled: getSfxEnabled(),
+  beginnerMode: loadBeginnerMode(),
+  selfReady: false,
+  typingMembers: [],
 
   setTheme: (theme) => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -246,6 +266,30 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const next = !get().sfxEnabled;
     setSfxEnabled(next);
     set({ sfxEnabled: next });
+  },
+
+  toggleBeginnerMode: () => {
+    const next = !get().beginnerMode;
+    try {
+      localStorage.setItem(BEGINNER_MODE_KEY, next ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+    set({ beginnerMode: next });
+  },
+
+  toggleReady: () => {
+    const next = !get().selfReady;
+    const sent = realtime?.send({ type: 'set_ready', ready: next });
+    if (sent) {
+      set({ selfReady: next });
+    } else {
+      set({ errorBanner: '联机连接尚未就绪，请稍候重试准备状态。' });
+    }
+  },
+
+  sendTyping: (active) => {
+    realtime?.send({ type: 'typing', active });
   },
 
   abortActiveStream: () => {
@@ -273,6 +317,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const mySeq = ++wsSessionSeq;
     realtime?.close();
     realtime = null;
+    set({ selfReady: false, typingMembers: [] });
     const mode = modeOverride ?? get().viewMode;
     const audience = resolveEffectiveAudience(mode, Boolean(get().seatSession));
     try {
@@ -292,6 +337,24 @@ export const useAppStore = create<AppStore>((set, get) => ({
             } else void get().loadCampaignState(campaignId);
           } else if (msg.type === 'presence' && Array.isArray(msg.members)) {
             set({ onlineMembers: msg.members as OnlineMember[] });
+          } else if (msg.type === 'member_typing') {
+            const st = get().campaignState;
+            if (st && msg.branchId === st.activeBranch.id && typeof msg.seatId === 'string') {
+              const now = Date.now();
+              const seatId = msg.seatId;
+              const playerName = typeof msg.playerName === 'string' ? msg.playerName : '队友';
+              const active = Boolean(msg.active);
+              const nextList = get().typingMembers.filter((m) => m.seatId !== seatId && m.expiresAt > now);
+              if (active) {
+                nextList.push({ seatId, playerName, expiresAt: now + 6000 });
+                if (typingPruneTimer !== null) clearTimeout(typingPruneTimer);
+                typingPruneTimer = window.setTimeout(() => {
+                  const cutoff = Date.now();
+                  set((s) => ({ typingMembers: s.typingMembers.filter((m) => m.expiresAt > cutoff) }));
+                }, 6200);
+              }
+              set({ typingMembers: nextList });
+            }
           } else if (!get().isStreaming && msg.type === 'head_updated') {
             const st = get().campaignState;
             if (st && st.activeBranch.id === msg.branchId && typeof msg.headRevisionId === 'string') {
@@ -458,6 +521,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     let adjudicated = false;
     const controller = new AbortController();
     activeStreamController = controller;
+    get().sendTyping(false);
     set({ isStreaming: true, streamingText: '', streamingEvents: [], errorBanner: null });
 
     try {
@@ -469,6 +533,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
           expectedRevisionId: st.activeBranch.headRevisionId,
           commandId,
           input,
+          beginnerMode: get().beginnerMode,
           directCommand
         },
         {
@@ -529,7 +594,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     try {
       await streamPostSse(
         `/api/campaigns/${startCampaignId}/revisions/${revisionId}/swipe`,
-        { branchId: startBranchId },
+        { branchId: startBranchId, beginnerMode: get().beginnerMode },
         {
           onDelta: (delta) => {
             if (get().activeCampaignId === startCampaignId) {

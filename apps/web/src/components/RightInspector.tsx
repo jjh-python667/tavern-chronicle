@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Activity, Dices, Edit3, GitBranch, Minus, Plus, ShieldCheck, Sparkles, Swords, Users, X } from 'lucide-react';
+import { Activity, CheckCircle2, Dices, Edit3, GitBranch, Minus, Plus, ShieldCheck, Sparkles, Swords, Users, X } from 'lucide-react';
 import { QuickActions } from './QuickActions';
 import { useAppStore } from '../store/useAppStore';
+import { DIFFICULTY_EXPLAINERS, MODIFIER_EXPLAINERS } from '../utils/beginnerGuide';
 
 const abilities = [
   ['力量', 'STR'], ['敏捷', 'DEX'], ['体质', 'CON'],
@@ -29,6 +30,9 @@ export function RightInspector({
     seatSession,
     onlineMembers,
     isStreaming,
+    beginnerMode,
+    selfReady,
+    toggleReady,
     sendTurn,
     switchBranch,
     updateInvestigator,
@@ -154,10 +158,27 @@ export function RightInspector({
 
       {/* Compact Online Members Strip */}
       {(onlineMembers.length > 0 || seats.length > 1) && (
-        <div className="px-3 py-2 border-b border-[var(--border)] space-y-1 shrink-0">
-          <div className="text-[11px] font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
-            <Users className="w-3 h-3 text-[var(--accent)]" />
-            同桌在线 ({onlineMembers.length})
+        <div className="px-3 py-2 border-b border-[var(--border)] space-y-1.5 shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
+              <Users className="w-3 h-3 text-[var(--accent)]" />
+              同桌在线 ({onlineMembers.length})
+            </span>
+            {onlineMembers.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleReady}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-medium cursor-pointer transition-colors ${
+                  selfReady
+                    ? 'border-[var(--success)] bg-[var(--success)]/15 text-[var(--success)]'
+                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text-main)]'
+                }`}
+                title="向全桌同步你的准备状态，方便多人协商开团或推进回合"
+              >
+                <CheckCircle2 className="w-3 h-3" />
+                {selfReady ? '已准备' : '点击准备'}
+              </button>
+            )}
           </div>
           {onlineMembers.length > 0 ? (
             <div className="flex flex-wrap gap-1">
@@ -167,11 +188,14 @@ export function RightInspector({
                   className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10px] ${
                     m.audience === 'gm'
                       ? 'border-[var(--warning)]/50 bg-[var(--warning)]/10 text-[var(--warning)]'
-                      : 'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success)]'
+                      : m.ready
+                        ? 'border-[var(--success)] bg-[var(--success)]/15 text-[var(--success)] font-medium'
+                        : 'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success)]'
                   }`}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-current" />
                   {m.playerName}
+                  {m.ready && <span className="text-[9px]">✓已准备</span>}
                 </span>
               ))}
             </div>
@@ -274,18 +298,28 @@ export function RightInspector({
                     )}
                   </div>
 
+                  {beginnerMode && inv.notes && (
+                    <div className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent-soft)]/50 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--text-main)]">
+                      <span className="font-semibold text-[var(--accent)]">角色定位：</span>
+                      {inv.notes}
+                    </div>
+                  )}
+
                   {(isDnd
-                    ? [{ key: 'hp' as const, label: 'HP 生命', val: inv.hp, max: inv.maxHp, color: 'var(--success)' }]
+                    ? [{ key: 'hp' as const, label: 'HP 生命', hint: '归零进入死亡豁免', val: inv.hp, max: inv.maxHp, color: 'var(--success)' }]
                     : [
-                        { key: 'hp' as const, label: 'HP 生命', val: inv.hp, max: inv.maxHp, color: 'var(--success)' },
-                        { key: 'san' as const, label: 'SAN 理智', val: inv.san, max: inv.maxSan, color: 'var(--warning)' },
-                        { key: 'mp' as const, label: 'MP 魔法', val: inv.mp, max: inv.maxMp, color: 'var(--info)' },
-                        { key: 'luck' as const, label: '幸运', val: inv.luck, max: 99, color: 'var(--accent)' }
+                        { key: 'hp' as const, label: 'HP 生命', hint: '归零昏迷/濒死', val: inv.hp, max: inv.maxHp, color: 'var(--success)' },
+                        { key: 'san' as const, label: 'SAN 理智', hint: '遇诡异会扣除', val: inv.san, max: inv.maxSan, color: 'var(--warning)' },
+                        { key: 'mp' as const, label: 'MP 魔法', hint: '施法消耗', val: inv.mp, max: inv.maxMp, color: 'var(--info)' },
+                        { key: 'luck' as const, label: '幸运', hint: '可烧掉救回失败', val: inv.luck, max: 99, color: 'var(--accent)' }
                       ]
                   ).map((bar) => (
                     <div key={bar.label} className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-[var(--text-muted)]">{bar.label}</span>
+                      <div className="flex items-center justify-between text-[11px] gap-1">
+                        <span className="text-[var(--text-muted)] truncate">
+                          {bar.label}
+                          {beginnerMode && <span className="text-[10px] opacity-80"> · {bar.hint}</span>}
+                        </span>
                         <div className="flex items-center gap-1.5">
                           {canEditInv && (
                             <button
@@ -365,21 +399,35 @@ export function RightInspector({
                           </button>
                         </>}
                       </div>}
+                      {beginnerMode && (
+                        <div className="text-[10px] leading-relaxed text-[var(--text-muted)] bg-[var(--bg-input)]/70 rounded-md px-2 py-1.5 border border-[var(--border)]/60">
+                          {inv.hp === 0
+                            ? '0 HP 死亡豁免：每回合掷 1d20，≥10 成功，<10 失败；3 成稳定，3 败阵亡。'
+                            : 'AC 是敌人命中你的门槛；短休花生命骰回血，长休回满全部 HP 与法术位。'}
+                        </div>
+                      )}
                     </div>
                   ) : !viewingOtherSeat && (
-                    <div className="sheet-buttons">
-                      <button type="button" disabled={!canEditInv || dead || inv.hp >= inv.maxHp || inv.conditions.includes('已稳定')}
-                        onClick={() => void act('APPLY_HEALING', { targetActorId: inv.id, mode: 'first_aid' })}>
-                        {dying ? '急救稳定' : '急救 +1'}
-                      </button>
-                      <button type="button" disabled={!canEditInv || dead || dying || inv.hp >= inv.maxHp}
-                        onClick={() => void act('APPLY_HEALING', { targetActorId: inv.id, mode: 'medicine' })}>
-                        医学 1d3
-                      </button>
-                      <button type="button" disabled={!canEditInv || !inv.checkedSkills?.length}
-                        title={inv.checkedSkills?.join('、') || '通过技能检定后可成长'} onClick={() => void act('GROW_SKILLS')}>
-                        成长 · {inv.checkedSkills?.length ?? 0}
-                      </button>
+                    <div className="space-y-1.5">
+                      <div className="sheet-buttons">
+                        <button type="button" disabled={!canEditInv || dead || inv.hp >= inv.maxHp || inv.conditions.includes('已稳定')}
+                          onClick={() => void act('APPLY_HEALING', { targetActorId: inv.id, mode: 'first_aid' })}>
+                          {dying ? '急救稳定' : '急救 +1'}
+                        </button>
+                        <button type="button" disabled={!canEditInv || dead || dying || inv.hp >= inv.maxHp}
+                          onClick={() => void act('APPLY_HEALING', { targetActorId: inv.id, mode: 'medicine' })}>
+                          医学 1d3
+                        </button>
+                        <button type="button" disabled={!canEditInv || !inv.checkedSkills?.length}
+                          title={inv.checkedSkills?.join('、') || '通过技能检定后可成长'} onClick={() => void act('GROW_SKILLS')}>
+                          成长 · {inv.checkedSkills?.length ?? 0}
+                        </button>
+                      </div>
+                      {beginnerMode && (
+                        <div className="text-[10px] leading-relaxed text-[var(--text-muted)] bg-[var(--bg-input)]/70 rounded-md px-2 py-1.5 border border-[var(--border)]/60">
+                          急救止血回 1 HP/稳住濒死；医学回 1d3 HP；技能成功过即可在幕间点「成长」尝试永久提点。
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -408,7 +456,7 @@ export function RightInspector({
                   )}
 
                   {!viewingOtherSeat && (
-                    <QuickActions key={campaign.id + inv.id} actor={inv} isDnd={isDnd} busy={isStreaming || dead}
+                    <QuickActions key={campaign.id + inv.id} actor={inv} isDnd={isDnd} busy={isStreaming || dead} beginnerMode={beginnerMode}
                       targets={investigators.filter(other => other.id !== inv.id)} act={act} />
                   )}
 
@@ -498,6 +546,12 @@ export function RightInspector({
                   {viewingOtherSeat && (
                     <div className="text-[11px] text-[var(--warning)]">
                       正在查看队友的角色卡，切回本人即可检定。
+                    </div>
+                  )}
+                  {beginnerMode && (
+                    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)]/80 px-2.5 py-1.5 text-[10px] leading-relaxed text-[var(--text-muted)] space-y-0.5">
+                      <div>{isDnd ? DIFFICULTY_EXPLAINERS.dnd[difficulty] : DIFFICULTY_EXPLAINERS.coc[difficulty]}</div>
+                      <div>{isDnd ? MODIFIER_EXPLAINERS.dnd[bonusPenalty] : MODIFIER_EXPLAINERS.coc[bonusPenalty]}</div>
                     </div>
                   )}
                   <div className="grid grid-cols-2 gap-1.5">

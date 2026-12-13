@@ -154,7 +154,7 @@ export function OnboardingGuideModal({
                     )}
                   </div>
                   <p className="text-xs text-[var(--text-muted)]">
-                    内置 3 套纯跑团模组：《子夜四〇四》（CoC 校园微恐首推）、《布莱克伍德庄园》（CoC 7e 经典宅邸）、《灰岩哨站：哥布林遗迹》（D&D 5e 地城探险）。同时支持上传 Word（<code>.docx</code>）/ Markdown（<code>.md</code>/<code>.txt</code>）剧本自动防剧透拆解。
+                    内置 5 套开箱即玩世界观与全员 3–4 张预设角色卡：《子夜四〇四》（CoC 校园微恐）、《雾港末班车：失踪的第七节车厢》（CoC 1928 蒸汽列车）、《星坠学院：失控的秘法钟楼》（D&D 魔法学院）、《布莱克伍德庄园》（CoC 经典宅邸）、《灰岩哨站：哥布林遗迹》（D&D 地城探险）。同时支持上传 Word（<code>.docx</code>）/ Markdown（<code>.md</code>/<code>.txt</code>）剧本自动防剧透拆解。
                   </p>
                 </div>
 
@@ -170,7 +170,10 @@ export function OnboardingGuideModal({
                       <strong className="text-[var(--text-main)]">真人 KP / DM + AI 副手</strong>：同学语音开黑首推，AI 帮你阅读幕后并起草旁白、推荐检定，支持点名检定与图片展示物。
                     </li>
                     <li>
-                      <strong className="text-[var(--text-main)]">顶栏视图切换</strong>：房主可在「玩家桌面」与「KP 幕后」间一键切换；右侧保留调查员状态、快捷骰盘与战斗先攻追踪；手机等窄屏设备点顶部「资料」「桌面」按钮呼出侧边抽屉。
+                      <strong className="text-[var(--text-main)]">新手引导模式（默认开启）</strong>：顶栏随时可切换「新手引导 / 完整桌面」。开启后，每位玩家在输入框上方都能看到无剧透的建议行动卡片（明确标出怎么运行、有何后果），每条骰点/战斗/施法卡片底部也会给出白话规则解读。
+                    </li>
+                    <li>
+                      <strong className="text-[var(--text-main)]">顶栏视图切换</strong>：房主可在「玩家桌面」与「KP 幕后」间一键切换；右侧保留同桌在线准备、调查员状态、快捷骰盘与战斗先攻追踪；手机等窄屏设备点顶部「资料」「桌面」按钮呼出侧边抽屉。
                     </li>
                   </ul>
                 </div>

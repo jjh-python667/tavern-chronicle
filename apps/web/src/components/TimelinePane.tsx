@@ -36,12 +36,14 @@ import {
 import { useAppStore } from '../store/useAppStore';
 import { TacticalTable } from './TacticalTable';
 import { ChronicleProse } from './ChronicleProse';
+import { buildBeginnerActionOptions, explainEventForBeginner } from '../utils/beginnerGuide';
 import type { GameEvent, InvestigatorState } from '../types/api';
 
 function EventBadgeCard({
   ev,
   canEdit,
   isStreaming,
+  beginnerMode,
   getActorInv,
   canActForActor,
   onEditEvent,
@@ -53,6 +55,7 @@ function EventBadgeCard({
   ev: GameEvent;
   canEdit: boolean;
   isStreaming: boolean;
+  beginnerMode: boolean;
   getActorInv: (actorId: string) => InvestigatorState | undefined;
   canActForActor: (actorId: string) => boolean;
   onEditEvent: (eventId: string, text: string) => Promise<boolean>;
@@ -71,6 +74,13 @@ function EventBadgeCard({
   const [dialogueDraft, setDialogueDraft] = useState('');
   const [editBusy, setEditBusy] = useState(false);
   const p = ev.payload;
+  const beginnerNote = beginnerMode ? explainEventForBeginner(ev) : null;
+  const renderBeginnerNote = () =>
+    beginnerNote ? (
+      <div className="pt-1.5 mt-1 border-t border-[var(--border)]/50 text-[11px] leading-relaxed text-[var(--text-muted)]">
+        {beginnerNote}
+      </div>
+    ) : null;
 
   if (ev.eventType === 'DIALOGUE_SPOKEN') {
     const rawText = String(p.text ?? '');
@@ -194,37 +204,45 @@ function EventBadgeCard({
           </div>
         )}
         {(showBurnLuck || showPushRoll) && (
-          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--border)]/50">
-            {showBurnLuck && (
-              <button
-                type="button"
-                onClick={() =>
-                  onBurnLuck({
-                    actorId,
-                    amount: luckDiff,
-                    skillName,
-                    previousRoll: rollNum,
-                    requiredThreshold: thresholdNum
-                  })
-                }
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--warning)]/60 bg-[var(--warning)]/15 text-[var(--warning)] hover:bg-[var(--warning)]/25 font-medium cursor-pointer"
-              >
-                <Flame className="w-3.5 h-3.5" />
-                烧幸运挽回 (-{luckDiff} 幸运)
-              </button>
-            )}
-            {showPushRoll && (
-              <button
-                type="button"
-                onClick={() => onPushRoll(skillName)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--danger)]/60 bg-[var(--danger)]/15 text-[var(--danger)] hover:bg-[var(--danger)]/25 font-medium cursor-pointer"
-              >
-                <Zap className="w-3.5 h-3.5" />
-                孤注一掷重投
-              </button>
+          <div className="space-y-1.5 pt-1 border-t border-[var(--border)]/50">
+            <div className="flex flex-wrap items-center gap-2">
+              {showBurnLuck && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onBurnLuck({
+                      actorId,
+                      amount: luckDiff,
+                      skillName,
+                      previousRoll: rollNum,
+                      requiredThreshold: thresholdNum
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--warning)]/60 bg-[var(--warning)]/15 text-[var(--warning)] hover:bg-[var(--warning)]/25 font-medium cursor-pointer"
+                >
+                  <Flame className="w-3.5 h-3.5" />
+                  烧幸运挽回 (-{luckDiff} 幸运)
+                </button>
+              )}
+              {showPushRoll && (
+                <button
+                  type="button"
+                  onClick={() => onPushRoll(skillName)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--danger)]/60 bg-[var(--danger)]/15 text-[var(--danger)] hover:bg-[var(--danger)]/25 font-medium cursor-pointer"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  孤注一掷重投
+                </button>
+              )}
+            </div>
+            {beginnerMode && (
+              <div className="text-[10px] text-[var(--text-muted)]">
+                烧幸运：直接改判成功，但永久减少幸运值 ｜ 孤注一掷：免费重投一次，但若再次失败会招致更严重后果
+              </div>
             )}
           </div>
         )}
+        {renderBeginnerNote()}
       </div>
     );
   }
@@ -248,6 +266,7 @@ function EventBadgeCard({
             临时疯狂症状：{String(p.madnessSymptom)}
           </div>
         ) : null}
+        {renderBeginnerNote()}
       </div>
     );
   }
@@ -346,6 +365,7 @@ function EventBadgeCard({
           </span>}
         </div>
         {Boolean(p.damageDetail) && <div className="text-[11px] font-mono text-[var(--text-muted)]">{String(p.damageDetail)}</div>}
+        {renderBeginnerNote()}
       </div>
     );
   }
@@ -371,6 +391,7 @@ function EventBadgeCard({
             目标处于专注，需通过体质专注豁免（DC {String(p.concentrationCheckDc)}）
           </div>
         ) : null}
+        {renderBeginnerNote()}
       </div>
     );
   }
@@ -378,27 +399,33 @@ function EventBadgeCard({
   if (ev.eventType === 'SAVING_THROW_RESOLVED') {
     const ok = Boolean(p.success);
     return (
-      <div className="rule-card rule-line">
-        <span className="font-semibold">
-          {String(p.actorName)} · {String(p.ability)}豁免 (DC {String(p.dc)})
-        </span>
-        <span className={ok ? "font-mono text-[var(--success)]" : "font-mono text-[var(--danger)]"}>
-          1d20({String(p.roll)}){Number(p.modifier) >= 0 ? `+${String(p.modifier)}` : String(p.modifier)}={String(p.total)} · {ok ? '成功' : '失败'}
-        </span>
+      <div className="rule-card space-y-1">
+        <div className="rule-line">
+          <span className="font-semibold">
+            {String(p.actorName)} · {String(p.ability)}豁免 (DC {String(p.dc)})
+          </span>
+          <span className={ok ? "font-mono text-[var(--success)]" : "font-mono text-[var(--danger)]"}>
+            1d20({String(p.roll)}){Number(p.modifier) >= 0 ? `+${String(p.modifier)}` : String(p.modifier)}={String(p.total)} · {ok ? '成功' : '失败'}
+          </span>
+        </div>
+        {renderBeginnerNote()}
       </div>
     );
   }
 
   if (ev.eventType === 'SPELL_CAST') {
     return (
-      <div className="rule-card rule-line">
-        <span className="font-semibold text-[var(--info)]">
-          {String(p.actorName)} 施放 {Number(p.slotLevel) === 0 ? '戏法' : `${String(p.slotLevel)} 环`}「{String(p.spellName)}」
-          {p.concentration ? '（专注）' : ''}
-        </span>
-        {p.remainingSlots !== null && p.remainingSlots !== undefined && (
-          <span className="font-mono text-[11px] text-[var(--text-muted)]">余 {String(p.remainingSlots)} 个法术位</span>
-        )}
+      <div className="rule-card space-y-1">
+        <div className="rule-line">
+          <span className="font-semibold text-[var(--info)]">
+            {String(p.actorName)} 施放 {Number(p.slotLevel) === 0 ? '戏法' : `${String(p.slotLevel)} 环`}「{String(p.spellName)}」
+            {p.concentration ? '（专注）' : ''}
+          </span>
+          {p.remainingSlots !== null && p.remainingSlots !== undefined && (
+            <span className="font-mono text-[11px] text-[var(--text-muted)]">余 {String(p.remainingSlots)} 个法术位</span>
+          )}
+        </div>
+        {renderBeginnerNote()}
       </div>
     );
   }
@@ -411,11 +438,14 @@ function EventBadgeCard({
       crit_fail: '自然 1 · 失败 (+2)'
     };
     return (
-      <div className="rule-card rule-line">
-        <span className="font-semibold">{String(p.actorName)} · 死亡豁免</span>
-        <span className="font-mono font-semibold text-[var(--warning)]">
-          1d20 = {String(p.roll)} · {outcomeLabel[String(p.outcome)] ?? String(p.outcome)}
-        </span>
+      <div className="rule-card space-y-1">
+        <div className="rule-line">
+          <span className="font-semibold">{String(p.actorName)} · 死亡豁免</span>
+          <span className="font-mono font-semibold text-[var(--warning)]">
+            1d20 = {String(p.roll)} · {outcomeLabel[String(p.outcome)] ?? String(p.outcome)}
+          </span>
+        </div>
+        {renderBeginnerNote()}
       </div>
     );
   }
@@ -423,13 +453,16 @@ function EventBadgeCard({
   if (ev.eventType === 'HEALING_APPLIED') {
     const modes: Record<string, string> = { first_aid: '急救', medicine: '医学', potion: '药水', spell: '法术治疗' };
     return (
-      <div className="rule-card rule-line">
-        <span className="font-semibold text-[var(--success)]">
-          {String(p.actorName)} → {String(p.targetName)} · {modes[String(p.mode)] ?? String(p.mode)}
-        </span>
-        <span className="font-mono font-semibold text-[var(--success)]">
-          {p.stabilizeOnly ? '伤势已稳定' : `+${String(p.amount)} HP${p.stabilized ? ' · 已稳定伤势' : ''}`}
-        </span>
+      <div className="rule-card space-y-1">
+        <div className="rule-line">
+          <span className="font-semibold text-[var(--success)]">
+            {String(p.actorName)} → {String(p.targetName)} · {modes[String(p.mode)] ?? String(p.mode)}
+          </span>
+          <span className="font-mono font-semibold text-[var(--success)]">
+            {p.stabilizeOnly ? '伤势已稳定' : `+${String(p.amount)} HP${p.stabilized ? ' · 已稳定伤势' : ''}`}
+          </span>
+        </div>
+        {renderBeginnerNote()}
       </div>
     );
   }
@@ -448,19 +481,23 @@ function EventBadgeCard({
             </span>
           ))}
         </div>
+        {renderBeginnerNote()}
       </div>
     );
   }
 
   if (ev.eventType === 'REST_TAKEN') {
     return (
-      <div className="rule-card rule-line">
-        <span className="font-semibold text-[var(--success)]">
-          {String(p.actorName)} 完成{p.kind === 'long' ? '长休' : '短休'}
-        </span>
-        <span className="font-mono text-[11px]">
-          回复 {String(p.hpRestored ?? 0)} HP{p.slotsRestored ? ' · 法术位已回满' : ''}
-        </span>
+      <div className="rule-card space-y-1">
+        <div className="rule-line">
+          <span className="font-semibold text-[var(--success)]">
+            {String(p.actorName)} 完成{p.kind === 'long' ? '长休' : '短休'}
+          </span>
+          <span className="font-mono text-[11px]">
+            回复 {String(p.hpRestored ?? 0)} HP{p.slotsRestored ? ' · 法术位已回满' : ''}
+          </span>
+        </div>
+        {renderBeginnerNote()}
       </div>
     );
   }
@@ -475,11 +512,14 @@ function EventBadgeCard({
 
   if (ev.eventType === 'LUCK_BURNED') {
     return (
-      <div className="rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-3.5 py-2 text-xs flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[var(--warning)] font-medium">
-          <Flame className="w-3.5 h-3.5" />
-          {String(p.actorName)} 消耗 {String(p.amount)} 点幸运挽回「{String(p.skillName)}」检定
-        </span>
+      <div className="rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-3.5 py-2 text-xs space-y-1">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[var(--warning)] font-medium">
+            <Flame className="w-3.5 h-3.5" />
+            {String(p.actorName)} 消耗 {String(p.amount)} 点幸运挽回「{String(p.skillName)}」检定
+          </span>
+        </div>
+        {renderBeginnerNote()}
       </div>
     );
   }
@@ -536,6 +576,45 @@ function EventBadgeCard({
           线索公开：{String(p.title)}
         </div>
         <div className="text-[var(--text-muted)]">{String(p.summary)}</div>
+        {renderBeginnerNote()}
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'CLOCK_ADVANCED') {
+    return (
+      <div className="rule-card space-y-1">
+        <div className="rule-line">
+          <span className="font-semibold text-[var(--warning)]">
+            进度时钟 · {String(p.title ?? p.clockId)}
+          </span>
+          <span className="font-mono font-semibold text-[var(--warning)]">
+            {String(p.current ?? 0)} / {String(p.max ?? 4)}
+            {p.reason ? ` (${String(p.reason)})` : ''}
+          </span>
+        </div>
+        {renderBeginnerNote()}
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'NPC_ATTITUDE_UPDATED') {
+    const attitudeMap: Record<string, string> = {
+      hostile: '敌对',
+      wary: '警惕',
+      neutral: '中立',
+      friendly: '友善',
+      trusted: '信任'
+    };
+    return (
+      <div className="rule-card rule-line">
+        <span className="font-semibold text-[var(--info)]">
+          NPC 态度变化 · {String(p.name ?? p.npcId)}
+        </span>
+        <span className="font-mono text-[var(--text-main)]">
+          → {attitudeMap[String(p.attitude)] ?? String(p.attitude)}
+          {p.reason ? `（${String(p.reason)}）` : ''}
+        </span>
       </div>
     );
   }
@@ -673,7 +752,10 @@ export function TimelinePane({
     gmDraft,
     isDrafting,
     sfxEnabled,
+    beginnerMode,
+    typingMembers,
     toggleSfx,
+    sendTyping,
     abortActiveStream,
     clearError,
     clearGmDraft,
@@ -727,7 +809,10 @@ export function TimelinePane({
   const [narrationSaveBusy, setNarrationSaveBusy] = useState(false);
 
   const [isNearBottom, setIsNearBottom] = useState(true);
+  const [beginnerTipsDismissed, setBeginnerTipsDismissed] = useState(false);
+  const [actionDeckOpen, setActionDeckOpen] = useState(true);
   const nearBottomRef = useRef(true);
+  const typingIdleRef = useRef<number | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -781,6 +866,12 @@ export function TimelinePane({
     };
   }, [openTurnMenuId, lightboxHandout]);
 
+  useEffect(() => {
+    return () => {
+      if (typingIdleRef.current !== null) clearTimeout(typingIdleRef.current);
+    };
+  }, []);
+
   if (!campaignState) {
     return <main className="flex-1 flex items-center justify-center text-sm text-[var(--text-muted)]">正在加载战役时间线...</main>;
   }
@@ -827,6 +918,38 @@ export function TimelinePane({
   };
 
   const isDnd = campaign.rulesetPackId === 'dnd5e-subset';
+  const selfActorId = seatSession?.seat.actorId ?? Object.keys(projectedState.investigators)[0] ?? null;
+  const beginnerOptions = beginnerMode ? buildBeginnerActionOptions(campaignState, selfActorId) : [];
+  const didFirstAction = timeline.length > 1;
+  const didFirstCheck = timeline.some((t) =>
+    t.events.some((e) =>
+      [
+        'SKILL_CHECK_RESOLVED',
+        'SAN_CHECK_RESOLVED',
+        'COC_COMBAT_RESOLVED',
+        'DND_ATTACK_RESOLVED',
+        'SAVING_THROW_RESOLVED',
+        'DICE_ROLLED'
+      ].includes(e.eventType)
+    )
+  );
+  const foundFirstClue = projectedState.discoveredClues.length > 0;
+  const showBeginnerStrip = beginnerMode && !beginnerTipsDismissed && !(didFirstAction && didFirstCheck && foundFirstClue);
+  const notifyTyping = (nextText: string) => {
+    if (typingIdleRef.current !== null) {
+      clearTimeout(typingIdleRef.current);
+      typingIdleRef.current = null;
+    }
+    if (nextText.trim().length > 0) {
+      sendTyping(true);
+      typingIdleRef.current = window.setTimeout(() => {
+        sendTyping(false);
+        typingIdleRef.current = null;
+      }, 2500);
+    } else {
+      sendTyping(false);
+    }
+  };
   const quickChips = isDnd
       ? [
           { label: '/rc 察觉', run: '/rc 察觉' },
@@ -1027,6 +1150,42 @@ export function TimelinePane({
         }}
         className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
       >
+        {showBeginnerStrip && (
+          <div className="max-w-[740px] mx-auto rounded-xl border border-[var(--success)]/35 bg-[var(--success)]/8 px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="font-semibold text-[var(--success)] inline-flex items-center gap-1 shrink-0">
+                <Sparkles className="w-3.5 h-3.5" />
+                新手起手三步：
+              </span>
+              {[
+                { label: '① 选下方建议或输入行动', done: didFirstAction },
+                { label: '② 体验一次掷骰检定', done: didFirstCheck },
+                { label: '③ 发现首条线索', done: foundFirstClue }
+              ].map((step) => (
+                <span
+                  key={step.label}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] ${
+                    step.done
+                      ? 'border-[var(--success)]/50 bg-[var(--success)]/15 text-[var(--success)] line-through opacity-80'
+                      : 'border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-main)]'
+                  }`}
+                >
+                  {step.done && <Check className="w-3 h-3" />}
+                  {step.label}
+                </span>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setBeginnerTipsDismissed(true)}
+              className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer shrink-0"
+              title="暂时隐藏进度提示"
+            >
+              隐藏
+            </button>
+          </div>
+        )}
+
         {timeline.map((item) => {
           const { revision, events, activeNarration, narrations } = item;
           if (!activeNarration && events.length && events.every(e => e.eventType.startsWith('MAP_') || e.eventType === 'TACTICAL_MAP_SET')) return null;
@@ -1042,6 +1201,7 @@ export function TimelinePane({
                   ev={ev}
                   canEdit={!seatSession}
                   isStreaming={isStreaming}
+                  beginnerMode={beginnerMode}
                   getActorInv={getActorInv}
                   canActForActor={canActForActor}
                   onEditEvent={editEventText}
@@ -1106,7 +1266,7 @@ export function TimelinePane({
                               <MoreHorizontal className="w-3.5 h-3.5" />
                             </button>
                             {menuOpen && (
-                              <div className="absolute right-0 mt-1 w-40 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl py-1 text-xs z-30">
+                              <div className={`absolute right-0 mt-1 ${beginnerMode ? 'w-56' : 'w-40'} rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl py-1 text-xs z-30`}>
                                 <button
                                   type="button"
                                   disabled={isStreaming}
@@ -1115,10 +1275,15 @@ export function TimelinePane({
                                     setEditingNarrationId(activeNarration.id);
                                     setEditingNarrationText(activeNarration.content);
                                   }}
-                                  className="w-full text-left px-3 py-1.5 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                                  className="w-full text-left px-3 py-1.5 hover:bg-[var(--bg-elevated)] flex items-start gap-2 cursor-pointer disabled:opacity-40"
                                 >
-                                  <Edit3 className="w-3.5 h-3.5 text-[var(--accent)]" />
-                                  编辑本段旁白
+                                  <Edit3 className="w-3.5 h-3.5 text-[var(--accent)] mt-0.5 shrink-0" />
+                                  <div>
+                                    <div>编辑本段旁白</div>
+                                    {beginnerMode && (
+                                      <div className="text-[10px] text-[var(--text-muted)]">只润色文字，不改变骰点</div>
+                                    )}
+                                  </div>
                                 </button>
                                 <button
                                   type="button"
@@ -1127,10 +1292,15 @@ export function TimelinePane({
                                     setOpenTurnMenuId(null);
                                     void swipeRevision(revision.id);
                                   }}
-                                  className="w-full text-left px-3 py-1.5 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                                  className="w-full text-left px-3 py-1.5 hover:bg-[var(--bg-elevated)] flex items-start gap-2 cursor-pointer disabled:opacity-40"
                                 >
-                                  <RefreshCw className="w-3.5 h-3.5 text-[var(--accent)]" />
-                                  重写旁白 (Swipe)
+                                  <RefreshCw className="w-3.5 h-3.5 text-[var(--accent)] mt-0.5 shrink-0" />
+                                  <div>
+                                    <div>重写旁白 (Swipe)</div>
+                                    {beginnerMode && (
+                                      <div className="text-[10px] text-[var(--text-muted)]">锁死骰点结果，只让 AI 换一种写法</div>
+                                    )}
+                                  </div>
                                 </button>
                                 {revision.parentRevisionId && (
                                   <button
@@ -1140,10 +1310,15 @@ export function TimelinePane({
                                       setOpenTurnMenuId(null);
                                       void forkBranch(revision.parentRevisionId!, `改行动分支 (自 Rev #${revision.seqNo - 1})`);
                                     }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                                    className="w-full text-left px-3 py-1.5 hover:bg-[var(--bg-elevated)] flex items-start gap-2 cursor-pointer disabled:opacity-40"
                                   >
-                                    <GitBranch className="w-3.5 h-3.5 text-[var(--info)]" />
-                                    改行动分叉 (Fork)
+                                    <GitBranch className="w-3.5 h-3.5 text-[var(--info)] mt-0.5 shrink-0" />
+                                    <div>
+                                      <div>改行动分叉 (Fork)</div>
+                                      {beginnerMode && (
+                                        <div className="text-[10px] text-[var(--text-muted)]">退回上一回合另开平行线，原线保留</div>
+                                      )}
+                                    </div>
                                   </button>
                                 )}
                               </div>
@@ -1204,6 +1379,7 @@ export function TimelinePane({
                 ev={ev}
                 canEdit={false}
                 isStreaming={isStreaming}
+                beginnerMode={beginnerMode}
                 getActorInv={getActorInv}
                 canActForActor={canActForActor}
                 onEditEvent={editEventText}
@@ -1566,6 +1742,89 @@ export function TimelinePane({
             </div>
           )}
 
+          {typingMembers.length > 0 && (
+            <div className="flex items-center gap-1.5 text-[11px] text-[var(--accent)] px-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
+              <span>{typingMembers.map((m) => m.playerName).join('、')} 正在输入行动...</span>
+            </div>
+          )}
+
+          {beginnerMode && !whisperTargetSeatId && beginnerOptions.length > 0 && (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/70 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setActionDeckOpen((v) => !v)}
+                className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] hover:bg-[var(--bg-elevated)] cursor-pointer"
+              >
+                <span className="font-semibold text-[var(--success)] inline-flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  不知道做什么？点选建议行动（已标明运行机制与后果）
+                </span>
+                <span className="text-[var(--text-muted)] inline-flex items-center gap-1 shrink-0">
+                  {actionDeckOpen ? '收起' : '展开'}
+                  {actionDeckOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+                </span>
+              </button>
+              {actionDeckOpen && (
+                <div className="max-h-44 overflow-y-auto px-2.5 pb-2 pt-1 border-t border-[var(--border)]/60 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {beginnerOptions.map((opt) => {
+                    const riskClass =
+                      opt.risk === 'safe'
+                        ? 'border-[var(--success)]/45 bg-[var(--success)]/12 text-[var(--success)]'
+                        : opt.risk === 'risky'
+                          ? 'border-[var(--danger)]/45 bg-[var(--danger)]/12 text-[var(--danger)]'
+                          : 'border-[var(--warning)]/45 bg-[var(--warning)]/12 text-[var(--warning)]';
+                    return (
+                      <div
+                        key={opt.id}
+                        className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2 flex flex-col justify-between gap-1.5 text-[11px]"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="font-semibold text-[var(--text-main)] truncate">{opt.label}</span>
+                            <span className={`px-1.5 py-0.2 rounded-full border text-[10px] shrink-0 ${riskClass}`}>
+                              {opt.riskLabel}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-[var(--text-muted)] leading-relaxed">
+                            <strong className="text-[var(--text-main)]">怎么运行：</strong>
+                            {opt.howItWorks}
+                          </div>
+                          <div className="text-[10px] text-[var(--text-muted)] leading-relaxed">
+                            <strong className="text-[var(--text-main)]">可能后果：</strong>
+                            {opt.consequence}
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-[var(--border)]/50">
+                          <button
+                            type="button"
+                            disabled={isStreaming}
+                            onClick={() => {
+                              setInput(opt.actionText);
+                              notifyTyping(opt.actionText);
+                              textareaRef.current?.focus();
+                            }}
+                            className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[10px] cursor-pointer disabled:opacity-40"
+                          >
+                            填入编辑
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isStreaming}
+                            onClick={() => void sendTurn({ input: opt.actionText })}
+                            className="px-2 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-[10px] cursor-pointer disabled:opacity-40"
+                          >
+                            直接执行
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="composer-tools">
             <div className="command-strip">
               <label className="command-menu">
@@ -1611,7 +1870,11 @@ export function TimelinePane({
               ref={textareaRef}
               rows={1}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                setInput(e.target.value);
+                notifyTyping(e.target.value);
+              }}
+              onBlur={() => sendTyping(false)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
@@ -1622,8 +1885,10 @@ export function TimelinePane({
                 whisperTargetSeatId
                   ? '输入私聊密语（仅目标席位与 GM 可见，不触发 AI 公开旁白）...'
                   : campaign.mode === 'human_gm'
-                    ? '描述行动，等待主持人裁决…'
-                    : isDnd ? '描述行动，或输入 /rc 察觉…' : '描述行动，或输入 /rc 侦查…'
+                    ? '用大白话描述你的行动，等待主持人裁决…'
+                    : beginnerMode
+                      ? '用大白话描述你想做什么（例：我仔细检查桌上的旧日记），或直接点上方建议卡片…'
+                      : isDnd ? '描述行动，或输入 /rc 察觉…' : '描述行动，或输入 /rc 侦查…'
               }
               className="min-w-0 flex-1 min-h-[44px] max-h-36 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"
             />

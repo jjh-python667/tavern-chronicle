@@ -4,6 +4,7 @@ import { BookOpenCheck, Check, Copy, Download, ExternalLink, FileText, Play, Spa
 import { apiJson, copyTextSafe, generateClientId } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 import type { CampaignMode, ModuleListItem, ModulePack } from '../types/api';
+import { MODE_EXPLAINERS } from '../utils/beginnerGuide';
 import { ModuleEditor } from './ModuleEditor';
 
 const editorActionClass = 'rounded-md border border-[var(--border)] bg-[var(--bg-panel)] px-2.5 py-2 hover:border-[var(--accent)] disabled:opacity-50';
@@ -340,7 +341,18 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
           )}
 
           {tab === 'browse' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="space-y-3">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/70 px-3.5 py-2.5 text-[11px] text-[var(--text-muted)] leading-relaxed grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <strong className="text-[var(--accent)]">{MODE_EXPLAINERS.ai_gm.title}：</strong>
+                  {MODE_EXPLAINERS.ai_gm.consequence}
+                </div>
+                <div>
+                  <strong className="text-[var(--warning)]">{MODE_EXPLAINERS.human_gm.title}：</strong>
+                  {MODE_EXPLAINERS.human_gm.consequence}
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {modules.map((mod) => {
                 const chosenMode = launchModeByMod[mod.id] ?? mod.defaultMode;
                 return (
@@ -384,37 +396,60 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                         <span>秘密线索 {mod.clues.length} 条</span>
                         <span>预计 {mod.estimatedDuration}</span>
                       </div>
+
+                      {mod.presetInvestigators.length > 0 && (
+                        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2 space-y-1">
+                          <div className="text-[10px] font-semibold text-[var(--text-muted)]">开团即送预设角色阵容（联机可各自认领）</div>
+                          <div className="space-y-1">
+                            {mod.presetInvestigators.map((p) => (
+                              <div key={p.id} className="text-[10px] leading-snug text-[var(--text-muted)]">
+                                <span className="font-semibold text-[var(--text-main)]">{p.name}</span>
+                                <span>（{p.occupation}）</span>
+                                {p.notes && <span>：{p.notes}</span>}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2.5">
-                      <select
-                        value={chosenMode}
-                        aria-label={`${mod.title}主持方式`}
-                        onChange={(e) =>
-                          setLaunchModeByMod((prev) => ({ ...prev, [mod.id]: e.target.value as CampaignMode }))
-                        }
-                        className="min-w-0 flex-1 basis-28 rounded-md border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1.5"
-                      >
-                        <option value="ai_gm">AI 主持</option>
-                        <option value="human_gm">真人 KP</option>
-                      </select>
-                      <button type="button" disabled={busy} onClick={() => openEditor(mod)}
-                        className="rounded-md border border-[var(--border)] px-2.5 py-1.5 hover:border-[var(--accent)] disabled:opacity-50">
-                        {mod.isBuiltin ? '复制编辑' : '编辑'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleLaunch(mod.id, mod.defaultMode)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer shrink-0 disabled:opacity-50"
-                      >
-                        <Play className="w-3.5 h-3.5" />
-                        立即开团
-                      </button>
+                    <div className="space-y-1.5 border-t border-[var(--border)] pt-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={chosenMode}
+                          aria-label={`${mod.title}主持方式`}
+                          onChange={(e) =>
+                            setLaunchModeByMod((prev) => ({ ...prev, [mod.id]: e.target.value as CampaignMode }))
+                          }
+                          className="min-w-0 flex-1 basis-28 rounded-md border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1.5"
+                        >
+                          <option value="ai_gm">AI 主持</option>
+                          <option value="human_gm">真人 KP</option>
+                        </select>
+                        <button type="button" disabled={busy} onClick={() => openEditor(mod)}
+                          className="rounded-md border border-[var(--border)] px-2.5 py-1.5 hover:border-[var(--accent)] disabled:opacity-50">
+                          {mod.isBuiltin ? '复制编辑' : '编辑'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleLaunch(mod.id, mod.defaultMode)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer shrink-0 disabled:opacity-50"
+                        >
+                          <Play className="w-3.5 h-3.5" />
+                          立即开团
+                        </button>
+                      </div>
+                      <div className="text-[10px] text-[var(--text-muted)] leading-snug">
+                        {chosenMode === 'human_gm'
+                          ? MODE_EXPLAINERS.human_gm.howItWorks
+                          : MODE_EXPLAINERS.ai_gm.howItWorks}
+                      </div>
                     </div>
                   </div>
                 );
               })}
+              </div>
             </div>
           ) : tab === 'import' ? (
             <div className="space-y-4">

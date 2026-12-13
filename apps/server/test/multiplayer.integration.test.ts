@@ -2427,4 +2427,146 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       await srv.app.close();
     }
   });
+
+  it('serves 5 built-in worlds, spoiler-free room preview casts, beginner narrator mode, and WS ready/typing sync', async () => {
+    const narration = vi.fn().mockResolvedValue('雾气漫过车窗，你注意到桌上的怀表停在了 11:45。（建议：检查车票或询问列车长）');
+    const adapterOverride = {
+      narrator: { modelId: 'beginner-test', streamNarration: narration, proposeIntent: vi.fn() },
+      gmIntent: {
+        modelId: 'beginner-test',
+        streamNarration: narration,
+        proposeIntent: vi.fn().mockResolvedValue({ actionType: 'SPEAK', payload: {} })
+      }
+    };
+    const dbPath = makeTempDb();
+    const srv = await createServerApp({
+      dbPath,
+      rng: new FixedDiceSource({ d100Results: [22], d20Results: [16] }),
+      adapterOverride
+    });
+    const sockets: RecordedWs[] = [];
+
+    try {
+      const address = await srv.app.listen({ host: '127.0.0.1', port: 0 });
+      const wsBase = address.replace(/^http/i, 'ws');
+
+      // 1. All 5 built-in worlds with >= 3 preset characters each
+      const listRes = await srv.app.inject({ method: 'GET', url: '/api/modules' });
+      expect(listRes.statusCode).toBe(200);
+      const mods = listRes.json().modules as Array<{ id: string; presetInvestigators: Array<{ notes?: string }> }>;
+      expect(mods.length).toBeGreaterThanOrEqual(5);
+      expect(mods.some((m) => m.id === 'mod_mist_harbor_express')).toBe(true);
+      expect(mods.some((m) => m.id === 'mod_starfall_academy')).toBe(true);
+      for (const m of mods) {
+        expect(m.presetInvestigators.length).toBeGreaterThanOrEqual(3);
+      }
+
+      // 2. Launch both new worlds and verify spoiler-free room preview casts
+      const trainLaunch = await srv.app.inject({
+        method: 'POST',
+        url: '/api/modules/mod_mist_harbor_express/launch',
+        payload: { mode: 'ai_gm' }
+      });
+      expect(trainLaunch.statusCode).toBe(200);
+      const trainCamp = trainLaunch.json().campaign as { id: string; activeBranchId: string };
+
+      const academyLaunch = await srv.app.inject({
+        method: 'POST',
+        url: '/api/modules/mod_starfall_academy/launch',
+        payload: { mode: 'ai_gm' }
+      });
+      expect(academyLaunch.statusCode).toBe(200);
+      const academyCamp = academyLaunch.json().campaign as { id: string; activeBranchId: string };
+
+      const trainRoomRes = await srv.app.inject({ method: 'GET', url: `/api/campaigns/${trainCamp.id}/room` });
+      expect(trainRoomRes.statusCode).toBe(200);
+      const trainCode = (trainRoomRes.json() as { roomCode: string }).roomCode;
+
+      const trainPreviewRes = await srv.app.inject({ method: 'GET', url: `/api/rooms/preview?code=${trainCode}` });
+      expect(trainPreviewRes.statusCode).toBe(200);
+      const trainPreview = trainPreviewRes.json() as {
+        worldSynopsis: string;
+        scene: { location: string; time: string; tension: string };
+        seats: Array<{
+          id: string;
+          claimedBy: string | null;
+          investigator?: { occupation: string; hp: number; maxHp: number; topSkills: unknown[]; notes?: string };
+        }>;
+      };
+      expect(trainPreview.worldSynopsis).toContain('雾港');
+      expect(trainPreview.scene.location).toContain('餐车');
+      expect(trainPreview.seats).toHaveLength(4);
+      for (const s of trainPreview.seats) {
+        expect(s.investigator?.occupation).toBeTruthy();
+        expect(s.investigator?.topSkills.length).toBeGreaterThan(0);
+        expect(s.investigator?.notes).toBeTruthy();
+      }
+      // Strict Fog-of-War check: ZERO GM secrets / gmAgenda / hidden clocks in public preview
+      const previewStr = JSON.stringify(trainPreview);
+      expect(previewStr).not.toContain('gmAgenda');
+      expect(previewStr).not.toContain('旧海祭司');
+      expect(previewStr).not.toContain('1918 年沉船');
+      expect(previewStr).not.toContain('clk_mist_arrival');
+
+      // 3. Join second player & test WS ready + typing scoping (other campaign must NOT receive typing)
+      const unclaimedSeat = trainPreview.seats.find((s) => !s.claimedBy)!;
+      const joinRes = await srv.app.inject({
+        method: 'POST',
+        url: '/api/rooms/join',
+        payload: { roomCode: trainCode, playerName: '新手小周', seatId: unclaimedSeat.id }
+      });
+      expect(joinRes.statusCode).toBe(200);
+      const guest = joinRes.json() as { token: string; seat: { id: string } };
+
+      const wsHost = await connectWs(`${wsBase}/api/campaigns/${trainCamp.id}/ws?audience=player`);
+      const wsGuest = await connectWs(`${wsBase}/api/campaigns/${trainCamp.id}/ws?audience=player&token=${guest.token}`);
+      const wsOtherCamp = await connectWs(`${wsBase}/api/campaigns/${academyCamp.id}/ws?audience=player`);
+      sockets.push(wsHost, wsGuest, wsOtherCamp);
+
+      await wsHost.waitFor((m) => m.type === 'presence' && Array.isArray(m.members) && m.members.length === 2);
+
+      wsGuest.ws.send(JSON.stringify({ type: 'set_ready', ready: true }));
+      const readyPresence = await wsHost.waitFor(
+        (m) =>
+          m.type === 'presence' &&
+          Array.isArray(m.members) &&
+          (m.members as Array<{ seatId: string; ready?: boolean }>).some(
+            (mem) => mem.seatId === guest.seat.id && mem.ready === true
+          )
+      );
+      expect(readyPresence).toBeTruthy();
+
+      wsGuest.ws.send(JSON.stringify({ type: 'typing', active: true }));
+      const typingFrame = await wsHost.waitFor(
+        (m) => m.type === 'member_typing' && m.seatId === guest.seat.id && m.active === true
+      );
+      expect(typingFrame.playerName).toBe('新手小周');
+      wsOtherCamp.ws.send(JSON.stringify({ type: 'ping' }));
+      await wsOtherCamp.waitFor((m) => m.type === 'pong');
+      expect(wsOtherCamp.messages.some((m) => m.type === 'member_typing')).toBe(false);
+
+      // 4. Beginner mode prompt guidance on /turns (and zero GM secret leakage)
+      const headRev = srv.repo.getBranch(trainCamp.activeBranchId)!.headRevisionId;
+      const turnRes = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${trainCamp.id}/turns`,
+        headers: { 'x-seat-token': guest.token },
+        payload: {
+          branchId: trainCamp.activeBranchId,
+          expectedRevisionId: headRev,
+          beginnerMode: true,
+          input: '/rc 侦查'
+        }
+      });
+      expect(turnRes.statusCode).toBe(200);
+      expect(narration).toHaveBeenCalledOnce();
+      const narratorPrompt = JSON.stringify(narration.mock.calls[0][0].messages);
+      expect(narratorPrompt).toContain('新手友好模式');
+      expect(narratorPrompt).not.toContain('旧海祭司');
+      expect(narratorPrompt).not.toContain('1918 年沉船');
+    } finally {
+      for (const s of sockets) s.close();
+      await srv.app.close();
+    }
+  });
 });

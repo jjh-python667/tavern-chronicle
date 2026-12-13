@@ -13,6 +13,7 @@ import {
   MoreHorizontal,
   Plus,
   ShieldAlert,
+  Sparkles,
   Sun,
   Trash2,
   Upload,
@@ -46,9 +47,11 @@ export function TopBar({
     settings,
     seatSession,
     onlineMembers,
+    beginnerMode,
     selectCampaign,
     setViewMode,
     setTheme,
+    toggleBeginnerMode,
     leaveRoomSession,
     exportSessionLog,
     exportCampaignArchive,
@@ -196,6 +199,26 @@ export function TopBar({
 
       {/* Right: Room / AI Status / Overflow Menu */}
       <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={toggleBeginnerMode}
+          aria-pressed={beginnerMode}
+          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium cursor-pointer transition-colors ${
+            beginnerMode
+              ? 'border-[var(--success)]/60 bg-[var(--success)]/15 text-[var(--success)]'
+              : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text-main)]'
+          }`}
+          title={
+            beginnerMode
+              ? '当前已开启新手引导：显示行动选项运作机制、后果与规则白话解读（点击切换为完整简洁桌面）'
+              : '当前为完整桌面：点击开启新手引导（显示选项机制、后果与规则解读）'
+          }
+        >
+          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden md:inline">{beginnerMode ? '新手引导' : '完整桌面'}</span>
+          <span className="md:hidden">{beginnerMode ? '引导' : '桌面'}</span>
+        </button>
+
         {seatSession ? (
           <>
             <button

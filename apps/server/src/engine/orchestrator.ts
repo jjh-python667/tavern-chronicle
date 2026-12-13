@@ -80,6 +80,7 @@ export class TurnOrchestrator {
       input?: string;
       callerSeatId?: string;
       isGmAuthorized?: boolean;
+      beginnerMode?: boolean;
       signal?: AbortSignal;
       directCommand?: {
         actionType: ActionType;
@@ -444,6 +445,7 @@ export class TurnOrchestrator {
       customSystemPrompt: settings.customSystemPrompt,
       userPersonaName: settings.userPersonaName,
       userPersonaDesc: settings.userPersonaDesc,
+      beginnerMode: params.beginnerMode,
       excludedCrossBranchCount
     });
     this.lastTelemetryByCampaign.set(campaign.id, narratorCtx.telemetry);
@@ -517,7 +519,7 @@ export class TurnOrchestrator {
    * NEVER calls Ruleset.adjudicate or rolls dice — keeps committed dice faces & state 100% locked!
    */
   async swipeRevision(
-    params: { campaignId: string; branchId: string; revisionId: string; signal?: AbortSignal },
+    params: { campaignId: string; branchId: string; revisionId: string; beginnerMode?: boolean; signal?: AbortSignal },
     emit: (pkt: SsePacket) => void
   ): Promise<void> {
     const campaign = this.repo.getCampaign(params.campaignId);
@@ -565,6 +567,7 @@ export class TurnOrchestrator {
       customSystemPrompt: settings.customSystemPrompt,
       userPersonaName: settings.userPersonaName,
       userPersonaDesc: settings.userPersonaDesc,
+      beginnerMode: params.beginnerMode,
       excludedCrossBranchCount: Math.max(0, totalCampaignRevs - ancestry.length)
     });
     this.lastTelemetryByCampaign.set(campaign.id, narratorCtx.telemetry);

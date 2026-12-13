@@ -26,6 +26,7 @@ export interface OnlineMember {
   seatId: string;
   playerName: string;
   audience: 'gm' | 'player';
+  ready?: boolean;
 }
 
 export interface SeatSession {
@@ -52,13 +53,32 @@ export interface NetworkInfo {
   staticUiReady: boolean;
 }
 
+export interface RoomPreviewSeat extends Seat {
+  investigator?: {
+    id: string;
+    name: string;
+    occupation: string;
+    hp: number;
+    maxHp: number;
+    san: number;
+    maxSan: number;
+    luck: number;
+    ac?: number;
+    level?: number;
+    topSkills: Array<{ name: string; value: number }>;
+    notes?: string;
+  };
+}
+
 export interface RoomPreview {
   campaignId: string;
   campaignName: string;
   mode: CampaignMode;
   rulesetPackId: string;
   roomCode: string;
-  seats: Seat[];
+  worldSynopsis?: string;
+  scene?: WorldState['scene'];
+  seats: RoomPreviewSeat[];
 }
 
 export interface TimelineEntry {

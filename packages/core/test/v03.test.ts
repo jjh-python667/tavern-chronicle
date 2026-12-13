@@ -16,8 +16,9 @@ import {
 import type { Campaign, GameEvent, LoreEntry, Narration, Revision } from '../src/index.js';
 
 describe('Phase 3 v0.3 rulesets, chargen, slash commands & fog-of-war', () => {
-  it('generates valid CoC 7e and D&D 5e characters and exposes 3 pure-TRPG builtin modules', () => {
-    expect(BUILTIN_MODULE_PACKS).toHaveLength(3);
+  it('generates valid CoC 7e and D&D 5e characters and exposes 5 pure-TRPG builtin modules', () => {
+    expect(BUILTIN_MODULE_PACKS).toHaveLength(5);
+    expect(BUILTIN_MODULE_PACKS.every((m) => m.rulesetPackId === 'coc7e-subset' || m.rulesetPackId === 'dnd5e-subset')).toBe(true);
     const ruins = BUILTIN_MODULE_PACKS.find((m) => m.id === 'mod_greystone_ruins');
     expect(ruins).toBeTruthy();
     expect(ruins!.rulesetPackId).toBe('dnd5e-subset');

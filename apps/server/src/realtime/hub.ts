@@ -8,6 +8,8 @@ export interface RoomConnection {
   branchId: string;
   pinned?: boolean;
   lastPing?: number;
+  lastTyping?: number;
+  ready?: boolean;
   seatId: string;
   playerName: string;
   audience: 'gm' | 'player';
@@ -29,6 +31,17 @@ export class RealtimeHub {
       const current = this.rooms.get(conn.campaignId);
       if (current) {
         current.delete(conn);
+        for (const peer of current) {
+          if (peer.branchId === conn.branchId) {
+            this.sendJson(peer, {
+              type: 'member_typing',
+              branchId: conn.branchId,
+              seatId: conn.seatId,
+              playerName: conn.playerName,
+              active: false
+            });
+          }
+        }
         if (current.size === 0) {
           this.rooms.delete(conn.campaignId);
         } else {
@@ -38,15 +51,18 @@ export class RealtimeHub {
     };
   }
 
-  getOnlineMembers(campaignId: string): Array<{ seatId: string; playerName: string; audience: 'gm' | 'player' }> {
+  getOnlineMembers(campaignId: string): Array<{ seatId: string; playerName: string; audience: 'gm' | 'player'; ready: boolean }> {
     const set = this.rooms.get(campaignId);
     if (!set) return [];
-    const seen = new Map<string, { seatId: string; playerName: string; audience: 'gm' | 'player' }>();
+    const seen = new Map<string, { seatId: string; playerName: string; audience: 'gm' | 'player'; ready: boolean }>();
     for (const c of set) {
-      seen.set(`${c.seatId}:${c.playerName}`, {
+      const key = `${c.seatId}:${c.playerName}`;
+      const prev = seen.get(key);
+      seen.set(key, {
         seatId: c.seatId,
         playerName: c.playerName,
-        audience: c.audience
+        audience: c.audience,
+        ready: Boolean(prev?.ready || c.ready)
       });
     }
     return Array.from(seen.values());
@@ -55,6 +71,38 @@ export class RealtimeHub {
   private sendJson(conn: RoomConnection, msg: unknown): void {
     if (conn.socket.readyState === conn.socket.OPEN) {
       conn.socket.send(JSON.stringify(msg));
+    }
+  }
+
+  setReady(sender: RoomConnection, ready: boolean): void {
+    const room = this.rooms.get(sender.campaignId);
+    if (!room?.has(sender)) return;
+    const normalized = Boolean(ready);
+    for (const conn of room) {
+      if (conn === sender || (conn.seatId === sender.seatId && conn.playerName === sender.playerName)) {
+        conn.ready = normalized;
+      }
+    }
+    this.broadcastPresence(sender.campaignId);
+  }
+
+  typing(sender: RoomConnection, msg: Record<string, unknown>): void {
+    if (typeof msg.active !== 'boolean') return;
+    const room = this.rooms.get(sender.campaignId);
+    if (!room?.has(sender)) return;
+    const now = performance.now();
+    if (msg.active && sender.lastTyping !== undefined && now - sender.lastTyping < 250) return;
+    sender.lastTyping = now;
+    for (const conn of room) {
+      if (conn !== sender && conn.branchId === sender.branchId) {
+        this.sendJson(conn, {
+          type: 'member_typing',
+          branchId: sender.branchId,
+          seatId: sender.seatId,
+          playerName: sender.playerName,
+          active: msg.active
+        });
+      }
     }
   }
 

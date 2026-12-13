@@ -36,7 +36,7 @@ import { TurnOrchestrator, type SsePacket } from './engine/orchestrator.js';
 import { matchesImage } from './image-asset.js';
 import type { LlmAdapter } from './llm/adapter.js';
 import { resolveAdapters } from './llm/factory.js';
-import { RealtimeHub } from './realtime/hub.js';
+import { RealtimeHub, type RoomConnection } from './realtime/hub.js';
 
 export interface RuntimeNetworkState {
   host: string;
@@ -551,15 +551,16 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       socket.close(4003, 'Invalid branch');
       return;
     }
-    const connection = {
+    const connection: RoomConnection = {
       socket,
       campaignId: id,
       branchId: q.branchId || activeId,
       pinned: Boolean(q.branchId) && caller.kind !== 'seat',
+      ready: false,
       seatId: audience === 'gm' ? (gmSeat?.id ?? 'gm') : (caller.seatId ?? fallbackSeat?.id ?? 'host'),
       playerName: caller.playerName,
       audience
-    } as const;
+    };
     const detach = hub.addConnection(connection);
 
     socket.on('message', (raw: Buffer | string) => {
@@ -567,6 +568,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         if (raw.length > 1024) return;
         const msg = JSON.parse(raw.toString()) as Record<string, unknown>;
         if (msg.type === 'map_ping') hub.ping(connection, msg);
+        if (msg.type === 'set_ready') hub.setReady(connection, Boolean(msg.ready));
+        if (msg.type === 'typing') hub.typing(connection, msg);
         if (msg.type === 'ping') {
           socket.send(JSON.stringify({ type: 'pong' }));
         }
@@ -586,6 +589,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       expectedRevisionId: z.string().min(1),
       commandId: z.string().optional(),
       input: z.string().optional(),
+      beginnerMode: z.boolean().optional(),
       directCommand: z
         .object({
           actionType: ActionTypeSchema,
@@ -730,7 +734,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     if (!caller.isHost && !caller.isGmAuthorized) {
       throw new AuthError(403, '仅房主或 GM 可重写时间线旁白');
     }
-    const Body = z.object({ branchId: z.string().min(1) });
+    const Body = z.object({ branchId: z.string().min(1), beginnerMode: z.boolean().optional() });
     const body = Body.parse(req.body);
 
     const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
@@ -756,7 +760,13 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
     try {
       await orchestrator.swipeRevision(
-        { campaignId: id, branchId: body.branchId, revisionId: revId, signal: abortController.signal },
+        {
+          campaignId: id,
+          branchId: body.branchId,
+          revisionId: revId,
+          beginnerMode: body.beginnerMode,
+          signal: abortController.signal
+        },
         (pkt) => {
           if (!reply.raw.writableEnded) {
             reply.raw.write(formatSse(pkt));

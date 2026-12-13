@@ -45,7 +45,8 @@ export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
       luck: 60,
       skills: { 侦查: 60, 聆听: 55, 图书馆使用: 65, 物理学: 70, 机械维修: 50, 潜行: 45, 闪避: 45 },
       inventory: ['强光手电', '校园一卡通', '便携频谱App'],
-      conditions: []
+      conditions: [],
+      notes: '【线索解谜手】擅长物理学与查资料，适合在实验室、设备仪器前做调查检定；体格偏弱，遇险时请交给队友掩护。'
     },
     {
       id: 'inv_dorm_linxia',
@@ -60,7 +61,8 @@ export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
       luck: 65,
       skills: { 侦查: 70, 心理学: 60, 话术: 60, 潜行: 55, 攀爬: 50, 闪避: 50, 图书馆使用: 55 },
       inventory: ['单反相机', '备用电池', '录音笔'],
-      conditions: []
+      conditions: [],
+      notes: '【全能侦察与交涉】侦查与话术最高，最适合进屋找隐藏物品、套NPC的话；幸运值高，关键时刻适合用「烧幸运」救场。'
     },
     {
       id: 'inv_dorm_gulan',
@@ -75,7 +77,8 @@ export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
       luck: 55,
       skills: { 急救: 70, 医学: 65, 侦查: 55, 心理学: 55, 聆听: 55, 闪避: 45, 神秘学: 30 },
       inventory: ['便携急救包', '医用橡胶手套', '保温杯'],
-      conditions: []
+      conditions: [],
+      notes: '【团队急救后盾】拥有高额急救与医学，队友受伤或陷入重伤/昏迷时可立刻施救，也擅长听墙角与察言观色。'
     },
     {
       id: 'inv_dorm_zhao',
@@ -90,7 +93,8 @@ export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
       luck: 50,
       skills: { 格斗: 70, 闪避: 60, 侦查: 50, 聆听: 50, 威吓: 60, 撬锁: 40, 潜行: 40 },
       inventory: ['防风打火机', '折叠撬棍', '运动绷带'],
-      conditions: []
+      conditions: [],
+      notes: '【前排护卫与破门】血量最厚、格斗与闪避高，适合打头阵推门、正面应对危险与撬锁；理智偏低，见恐怖景象需小心。'
     }
   ],
   aiNpcs: [
@@ -266,7 +270,10 @@ export const MODULE_BLACKWOOD_MANOR: ModulePack = {
     narrativeGuidance: DEMO_COC_CHARACTER.narrativeGuidance
   },
   presetInvestigators: [
-    structuredClone(DEMO_COC_INVESTIGATOR),
+    {
+      ...structuredClone(DEMO_COC_INVESTIGATOR),
+      notes: '【核心调查员】侦查、图书馆使用与撬锁均衡，适合单人开团或作为小队队长搜证开锁。'
+    },
     {
       id: 'inv_sulan',
       name: '苏岚',
@@ -280,7 +287,8 @@ export const MODULE_BLACKWOOD_MANOR: ModulePack = {
       luck: 60,
       skills: { 侦查: 65, 话术: 70, 心理学: 60, 图书馆使用: 60, 聆听: 50, 闪避: 45 },
       inventory: ['记者证', '速写本', '袖珍手电'],
-      conditions: []
+      conditions: [],
+      notes: '【交涉与洞察】高话术与心理学，适合与老管家艾德华周旋、看穿谎言并梳理旧报纸资料。'
     },
     {
       id: 'inv_chenzhou',
@@ -295,7 +303,8 @@ export const MODULE_BLACKWOOD_MANOR: ModulePack = {
       luck: 50,
       skills: { 急救: 75, 医学: 70, 格斗: 55, 侦查: 50, 聆听: 55, 闪避: 50 },
       inventory: ['外科医药箱', '黄铜怀表'],
-      conditions: []
+      conditions: [],
+      notes: '【急救与护卫】血厚且医疗技能拉满，既能保护队友对抗突发袭击，也能在重伤时稳住伤势。'
     }
   ],
   aiNpcs: [
@@ -424,7 +433,8 @@ export const MODULE_GREYSTONE_RUINS: ModulePack = {
       attributes: { 力量: 16, 敏捷: 10, 体质: 14, 智力: 10, 感知: 12, 魅力: 15 },
       skills: { 近战攻击: 5, 运动: 5, 游说: 4, 洞悉: 3, 察觉: 1, 医药: 3, 隐匿: 0 },
       inventory: ['长剑', '圣徽盾牌 (+2 AC)', '链甲衫', '治疗药水 (2d4+2)'],
-      conditions: []
+      conditions: [],
+      notes: '【前排圣盾坦克】AC 16 与最高生命值，适合冲锋扛伤并用 1 环神术保护队友；新手最不易阵亡的选择。'
     },
     {
       id: 'hero_lyra',
@@ -446,7 +456,8 @@ export const MODULE_GREYSTONE_RUINS: ModulePack = {
       attributes: { 力量: 10, 敏捷: 17, 体质: 12, 智力: 14, 感知: 12, 魅力: 14 },
       skills: { 隐匿: 7, 调查: 4, 察觉: 3, 敏捷豁免: 5, 近战攻击: 5, 魅力欺瞒: 4, 奥秘: 2 },
       inventory: ['双短剑', '盗贼工具组', '皮甲', '钩爪绳索'],
-      conditions: []
+      conditions: [],
+      notes: '【潜行斥候与拆陷阱】隐匿 +7、敏捷豁免高，适合抢先探路、发现伏兵与解除地城机关。'
     },
     {
       id: 'hero_elric',
@@ -469,7 +480,32 @@ export const MODULE_GREYSTONE_RUINS: ModulePack = {
       attributes: { 力量: 8, 敏捷: 14, 体质: 12, 智力: 17, 感知: 13, 魅力: 11 },
       skills: { 奥秘: 5, 调查: 5, 察觉: 3, 洞悉: 3, 敏捷豁免: 2, 隐匿: 2 },
       inventory: ['奥术法杖', '法师护甲卷轴', '火焰箭戏法', '魔导书'],
-      conditions: []
+      conditions: [],
+      notes: '【奥秘解密与远程施法】奥秘与调查 +5，擅长解读矮人符文与远程法术输出；HP 偏低请站后排。'
+    },
+    {
+      id: 'hero_seraphina',
+      name: '塞拉菲娜',
+      occupation: '人类生命牧师 (Lv.1)',
+      hp: 10,
+      maxHp: 10,
+      san: 0,
+      maxSan: 0,
+      mp: 0,
+      maxMp: 0,
+      luck: 11,
+      ac: 15,
+      level: 1,
+      tempHp: 0,
+      hitDice: { current: 1, max: 1, die: '1d8' },
+      deathSaves: { successes: 0, failures: 0 },
+      savingThrowProficiencies: ['感知', '魅力'],
+      spellSlots: { '1': { current: 2, max: 2 } },
+      attributes: { 力量: 12, 敏捷: 10, 体质: 14, 智力: 11, 感知: 16, 魅力: 13 },
+      skills: { 医药: 5, 洞悉: 5, 察觉: 5, 游说: 3, 奥秘: 2, 近战攻击: 3 },
+      inventory: ['战锤', '圣徽圆盾', '鳞甲', '治疗神术祷词'],
+      conditions: [],
+      notes: '【团队治疗与感知雷达】高感知与医药，可施放治疗法术稳住队友血线，也能敏锐察觉暗处伏击。'
     }
   ],
   aiNpcs: [
@@ -567,8 +603,538 @@ export const MODULE_GREYSTONE_RUINS: ModulePack = {
   ]
 };
 
+export const MODULE_MIST_HARBOR_EXPRESS: ModulePack = {
+  id: 'mod_mist_harbor_express',
+  version: '1.0.0',
+  title: '雾港末班车：失踪的第七节车厢',
+  subtitle: 'CoC 7e 新手友好悬疑列车世界 · 1-4人开黑推荐',
+  recommendedPlayers: '1-4人',
+  estimatedDuration: '1-2小时',
+  tags: ['CoC 7e', '新手首推', '暴风雪山庄', '多人开黑'],
+  rulesetPackId: 'coc7e-subset',
+  defaultMode: 'ai_gm',
+  synopsis:
+    '1928年冬夜，开往雾港的蒸汽特快在大雪中突然急停。票根上写着“七号包厢”的乘客凭空消失，而列车员坚持这趟列车从来只有六节车厢。你们必须在拂晓前查明失踪车厢与古老怀表的秘密。',
+  openingNarration:
+    '刺耳的汽笛撕裂风雪，蒸汽特快在一片白茫茫的荒原铁轨上缓缓停住。餐车吊灯剧烈摇晃了一阵才重新亮起，茶杯里的红茶洒了半桌。穿深蓝制服的列车长额头渗出冷汗，压低声音对你们几位靠近尾部的乘客说：“各位……先别往后走，刚才有人说六号车厢后面多了一扇挂着铜铃的门。”',
+  scene: {
+    location: '三号暖气餐车',
+    time: '1928年冬夜 · 23:15',
+    tension: '大雪困车 · 悬疑初起'
+  },
+  characterCard: {
+    id: 'char_mist_express_kp',
+    name: '守密人 · 雾港末班车',
+    description: '1928年沿海铁路蒸汽特快世界观的守密人，擅长暴风雪封闭空间推理、节奏清晰的新手引导与多人分工协作。',
+    personality: '温和清晰、条理分明，对新手会顺带解释检定结果带来的场面变化，严守未解锁秘密。',
+    scenario: '暴风雪封锁的雾港蒸汽特快列车，四位素昧平生却各怀专长的乘客联手调查“不存在的第七节车厢”。',
+    firstMes:
+      '刺耳的汽笛撕裂风雪，蒸汽特快在一片白茫茫的荒原铁轨上缓缓停住。餐车吊灯剧烈摇晃了一阵才重新亮起，茶杯里的红茶洒了半桌。穿深蓝制服的列车长额头渗出冷汗，压低声音对你们几位靠近尾部的乘客说：“各位……先别往后走，刚才有人说六号车厢后面多了一扇挂着铜铃的门。”',
+    mesExample: '',
+    narrativeGuidance:
+      '鼓励 1-4 名玩家按各自职业分工行动（交涉、搜证、修理、护卫），每次旁白自然给出 2-3 个清晰可探索的方向，在解锁线索前严禁剧透第七节车厢真相。'
+  },
+  presetInvestigators: [
+    {
+      id: 'inv_train_shenlan',
+      name: '沈岚',
+      occupation: '铁道周刊调查记者',
+      hp: 10,
+      maxHp: 10,
+      san: 62,
+      maxSan: 62,
+      mp: 12,
+      maxMp: 12,
+      luck: 65,
+      attributes: { 力量: 45, 体质: 50, 体型: 50, 敏捷: 60, 外貌: 65, 智力: 70, 意志: 60, 教育: 75 },
+      skills: { 侦查: 70, 话术: 70, 心理学: 65, 图书馆使用: 60, 聆听: 55, 闪避: 45 },
+      inventory: ['记者采访本', '老式折叠相机', '车票存根'],
+      conditions: [],
+      notes: '【新手最推荐·线索核心】侦查与话术双 70，擅长询问列车长/乘客套话以及搜索车厢细节，幸运高容错大。'
+    },
+    {
+      id: 'inv_train_zhouheng',
+      name: '周衡',
+      occupation: '随车旅途医师',
+      hp: 11,
+      maxHp: 11,
+      san: 60,
+      maxSan: 60,
+      mp: 12,
+      maxMp: 12,
+      luck: 55,
+      attributes: { 力量: 50, 体质: 60, 体型: 55, 敏捷: 55, 外貌: 55, 智力: 75, 意志: 60, 教育: 80 },
+      skills: { 急救: 75, 医学: 70, 心理学: 60, 侦查: 55, 聆听: 55, 闪避: 45 },
+      inventory: ['真皮出诊箱', '镇静嗅盐', '便携体温计'],
+      conditions: [],
+      notes: '【团队急救与验伤】全队唯一专业医疗手，负责急救回血、检查乘客异常体征与安抚受惊人物。'
+    },
+    {
+      id: 'inv_train_tangyue',
+      name: '唐岳',
+      occupation: '蒸汽机车机械师',
+      hp: 12,
+      maxHp: 12,
+      san: 58,
+      maxSan: 58,
+      mp: 11,
+      maxMp: 11,
+      luck: 60,
+      attributes: { 力量: 65, 体质: 65, 体型: 60, 敏捷: 60, 外貌: 45, 智力: 70, 意志: 55, 教育: 65 },
+      skills: { 机械维修: 75, 撬锁: 65, 侦查: 60, 聆听: 60, 格斗: 50, 闪避: 50 },
+      inventory: ['万能扳手', '铜制机油灯', '铁路检修图'],
+      conditions: [],
+      notes: '【开锁与机械专家】擅长检修制动阀、撬开反锁车门和识破车厢结构机关，非常适合多人配合开路。'
+    },
+    {
+      id: 'inv_train_luzhao',
+      name: '陆昭',
+      occupation: '商行退伍护卫',
+      hp: 13,
+      maxHp: 13,
+      san: 55,
+      maxSan: 55,
+      mp: 10,
+      maxMp: 10,
+      luck: 50,
+      attributes: { 力量: 75, 体质: 70, 体型: 65, 敏捷: 65, 外貌: 50, 智力: 55, 意志: 55, 教育: 55 },
+      skills: { 格斗: 70, 闪避: 65, 威吓: 60, 聆听: 55, 侦查: 50, 潜行: 50 },
+      inventory: ['硬木防身手杖', '防风煤油灯', '备用绷带'],
+      conditions: [],
+      notes: '【前排护卫与警戒】最高生命值与格斗/闪避，遇突发袭击时负责顶在最前面保护队友或震慑可疑分子。'
+    }
+  ],
+  aiNpcs: [
+    {
+      id: 'npc_conductor_he',
+      name: '列车长何叔 (AI 角色)',
+      roleHint: '跑了二十年雾港线的老列车长，嘴上说按章办事，但对十年前沉雾隧道事故心有余悸。'
+    }
+  ],
+  locations: [
+    {
+      id: 'loc_dining_car',
+      aliases: ['餐车', '三号车厢'],
+      name: '三号暖气餐车',
+      connectedTo: ['loc_sleeper_car', 'loc_conductor_cabin'],
+      publicDescription: '铺着暗红桌布的温暖车厢，窗外大雪拍打玻璃，角落里留着一只无人认领的铜扣行李箱。',
+      gmNotes: '行李箱暗扣内有十年前旧票根，列车长何叔正站在这里安抚乘客。'
+    },
+    {
+      id: 'loc_sleeper_car',
+      aliases: ['卧铺', '六号车厢', '尾厢'],
+      name: '六号头等卧铺车厢',
+      connectedTo: ['loc_dining_car', 'loc_conductor_cabin', 'loc_car_seven'],
+      publicDescription: '走廊窄长而寂静，尽头紧闭的铁门把手挂着一枚结满冰霜的黄铜摇铃，门缝渗出冷雾。',
+      gmNotes: '未拿到列车调度日志与铜钥匙线索前，无法推开前往第七节车厢的封锁门。'
+    },
+    {
+      id: 'loc_conductor_cabin',
+      aliases: ['列车长室', '调度室', '值班室'],
+      name: '列车长调度室',
+      connectedTo: ['loc_dining_car', 'loc_sleeper_car'],
+      publicDescription: '墙上挂着雾港铁路时刻表与各节车厢备用钥匙板，桌上摊开一本泛黄的行车日志。',
+      gmNotes: '查阅行车日志或机械检修记录可解锁第七节车厢的编组秘密。'
+    },
+    {
+      id: 'loc_car_seven',
+      aliases: ['七号车厢', '第七节车厢', '神秘车厢'],
+      name: '封锁的第七节车厢',
+      connectedTo: ['loc_sleeper_car'],
+      lockedByClueId: 'clue_dispatch_log',
+      tensionHint: '时间停滞的寒雾与低沉钟摆声',
+      publicDescription: '车厢内部陈设停留在十年前的旧式装潢，正中央座钟倒转滴答作响，失踪乘客正呆坐在绒布座上。',
+      gmNotes: '将座钟拨回正确时刻或拉断连接制动阀即可令幻象车厢消散并安全救回失踪乘客。'
+    }
+  ],
+  clocks: [
+    {
+      id: 'clk_blizzard_freeze',
+      title: '蒸汽锅炉失压倒计时',
+      current: 1,
+      max: 6,
+      visibility: 'public',
+      onCompleteNote: '锅炉彻底熄火，车厢温度骤降，第七节车厢的冷雾开始向全车蔓延。'
+    },
+    {
+      id: 'clk_phantom_bell',
+      title: '尾厢铜铃共鸣（仅KP）',
+      current: 0,
+      max: 4,
+      visibility: 'gm_only',
+      onCompleteNote: '铜铃响满四声，第七节车厢试图脱离主列车驶入旧沉雾支线。'
+    }
+  ],
+  npcTracks: [
+    {
+      id: 'npc_conductor_track',
+      name: '列车长何叔',
+      attitude: 'wary',
+      locationId: 'loc_dining_car',
+      publicSummary: '神情紧张的老列车长，知道这条铁路线上的一些旧规矩，但不想引发全车恐慌。',
+      gmAgenda: '十年前曾亲历第七节车厢脱轨封存事件，若获得调查员信任会主动交出调度室钥匙。'
+    },
+    {
+      id: 'npc_passenger_lin',
+      name: '古董商林太太',
+      attitude: 'neutral',
+      locationId: 'loc_sleeper_car',
+      publicSummary: '坐在六号包厢的贵妇，声称自己刚才在走廊听见了十年前失踪弟弟的脚步声。',
+      gmAgenda: '随身携带一枚与第七节车厢座钟成对的铜怀表。'
+    }
+  ],
+  clues: [
+    {
+      id: 'clue_dispatch_log',
+      check: { keywords: ['日志', '行车', '时刻表', '行李箱', '调度'], skills: ['侦查', '图书馆使用', '机械维修'], difficulty: 'regular' },
+      title: '十年前封存的七号车厢编组单',
+      summary: '旧编组单与备用铜钥匙证实：第七节车厢原是十年前在沉雾隧道失事后封存的邮政尾厢，需用铜钥匙打开六号车厢尾门。',
+      triggerCondition: '搜查餐车行李箱或调度室行车日志，通过【侦查】/【图书馆使用】/【机械维修】'
+    },
+    {
+      id: 'clue_brass_watch',
+      check: { keywords: ['怀表', '林太太', '铜铃', '乘客'], skills: ['心理学', '话术', '侦查'], difficulty: 'regular' },
+      title: '停在 23:40 的双生铜怀表',
+      summary: '林太太的怀表与尾厢座钟互为校准件——只要把第七节车厢座钟拨正到 23:40，就能切断异常回响。',
+      triggerCondition: '在卧铺车厢询问林太太或检查铜铃，通过【心理学】/【话术】/【侦查】'
+    },
+    {
+      id: 'clue_express_finale',
+      check: {
+        keywords: ['座钟', '23:40', '制动阀', '拨正'],
+        verbs: ['拨', '调', '拉', '切断', '停止', '救'],
+        skills: ['机械维修', 'SAN'],
+        difficulty: 'regular',
+        locationId: 'loc_car_seven',
+        requiresAll: ['clue_dispatch_log', 'clue_brass_watch'],
+        sanFailureLoss: '1d4'
+      },
+      title: '尾声 · 重归正轨的雾港特快',
+      summary: '随着座钟指针停在 23:40，寒雾瞬间消散，失踪乘客安全回到六号车厢，蒸汽机车重新喷出温暖白烟驶向雾港。',
+      triggerCondition: '在第七节车厢集齐编组单与怀表线索后拨正座钟或拉断制动阀'
+    }
+  ],
+  loreEntries: [
+    {
+      title: '雾港夜班特快公开世界观',
+      keys: ['雾港', '列车', '蒸汽', '暴风雪', '车厢'],
+      content: '1928年沿海铁路网以蒸汽特快连接雾港与内陆大城。冬季暴风雪频发，老车厢仍保留黄铜气灯与机械摇铃。本局强调多人分工搜证与推理，普通对话不扣血，仅在冒险探查或直面异常时由引擎自动掷骰。',
+      visibility: 'public',
+      unlockClueId: null,
+      priority: 120,
+      enabled: true,
+      constant: true
+    },
+    {
+      title: '【GM秘密】封存七号车厢编组真相',
+      keys: ['日志', '七号车厢', '钥匙', '调度'],
+      content: 'SECRET_EXPRESS_LOG: 编组单夹层藏着六号尾门铜钥匙，记录了十年前 23:40 沉雾隧道停车事故。拿到后方可进入封锁的第七节车厢。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_dispatch_log',
+      priority: 145,
+      enabled: true,
+      constant: false
+    },
+    {
+      title: '【GM秘密】双生铜怀表的校准时刻',
+      keys: ['怀表', '座钟', '23:40', '林太太'],
+      content: 'SECRET_EXPRESS_WATCH: 林太太的怀表指针卡死在 23:40，正是十年前事故发生的瞬间。把第七节车厢倒转的座钟拨至 23:40 可安全解除异常。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_brass_watch',
+      priority: 150,
+      enabled: true,
+      constant: false
+    },
+    {
+      title: '【GM秘密】列车脱困结局',
+      keys: ['座钟', '23:40', '制动阀', '尾声'],
+      content: 'SECRET_EXPRESS_END: 座钟归位，异常回响终止，全员与失踪乘客平安抵达雾港站。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_express_finale',
+      priority: 160,
+      enabled: true,
+      constant: false
+    }
+  ]
+};
+
+export const MODULE_STARFALL_ACADEMY: ModulePack = {
+  id: 'mod_starfall_academy',
+  version: '1.0.0',
+  title: '星坠学院：失控的秘法钟楼',
+  subtitle: 'D&D 5e 新手友好奇幻冒险世界 · 1-4人小队开黑',
+  recommendedPlayers: '1-4人',
+  estimatedDuration: '1-2小时',
+  tags: ['D&D 5e', '新手首推', '奇幻学院', '多人开黑'],
+  rulesetPackId: 'dnd5e-subset',
+  defaultMode: 'ai_gm',
+  synopsis:
+    '浮空城“星坠学院”每年一度的星象庆典前夜，学院中央的秘法钟楼突然渗出失控的星界魔力，发条魔像开始暴走。四名不同职业的见习冒险者必须在钟声午夜敲响前稳定法阵。',
+  openingNarration:
+    '银白色的星屑从钟楼尖顶簌簌坠落，学院正门广场的魔法提灯忽明忽暗。教导主任挥动法杖暂时稳住广场屏障，焦急地看向你们四人小队：“钟楼顶层的星象核心松动了！温室和禁书廊里还有两块稳定符石，拜托你们分头协作，在裂隙扩大前修好钟楼！”',
+  scene: {
+    location: '星坠学院 · 正门星辉广场',
+    time: '星象庆典前夜 · 20:30',
+    tension: '魔力涌动 · 奇幻冒险'
+  },
+  characterCard: {
+    id: 'char_starfall_dm',
+    name: '地下城主 · 星坠学院',
+    description: '轻松明快的奇幻魔法学院世界观地下城主，擅长带领新手体验 D&D 5e 的 d20 检定、施法、豁免与团队配合。',
+    personality: '生动幽默、节奏明快、鼓励创意解法与小队配合，对新手清晰说明行动风险与结果。',
+    scenario: '浮空城星坠学院秘法钟楼失控危机，四人奇幻冒险小队收集符石、对抗发条魔像并修复星象核心。',
+    firstMes:
+      '银白色的星屑从钟楼尖顶簌簌坠落，学院正门广场的魔法提灯忽明忽暗。教导主任挥动法杖暂时稳住广场屏障，焦急地看向你们四人小队：“钟楼顶层的星象核心松动了！温室和禁书廊里还有两块稳定符石，拜托你们分头协作，在裂隙扩大前修好钟楼！”',
+    mesExample: '',
+    narrativeGuidance:
+      '清晰呈现每位冒险者的职业高光时刻（骑士护卫、法师解谜、斥候潜行、牧师支援），自然给出 2-3 个可选方向与大致风险。'
+  },
+  presetInvestigators: [
+    {
+      id: 'hero_star_roland',
+      name: '罗兰·银盾',
+      occupation: '人类圣盾骑士 (Lv.1)',
+      hp: 13,
+      maxHp: 13,
+      san: 0,
+      maxSan: 0,
+      mp: 0,
+      maxMp: 0,
+      luck: 12,
+      ac: 16,
+      level: 1,
+      tempHp: 2,
+      hitDice: { current: 1, max: 1, die: '1d10' },
+      deathSaves: { successes: 0, failures: 0 },
+      savingThrowProficiencies: ['力量', '体质'],
+      spellSlots: { '1': { current: 2, max: 2 } },
+      attributes: { 力量: 16, 敏捷: 10, 体质: 15, 智力: 10, 感知: 12, 魅力: 14 },
+      skills: { 近战攻击: 5, 运动: 5, 游说: 4, 察觉: 2, 洞悉: 3, 隐匿: 0 },
+      inventory: ['星铁长剑', '鸢形盾 (+2 AC)', '链甲', '治疗药水 (2d4+2)'],
+      conditions: [],
+      notes: '【前排抗伤·新手最稳】AC 16 + 临时生命，负责迎击发条魔像、推开重物并替脆皮队友挡刀。'
+    },
+    {
+      id: 'hero_star_vera',
+      name: '薇拉·星语',
+      occupation: '高等精灵秘术学徒 (Lv.1)',
+      hp: 8,
+      maxHp: 8,
+      san: 0,
+      maxSan: 0,
+      mp: 0,
+      maxMp: 0,
+      luck: 11,
+      ac: 12,
+      level: 1,
+      tempHp: 0,
+      hitDice: { current: 1, max: 1, die: '1d6' },
+      deathSaves: { successes: 0, failures: 0 },
+      savingThrowProficiencies: ['智力', '感知'],
+      spellSlots: { '1': { current: 2, max: 2 } },
+      attributes: { 力量: 8, 敏捷: 14, 体质: 12, 智力: 17, 感知: 13, 魅力: 11 },
+      skills: { 奥秘: 5, 调查: 5, 察觉: 3, 洞悉: 3, 隐匿: 2, 近战攻击: 2 },
+      inventory: ['星木法杖', '学院魔导书', '魔法飞弹法术卷轴'],
+      conditions: [],
+      notes: '【法术与解谜主力】奥秘/调查 +5，擅长破解魔法锁、远程施法；HP 较少注意别冲在最前面。'
+    },
+    {
+      id: 'hero_star_finn',
+      name: '菲恩·影步',
+      occupation: '半身人灵巧斥候 (Lv.1)',
+      hp: 10,
+      maxHp: 10,
+      san: 0,
+      maxSan: 0,
+      mp: 0,
+      maxMp: 0,
+      luck: 15,
+      ac: 14,
+      level: 1,
+      tempHp: 0,
+      hitDice: { current: 1, max: 1, die: '1d8' },
+      deathSaves: { successes: 0, failures: 0 },
+      savingThrowProficiencies: ['敏捷', '智力'],
+      attributes: { 力量: 10, 敏捷: 17, 体质: 12, 智力: 14, 感知: 12, 魅力: 13 },
+      skills: { 隐匿: 7, 察觉: 4, 调查: 4, 敏捷豁免: 5, 近战攻击: 5, 魅力欺瞒: 3 },
+      inventory: ['短弓与箭袋', '精工匕首', '撬锁工具', '攀爬钩爪'],
+      conditions: [],
+      notes: '【潜行探路与开锁】隐匿 +7、敏捷豁免高，最适合绕过魔像、发现隐藏机关与远程偷袭。'
+    },
+    {
+      id: 'hero_star_selene',
+      name: '塞琳娜',
+      occupation: '提夫林星辉牧师 (Lv.1)',
+      hp: 10,
+      maxHp: 10,
+      san: 0,
+      maxSan: 0,
+      mp: 0,
+      maxMp: 0,
+      luck: 12,
+      ac: 15,
+      level: 1,
+      tempHp: 0,
+      hitDice: { current: 1, max: 1, die: '1d8' },
+      deathSaves: { successes: 0, failures: 0 },
+      savingThrowProficiencies: ['感知', '魅力'],
+      spellSlots: { '1': { current: 2, max: 2 } },
+      attributes: { 力量: 12, 敏捷: 10, 体质: 14, 智力: 12, 感知: 16, 魅力: 14 },
+      skills: { 医药: 5, 洞悉: 5, 察觉: 5, 游说: 4, 奥秘: 3, 近战攻击: 3 },
+      inventory: ['月银权杖', '星辉圣徽', '鳞甲', '治愈药草'],
+      conditions: [],
+      notes: '【治疗支援与交涉】拥有治疗法术位与高感知，能随时拉起受伤队友，并说服学院里的魔法守卫。'
+    }
+  ],
+  aiNpcs: [
+    {
+      id: 'npc_owl_pip',
+      name: '发条猫头鹰皮普 (AI 队友)',
+      roleHint: '学院的机械信使，熟悉各馆近道，喜欢用俏皮语气提醒新手注意法术位和地形。'
+    }
+  ],
+  locations: [
+    {
+      id: 'loc_star_plaza',
+      aliases: ['广场', '正门'],
+      name: '星坠学院 · 正门星辉广场',
+      connectedTo: ['loc_alchemy_greenhouse', 'loc_forbidden_gallery'],
+      publicDescription: '铺满星纹白石的圆形广场，北侧通向玻璃穹顶的炼金温室，东侧连着高耸的禁书廊。',
+      gmNotes: '教导主任维持着入口屏障，建议小队先前往温室和禁书廊取回两块稳定符石。'
+    },
+    {
+      id: 'loc_alchemy_greenhouse',
+      aliases: ['温室', '炼金温室'],
+      name: '月光炼金温室',
+      connectedTo: ['loc_star_plaza', 'loc_clocktower_top'],
+      publicDescription: '发光藤蔓垂挂在水晶穹顶下，中央花台上悬浮着一枚淡蓝色的「水银稳定符石」，周围徘徊着一具故障的园丁魔像。',
+      gmNotes: '隐匿绕过、运动推开或奥秘安抚魔像即可安全拿到水银稳定符石。'
+    },
+    {
+      id: 'loc_forbidden_gallery',
+      aliases: ['禁书廊', '图书馆'],
+      name: '星象禁书廊',
+      connectedTo: ['loc_star_plaza', 'loc_clocktower_top'],
+      publicDescription: '漂浮的古籍在书架间盘旋，黄铜讲台上锁着刻有校准星图的「琥珀稳定符石」。',
+      gmNotes: '通过奥秘或调查检定可解开讲台星图锁拿到琥珀符石。'
+    },
+    {
+      id: 'loc_clocktower_top',
+      aliases: ['钟楼', '顶层', '钟楼顶层'],
+      name: '秘法钟楼顶层',
+      connectedTo: ['loc_alchemy_greenhouse', 'loc_forbidden_gallery'],
+      lockedByClueId: 'clue_mercury_rune',
+      tensionHint: '星界风压与旋转巨型齿轮',
+      publicDescription: '巨大的黄铜星盘高速旋转，中央裂隙迸射紫色电弧，两处凹槽正等待镶嵌稳定符石。',
+      gmNotes: '放入两块符石并通过一次核心校准检定即可关闭裂隙完成本局。'
+    }
+  ],
+  clocks: [
+    {
+      id: 'clk_arcane_rift',
+      title: '秘法裂隙扩张倒计时',
+      current: 1,
+      max: 6,
+      visibility: 'public',
+      onCompleteNote: '钟楼魔力溢出，全校进入紧急撤离，必须迎战完全充能的星界守卫。'
+    }
+  ],
+  npcTracks: [
+    {
+      id: 'npc_dean_aldrich',
+      name: '教导主任奥德里奇',
+      attitude: 'friendly',
+      locationId: 'loc_star_plaza',
+      publicSummary: '白须齐胸的老法师，全力信任你们小队，并可提供药水补给。',
+      gmAgenda: '隐瞒这次裂隙其实源于一名高年级学徒私改星盘。'
+    },
+    {
+      id: 'npc_golem_warden',
+      name: '园丁发条魔像',
+      attitude: 'wary',
+      locationId: 'loc_alchemy_greenhouse',
+      publicSummary: '手持黄铜修枝剪的半失控魔像，会对贸然踏入花台的人发出警报。',
+      gmAgenda: '只需念出学院花园口令或精准拆下背部发条即可立刻停机。'
+    }
+  ],
+  clues: [
+    {
+      id: 'clue_mercury_rune',
+      check: { keywords: ['符石', '花台', '魔像', '温室'], skills: ['隐匿', '奥秘', '运动', '察觉'], difficulty: 'regular', locationId: 'loc_alchemy_greenhouse' },
+      title: '水银稳定符石与钟楼通行印',
+      summary: '你们顺利取回淡蓝色的水银稳定符石，同时获得了开启秘法钟楼顶层电梯的通行印记。',
+      triggerCondition: '在月光炼金温室通过【隐匿】/【奥秘】/【运动】/【察觉】DC 12'
+    },
+    {
+      id: 'clue_amber_rune',
+      check: { keywords: ['书架', '讲台', '星图', '琥珀', '古籍'], skills: ['奥秘', '调查', '察觉'], difficulty: 'regular', locationId: 'loc_forbidden_gallery' },
+      title: '琥珀稳定符石与校准顺序',
+      summary: '古籍星图指明须按「水银居左、琥珀居右」嵌入钟楼星盘凹槽才能安全平息裂隙。',
+      triggerCondition: '在星象禁书廊通过【奥秘】/【调查】/【察觉】DC 12'
+    },
+    {
+      id: 'clue_starfall_finale',
+      check: {
+        keywords: ['星盘', '凹槽', '符石', '裂隙', '校准'],
+        verbs: ['嵌', '放', '校准', '修复', '关闭', '稳定'],
+        skills: ['奥秘', '运动', '调查'],
+        difficulty: 'regular',
+        locationId: 'loc_clocktower_top',
+        requiresAll: ['clue_mercury_rune', 'clue_amber_rune']
+      },
+      title: '尾声 · 星辉重燃的学院庆典',
+      summary: '两枚符石同时亮起金色光晕，紫色裂隙缓缓闭合，钟楼敲响清越的庆典钟声，全校师生向你们欢呼致敬！',
+      triggerCondition: '集齐两块符石后，在秘法钟楼顶层嵌入并校准星盘'
+    }
+  ],
+  loreEntries: [
+    {
+      title: '星坠学院公开世界观',
+      keys: ['星坠学院', '浮空城', '钟楼', '魔像', '庆典'],
+      content: '星坠学院是一座悬浮在云海之上的奇幻魔法学府，以星象法阵维持浮空与照明。D&D 5e 采用 1d20 + 技能加值对比难度 DC（常规 12、困难 15），掷得越高越容易成功；受伤可用治疗法术、药水或短休/长休恢复。',
+      visibility: 'public',
+      unlockClueId: null,
+      priority: 120,
+      enabled: true,
+      constant: true
+    },
+    {
+      title: '【GM秘密】水银符石与通行印记',
+      keys: ['水银', '符石', '魔像', '温室'],
+      content: 'SECRET_STAR_MERCURY: 符石底座刻有钟楼顶层通行符文，取回后小队即可直达秘法钟楼顶层。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_mercury_rune',
+      priority: 145,
+      enabled: true,
+      constant: false
+    },
+    {
+      title: '【GM秘密】琥珀符石校准法则',
+      keys: ['琥珀', '星图', '禁书廊', '校准'],
+      content: 'SECRET_STAR_AMBER: 星盘须左水银右琥珀同步嵌入，反插会触发一次轻微电弧反震。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_amber_rune',
+      priority: 150,
+      enabled: true,
+      constant: false
+    },
+    {
+      title: '【GM秘密】学院危机化解结局',
+      keys: ['星盘', '裂隙', '庆典', '结局'],
+      content: 'SECRET_STAR_END: 裂隙彻底闭合，学院庆典如期举行，小队荣获「星辉守护者」勋章。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_starfall_finale',
+      priority: 160,
+      enabled: true,
+      constant: false
+    }
+  ]
+};
+
 export const BUILTIN_MODULE_PACKS: ModulePack[] = [
   MODULE_MIDNIGHT_DORM_404,
+  MODULE_MIST_HARBOR_EXPRESS,
+  MODULE_STARFALL_ACADEMY,
   MODULE_BLACKWOOD_MANOR,
   MODULE_GREYSTONE_RUINS
 ];

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Download, Globe, HelpCircle, Laptop, RefreshCw, Users, Wifi, X } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Download, Globe, HelpCircle, Laptop, RefreshCw, Sparkles, Users, Wifi, X } from 'lucide-react';
 import { copyTextSafe, isTauriDesktop } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 
@@ -17,6 +17,8 @@ export function RoomModal({
     roomInfo,
     networkInfo,
     onlineMembers,
+    selfReady,
+    toggleReady,
     fetchRoomAndNetwork,
     rotateRoomCode,
     releaseSeat,
@@ -60,6 +62,9 @@ export function RoomModal({
     ...(networkInfo?.virtualLanUrls ?? []).map((u) => ({ label: '异地组网 (Tailscale / 虚拟局域网)', url: `${u}/?join=${roomCode}` })),
     ...(networkInfo?.lanUrls ?? []).map((u) => ({ label: '同 Wi-Fi / 宿舍局域网', url: `${u}/?join=${roomCode}` }))
   ];
+  const allSeats = roomInfo?.seats ?? campaignState?.seats ?? [];
+  const playerSeatCount = allSeats.filter((s) => s.role === 'player').length;
+  const readyCount = onlineMembers.filter((m) => m.ready).length;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -105,6 +110,17 @@ export function RoomModal({
               {errMsg}
             </div>
           )}
+
+          {/* 3-step Multiplayer Ready Guide */}
+          <div className="rounded-xl border border-[var(--accent)]/35 bg-[var(--accent-soft)]/50 p-3 space-y-1">
+            <div className="font-semibold text-[var(--accent)] inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              3 步开启多人好友跑团（好友无需安装客户端）
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+              ① 房主开启局域网监听（或同连 Tailscale/EasyTier 异地组网）→ ② 把下方直连链接发给好友，好友在网页里看完世界观即可认领预设角色卡（或选职业模板一键车卡）→ ③ 大家点击「准备」后就能在桌面协作发言、私聊密语与地图标点！
+            </div>
+          </div>
 
           {/* Room Code + LAN Switch */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -221,13 +237,25 @@ export function RoomModal({
           </div>
 
           {/* Seats & Online Status */}
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 space-y-2">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-semibold flex items-center gap-1.5">
                 <Users className="w-4 h-4 text-[var(--accent)]" />
-                房间席位与在线同学 ({onlineMembers.length} 在线)
+                房间席位与在线同学 ({onlineMembers.length} 在线 · {readyCount} 已准备)
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={toggleReady}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer ${
+                    selfReady
+                      ? 'border-[var(--success)] bg-[var(--success)]/15 text-[var(--success)]'
+                      : 'border-[var(--border)] bg-[var(--bg-input)] hover:border-[var(--accent)]'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3 h-3" />
+                  {selfReady ? '我已准备 ✓' : '标记我已准备'}
+                </button>
                 <button
                   type="button"
                   onClick={() => void exportSessionLog('html')}
@@ -246,41 +274,60 @@ export function RoomModal({
                 </button>
               </div>
             </div>
+            {playerSeatCount <= 1 && (
+              <div className="rounded-lg border border-[var(--info)]/35 bg-[var(--info)]/10 px-2.5 py-1.5 text-[11px] text-[var(--text-main)]">
+                提示：当前战役只有 {playerSeatCount} 张预设角色卡；好友加入时可直接「新建角色」入团，你也可以在顶部「模组库」开启内置 3–4 张预设卡的多人世界观。
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {(roomInfo?.seats ?? campaignState?.seats ?? []).map((s) => {
-                const isOnline = onlineMembers.some((m) => m.seatId === s.id);
+              {allSeats.map((s) => {
+                const onlineMatch = onlineMembers.find((m) => m.seatId === s.id);
+                const isOnline = Boolean(onlineMatch);
+                const isReady = Boolean(onlineMatch?.ready);
+                const inv = s.actorId ? campaignState?.projectedState.investigators[s.actorId] : undefined;
                 return (
                   <div
                     key={s.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2"
+                    className="flex items-start justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 space-y-0.5">
                       <div className="font-medium truncate flex items-center gap-1.5">
                         <Laptop className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
                         <span>{s.name}</span>
+                        {inv && <span className="text-[10px] text-[var(--text-muted)] font-normal truncate">({inv.occupation})</span>}
                       </div>
                       <div className="text-[11px] text-[var(--text-muted)]">
                         {s.role === 'gm' ? '主持人席位' : s.role === 'ai_npc' ? 'AI 队友' : s.claimedBy ? `玩家: ${s.claimedBy}` : '待认领预设卡'}
                       </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {s.role === 'player' && s.claimedBy && (
-                        <button
-                          type="button"
-                          onClick={() => void releaseSeat(s.id)}
-                          className="px-2 py-0.5 rounded border border-[var(--danger)]/50 text-[var(--danger)] hover:bg-[var(--danger)]/10 text-[10px] cursor-pointer"
-                          title="踢出/释放该席位并注销其旧令牌"
-                        >
-                          释放
-                        </button>
+                      {inv?.notes && (
+                        <div className="text-[10px] text-[var(--text-muted)] line-clamp-1">{inv.notes}</div>
                       )}
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                          isOnline ? 'bg-[var(--success)]/20 text-[var(--success)]' : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
-                        }`}
-                      >
-                        {isOnline ? '在线' : '离线'}
-                      </span>
+                    </div>
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <div className="flex items-center gap-1">
+                        {s.role === 'player' && s.claimedBy && (
+                          <button
+                            type="button"
+                            onClick={() => void releaseSeat(s.id)}
+                            className="px-2 py-0.5 rounded border border-[var(--danger)]/50 text-[var(--danger)] hover:bg-[var(--danger)]/10 text-[10px] cursor-pointer"
+                            title="踢出/释放该席位并注销其旧令牌"
+                          >
+                            释放
+                          </button>
+                        )}
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                            isOnline ? 'bg-[var(--success)]/20 text-[var(--success)]' : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {isOnline ? '在线' : '离线'}
+                        </span>
+                      </div>
+                      {isReady && (
+                        <span className="px-1.5 py-0.2 rounded bg-[var(--success)]/15 text-[var(--success)] text-[10px] font-medium">
+                          ✓ 已准备
+                        </span>
+                      )}
                     </div>
                   </div>
                 );
