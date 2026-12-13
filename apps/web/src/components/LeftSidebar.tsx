@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BookMarked,
   Bot,
@@ -9,16 +9,22 @@ import {
   Image as ImageIcon,
   KeyRound,
   Lock,
+  Minus,
   Plus,
   ScrollText,
   Sparkles,
   Trash2,
+  Timer,
+  Users,
   X
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { HandoutRecord } from '../types/api';
 
-export type LeftSidebarTab = 'clues' | 'lore' | 'memory';
+export type LeftSidebarTab = 'clues' | 'lore' | 'plot' | 'memory';
+
+const ATTITUDE_LABELS = { hostile: '敌对', wary: '警惕', neutral: '中立', friendly: '友善', trusted: '信任' };
+const TRACK_BUTTON = 'grid size-7 place-items-center rounded-md border border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-40';
 
 export function LeftSidebar({
   isDrawer = false,
@@ -35,6 +41,7 @@ export function LeftSidebar({
     addLore,
     deleteLore,
     sendTurn,
+    isStreaming,
     triggerAiNpc,
     refreshRollingSummary
   } = useAppStore();
@@ -49,6 +56,18 @@ export function LeftSidebar({
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [lightboxHandout, setLightboxHandout] = useState<HandoutRecord | null>(null);
 
+  useEffect(() => {
+    if (!lightboxHandout) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setLightboxHandout(null);
+    };
+    window.addEventListener('keydown', closeOnEscape, true);
+    return () => window.removeEventListener('keydown', closeOnEscape, true);
+  }, [lightboxHandout]);
+
   if (!campaignState) return null;
   const { character, loreEntries, projectedState, campaign, seats } = campaignState;
   const isHostOrGm = !seatSession && viewMode === 'gm_debug';
@@ -58,6 +77,16 @@ export function LeftSidebar({
   const discoveredIds = new Set(projectedState.discoveredClues.map((c) => c.id));
   const handouts = projectedState.handouts ?? [];
   const clueCount = projectedState.discoveredClues.length + handouts.length;
+  const clocks = projectedState.clocks ?? [];
+  const npcTracks = projectedState.npcTracks ?? [];
+  const hasPlot = clocks.length > 0 || npcTracks.length > 0;
+  const activeTab = tab === 'plot' && !hasPlot ? 'clues' : tab;
+  const referenceTabs: { value: LeftSidebarTab; label: string }[] = [
+    { value: 'clues', label: `线索 ${clueCount}` },
+    { value: 'lore', label: `设定 ${loreEntries.length}` },
+    ...(hasPlot ? [{ value: 'plot' as const, label: '剧情' }] : []),
+    { value: 'memory', label: '纪要' }
+  ];
 
   const handleAddLore = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,46 +145,17 @@ export function LeftSidebar({
         )}
       </div>
 
-      {/* Reference Tabs */}
-      <div className="px-2.5 py-2 border-b border-[var(--border)] bg-[var(--bg-elevated)]/40 grid grid-cols-3 gap-1 shrink-0 text-[11px]">
-        <button
-          type="button"
-          onClick={() => setTab('clues')}
-          className={`py-1 px-1.5 rounded-md font-medium truncate cursor-pointer ${
-            tab === 'clues'
-              ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-          }`}
-        >
-          线索 ({clueCount})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('lore')}
-          className={`py-1 px-1.5 rounded-md font-medium truncate cursor-pointer ${
-            tab === 'lore'
-              ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-          }`}
-        >
-          设定 ({loreEntries.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('memory')}
-          className={`py-1 px-1.5 rounded-md font-medium truncate cursor-pointer ${
-            tab === 'memory'
-              ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-          }`}
-        >
-          纪要{aiNpcSeats.length > 0 ? `·队友` : ''}
-        </button>
-      </div>
+      <nav aria-label="战役资料" className={`grid shrink-0 gap-1 border-b border-[var(--border)] px-2.5 py-2 text-xs ${hasPlot ? 'grid-cols-4' : 'grid-cols-3'}`}>
+        {referenceTabs.map(({ value, label }) => <button key={value} type="button" onClick={() => setTab(value)}
+          aria-pressed={activeTab === value}
+          className="rounded-md px-1 py-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:font-semibold aria-pressed:text-[var(--accent)]">
+          {label}
+        </button>)}
+      </nav>
 
       {/* Tab Content */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
-        {tab === 'lore' && (
+        {activeTab === 'lore' && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
@@ -292,7 +292,7 @@ export function LeftSidebar({
           </div>
         )}
 
-        {tab === 'clues' && (
+        {activeTab === 'clues' && (
           <div className="space-y-4">
             {/* Discovered Clues */}
             <div className="space-y-2">
@@ -384,7 +384,7 @@ export function LeftSidebar({
                         <select
                           value={targetSeat}
                           onChange={(e) => setTargetSeatByClue((p) => ({ ...p, [clueId]: e.target.value }))}
-                          className="flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-1 text-[11px]"
+                          className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-1 text-[11px]"
                         >
                           <option value="">全员公开</option>
                           {playerSeats.map((ps) => (
@@ -422,7 +422,70 @@ export function LeftSidebar({
           </div>
         )}
 
-        {tab === 'memory' && (
+        {activeTab === 'plot' && <div className="space-y-5">
+          {clocks.length > 0 && <section className="space-y-2">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
+              <Timer className="size-3.5 text-[var(--accent)]" />剧情进度时钟
+            </h3>
+            {clocks.map((clock) => {
+              const isPrivate = clock.visibility === 'gm_only';
+              const changeClock = (delta: number) => void sendTurn({ directCommand: {
+                actionType: 'ADVANCE_CLOCK', payload: { clockId: clock.id, delta }, seatRole: 'gm'
+              } });
+              return <div key={clock.id} className={`space-y-2 rounded-lg border bg-[var(--bg-elevated)] p-2.5 text-xs ${
+                isPrivate ? 'border-[var(--warning)]/35' : 'border-[var(--border)]'
+              }`}>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="min-w-0 flex-1 font-medium">{clock.title}</span>
+                  {isPrivate && <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--warning)]/35 px-1 text-[10px] text-[var(--warning)]">
+                    <Lock className="size-2.5" />仅 KP
+                  </span>}
+                  <span className="shrink-0 font-mono text-[var(--text-muted)] tabular-nums">{clock.current}/{clock.max}</span>
+                </div>
+                <div role="progressbar" aria-label={clock.title} aria-valuemin={0} aria-valuenow={clock.current} aria-valuemax={clock.max}
+                  className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${clock.max}, minmax(0, 1fr))` }}>
+                  {Array.from({ length: clock.max }, (_, index) => <span key={index} aria-hidden="true"
+                    className={`h-1.5 rounded-sm ${index < clock.current
+                      ? isPrivate ? 'bg-[var(--warning)]' : 'bg-[var(--accent)]'
+                      : 'bg-[var(--border-strong)]/55'}`} />)}
+                </div>
+                {clock.current >= clock.max && isHostOrGm && clock.onCompleteNote &&
+                  <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--warning)]">{clock.onCompleteNote}</p>}
+                {isHostOrGm && <div className="flex justify-end gap-1">
+                  <button type="button" className={TRACK_BUTTON} disabled={isStreaming || clock.current <= 0}
+                    aria-label={`减少「${clock.title}」进度`} onClick={() => changeClock(-1)}><Minus className="size-3.5" /></button>
+                  <button type="button" className={TRACK_BUTTON} disabled={isStreaming || clock.current >= clock.max}
+                    aria-label={`推进「${clock.title}」进度`} onClick={() => changeClock(1)}><Plus className="size-3.5" /></button>
+                </div>}
+              </div>;
+            })}
+          </section>}
+
+          {npcTracks.length > 0 && <section className="space-y-2">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
+              <Users className="size-3.5 text-[var(--accent)]" />关键 NPC 态度
+            </h3>
+            {npcTracks.map((npc) => <div key={npc.id} className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1 font-medium">{npc.name}</span>
+                {isHostOrGm ? (
+                  <select aria-label={`${npc.name}的态度`} value={npc.attitude} disabled={isStreaming} onChange={(e) => void sendTurn({ directCommand: {
+                    actionType: 'UPDATE_NPC_ATTITUDE', payload: { npcId: npc.id, attitude: e.target.value }, seatRole: 'gm'
+                  } })} className="rounded-md border border-[var(--border)] bg-[var(--bg-panel)] px-1.5 py-1 text-[11px] disabled:opacity-40">
+                    {Object.entries(ATTITUDE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                ) : <span className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px] text-[var(--text-muted)]">{ATTITUDE_LABELS[npc.attitude]}</span>}
+              </div>
+              {npc.publicSummary && <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--text-muted)]">{npc.publicSummary}</p>}
+              {isHostOrGm && npc.gmAgenda && <div className="space-y-1 border-l border-[var(--warning)]/50 pl-2">
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--warning)]"><Lock className="size-3" />KP 暗线</span>
+                <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--text-muted)]">{npc.gmAgenda}</p>
+              </div>}
+            </div>)}
+          </section>}
+        </div>}
+
+        {activeTab === 'memory' && (
           <div className="space-y-4">
             {/* Rolling Story Summary */}
             <div className="space-y-1.5">
@@ -454,135 +517,6 @@ export function LeftSidebar({
                 {projectedState.rollingSummary ?? '尚未生成长期记忆摘要（长团每隔若干回合可自动归纳，或由房主点击刷新）。'}
               </div>
             </div>
-
-            {/* Progress Clocks & NPC Attitudes */}
-            {((projectedState.clocks?.length ?? 0) > 0 || (projectedState.npcTracks?.length ?? 0) > 0) && (
-              <div className="space-y-3 pt-1 border-t border-[var(--border)]/60">
-                {(projectedState.clocks?.length ?? 0) > 0 && (
-                  <div className="space-y-1.5">
-                    <div className="text-xs font-semibold text-[var(--text-muted)]">剧情进度时钟</div>
-                    {(projectedState.clocks ?? []).map((clk) => (
-                      <div
-                        key={clk.id}
-                        className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2 text-xs space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium truncate">
-                            {clk.title}
-                            {clk.visibility === 'gm_only' && (
-                              <span className="ml-1 px-1 py-0.2 rounded bg-[var(--warning)]/20 text-[var(--warning)] text-[10px]">
-                                仅KP
-                              </span>
-                            )}
-                          </span>
-                          <span className="font-mono text-[11px] text-[var(--accent)] shrink-0">
-                            {clk.current}/{clk.max}
-                          </span>
-                        </div>
-                        <div className="w-full h-1.5 rounded-full bg-[var(--bg-input)] overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-[var(--warning)] transition-all"
-                            style={{ width: `${Math.min(100, (clk.current / Math.max(1, clk.max)) * 100)}%` }}
-                          />
-                        </div>
-                        {isHostOrGm && (
-                          <div className="flex justify-end gap-1">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void sendTurn({
-                                  directCommand: {
-                                    actionType: 'ADVANCE_CLOCK',
-                                    payload: { clockId: clk.id, delta: -1 },
-                                    seatRole: 'gm'
-                                  }
-                                })
-                              }
-                              className="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-panel)] text-[10px] cursor-pointer"
-                            >
-                              -1
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void sendTurn({
-                                  directCommand: {
-                                    actionType: 'ADVANCE_CLOCK',
-                                    payload: { clockId: clk.id, delta: 1 },
-                                    seatRole: 'gm'
-                                  }
-                                })
-                              }
-                              className="px-1.5 py-0.5 rounded border border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)] text-[10px] cursor-pointer"
-                            >
-                              +1
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {(projectedState.npcTracks?.length ?? 0) > 0 && (
-                  <div className="space-y-1.5">
-                    <div className="text-xs font-semibold text-[var(--text-muted)]">关键 NPC 关系</div>
-                    {(projectedState.npcTracks ?? []).map((npc) => {
-                      const attitudeMap: Record<string, string> = {
-                        hostile: '敌对',
-                        wary: '警惕',
-                        neutral: '中立',
-                        friendly: '友善',
-                        trusted: '信任'
-                      };
-                      return (
-                        <div
-                          key={npc.id}
-                          className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2 text-xs space-y-1"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium truncate">{npc.name}</span>
-                            {isHostOrGm ? (
-                              <select
-                                value={npc.attitude}
-                                onChange={(e) =>
-                                  void sendTurn({
-                                    directCommand: {
-                                      actionType: 'UPDATE_NPC_ATTITUDE',
-                                      payload: { npcId: npc.id, attitude: e.target.value },
-                                      seatRole: 'gm'
-                                    }
-                                  })
-                                }
-                                className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[10px]"
-                              >
-                                {Object.entries(attitudeMap).map(([k, v]) => (
-                                  <option key={k} value={k}>
-                                    {v}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[10px]">
-                                {attitudeMap[npc.attitude] ?? npc.attitude}
-                              </span>
-                            )}
-                          </div>
-                          {npc.publicSummary && (
-                            <div className="text-[11px] text-[var(--text-muted)] leading-relaxed">{npc.publicSummary}</div>
-                          )}
-                          {isHostOrGm && npc.gmAgenda && (
-                            <div className="text-[10px] text-[var(--warning)] leading-relaxed">
-                              KP 暗线：{npc.gmAgenda}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
 
             {/* AI Companion NPCs */}
             {!seatSession && aiNpcSeats.length > 0 && (
@@ -620,14 +554,18 @@ export function LeftSidebar({
           onClick={() => setLightboxHandout(null)}
         >
           <div
-            className="w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] p-4 space-y-3 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label={lightboxHandout.title}
+            className="max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-2xl space-y-3 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] p-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-sm">{lightboxHandout.title}</span>
+              <span className="min-w-0 text-sm font-semibold">{lightboxHandout.title}</span>
               <button
                 type="button"
                 onClick={() => setLightboxHandout(null)}
+                aria-label="关闭展示物"
                 className="p-1 rounded hover:bg-[var(--bg-elevated)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
