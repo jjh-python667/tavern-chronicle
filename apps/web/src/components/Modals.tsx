@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Cpu, Dices, Loader2, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { CampaignMode, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings, LocalRuntimeDiscovery } from '../types/api';
@@ -52,6 +52,8 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           userPersonaDesc: ''
         }
   );
+  const savedApiKeyRef = useRef(settings?.apiKey ?? '');
+  const savedGmApiKeyRef = useRef(settings?.gmIntentApiKey ?? '');
   const [tab, setTab] = useState<'connection' | 'engine'>('connection');
   const [showLocalScan, setShowLocalScan] = useState(false);
   const [presetName, setPresetName] = useState('');
@@ -95,6 +97,8 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   };
 
   const applySavedPreset = (p: LlmPreset) => {
+    savedApiKeyRef.current = p.apiKey;
+    savedGmApiKeyRef.current = p.gmIntentApiKey ?? '';
     setShowDualModel(Boolean(p.gmIntentProvider || p.gmIntentModel !== undefined || p.gmIntentBaseUrl || p.gmIntentApiKey));
     setForm((prev) => ({
       ...prev,
@@ -236,6 +240,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                     key={p.label}
                     type="button"
                     onClick={() => {
+                      if (p.clearKey || p.baseUrl !== form.baseUrl) savedApiKeyRef.current = '';
                       setForm({
                         ...form,
                         provider: p.provider,
@@ -262,6 +267,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 <select
                   value={form.provider}
                   onChange={(e) => {
+                    savedApiKeyRef.current = '';
                     setForm({ ...form, provider: e.target.value as LlmProviderKind, apiKey: '' });
                     setRemoteModels([]);
                     setRemoteStatus(null);
@@ -294,7 +300,11 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                     <input
                       type="text"
                       value={form.baseUrl}
-                      onChange={(e) => setForm({ ...form, baseUrl: e.target.value, apiKey: '' })}
+                      onChange={(e) => {
+                        const clearSaved = Boolean(savedApiKeyRef.current && form.apiKey === savedApiKeyRef.current);
+                        if (clearSaved) savedApiKeyRef.current = '';
+                        setForm({ ...form, baseUrl: e.target.value, ...(clearSaved ? { apiKey: '' } : {}) });
+                      }}
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
                     />
                   </label>
@@ -695,13 +705,14 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                     <span className="text-[11px] text-[var(--text-muted)]">意图模型 Provider</span>
                     <select
                       value={form.gmIntentProvider ?? ''}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        savedGmApiKeyRef.current = '';
                         setForm({
                           ...form,
                           gmIntentApiKey: undefined,
                           gmIntentProvider: (e.target.value || undefined) as LlmProviderKind | undefined
-                        })
-                      }
+                        });
+                      }}
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
                     >
                       <option value="">跟随主模型</option>
@@ -727,7 +738,15 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                       type="text"
                       placeholder="留空跟随主模型"
                       value={form.gmIntentBaseUrl ?? ''}
-                      onChange={(e) => setForm({ ...form, gmIntentBaseUrl: e.target.value || undefined, gmIntentApiKey: undefined })}
+                      onChange={(e) => {
+                        const clearSaved = Boolean(savedGmApiKeyRef.current && form.gmIntentApiKey === savedGmApiKeyRef.current);
+                        if (clearSaved) savedGmApiKeyRef.current = '';
+                        setForm({
+                          ...form,
+                          gmIntentBaseUrl: e.target.value || undefined,
+                          ...(clearSaved ? { gmIntentApiKey: undefined } : {})
+                        });
+                      }}
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
                     />
                   </label>
