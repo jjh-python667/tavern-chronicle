@@ -159,13 +159,7 @@ function EventBadgeCard({
     const showPushRoll = !isD20 && !ok && String(p.tier) !== 'fumble' && canAct && !p.pushed;
 
     return (
-      <div
-        className={`rounded-xl border px-3.5 py-2.5 text-xs space-y-2 ${
-          ok
-            ? 'border-[var(--success)]/50 bg-[var(--success)]/10'
-            : 'border-[var(--danger)]/50 bg-[var(--danger)]/10'
-        }`}
-      >
+      <div className="rule-card space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Dices className={`w-4 h-4 ${ok ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`} />
@@ -238,7 +232,7 @@ function EventBadgeCard({
   if (ev.eventType === 'SAN_CHECK_RESOLVED') {
     const ok = Boolean(p.success);
     return (
-      <div className="rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-3.5 py-2.5 text-xs space-y-1">
+      <div className="rule-card space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="font-semibold">
             理智检定 · {String(p.reason)} ({String(p.roll)} / {String(p.currentSan)})
@@ -262,7 +256,7 @@ function EventBadgeCard({
     const skillName = String(p.skillName ?? '侦查');
     const difficulty = p.difficulty ? String(p.difficulty) : 'regular';
     return (
-      <div className="rounded-xl border border-[var(--accent)]/60 bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+      <div className="rule-card rule-line">
         <div className="space-y-0.5">
           <div className="font-semibold text-[var(--accent)] inline-flex items-center gap-1.5">
             <Target className="w-3.5 h-3.5" />
@@ -289,7 +283,7 @@ function EventBadgeCard({
     const caption = p.caption ? String(p.caption) : '';
     const imageDataUrl = p.imageDataUrl ? String(p.imageDataUrl) : null;
     return (
-      <div className="rounded-xl border border-[var(--info)]/50 bg-[var(--info)]/10 p-3 text-xs space-y-2">
+      <div className="rule-card space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="font-semibold text-[var(--info)] inline-flex items-center gap-1.5">
             <ImageIcon className="w-3.5 h-3.5" />
@@ -327,19 +321,11 @@ function EventBadgeCard({
     const won = p.winner === 'attacker';
     const counter = p.winner === 'defender' && p.defenseMode === 'fight_back';
     return (
-      <div
-        className={`rounded-xl border px-3.5 py-2.5 text-xs space-y-1 ${
-          won || counter
-            ? 'border-[var(--danger)]/50 bg-[var(--danger)]/10'
-            : 'border-[var(--border)] bg-[var(--bg-elevated)]'
-        }`}
-      >
+      <div className="rule-card space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-semibold">
-            ⚔️ {String(p.actorName)}（{String(p.attackSkill)} {String(p.attackRoll)} · {cocTierLabel[String(p.attackTier)] ?? String(p.attackTier)}）→ {String(p.targetName)}
-            {p.defenseMode !== 'none'
-              ? ` vs ${String(p.defenseSkill)} (${String(p.defenseRoll)} · ${cocTierLabel[String(p.defenseTier)] ?? String(p.defenseTier)})`
-              : ''}
+            <Swords className="inline mr-1.5 text-[var(--accent)]" size={14} />
+            {String(p.actorName)} → {String(p.targetName)}
           </span>
           <span className="font-mono font-semibold text-[var(--warning)]">
             {won
@@ -349,8 +335,15 @@ function EventBadgeCard({
                 : p.winner === 'defender'
                   ? '被闪避'
                   : '未命中'}
-            {p.majorWoundTriggered ? ' 【重伤】' : ''}
+            {p.majorWoundTriggered ? ' · 重伤' : ''}
+            {p.woundOutcome === 'dying' ? ' · 濒死' : p.woundOutcome === 'dead' ? ' · 阵亡' : p.woundOutcome === 'unconscious' ? ' · 昏迷' : ''}
           </span>
+        </div>
+        <div className="rule-detail">
+          <span>{String(p.attackSkill)} <b>{String(p.attackRoll)}</b> · {cocTierLabel[String(p.attackTier)]}</span>
+          {p.defenseMode !== 'none' && <span>
+            {p.defenseMode === 'fight_back' ? '反击' : '闪避'} <b>{String(p.defenseRoll)}</b> · {cocTierLabel[String(p.defenseTier)]}
+          </span>}
         </div>
         {Boolean(p.damageDetail) && <div className="text-[11px] font-mono text-[var(--text-muted)]">{String(p.damageDetail)}</div>}
       </div>
@@ -360,22 +353,19 @@ function EventBadgeCard({
   if (ev.eventType === 'DND_ATTACK_RESOLVED') {
     const hit = Boolean(p.hit);
     return (
-      <div
-        className={`rounded-xl border px-3.5 py-2.5 text-xs space-y-1 ${
-          hit ? 'border-[var(--danger)]/50 bg-[var(--danger)]/10' : 'border-[var(--border)] bg-[var(--bg-elevated)]'
-        }`}
-      >
+      <div className="rule-card space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-semibold">
-            ⚔️ {String(p.actorName)} · {String(p.attackName)} → {String(p.targetName)} (AC {String(p.targetAc)})
+            <Swords className="inline mr-1.5 text-[var(--accent)]" size={14} />{String(p.actorName)} · {String(p.attackName)} → {String(p.targetName)} (AC {String(p.targetAc)})
           </span>
           <span className="font-mono font-semibold">
-            1d20({String(p.roll)})+{String(p.attackBonus)}={String(p.total)} ·{' '}
+            1d20 ({String(p.roll)}) {Number(p.attackBonus) >= 0 ? '+' : ''}{String(p.attackBonus)} = {String(p.total)} ·{' '}
             <span className={hit ? 'text-[var(--danger)]' : 'text-[var(--text-muted)]'}>
-              {hit ? `${p.critical ? '暴击' : ''}命中 -${String(p.damage)} HP` : '未命中'}
+              {hit ? `${p.critical ? '暴击' : ''}命中 · 伤害 ${String(p.damage)}` : '未命中'}
             </span>
           </span>
         </div>
+        {hit && Boolean(p.damageNotation) && <div className="rule-detail">伤害骰 <b>{String(p.damageNotation)}</b></div>}
         {p.concentrationCheckDc ? (
           <div className="text-[11px] text-[var(--warning)] font-medium">
             目标处于专注，需通过体质专注豁免（DC {String(p.concentrationCheckDc)}）
@@ -388,15 +378,11 @@ function EventBadgeCard({
   if (ev.eventType === 'SAVING_THROW_RESOLVED') {
     const ok = Boolean(p.success);
     return (
-      <div
-        className={`rounded-xl border px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2 ${
-          ok ? 'border-[var(--success)]/50 bg-[var(--success)]/10' : 'border-[var(--danger)]/50 bg-[var(--danger)]/10'
-        }`}
-      >
+      <div className="rule-card rule-line">
         <span className="font-semibold">
-          🛡️ {String(p.actorName)} · {String(p.ability)}豁免 (DC {String(p.dc)})
+          {String(p.actorName)} · {String(p.ability)}豁免 (DC {String(p.dc)})
         </span>
-        <span className="font-mono font-semibold">
+        <span className={ok ? "font-mono text-[var(--success)]" : "font-mono text-[var(--danger)]"}>
           1d20({String(p.roll)}){Number(p.modifier) >= 0 ? `+${String(p.modifier)}` : String(p.modifier)}={String(p.total)} · {ok ? '成功' : '失败'}
         </span>
       </div>
@@ -405,13 +391,13 @@ function EventBadgeCard({
 
   if (ev.eventType === 'SPELL_CAST') {
     return (
-      <div className="rounded-xl border border-[var(--info)]/50 bg-[var(--info)]/10 px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+      <div className="rule-card rule-line">
         <span className="font-semibold text-[var(--info)]">
-          ✨ {String(p.actorName)} 施放 {Number(p.slotLevel) === 0 ? '戏法' : `${String(p.slotLevel)} 环`}「{String(p.spellName)}」
+          {String(p.actorName)} 施放 {Number(p.slotLevel) === 0 ? '戏法' : `${String(p.slotLevel)} 环`}「{String(p.spellName)}」
           {p.concentration ? '（专注）' : ''}
         </span>
         {p.remainingSlots !== null && p.remainingSlots !== undefined && (
-          <span className="font-mono text-[11px] text-[var(--text-muted)]">剩余 {String(p.remainingSlots)} 环位</span>
+          <span className="font-mono text-[11px] text-[var(--text-muted)]">余 {String(p.remainingSlots)} 个法术位</span>
         )}
       </div>
     );
@@ -425,8 +411,8 @@ function EventBadgeCard({
       crit_fail: '自然 1 · 失败 (+2)'
     };
     return (
-      <div className="rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold">💀 {String(p.actorName)} · 死亡豁免</span>
+      <div className="rule-card rule-line">
+        <span className="font-semibold">{String(p.actorName)} · 死亡豁免</span>
         <span className="font-mono font-semibold text-[var(--warning)]">
           1d20 = {String(p.roll)} · {outcomeLabel[String(p.outcome)] ?? String(p.outcome)}
         </span>
@@ -435,13 +421,14 @@ function EventBadgeCard({
   }
 
   if (ev.eventType === 'HEALING_APPLIED') {
+    const modes: Record<string, string> = { first_aid: '急救', medicine: '医学', potion: '药水', spell: '法术治疗' };
     return (
-      <div className="rounded-xl border border-[var(--success)]/50 bg-[var(--success)]/10 px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+      <div className="rule-card rule-line">
         <span className="font-semibold text-[var(--success)]">
-          🩹 {String(p.actorName)} → {String(p.targetName)}（{String(p.mode)}）
+          {String(p.actorName)} → {String(p.targetName)} · {modes[String(p.mode)] ?? String(p.mode)}
         </span>
         <span className="font-mono font-semibold text-[var(--success)]">
-          +{String(p.amount)} HP{p.stabilized ? ' · 已稳定伤势' : ''}
+          {p.stabilizeOnly ? '伤势已稳定' : `+${String(p.amount)} HP${p.stabilized ? ' · 已稳定伤势' : ''}`}
         </span>
       </div>
     );
@@ -452,8 +439,8 @@ function EventBadgeCard({
       ? (p.results as Array<{ skillName: string; before: number; after: number; checkRoll: number; improved: boolean; gain: number }>)
       : [];
     return (
-      <div className="rounded-xl border border-[var(--accent)]/50 bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs space-y-1">
-        <div className="font-semibold text-[var(--accent)]">📈 {String(p.actorName)} · 幕间技能成长</div>
+      <div className="rule-card space-y-1">
+        <div className="font-semibold text-[var(--accent)]">{String(p.actorName)} · 幕间技能成长</div>
         <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
           {list.map((r) => (
             <span key={r.skillName} className="px-2 py-0.5 rounded bg-[var(--bg-panel)] border border-[var(--border)]">
@@ -467,9 +454,9 @@ function EventBadgeCard({
 
   if (ev.eventType === 'REST_TAKEN') {
     return (
-      <div className="rounded-xl border border-[var(--success)]/40 bg-[var(--success)]/10 px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+      <div className="rule-card rule-line">
         <span className="font-semibold text-[var(--success)]">
-          ⛺ {String(p.actorName)} 完成{p.kind === 'long' ? '长休' : '短休'}
+          {String(p.actorName)} 完成{p.kind === 'long' ? '长休' : '短休'}
         </span>
         <span className="font-mono text-[11px]">
           回复 {String(p.hpRestored ?? 0)} HP{p.slotsRestored ? ' · 法术位已回满' : ''}
@@ -481,7 +468,7 @@ function EventBadgeCard({
   if (ev.eventType === 'CONDITION_UPDATED') {
     return (
       <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs text-[var(--text-muted)]">
-        🏷️ {String(p.actorName)} {p.op === 'add' ? '附加状态' : '解除状态'}：「{String(p.condition)}」
+        {String(p.actorName)} {p.op === 'add' ? '附加状态' : '解除状态'}：「{String(p.condition)}」
       </div>
     );
   }
@@ -543,7 +530,7 @@ function EventBadgeCard({
 
   if (ev.eventType === 'CLUE_REVEALED') {
     return (
-      <div className="rounded-xl border border-[var(--info)]/50 bg-[var(--info)]/10 px-3.5 py-2.5 text-xs space-y-0.5">
+      <div className="rule-card space-y-0.5">
         <div className="font-semibold text-[var(--info)] flex items-center gap-1.5">
           <KeyRound className="w-3.5 h-3.5" />
           线索公开：{String(p.title)}
@@ -555,7 +542,7 @@ function EventBadgeCard({
 
   if (ev.eventType === 'PRIVATE_MESSAGE_SENT') {
     return (
-      <div className="rounded-xl border border-[var(--info)]/50 bg-[var(--info)]/10 px-3.5 py-2.5 text-xs space-y-1">
+      <div className="rule-card space-y-1">
         <div className="font-semibold text-[var(--info)] flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5">
             <Lock className="w-3.5 h-3.5" />
@@ -712,7 +699,6 @@ export function TimelinePane({
 
   // Phase 3 & P0/P1 Layout Controls
   const [kpExpanded, setKpExpanded] = useState(false);
-  const [quickChipsOpen, setQuickChipsOpen] = useState(() => window.matchMedia('(min-width: 640px)').matches);
   const [openTurnMenuId, setOpenTurnMenuId] = useState<string | null>(null);
   const [kpTab, setKpTab] = useState<'draft' | 'check' | 'handout'>('draft');
   const [reqTargetSeatId, setReqTargetSeatId] = useState('all');
@@ -774,7 +760,7 @@ export function TimelinePane({
 
 
   useEffect(() => {
-    if (!openTurnMenuId) return;
+    if (!openTurnMenuId && !lightboxHandout) return;
     const onPointerDown = (e: MouseEvent) => {
       const el = e.target as HTMLElement | null;
       if (!el?.closest('[data-turn-menu]')) {
@@ -782,7 +768,10 @@ export function TimelinePane({
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenTurnMenuId(null);
+      if (e.key === 'Escape' && !e.isComposing) {
+        if (lightboxHandout) setLightboxHandout(null);
+        else setOpenTurnMenuId(null);
+      }
     };
     window.addEventListener('mousedown', onPointerDown);
     window.addEventListener('keydown', onKeyDown);
@@ -790,7 +779,7 @@ export function TimelinePane({
       window.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [openTurnMenuId]);
+  }, [openTurnMenuId, lightboxHandout]);
 
   if (!campaignState) {
     return <main className="flex-1 flex items-center justify-center text-sm text-[var(--text-muted)]">正在加载战役时间线...</main>;
@@ -841,6 +830,10 @@ export function TimelinePane({
   const quickChips = isDnd
       ? [
           { label: '/rc 察觉', run: '/rc 察觉' },
+          { label: '/atk', insert: '/atk 武器攻击 +4 1d8+2 AC12 ' },
+          { label: '/save', insert: '/save 敏捷 12 ' },
+          { label: '/cast', insert: '/cast 1 ' },
+          { label: '/rest', insert: '/rest short 1 ' },
           { label: '/rc 调查', run: '/rc 调查' },
           { label: '/rc 隐匿 优势', run: '/rc 隐匿 优势' },
           { label: '/r 1d20', run: '/r 1d20' },
@@ -848,17 +841,30 @@ export function TimelinePane({
         ]
       : [
           { label: '/rc 侦查', run: '/rc 侦查' },
+          { label: '/atk', insert: '/atk ' },
+          { label: '/heal', insert: '/heal 急救 ' },
+          { label: '/grow', insert: '/grow ' },
           { label: '/rc 聆听', run: '/rc 聆听' },
           { label: '/sc 1/1d6', run: '/sc 1/1d6 面对未知异常' },
           { label: '/r 1d100', run: '/r 1d100' },
           { label: '/fact ', insert: '/fact ' }
         ];
 
+  const useQuickCommand = (chip: typeof quickChips[number]) => {
+    if (chip.run) {
+      void sendTurn({ input: chip.run });
+    } else if (chip.insert) {
+      const prefix = chip.insert;
+      setInput(prev => prev.startsWith(prefix) ? prev : prefix + prev);
+      textareaRef.current?.focus();
+    }
+  };
+
   return (
     <main className="relative flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--bg-app)]">
       {/* Unified Scene Header & Rail Toggles */}
       <div className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)]/85 px-3 sm:px-6 py-2">
-        <div className="max-w-[740px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="scene-toolbar max-w-[740px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
             {onToggleLeftRail && (
               <button
@@ -876,10 +882,10 @@ export function TimelinePane({
               </button>
             )}
             <MapPin className="w-3.5 h-3.5 text-[var(--accent)] shrink-0 hidden sm:inline" />
-            <span className="font-semibold text-[var(--text-main)] truncate max-w-[140px] sm:max-w-none">
+            <span className="font-semibold text-[var(--text-main)] max-w-full">
               {projectedState.scene.location}
             </span>
-            <span className="text-[var(--text-muted)] hidden sm:inline">· {projectedState.scene.time}</span>
+            <span className="scene-time text-[var(--text-muted)] hidden sm:inline">· {projectedState.scene.time}</span>
             <span className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] text-[10px] text-[var(--warning)]">
               {projectedState.scene.tension}
             </span>
@@ -896,7 +902,7 @@ export function TimelinePane({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="scene-controls flex items-center gap-1.5 flex-wrap">
             <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen(v => !v)}
               className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] text-[11px] cursor-pointer aria-expanded:bg-[var(--accent-soft)] aria-expanded:text-[var(--accent)] aria-expanded:border-[var(--accent)]">
               <MapIcon size={14} /> 战术地图
@@ -909,7 +915,7 @@ export function TimelinePane({
               title={sfxEnabled ? '关闭掷骰与线索音效' : '开启掷骰与线索音效'}
             >
               {sfxEnabled ? <Volume2 className="w-3.5 h-3.5 text-[var(--accent)]" /> : <VolumeX className="w-3.5 h-3.5" />}
-              <span className="hidden md:inline">{sfxEnabled ? '音效' : '静音'}</span>
+              <span className="sound-label hidden md:inline">{sfxEnabled ? '音效' : '静音'}</span>
             </button>
             {!seatSession && (
               <button
@@ -1560,38 +1566,26 @@ export function TimelinePane({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setQuickChipsOpen((v) => !v)}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] cursor-pointer ${
-                  quickChipsOpen
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
-              >
-                <Zap className="w-3 h-3" />
-                快捷指令
-              </button>
-              {quickChipsOpen &&
-                quickChips.map((chip) => (
-                  <button
-                    key={chip.label}
-                    type="button"
-                    disabled={isStreaming}
-                    onClick={() => {
-                      if ('run' in chip && chip.run) {
-                        void sendTurn({ input: chip.run });
-                      } else if ('insert' in chip && chip.insert) {
-                        setInput((prev) => (prev.startsWith(chip.insert!) ? prev : chip.insert + prev));
-                      }
-                    }}
-                    className="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer disabled:opacity-40"
-                  >
-                    {chip.label}
-                  </button>
-                ))}
+          <div className="composer-tools">
+            <div className="command-strip">
+              <label className="command-menu">
+                <Zap size={13} />快捷指令<ChevronDown size={12} />
+                <select value="" aria-label="快捷指令" disabled={isStreaming || Boolean(whisperTargetSeatId)}
+                  onChange={e => useQuickCommand(quickChips[Number(e.target.value)])}>
+                  <option value="" disabled>快捷指令</option>
+                  {quickChips.map((chip, index) => (
+                    <option key={chip.label} value={index}>{chip.insert ?? chip.label}</option>
+                  ))}
+                </select>
+              </label>
+              {quickChips.slice(0, 5).map(chip => (
+                <button key={chip.label} type="button" disabled={isStreaming || Boolean(whisperTargetSeatId)}
+                  title={whisperTargetSeatId ? '切回公开行动后使用' : chip.insert ?? chip.run}
+                  onClick={() => useQuickCommand(chip)}
+                  className="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)]">
+                  {chip.label}
+                </button>
+              ))}
             </div>
             <div className="flex items-center gap-2">
               {whisperCandidates.length > 0 && (

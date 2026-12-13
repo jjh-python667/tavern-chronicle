@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { Activity, Dices, Edit3, GitBranch, Minus, Plus, ShieldCheck, Sparkles, Swords, Users, X } from 'lucide-react';
+import { QuickActions } from './QuickActions';
 import { useAppStore } from '../store/useAppStore';
+
+const abilities = [
+  ['力量', 'STR'], ['敏捷', 'DEX'], ['体质', 'CON'],
+  ['智力', 'INT'], ['感知', 'WIS'], ['魅力', 'CHA']
+] as const;
 
 export type RightInspectorTab = 'sheet' | 'dice' | 'branches';
 
@@ -47,21 +53,18 @@ export function RightInspector({
     investigators.find((i) => i.id === selectedInvId) ??
     investigators.find((i) => i.id === defaultInvId) ??
     investigators[0];
-  const viewingOtherSeat = Boolean(seatSession?.seat.actorId && inv && inv.id !== seatSession.seat.actorId);
-  const canEditInv = !isStreaming && (!seatSession || !viewingOtherSeat);
-
-  const diffSuffix = difficulty === 'hard' ? ' 困难' : difficulty === 'extreme' ? ' 极难' : '';
-  const bpSuffix = isDnd
-    ? bonusPenalty === 'b1'
-      ? ' 优势'
-      : bonusPenalty === 'p1'
-        ? ' 劣势'
-        : ''
-    : bonusPenalty === 'b1'
-      ? ' b1'
-      : bonusPenalty === 'p1'
-        ? ' p1'
-        : '';
+  const viewingOtherSeat = Boolean(seatSession && inv && inv.id !== seatSession.seat.actorId);
+  const canEditInv = !isStreaming && !viewingOtherSeat;
+  const dead = inv?.conditions.includes('阵亡') || (inv?.deathSaves?.failures ?? 0) >= 3;
+  const stable = inv?.conditions.includes('稳定') || (inv?.deathSaves?.successes ?? 0) >= 3;
+  const dying = inv?.conditions.some(c => c.includes('濒死'));
+  const hitDice = inv?.hitDice?.current ?? inv?.level ?? 1;
+  const act = (actionType: string, payload: Record<string, unknown> = {}) =>
+    sendTurn({ directCommand: {
+      actionType,
+      seatRole: !seatSession && inv.id !== defaultInvId ? 'gm' : 'player',
+      payload: { ...payload, actorId: inv.id }
+    } });
 
   const adjustStat = (stat: 'hp' | 'san' | 'mp' | 'luck', delta: number) => {
     if (!inv || !canEditInv) return;
@@ -78,15 +81,17 @@ export function RightInspector({
   const initiative = projectedState.initiative;
 
   const handleStartInitiative = () => {
-    const entries = investigators
-      .map((item) => {
-        const dex = item.attributes?.敏捷 ?? item.attributes?.DEX ?? (isDnd ? 10 : 50);
-        const score = isDnd
-          ? Math.floor(Math.random() * 20) + 1 + Math.floor((dex - 10) / 2)
-          : dex;
-        return { actorId: item.id, name: item.name, score, isNpc: false };
-      })
-      .sort((a, b) => b.score - a.score);
+    if (isDnd) {
+      void sendTurn({ directCommand: {
+        actionType: 'SET_INITIATIVE', seatRole: 'gm',
+        payload: { rollForInvestigatorIds: investigators.map(actor => actor.id) }
+      } });
+      return;
+    }
+    const entries = investigators.map(actor => ({
+      actorId: actor.id, name: actor.name, isNpc: false,
+      score: actor.attributes?.敏捷 ?? actor.attributes?.DEX ?? 50
+    })).sort((a, b) => b.score - a.score);
     void updateInitiative({ active: true, round: 1, turnIndex: 0, entries });
   };
 
@@ -215,7 +220,7 @@ export function RightInspector({
       </div>
 
       {/* Tab Body */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-3.5">
+      <div className="inspector-body flex-1 overflow-y-auto p-3 space-y-3.5">
         {currentTab === 'sheet' && (
           <>
             {inv ? (
@@ -250,13 +255,13 @@ export function RightInspector({
                   </div>
                 )}
 
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2.5 text-xs">
+                <div className="character-vitals rounded-xl border border-[var(--border)] p-3 space-y-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-semibold text-sm truncate">{inv.name}</div>
-                      <div className="text-[11px] text-[var(--text-muted)] truncate">{inv.occupation}</div>
+                      <div className="font-semibold text-sm">{inv.name}</div>
+                      <div className="text-[11px] text-[var(--text-muted)]">{inv.occupation}</div>
                     </div>
-                    {onOpenCharacterSheet && (
+                    {onOpenCharacterSheet && !viewingOtherSeat && (
                       <button
                         type="button"
                         onClick={() => onOpenCharacterSheet(inv.id)}
@@ -274,7 +279,8 @@ export function RightInspector({
                     : [
                         { key: 'hp' as const, label: 'HP 生命', val: inv.hp, max: inv.maxHp, color: 'var(--success)' },
                         { key: 'san' as const, label: 'SAN 理智', val: inv.san, max: inv.maxSan, color: 'var(--warning)' },
-                        { key: 'mp' as const, label: 'MP 魔法', val: inv.mp, max: inv.maxMp, color: 'var(--info)' }
+                        { key: 'mp' as const, label: 'MP 魔法', val: inv.mp, max: inv.maxMp, color: 'var(--info)' },
+                        { key: 'luck' as const, label: '幸运', val: inv.luck, max: 99, color: 'var(--accent)' }
                       ]
                   ).map((bar) => (
                     <div key={bar.label} className="space-y-1">
@@ -285,8 +291,8 @@ export function RightInspector({
                             <button
                               type="button"
                               onClick={() => adjustStat(bar.key, -1)}
-                              className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
-                              title="-1"
+                              className="w-5 h-5 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
+                              title={bar.label + " −1"}
                             >
                               <Minus className="w-2.5 h-2.5" />
                             </button>
@@ -298,8 +304,8 @@ export function RightInspector({
                             <button
                               type="button"
                               onClick={() => adjustStat(bar.key, 1)}
-                              className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
-                              title="+1"
+                              className="w-5 h-5 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
+                              title={bar.label + " +1"}
                             >
                               <Plus className="w-2.5 h-2.5" />
                             </button>
@@ -319,182 +325,61 @@ export function RightInspector({
                   ))}
 
                   {isDnd ? (
-                    <div className="space-y-2 pt-1 border-t border-[var(--border)] text-[11px]">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[var(--text-muted)]">护甲等级 / 等级</span>
-                        <span className="font-mono font-semibold text-[var(--accent)]">
-                          AC {inv.ac ?? 12} · Lv.{inv.level ?? 1}
-                          {inv.tempHp ? ` · +${inv.tempHp} 临时HP` : ''}
-                        </span>
+                    <div className="space-y-3">
+                      <div className="combat-metrics">
+                        <span>临时 HP <b>{inv.tempHp ?? 0}</b></span>
+                        <span>AC <b>{inv.ac ?? 12}</b></span>
+                        <span>等级 <b>{inv.level ?? 1}</b></span>
                       </div>
-                      {inv.attributes && Object.keys(inv.attributes).length > 0 && (
-                        <div className="flex flex-wrap gap-1 text-[10px] font-mono text-[var(--text-muted)]">
-                          {Object.entries(inv.attributes).map(([k, v]) => {
-                            const mod = Math.floor((v - 10) / 2);
+                      <div>
+                        <div className="flex justify-between text-[11px] text-[var(--text-muted)] mb-1">
+                          <span>属性豁免</span><span className="font-mono">DC 12</span>
+                        </div>
+                        <div className="ability-grid">
+                          {abilities.map(([name, key]) => {
+                            const score = inv.attributes?.[name] ?? inv.attributes?.[key] ?? inv.attributes?.[key.toLowerCase()] ?? 10;
                             return (
-                              <button
-                                key={k}
-                                type="button"
-                                disabled={!canEditInv || isStreaming}
-                                onClick={() =>
-                                  void sendTurn({
-                                    directCommand: {
-                                      actionType: 'SAVING_THROW',
-                                      payload: { actorId: inv.id, ability: k, dc: 12 }
-                                    }
-                                  })
-                                }
-                                title={`点击进行 ${k} 豁免检定 (DC 12)`}
-                                className="px-1.5 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] hover:border-[var(--accent)] cursor-pointer disabled:opacity-60"
-                              >
-                                {k}:{v}({mod >= 0 ? `+${mod}` : mod})
+                              <button key={key} type="button" disabled={!canEditInv}
+                                title={name + '豁免 · DC 12'}
+                                onClick={() => void act('SAVING_THROW', { ability: name, dc: 12 })}>
+                                {name}<b>{score}</b>
                               </button>
                             );
                           })}
                         </div>
-                      )}
-                      {inv.spellSlots && Object.keys(inv.spellSlots).length > 0 && (
-                        <div className="space-y-1 pt-1 border-t border-[var(--border)]/60">
-                          <div className="text-[10px] text-[var(--text-muted)]">法术位（点击消耗施法）</div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {Object.entries(inv.spellSlots).map(([lv, pool]) => (
-                              <button
-                                key={lv}
-                                type="button"
-                                disabled={!canEditInv || isStreaming || pool.current <= 0}
-                                onClick={() =>
-                                  void sendTurn({
-                                    directCommand: {
-                                      actionType: 'CAST_SPELL',
-                                      payload: { actorId: inv.id, spellName: `${lv}环法术`, slotLevel: Number(lv) }
-                                    }
-                                  })
-                                }
-                                className="px-2 py-0.5 rounded border border-[var(--info)]/50 bg-[var(--info)]/10 text-[var(--info)] font-mono text-[10px] cursor-pointer disabled:opacity-40"
-                              >
-                                {lv}环 {pool.current}/{pool.max}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      {canEditInv && (
-                        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[var(--border)]/60">
-                          <button
-                            type="button"
-                            disabled={isStreaming}
-                            onClick={() =>
-                              void sendTurn({
-                                directCommand: {
-                                  actionType: 'TAKE_REST',
-                                  payload: { actorId: inv.id, kind: 'short', hitDiceToSpend: 1 }
-                                }
-                              })
-                            }
-                            className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[10px] cursor-pointer"
-                          >
-                            短休{inv.hitDice ? ` (${inv.hitDice.current}/${inv.hitDice.max})` : ''}
+                      </div>
+                      {!viewingOtherSeat && <div className="sheet-buttons">
+                        {inv.hp === 0 ? (
+                          <button type="button" className="death-save" disabled={isStreaming || dead || stable}
+                            onClick={() => void act('DEATH_SAVE')}>
+                            {dead ? '阵亡' : stable ? '已稳定' : '死亡豁免'} · {inv.deathSaves?.successes ?? 0} 成 / {inv.deathSaves?.failures ?? 0} 败
                           </button>
-                          <button
-                            type="button"
-                            disabled={isStreaming}
-                            onClick={() =>
-                              void sendTurn({
-                                directCommand: {
-                                  actionType: 'TAKE_REST',
-                                  payload: { actorId: inv.id, kind: 'long' }
-                                }
-                              })
-                            }
-                            className="px-2 py-0.5 rounded border border-[var(--success)]/50 bg-[var(--success)]/10 text-[var(--success)] text-[10px] cursor-pointer"
-                          >
+                        ) : <>
+                          <button type="button" disabled={isStreaming || dead}
+                            title={hitDice ? '消耗 1 枚生命骰' : '休息且不消耗生命骰'}
+                            onClick={() => void act('TAKE_REST', { kind: 'short', hitDiceToSpend: hitDice > 0 ? 1 : 0 })}>
+                            短休 · 余 {hitDice} 骰
+                          </button>
+                          <button type="button" disabled={isStreaming || dead} onClick={() => void act('TAKE_REST', { kind: 'long' })}>
                             长休
                           </button>
-                          {inv.hp === 0 && (
-                            <button
-                              type="button"
-                              disabled={isStreaming}
-                              onClick={() =>
-                                void sendTurn({
-                                  directCommand: {
-                                    actionType: 'DEATH_SAVE',
-                                    payload: { actorId: inv.id }
-                                  }
-                                })
-                              }
-                              className="px-2 py-0.5 rounded border border-[var(--danger)]/60 bg-[var(--danger)]/15 text-[var(--danger)] text-[10px] font-semibold cursor-pointer"
-                            >
-                              死亡豁免 ({inv.deathSaves?.successes ?? 0}成/{inv.deathSaves?.failures ?? 0}败)
-                            </button>
-                          )}
-                        </div>
-                      )}
+                        </>}
+                      </div>}
                     </div>
-                  ) : (
-                    <div className="space-y-1.5 pt-1 border-t border-[var(--border)] text-[11px]">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[var(--text-muted)]">幸运值</span>
-                        <div className="flex items-center gap-1.5">
-                          {canEditInv && (
-                            <button
-                              type="button"
-                              onClick={() => adjustStat('luck', -1)}
-                              className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
-                              title="-1"
-                            >
-                              <Minus className="w-2.5 h-2.5" />
-                            </button>
-                          )}
-                          <span className="font-mono font-semibold min-w-[24px] text-center">{inv.luck}</span>
-                          {canEditInv && (
-                            <button
-                              type="button"
-                              onClick={() => adjustStat('luck', 1)}
-                              className="w-4 h-4 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] inline-flex items-center justify-center cursor-pointer"
-                              title="+1"
-                            >
-                              <Plus className="w-2.5 h-2.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      {canEditInv && (
-                        <div className="flex flex-wrap gap-1.5 pt-0.5">
-                          <button
-                            type="button"
-                            disabled={isStreaming || inv.hp >= inv.maxHp}
-                            onClick={() =>
-                              void sendTurn({
-                                directCommand: {
-                                  actionType: 'APPLY_HEALING',
-                                  payload: { actorId: inv.id, targetActorId: inv.id, mode: 'first_aid' }
-                                }
-                              })
-                            }
-                            className="px-2 py-0.5 rounded border border-[var(--success)]/50 bg-[var(--success)]/10 text-[var(--success)] text-[10px] cursor-pointer disabled:opacity-40"
-                          >
-                            急救 (+1 HP)
-                          </button>
-                          {(inv.checkedSkills?.length ?? 0) > 0 && (
-                            <button
-                              type="button"
-                              disabled={isStreaming}
-                              onClick={() =>
-                                void sendTurn({
-                                  directCommand: {
-                                    actionType: 'GROW_SKILLS',
-                                    payload: { actorId: inv.id }
-                                  }
-                                })
-                              }
-                              className="px-2 py-0.5 rounded border border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)] text-[10px] font-medium cursor-pointer"
-                              title={`待成长技能：${inv.checkedSkills?.join('、')}`}
-                            >
-                              幕间成长 ({inv.checkedSkills?.length})
-                            </button>
-                          )}
-                        </div>
-                      )}
+                  ) : !viewingOtherSeat && (
+                    <div className="sheet-buttons">
+                      <button type="button" disabled={!canEditInv || dead || inv.hp >= inv.maxHp || inv.conditions.includes('已稳定')}
+                        onClick={() => void act('APPLY_HEALING', { targetActorId: inv.id, mode: 'first_aid' })}>
+                        {dying ? '急救稳定' : '急救 +1'}
+                      </button>
+                      <button type="button" disabled={!canEditInv || dead || dying || inv.hp >= inv.maxHp}
+                        onClick={() => void act('APPLY_HEALING', { targetActorId: inv.id, mode: 'medicine' })}>
+                        医学 1d3
+                      </button>
+                      <button type="button" disabled={!canEditInv || !inv.checkedSkills?.length}
+                        title={inv.checkedSkills?.join('、') || '通过技能检定后可成长'} onClick={() => void act('GROW_SKILLS')}>
+                        成长 · {inv.checkedSkills?.length ?? 0}
+                      </button>
                     </div>
                   )}
 
@@ -503,21 +388,14 @@ export function RightInspector({
                       {inv.conditions.map((c) => (
                         <span
                           key={c}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--danger)]/20 text-[var(--danger)] text-[11px]"
+                          className="condition-tag" data-severe={/重伤|疯狂|濒死|阵亡|昏迷/.test(c)}
                         >
                           {c}
                           {canEditInv && (
                             <button
                               type="button"
                               disabled={isStreaming}
-                              onClick={() =>
-                                void sendTurn({
-                                  directCommand: {
-                                    actionType: 'UPDATE_CONDITION',
-                                    payload: { actorId: inv.id, op: 'remove', condition: c }
-                                  }
-                                })
-                              }
+                              onClick={() => void act('UPDATE_CONDITION', { op: 'remove', condition: c })}
                               className="hover:brightness-125 cursor-pointer"
                               title="解除该状态"
                             >
@@ -529,7 +407,12 @@ export function RightInspector({
                     </div>
                   )}
 
-                  <div className="pt-1 border-t border-[var(--border)] space-y-1.5">
+                  {!viewingOtherSeat && (
+                    <QuickActions key={campaign.id + inv.id} actor={inv} isDnd={isDnd} busy={isStreaming || dead}
+                      targets={investigators.filter(other => other.id !== inv.id)} act={act} />
+                  )}
+
+                  <div className="pt-2 border-t border-[var(--border)] space-y-1.5">
                     <div className="text-[11px] text-[var(--text-muted)]">随身物品 ({inv.inventory.length})</div>
                     {inv.inventory.length > 0 && (
                       <div className="flex flex-wrap gap-1">
@@ -614,7 +497,7 @@ export function RightInspector({
                   </div>
                   {viewingOtherSeat && (
                     <div className="text-[11px] text-[var(--warning)]">
-                      正在查看队友属性，点击检定仍使用你的席位角色。
+                      正在查看队友的角色卡，切回本人即可检定。
                     </div>
                   )}
                   <div className="grid grid-cols-2 gap-1.5">
@@ -622,8 +505,10 @@ export function RightInspector({
                       <button
                         key={skill}
                         type="button"
-                        disabled={isStreaming}
-                        onClick={() => sendTurn({ input: `/rc ${skill}${diffSuffix}${bpSuffix}` })}
+                        disabled={!canEditInv}
+                        onClick={() => void act('ATTEMPT_CHECK', {
+                          skillName: skill, difficulty, bonusDice: bonusPenalty === 'b1' ? 1 : 0, penaltyDice: bonusPenalty === 'p1' ? 1 : 0
+                        })}
                         className="flex items-center justify-between px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-xs cursor-pointer disabled:opacity-40"
                       >
                         <span className="truncate">{skill}</span>

@@ -3,6 +3,7 @@ import {
   BookOpen,
   BookOpenCheck,
   Check,
+  ChevronDown,
   Cpu,
   Download,
   Edit3,
@@ -127,18 +128,23 @@ export function TopBar({
           </div>
         ) : (
           <>
-            <select
-              aria-label="选择战役"
-              value={activeCampaignId ?? ''}
-              onChange={(e) => selectCampaign(e.target.value)}
-              className="min-w-0 max-w-[118px] sm:max-w-[190px] lg:max-w-[230px] truncate rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-xs sm:text-sm text-[var(--text-main)] focus:outline-none focus:border-[var(--accent)]"
-            >
-              {campaigns.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <div className="campaign-picker">
+              <span className="sm:hidden">{campaignState?.campaign.name}</span>
+              <ChevronDown className="sm:hidden shrink-0" size={12} />
+              <select
+                aria-label="选择战役"
+                value={activeCampaignId ?? ''}
+                onChange={(e) => selectCampaign(e.target.value)}
+                title={campaignState?.campaign.name}
+                className="min-w-0 sm:max-w-[190px] lg:max-w-[230px] truncate rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-xs sm:text-sm text-[var(--text-main)] focus:outline-none focus:border-[var(--accent)]"
+              >
+                {campaigns.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <button
               type="button"
@@ -173,7 +179,7 @@ export function TopBar({
                 key={m.id}
                 type="button"
                 onClick={() => setViewMode(m.id)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-colors cursor-pointer ${
                   active
                     ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm font-semibold'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -189,7 +195,7 @@ export function TopBar({
       )}
 
       {/* Right: Room / AI Status / Overflow Menu */}
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
         {seatSession ? (
           <>
             <button
@@ -254,7 +260,7 @@ export function TopBar({
             >
               <Cpu className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span className="hidden sm:inline">模型</span>
-              <span className="hidden sm:inline px-1.5 py-0.2 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[10px] text-[var(--text-muted)] font-mono">
+              <span className="hidden lg:inline px-1.5 py-0.2 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[10px] text-[var(--text-muted)] font-mono">
                 {aiBadge}
               </span>
             </button>
@@ -271,7 +277,7 @@ export function TopBar({
               </button>
 
               {moreOpen && (
-                <div className="absolute right-0 mt-1.5 w-52 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl py-1.5 text-xs z-50">
+                <div className="absolute right-0 mt-1.5 w-56 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl py-1.5 text-xs z-50">
                   <button
                     type="button"
                     onClick={() => {
@@ -388,7 +394,7 @@ export function TopBar({
                           <button
                             type="submit"
                             disabled={menuBusy || !draftName.trim()}
-                            className="p-1 rounded bg-[var(--accent)] text-[var(--bg-main)] disabled:opacity-50 cursor-pointer"
+                            className="p-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] disabled:opacity-50 cursor-pointer"
                             title="保存名称"
                           >
                             <Check className="w-3.5 h-3.5" />

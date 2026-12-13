@@ -151,7 +151,13 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
   const addFog = (mode: 'cover' | 'reveal', points: MapPoint[]) =>
     updateFog([...fog, { id: generateClientId('fog'), mode, points }]);
 
-  return <section aria-label="战术地图" className="tactical-table relative flex flex-col border-b border-[var(--border)]">
+  return <section aria-label="战术地图" className="tactical-table relative flex flex-col border-b border-[var(--border)]"
+    onKeyDown={event => {
+      if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+        event.stopPropagation();
+        switchTool('move');
+      }
+    }}>
     <div className="map-tools justify-center">
       <button title="移动 · 拖空白平移，滚轮或双指缩放" aria-pressed={tool === 'move' && !panel}
         onClick={() => switchTool('move')}><Move /><span>移动</span></button>
@@ -201,7 +207,7 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
         <button disabled={busy || !fog.length} onClick={() => updateFog([])}>清除迷雾</button>
       </>}
       {token && <>
-        <strong className="truncate max-w-32">{token.label}</strong>
+        <strong className="max-w-32">{token.label}</strong>
         <button disabled={busy} title={token.hidden ? '公开棋子' : '隐藏棋子'}
           onClick={() => mapCommand('UPSERT_MAP_TOKEN', { ...token, hidden: !token.hidden })}>
           {token.hidden ? <><EyeOff />仅 KP</> : <><Eye />公开</>}

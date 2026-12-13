@@ -64,10 +64,10 @@ export function RoomModal({
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+        <div className="relative shrink-0 px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap gap-3 items-center justify-between">
           <div className="flex items-center gap-2">
             <Wifi className="w-5 h-5 text-[var(--accent)]" />
-            <h2 className="text-base font-semibold">多人开黑房间与局域网联机</h2>
+            <h2 className="text-base font-semibold">跑团房间与局域网联机</h2>
           </div>
           <div className="flex items-center gap-2">
             {onOpenGuide && (
@@ -93,7 +93,7 @@ export function RoomModal({
             >
               加入同学的房间
             </button>
-            <button type="button" onClick={onClose} className="p-1 rounded hover:bg-[var(--bg-elevated)] cursor-pointer">
+            <button type="button" aria-label="关闭联机房间" onClick={onClose} className="absolute right-4 top-3.5 sm:static shrink-0 p-1 rounded hover:bg-[var(--bg-elevated)] cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           </div>

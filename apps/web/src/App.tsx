@@ -35,8 +35,6 @@ export function App() {
   }, [bootstrap]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer('none'); };
-    window.addEventListener('keydown', onKey);
     const onResize = () => {
       const width = window.innerWidth;
       setWinWidth(width);
@@ -45,7 +43,6 @@ export function App() {
     window.addEventListener('resize', onResize);
     return () => {
       window.removeEventListener('resize', onResize);
-      window.removeEventListener('keydown', onKey);
     };
   }, []);
 
@@ -90,6 +87,20 @@ export function App() {
   };
 
   const showJoinModal = modal === 'join' || (Boolean(pendingJoinCode) && !seatSession);
+  useEffect(() => {
+    function closeTopLayer(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
+      if (showJoinModal) {
+        clearPendingJoinCode();
+        if (modal === 'join') setModal(null);
+      } else if (modal) setModal(null);
+      else if (editingSheetInvId) setEditingSheetInvId(null);
+      else setDrawer('none');
+    }
+    window.addEventListener('keydown', closeTopLayer);
+    return () => window.removeEventListener('keydown', closeTopLayer);
+  }, [showJoinModal, modal, editingSheetInvId, clearPendingJoinCode]);
+
   const editingInvestigator =
     editingSheetInvId && campaignState
       ? campaignState.projectedState.investigators[editingSheetInvId] ?? null
