@@ -33,14 +33,18 @@
 
 ---
 
-## Batch 2 — 待补齐清单（TODO，当前不请求缺失文件）
+## Batch 2 — 已交付静态素材（4 张主场景横幅 + 5 张入门调查员立绘 · 全部 6 套官方模组满覆）
 
-| 优先级 | 资源 ID | 建议文件名 | 对应场景 / 角色 | 当前兜底方式 |
-|---|---|---|---|---|
-| P1 | `scene_train` | `scene-mist-train.webp` | 《雾港末班车》局内三号暖气餐车 / 尾厢主场景横幅 | `SceneIllustration(theme="train")` |
-| P1 | `scene_dnd_ruins` | `scene-greystone-ruins.webp` | 《灰岩哨站》太阳石废墟入口 / 锻炉密室主场景横幅 | `SceneIllustration(theme="dnd_ruins")` |
-| P1 | `scene_dnd_academy` | `scene-starfall-academy.webp` | 《星坠学院》星辉广场与秘法钟楼主场景横幅 | `SceneIllustration(theme="dnd_academy")` |
-| P1 | `scene_manor` | `scene-blackwood-manor.webp` | 《布莱克伍德庄园》暴雨古宅门厅主场景横幅 | `SceneIllustration(theme="manor")` |
-| P2 | `poster_starfall` | `poster-starfall-academy.webp` | 模组库《星坠学院》封面海报 | 模组库文字卡片 |
-| P2 | `poster_manor` | `poster-blackwood-manor.webp` | 模组库《布莱克伍德庄园》封面海报 | 模组库文字卡片 |
-| P2 | `portraits_starter` | `portraits/*.webp` | 《失窃的星铜怀表》林晓及《子夜四〇四》4 位预设调查员半身立绘（1:1 / 3:4） | `AvatarBadge` 姓名首字徽章 |
+| 资源 ID | 文件路径（相对 `apps/web/public/`） | 分辨率 | 体积（WebP / JPEG） | 对应场景 / 角色 | 视觉构图摘要 |
+|---|---|---:|---:|---|---|
+| `scene_train` | `assets/artwork/scene-mist-train.{webp,jpg}` | 1200×675 | 123.7 / 176.5 KiB | 《雾港末班车》三号暖气餐车 | 1928 蒸汽特快餐车内部、暖黄壁灯、红茶瓷杯、风雪车窗与远端结霜铜铃门 |
+| `scene_dnd_ruins` | `assets/artwork/scene-greystone-ruins.{webp,jpg}` | 1200×675 | 123.2 / 169.6 KiB | 《灰岩哨站》太阳石废墟入口 | 暮雨松林边缘的矮人太阳石遗迹拱门、营地火把与石阶入口 |
+| `scene_dnd_academy` / `poster_starfall` | `assets/artwork/scene-starfall-academy.{webp,jpg}` | 1200×675 | 127.9 / 175.7 KiB | 《星坠学院》星辉广场与秘法钟楼 | 深夜魔法学院拱廊、湿润石砖与环绕悬空黄铜星盘的秘法钟楼 |
+| `scene_manor` / `poster_manor` | `assets/artwork/scene-blackwood-manor.{webp,jpg}` | 1200×675 | 123.2 / 164.5 KiB | 《布莱克伍德庄园》暴雨古宅门厅 | 雷雨夜维多利亚门厅、黑胡桃木螺旋楼梯、彩绘雨窗与壁炉煤油灯 |
+| `portrait_linxiao` | `assets/artwork/portraits/linxiao.{webp,jpg}` | 384×384 | 29.4 / 28.9 KiB | 《失窃的星铜怀表》林晓 | 驼色风衣见习私家侦探半身水彩铜版画肖像 |
+| `portrait_chenmo` | `assets/artwork/portraits/chenmo.{webp,jpg}` | 384×384 | 27.9 / 27.7 KiB | 《子夜四〇四》陈默 | 细框眼镜物理系大三生半身水彩铜版画肖像 |
+| `portrait_linxia` | `assets/artwork/portraits/linxia.{webp,jpg}` | 384×384 | 29.6 / 30.3 KiB | 《子夜四〇四》林夏 | 格纹围巾与相机背带校报摄影记者半身水彩铜版画肖像 |
+| `portrait_gulan` | `assets/artwork/portraits/gulan.{webp,jpg}` | 384×384 | 28.6 / 28.5 KiB | 《子夜四〇四》顾岚 | 浅灰外套与急救挎包医学院实习生半身水彩铜版画肖像 |
+| `portrait_zhaoyang` | `assets/artwork/portraits/zhaoyang.{webp,jpg}` | 384×384 | 28.6 / 28.1 KiB | 《子夜四〇四》赵阳 | 炭灰立领运动外套校散打队成员半身水彩铜版画肖像 |
+
+> Batch 2 同样使用宿主机 Sharp 编码为 WebP + JPEG 双格式（`AvatarBadge` 优先加载 WebP，失败自动回退 JPEG，最后兜底姓名首字徽章；玩家自定义上传头像优先级始终高于静态立绘）。

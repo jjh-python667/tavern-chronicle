@@ -21,10 +21,17 @@ function assetUrl(relativePath: string): string {
   return `${base}/${clean}`;
 }
 
+export interface StaticPortraitAsset {
+  id: string;
+  webp: string;
+  src: string;
+  alt: string;
+}
+
 export const APP_ICON_URL = assetUrl('app-icon-192.png');
 
 /**
- * Centralized static visual artwork manifest (Batch 1 delivered, Batch 2 reserved).
+ * Centralized static visual artwork manifest (Batch 1 + Batch 2 complete across all 6 official modules).
  * Entries not present here seamlessly fall back to procedural <SceneIllustration /> SVGs
  * without emitting broken image requests.
  */
@@ -72,6 +79,28 @@ export const POSTER_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtwor
     objectPosition: 'center 48%',
     fallbackTheme: 'train',
     batch: 1
+  },
+  dnd_academy: {
+    id: 'poster_starfall',
+    webp: assetUrl('assets/artwork/scene-starfall-academy.webp'),
+    src: assetUrl('assets/artwork/scene-starfall-academy.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '星坠学院深夜回廊与悬空黄铜星盘秘法钟楼',
+    objectPosition: 'center 44%',
+    fallbackTheme: 'dnd_academy',
+    batch: 2
+  },
+  manor: {
+    id: 'poster_manor',
+    webp: assetUrl('assets/artwork/scene-blackwood-manor.webp'),
+    src: assetUrl('assets/artwork/scene-blackwood-manor.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '暴雨雷电夜的布莱克伍德维多利亚古宅门厅与螺旋楼梯',
+    objectPosition: 'center 46%',
+    fallbackTheme: 'manor',
+    batch: 2
   }
 };
 
@@ -97,6 +126,83 @@ export const SCENE_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtwork
     objectPosition: 'center 48%',
     fallbackTheme: 'campus',
     batch: 1
+  },
+  train: {
+    id: 'scene_train',
+    webp: assetUrl('assets/artwork/scene-mist-train.webp'),
+    src: assetUrl('assets/artwork/scene-mist-train.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '1928 雾港特快暖气餐车内部、红茶桌椅、风雪车窗与远端铜铃门',
+    objectPosition: 'center 48%',
+    fallbackTheme: 'train',
+    batch: 2
+  },
+  dnd_ruins: {
+    id: 'scene_dnd_ruins',
+    webp: assetUrl('assets/artwork/scene-greystone-ruins.webp'),
+    src: assetUrl('assets/artwork/scene-greystone-ruins.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '暮雨松林边缘的矮人太阳石遗迹拱门、营地火把与石阶入口',
+    objectPosition: 'center 48%',
+    fallbackTheme: 'dnd_ruins',
+    batch: 2
+  },
+  dnd_academy: {
+    id: 'scene_dnd_academy',
+    webp: assetUrl('assets/artwork/scene-starfall-academy.webp'),
+    src: assetUrl('assets/artwork/scene-starfall-academy.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '星坠学院星辉广场回廊、湿润石砖与环绕黄铜星盘的秘法钟楼',
+    objectPosition: 'center 45%',
+    fallbackTheme: 'dnd_academy',
+    batch: 2
+  },
+  manor: {
+    id: 'scene_manor',
+    webp: assetUrl('assets/artwork/scene-blackwood-manor.webp'),
+    src: assetUrl('assets/artwork/scene-blackwood-manor.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '布莱克伍德庄园雷雨门厅、黑胡桃木螺旋楼梯与摇曳炉火煤油灯',
+    objectPosition: 'center 46%',
+    fallbackTheme: 'manor',
+    batch: 2
+  }
+};
+
+export const PORTRAIT_ARTWORK_MANIFEST: Record<string, StaticPortraitAsset> = {
+  林晓: {
+    id: 'portrait_linxiao',
+    webp: assetUrl('assets/artwork/portraits/linxiao.webp'),
+    src: assetUrl('assets/artwork/portraits/linxiao.jpg'),
+    alt: '林晓 · 见习私家侦探半身立绘'
+  },
+  陈默: {
+    id: 'portrait_chenmo',
+    webp: assetUrl('assets/artwork/portraits/chenmo.webp'),
+    src: assetUrl('assets/artwork/portraits/chenmo.jpg'),
+    alt: '陈默 · 物理系大三生半身立绘'
+  },
+  林夏: {
+    id: 'portrait_linxia',
+    webp: assetUrl('assets/artwork/portraits/linxia.webp'),
+    src: assetUrl('assets/artwork/portraits/linxia.jpg'),
+    alt: '林夏 · 校报摄影记者半身立绘'
+  },
+  顾岚: {
+    id: 'portrait_gulan',
+    webp: assetUrl('assets/artwork/portraits/gulan.webp'),
+    src: assetUrl('assets/artwork/portraits/gulan.jpg'),
+    alt: '顾岚 · 医学院实习生半身立绘'
+  },
+  赵阳: {
+    id: 'portrait_zhaoyang',
+    webp: assetUrl('assets/artwork/portraits/zhaoyang.webp'),
+    src: assetUrl('assets/artwork/portraits/zhaoyang.jpg'),
+    alt: '赵阳 · 校散打队成员半身立绘'
   }
 };
 
@@ -106,4 +212,9 @@ export function resolvePosterArtwork(theme: SceneArtTheme): StaticArtworkAsset |
 
 export function resolveSceneArtwork(theme: SceneArtTheme): StaticArtworkAsset | null {
   return SCENE_ARTWORK_MANIFEST[theme] ?? null;
+}
+
+export function resolvePortraitArtwork(name: string): StaticPortraitAsset | null {
+  const clean = name.trim();
+  return clean ? PORTRAIT_ARTWORK_MANIFEST[clean] ?? null : null;
 }
