@@ -263,5 +263,27 @@ describe('v1.6 backend hardening, resilience, metrics & memory cleanup', () => {
       }
     );
     expect(clueDialogueText).toContain('线索推理板');
+
+    // Regression: ensure drama label containing '差' (e.g. '只差一点') is never truncated to '（只）'
+    let narrowLossText = '';
+    await mock.streamNarration(
+      {
+        messages: [
+          { role: 'system', content: '当前场景: 旧理学实验楼 · 一楼门厅' },
+          {
+            role: 'user',
+            content:
+              '[规则检定结果] 陈默 检定「侦查」(目标≤60, 难度:regular), 骰出 1d100=62, 等级=failure, 结果=失败 戏剧=只差一点 差额=-2 钩子=呼吸放轻了。心跳漏了一拍，结果仍是没够着。'
+          }
+        ],
+        swipeIndex: 0
+      },
+      (chunk) => {
+        narrowLossText += chunk;
+      }
+    );
+    expect(narrowLossText).toContain('（只差一点）');
+    expect(narrowLossText).not.toContain('（只）');
+    expect(narrowLossText).toContain('差的就是这一线');
   });
 });

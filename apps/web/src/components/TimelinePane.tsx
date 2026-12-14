@@ -1062,7 +1062,7 @@ export function TimelinePane({
 
       {/* Scroll-to-latest Pill */}
       {!isNearBottom && (
-        <div className="pointer-events-none flex justify-center -mt-9 mb-2 z-20">
+        <div className="pointer-events-none w-full max-w-[780px] mx-auto px-3 sm:px-6 flex justify-end -mt-9 mb-2 z-20">
           <button
             type="button"
             onClick={() => scrollToBottom('smooth')}

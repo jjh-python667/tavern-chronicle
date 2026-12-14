@@ -477,7 +477,7 @@ export class MockLlmAdapter implements LlmAdapter {
       const tier = line.match(/等级=([^,，\s]+)/)?.[1] ?? '';
       const skillName = line.match(/检定「([^」]+)」/)?.[1] ?? '行动';
       const hook = line.match(/钩子=([^|]+)/)?.[1]?.trim();
-      const drama = line.match(/戏剧=([^差钩]+)/)?.[1]?.trim();
+      const drama = line.match(/戏剧=(.*?)(?=\s+(?:差额=|钩子=)|\s*$)/)?.[1]?.trim();
       const npcShiftMatch = line.match(/\[NPC态度变化:([^\]]+)\]/);
       const npcNote = npcShiftMatch
         ? npcShiftMatch[1].includes('撬开隐秘情报')
