@@ -1,6 +1,6 @@
 # 视觉素材清单 · ASSETS_MANIFEST
 
-> 统一美术基调：**低饱和度复古水彩铜版画**（Vintage Copperplate Ink Etching & Atmospheric Watercolor），克制自然光影、电影化 16:9 横幅构图、无文字/无水印/无 UI 边框；左下角预留较暗阅读呼吸区以衬托浅色字幕。  
+> 统一美术基调：**低饱和度复古水彩铜版画**（Vintage Copperplate Ink Etching & Atmospheric Watercolor），克制自然光影、电影化 16:9 横幅构图、无文字/无水印/无 UI 边框；左下角预留较暗阅读呼吸区以衬托浅色字幕。
 > 所有静态资源存放于 `apps/web/public/assets/artwork/`，经由集中清单 [artworkManifest.ts](apps/web/src/utils/artworkManifest.ts) 与 `<ArtworkBackdrop />` 组件实现懒加载、平滑淡入及程序化 SVG（[SceneIllustration.tsx](apps/web/src/components/SceneIllustration.tsx)）无缝兜底。
 
 ---

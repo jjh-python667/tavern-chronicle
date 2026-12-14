@@ -28,7 +28,7 @@
 
 ### 3. 手机免安装联机、断线增量补拉与严格防剧透
 - **局域网 + 异地组网 + 临时公网隧道**：房主桌面端一键开启局域网监听（`0.0.0.0:3456`），生成 6 位邀请码与二维码，兼容同 Wi-Fi、Tailscale / EasyTier / ZeroTier，以及可选的一键 `cloudflared` Quick Tunnel。
-- **断线稳态与动作幂等**：房间事件携带单调 `room_seq` 与 `room_epoch`（200 条环形重放缓冲），手机锁屏切回前台自动探活并增量补拉缺失事件（溢出自动回退全量快照）；全部写操作（回合、投骰、烧幸运、投票、桌外聊天等）绑定 UUID `action_id` 幂等与并发单飞，弱网连点绝不双扣资源。
+- **断线稳态与动作幂等**：房间事件携带单调 `room_seq` 与 `room_epoch`（200 条环形重放缓冲），手机锁屏切回前台自动探活并增量补拉缺失事件（溢出自动回退全量快照）；回合、投骰、烧幸运、投票、桌外聊天等通过 `action_id` 去重。重试同一操作须沿用原 ID。回合记录持久化，联机消息与部分管理操作的去重缓存为每房间最多 500 条、有效期 5 分钟。
 - **全路径战争迷雾**：实时广播、重连增量补拉、全量快照与战报导出均按已认证席位 `(audience, seatId)` 实时过滤，确保 `/rh` 暗骰、`GM_SECRET_NOTE`、他人私聊、`gm_only` 时钟、`gmAgenda` 与未解锁 `gm_secret` 世界书零泄露。
 
 ### 4. 新手友好剧场 + 手机竖屏手感打磨
@@ -44,7 +44,7 @@
 - **柔化离线 Web Audio 与静态插画层**：内置无爆音、低通柔化离线氛围音与桌内音效（支持总静音 + 氛围音/音效独立双滑杆）；欢迎大厅与核心入门主场景配备低饱和复古水彩铜版画静图，加载失败或未覆盖槽位自动降级至程序化 SVG。
 
 ### 5. 模组工坊、战报与 `.trpgarchive` 完整归档
-- **外部剧本自动防剧透拆解**：支持导入 `.docx`、`.md`、`.txt` 与 `.trpg.json`，自动识别含 `【GM秘密】/ 真相 / KP / 暗格` 标题的段落并挂载 `unlockClueId` 线索锁；内置可视化模组编辑器与固定点可达性死锁校验。
+- **外部剧本自动防剧透拆解**：支持导入 `.docx`、`.md`、`.txt` 与 `.trpg.json`，自动识别含 `【GM秘密】/ 真相 / KP / 暗格` 标题的段落并挂载 `unlockClueId` 线索锁；内置可视化模组编辑器，官方剧本测试使用固定点算法检查线索与地点的可达性。
 - **便携归档与战报**：支持导出/恢复含分支、文案校对、隐藏线索与地图资产的 `.trpgarchive`（gzip + SHA-256 校验），以及 LogPainter 风格自包含 HTML / Markdown 战报。
 
 ---
@@ -56,7 +56,7 @@
 | 推荐方案 | 协议类型 | 默认 Base URL | 特点 |
 | :--- | :--- | :--- | :--- |
 | **DeepSeek（中文首推）** | `openai-compat` | `https://api.deepseek.com/v1` | 中文叙事与指令遵循稳定、成本低 |
-| **硅基流动 SiliconFlow** | `openai-compat` | `https://api.siliconflow.cn/v1` | 国内直连，注册含免费试用额度 |
+| **硅基流动 SiliconFlow** | `openai-compat` | `https://api.siliconflow.cn/v1` | 使用 OpenAI 兼容协议，可选择平台提供的模型 |
 | **OpenRouter / 中转站** | `openai-compat` | `https://openrouter.ai/api/v1` | 聚合多家模型，支持「拉取模型列表」搜索选用 |
 | **本机离线 Ollama** | `openai-compat` | `http://127.0.0.1:11434/v1` | 零费用离线运行，弹窗内点「扫描本机模型」自动识别 |
 | **Anthropic Claude** | `anthropic` | `https://api.anthropic.com` | 原生协议适配，自动兼容 Temperature 范围 |
@@ -77,8 +77,9 @@
 # 1. 安装依赖
 pnpm install --frozen-lockfile
 
-# 2. 全仓类型检查
-pnpm typecheck
+# 2. 首次构建核心包，再做全仓类型检查
+pnpm --filter @tavern/core build
+if ($LASTEXITCODE -eq 0) { pnpm typecheck }
 
 # 3. 运行全套核心规则与服务端集成测试
 pnpm test
@@ -101,8 +102,8 @@ pnpm bundle:sidecar
 ## 故障排查与脱敏诊断包
 
 如遇模型连接失败或多人弱网同步异常，可在 **「模型设置 → 跑团引擎」** 或 **「帮助指南 → 多人联机指南」** 中点击 **「导出脱敏诊断包（TXT / JSON）」**：
-- 自动收集运行环境、模型协议/名称、联机同步状态、当前战役统计与最近报错。
-- 经集中式过滤引擎严格剥离全部 **API Key、Authorization / Bearer、Cookie、自定义请求头、席位/GM 令牌、代理凭据、邮箱与完整隧道 URL**，可放心用于问题反馈。
+- 自动收集运行环境、模型协议/名称、联机同步状态、当前战役统计与最近报错分类。
+- 经集中式过滤引擎严格剥离全部 **API Key、Authorization / Bearer、Cookie、自定义请求头、席位/GM 令牌、代理凭据、邮箱与完整隧道 URL**。分享前请确认模型名和服务地址适合公开。
 
 ---
 
