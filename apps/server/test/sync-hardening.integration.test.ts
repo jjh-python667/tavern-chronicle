@@ -131,6 +131,30 @@ describe('Phase 1: Sync Replay Buffer, Action Idempotency, Heartbeat & Fog-of-Wa
     }
   });
 
+  it('replays exactly 200 entries, rejects invalid cursors and falls back after entry 201', async () => {
+    const { app, repo, hub } = await createServerApp({ dbPath: makeTempDb() });
+    try {
+      const camp = repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404 });
+      const base = (await app.listen({ host: '127.0.0.1', port: 0 })).replace(/^http/, 'ws');
+      const epoch = hub.getRoomSyncMeta(camp.id).room_epoch;
+      const connect = (seq: string) => connectWsClient(
+        base + '/api/campaigns/' + camp.id + '/ws?room_epoch=' + epoch + '&last_seen_seq=' + seq
+      );
+      for (let i = 0; i < 200; i++) hub.broadcastStageStatus(camp.id, camp.activeBranchId, 'judging');
+      const full = await connect('0');
+      try {
+        expect((await full.waitFor(m => m.type === 'sync_caught_up')).replayedCount).toBe(200);
+      } finally { await full.close(); }
+      hub.broadcastStageStatus(camp.id, camp.activeBranchId, 'idle');
+      for (const [seq, reason] of [['0', 'buffer_overflow'], ['-1', 'invalid_seq'], ['202', 'seq_ahead']]) {
+        const client = await connect(seq);
+        try {
+          expect((await client.waitFor(m => m.type === 'sync_resync_required')).reason).toBe(reason);
+        } finally { await client.close(); }
+      }
+    } finally { await app.close(); }
+  });
+
   it('replays missed events in strict room_seq order without drops or duplicates, and falls back to snapshot on buffer overflow or epoch mismatch', async () => {
     const { app, repo, hub } = await createServerApp({
       dbPath: makeTempDb(),

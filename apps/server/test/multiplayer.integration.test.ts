@@ -2049,10 +2049,23 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
         payload: {
           branchId: dnd.activeBranchId,
           expectedRevisionId: head(),
+          action_id: 'elric-spell',
           input: '/cast 1 魔法飞弹 专注'
         }
       });
       expect(castRes.body).toContain('SPELL_CAST');
+      const afterCast = head();
+      const retryCast = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${dnd.id}/turns`,
+        headers: { 'x-seat-token': tokenElric },
+        payload: {
+          branchId: dnd.activeBranchId, expectedRevisionId: afterCast,
+          action_id: 'elric-spell', input: '/cast 1 魔法飞弹 专注'
+        }
+      });
+      expect(retryCast.body).toContain('"idempotentHit":true');
+      expect(head()).toBe(afterCast);
 
       const atkRes = await srv.app.inject({
         method: 'POST',
