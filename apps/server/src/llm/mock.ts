@@ -369,6 +369,9 @@ export class MockLlmAdapter implements LlmAdapter {
     const seed = swipe + input.messages.length;
 
     const checkMatch = lastUser.match(/\[规则检定结果\]\s*([^\n]+)/);
+    const itemMatch = lastUser.match(/\[道具使用\]\s*([^\n]+)/);
+    const deductionHit = lastUser.match(/\[推理成立\]\s*([^\n]+)/);
+    const deductionMiss = lastUser.match(/\[推理未中\]\s*([^\n]+)/);
     const sanMatch = lastUser.match(/\[理智检定\]\s*([^\n]+)/);
     const cocCombatMatch = lastUser.match(/\[CoC 战斗对抗\]\s*([^\n]+)/);
     const dndAttackMatch = lastUser.match(/\[D&D 攻击\]\s*([^\n]+)/);
@@ -456,6 +459,12 @@ export class MockLlmAdapter implements LlmAdapter {
         : `突如其来的压迫超出了预料，你没能完全避开余波，身体微微一沉——必须赶紧调整姿态应对接下来的局面。`;
     } else if (sanMatch) {
       full = flavor.sanCue;
+    } else if (itemMatch) {
+      full = `${itemMatch[1].trim()}\n\n道具的效果已经落在账上，接下来怎么走，还是桌上的人说了算。`;
+    } else if (deductionHit) {
+      full = `${deductionHit[1].trim()}\n\n几条原本散开的线索忽然咬合。这一下是你们自己拼出来的，房间里的空气都跟着亮了一度。`;
+    } else if (deductionMiss) {
+      full = '这几条线索暂时还对不上。没有人因此受罚，把它们先别在推理板上，等下一条再试。';
     } else if (checkMatch) {
       const line = checkMatch[1];
       const succeeded = line.includes('结果=成功');
