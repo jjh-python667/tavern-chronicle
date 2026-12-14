@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUILTIN_MODULE_PACKS,
+  FixedDiceSource,
   MODULE_ACORN_BELL,
   MODULE_FOG_LIGHTHOUSE,
   ORACLE_ODDS_OPTIONS,
   ORACLE_SPARK_CATEGORIES,
   auditModuleReachability,
   classifyLlmConnectionError,
+  getRulesetPack,
   rollOracleSpark,
   rollYesNoOracle,
   validateModulePack
 } from '../src/index.js';
+import type { WorldState } from '../src/types.js';
 
 describe('v1.8 open-theme modules, Ironsworn-inspired Oracle Sparks & domestic provider diagnostics', () => {
   it('validates both new open-theme modules (Fog Lighthouse CoC & Acorn Bell D&D) with zero warnings and full solo reachability', () => {
@@ -82,5 +85,80 @@ describe('v1.8 open-theme modules, Ironsworn-inspired Oracle Sparks & domestic p
       rawError: 'ECONNREFUSED'
     });
     expect(lmStudio.providerLabel).toContain('LM Studio');
+  });
+
+  it('applies environmental triggersDarkness immediately on public/revealed branching destiny cards while respecting gm_only secrecy', () => {
+    const pack = getRulesetPack(MODULE_FOG_LIGHTHOUSE.rulesetPackId);
+    const rng = new FixedDiceSource({ d100Results: [20, 30], notationTotals: [1, 1] });
+    const baseState: WorldState = {
+      rulesetPackId: MODULE_FOG_LIGHTHOUSE.rulesetPackId,
+      mode: 'human_gm',
+      turn: 1,
+      sceneTitle: '海岬灯塔',
+      sceneDescription: '海风呼啸',
+      investigators: {
+        inv_shen: {
+          id: 'inv_shen',
+          name: '沈砚',
+          occupation: '电报员',
+          hp: 11,
+          maxHp: 11,
+          san: 65,
+          maxSan: 65,
+          mp: 12,
+          maxMp: 12,
+          luck: 60,
+          attributes: { STR: 50, CON: 55, SIZ: 55, DEX: 60, APP: 55, INT: 70, POW: 65, EDU: 70 },
+          skills: { '侦查': 65, '机械维修': 60 },
+          status: ['normal'],
+          inventory: ['防风手电'],
+          gear: []
+        }
+      },
+      discoveredClues: [],
+      npcStates: {},
+      flags: {},
+      momentum: 2,
+      moduleDestinyEvents: MODULE_FOG_LIGHTHOUSE.destinyEvents
+    };
+
+    // 1. Public draw of branching blackout card (coc_lh_blackout) triggers darkness immediately
+    const publicEvents = pack.adjudicate(
+      baseState,
+      { actionType: 'DRAW_DESTINY', seatRole: 'gm', payload: { cardId: 'coc_lh_blackout', visibility: 'public' } },
+      rng
+    );
+    let publicState = baseState;
+    for (const ev of publicEvents) {
+      publicState = pack.reduce(publicState, { ...ev, id: 'e', campaignId: 'c', revisionId: 'r', seq: 1, createdAt: '' });
+    }
+    expect(publicState.sceneDarkness).toBe(true);
+    expect(publicState.illuminated).toBe(false);
+    expect(publicState.openDestiny?.cardId).toBe('coc_lh_blackout');
+
+    // 2. Hidden gm_only draw keeps darkness off until GM reveals it
+    const hiddenEvents = pack.adjudicate(
+      baseState,
+      { actionType: 'DRAW_DESTINY', seatRole: 'gm', payload: { cardId: 'coc_lh_blackout', visibility: 'gm_only' } },
+      rng
+    );
+    let hiddenState = baseState;
+    for (const ev of hiddenEvents) {
+      hiddenState = pack.reduce(hiddenState, { ...ev, id: 'e', campaignId: 'c', revisionId: 'r', seq: 1, createdAt: '' });
+    }
+    expect(hiddenState.sceneDarkness).toBeFalsy();
+    expect(hiddenState.openDestiny?.hidden).toBe(true);
+
+    const revealEvents = pack.adjudicate(
+      hiddenState,
+      { actionType: 'REVEAL_DESTINY_EVENT', seatRole: 'gm', payload: {} },
+      rng
+    );
+    let revealedState = hiddenState;
+    for (const ev of revealEvents) {
+      revealedState = pack.reduce(revealedState, { ...ev, id: 'e', campaignId: 'c', revisionId: 'r', seq: 2, createdAt: '' });
+    }
+    expect(revealedState.sceneDarkness).toBe(true);
+    expect(revealedState.illuminated).toBe(false);
   });
 });

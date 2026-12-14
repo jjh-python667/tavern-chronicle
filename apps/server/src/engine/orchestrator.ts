@@ -1315,6 +1315,18 @@ export class TurnOrchestrator {
           visibleSeatId: ev.visibleSeatId ?? null
         });
       }
+      if (ev.eventType === 'DEDUCTION_SOLVED' && typeof ev.payload.unlockClueId === 'string' && ev.payload.unlockClueId) {
+        const cid = ev.payload.unlockClueId;
+        revealedIds.add(cid);
+        if (!visibleClueMap.has(cid)) {
+          visibleClueMap.set(cid, {
+            id: cid,
+            title: String(ev.payload.unlockClueTitle || '被推理揭开的线索'),
+            summary: String(ev.payload.unlockClueSummary || ev.payload.summary || ''),
+            visibleSeatId: null
+          });
+        }
+      }
       if (ev.eventType === 'HANDOUT_SHARED' && typeof ev.payload.handoutId === 'string') {
         const hid = ev.payload.handoutId;
         visibleHandoutMap.set(hid, {

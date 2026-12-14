@@ -66,6 +66,9 @@ export function filterLoreByAudience(
     if (ev.eventType === 'CLUE_REVEALED' && typeof ev.payload.clueId === 'string') {
       revealedClueIds.add(ev.payload.clueId);
     }
+    if (ev.eventType === 'DEDUCTION_SOLVED' && typeof ev.payload.unlockClueId === 'string' && ev.payload.unlockClueId) {
+      revealedClueIds.add(ev.payload.unlockClueId);
+    }
   }
 
   const visibleLore: LoreEntry[] = [];

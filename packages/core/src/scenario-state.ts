@@ -296,6 +296,7 @@ export function adjudicateScenario(state: WorldState, command: Command, rng?: Di
           momentumDelta: costMomentum + (open.effectsApplied ? -(open.momentumDelta ?? 0) : 0),
           luckDelta: costLuck + (open.effectsApplied ? -(open.luckDelta ?? 0) : 0),
           hpDelta: open.effectsApplied ? -(open.hpDelta ?? 0) : 0,
+          ...(open.triggersDarkness && (!open.hidden || open.revealed) ? { revertDarkness: true } : {}),
           applyNow: true,
           clearOpenDestiny: true
         }
@@ -418,14 +419,17 @@ export function applyScenarioEvent(state: WorldState, event: Pick<GameEvent, 'ev
     event.eventType === 'DESTINY_REVEALED'
   ) {
     const p = event.payload;
+    if (p.triggersDarkness === true && p.hidden !== true) {
+      next.sceneDarkness = true;
+      next.illuminated = false;
+    }
+    if (event.eventType === 'DESTINY_INTERVENED' && p.revertDarkness === true) {
+      next.sceneDarkness = false;
+    }
     if (p.deferred === true || p.applyNow === false) return next;
     const mDelta = Number(p.momentumDelta ?? 0);
     if (mDelta !== 0) {
       next.momentum = Math.max(0, Math.min(3, (next.momentum ?? 0) + mDelta));
-    }
-    if (p.triggersDarkness === true) {
-      next.sceneDarkness = true;
-      next.illuminated = false;
     }
     const actorId = typeof p.actorId === 'string' ? p.actorId : '';
     const inv = actorId ? next.investigators[actorId] : undefined;

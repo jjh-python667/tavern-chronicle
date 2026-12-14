@@ -538,8 +538,15 @@ export function assembleContext(input: AssembleContextInput): {
     ...turnMessages.slice(-6).map((m) => m.content),
     input.latestUserInput ?? ''
   ].join('\n');
-  const freshIds = new Set(eventsByRev.get(headRev?.id)
-    ?.filter(e => e.eventType === 'CLUE_REVEALED').map(e => e.payload.clueId));
+  const freshIds = new Set(
+    (eventsByRev.get(headRev?.id) ?? []).flatMap((e) => {
+      if (e.eventType === 'CLUE_REVEALED' && typeof e.payload.clueId === 'string') return [e.payload.clueId];
+      if (e.eventType === 'DEDUCTION_SOLVED' && typeof e.payload.unlockClueId === 'string' && e.payload.unlockClueId) {
+        return [e.payload.unlockClueId];
+      }
+      return [];
+    })
+  );
   const freshLore = visibleLore.filter(l => l.unlockClueId && freshIds.has(l.unlockClueId));
   const triggeredDetailed = [
     ...freshLore.map(entry => ({ entry, reason: '本回合公开' })),
