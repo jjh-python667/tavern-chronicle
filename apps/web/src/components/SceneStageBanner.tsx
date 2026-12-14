@@ -7,7 +7,9 @@ import {
   startAmbient,
   stopAmbient
 } from '../utils/ambientAudio';
-import { detectSceneArtTheme, SceneIllustration } from './SceneIllustration';
+import { resolveSceneArtwork } from '../utils/artworkManifest';
+import { ArtworkBackdrop } from './ArtworkBackdrop';
+import { detectSceneArtTheme } from './SceneIllustration';
 
 interface SceneStageBannerProps {
   campaignName: string;
@@ -59,7 +61,12 @@ export function SceneStageBanner({
           className="w-full h-full object-cover"
         />
       ) : (
-        <SceneIllustration theme={artTheme} />
+        <ArtworkBackdrop
+          asset={resolveSceneArtwork(artTheme)}
+          fallbackTheme={artTheme}
+          alt={`${campaignName} · ${location}`}
+          priority
+        />
       )}
 
       {/* Atmospheric vignette & warm reading scrim */}

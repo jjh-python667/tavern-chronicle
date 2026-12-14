@@ -11,8 +11,10 @@ import {
   X
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
+import { resolvePosterArtwork } from '../utils/artworkManifest';
+import { ArtworkBackdrop } from './ArtworkBackdrop';
 import { markOnboardingSeen } from './OnboardingGuideModal';
-import { SceneIllustration, type SceneArtTheme } from './SceneIllustration';
+import { type SceneArtTheme } from './SceneIllustration';
 
 interface StoryPoster {
   id: string;
@@ -66,7 +68,7 @@ const FEATURED_POSTERS: StoryPoster[] = [
   {
     id: 'poster_fog_train',
     kind: 'module',
-    moduleId: 'mod_fogharbor_train',
+    moduleId: 'mod_mist_harbor_express',
     theme: 'train',
     badge: '暴风雪密室推理',
     badgeTone: 'bg-sky-400/90 text-slate-950',
@@ -248,7 +250,12 @@ export function WelcomeHallModal({
                 >
                   {/* Illustrated Poster Cover */}
                   <div className="relative h-28 sm:h-32 w-full overflow-hidden">
-                    <SceneIllustration theme={poster.theme} className="transition-transform duration-500 group-hover:scale-105" />
+                    <ArtworkBackdrop
+                      asset={resolvePosterArtwork(poster.theme)}
+                      fallbackTheme={poster.theme}
+                      alt={poster.title}
+                      className="transition-transform duration-500 group-hover:scale-105"
+                    />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/30 to-transparent p-3 flex flex-col justify-between">
                       <div className="flex items-center justify-between gap-2">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shadow-sm ${poster.badgeTone}`}>

@@ -37,8 +37,8 @@
 | **Phase 0**：仓库测绘、基线锁定、D1 排查与 CI 巡检 | `DONE` | `49512a3` | 切出 `feat/v1.2-polish`；完成全仓测绘、D1 归属核查、CI/Release 静态巡检并建立 `UPGRADE_PROGRESS.md` | `pnpm typecheck` 通过（21.54s）；`pnpm test` 79/79 通过（27.33s）；`ci.yml` / `release.yml` 近期云端全绿 |
 | **Phase 1**：联机稳态、增量补拉、动作幂等与防剧透加固 (P0) | `DONE` | `e7d13a0` | `room_seq` / `room_epoch` 200 条环形缓冲增量补拉与溢出自动回退；HTTP/WS 全写接口 `action_id` 幂等与并发单飞；双端心跳+切后台主动探活+顶部克制同步状态条；`cloudflared` 进程防孤儿与错误透出；重放/快照全路径防剧透隔离 | `pnpm typecheck` 通过（20.41s）；`pnpm test` 83/83 通过（28.90s，含新增 4 项同步/幂等/防剧透/心跳集成测试）；`pnpm build` 通过（31.33s） |
 | **Phase 2**：AI 三层记忆、双模型降延迟与防出戏提示词 (P1) | `DONE` | `31fa3aa` | 三层上下文记忆管道（防剧透权威状态账本 / 后台非阻塞滚动摘要+安全降级 / 预算内最近原文）与判官上下文瘦身；判官 JSON 轻修复与单模型纯对话快路径；SSE/WS 阶段态实时反馈（`judging` → `narrating`）与超时中止保护；CoC 7e/D&D 5e 分化防出戏提示词；离线演示顶部引导条（一键跳 30 秒接入向导） | `pnpm typecheck` 通过（21.50s）；`pnpm test` 90/90 通过（29.40s，含新增 7 项核心/服务端 AI 管道测试）；`pnpm build` 通过（33.76s） |
-| **Phase 3**：手机竖屏手感、Web Audio 柔化与核心剧本自检 (P2-A) | `DONE` | `(本提交)` | 375×812 / 390×844 安全区与 `visualViewport` 软键盘适配、44px 触控区、弹窗/抽屉互斥队列、新手/老手切换草稿与阅读锚点保留、2D 战术图「精简站位/距离列表视图」；Web Audio 无缝循环与平滑 ADSR 柔化、总静音+氛围音/交互音效独立双滑杆、移动端首次手势安全解锁；修复新手实训别名与《子夜四〇四》单人软锁，补齐 6 套内置剧本可达性与死锁自动化测试 | `pnpm typecheck` 通过（22.53s）；`pnpm test` 94/94 通过（30.93s，含新增 4 项剧本结构/可达性/单人通关测试）；`pnpm build` 通过（36.57s） |
-| **Phase 4**：静态视觉资源加载层与分批高质量素材升级 (P2-B) | `PENDING` | - | 待执行：集中式 WebP/PNG 资产清单 + SVG 兜底、Batch 1（≤6 张）素材生成压缩与 `ASSETS_MANIFEST.md` | - |
+| **Phase 3**：手机竖屏手感、Web Audio 柔化与核心剧本自检 (P2-A) | `DONE` | `41aa3e7` | 375×812 / 390×844 安全区与 `visualViewport` 软键盘适配、44px 触控区、弹窗/抽屉互斥队列、新手/老手切换草稿与阅读锚点保留、2D 战术图「精简站位/距离列表视图」；Web Audio 无缝循环与平滑 ADSR 柔化、总静音+氛围音/交互音效独立双滑杆、移动端首次手势安全解锁；修复新手实训别名与《子夜四〇四》单人软锁，补齐 6 套内置剧本可达性与死锁自动化测试 | `pnpm typecheck` 通过（22.53s）；`pnpm test` 94/94 通过（30.93s，含新增 4 项剧本结构/可达性/单人通关测试）；`pnpm build` 通过（36.57s） |
+| **Phase 4**：静态视觉资源加载层与分批高质量素材升级 (P2-B) | `DONE` | `(本提交)` | 集中式静态素材清单 `artworkManifest.ts` + `<ArtworkBackdrop />` 渐进加载/WebP 优先/程序化 SVG 无缝降级；按统一低饱和度复古水彩铜版画风格串行生成并压缩 Batch 1 共 6 张静态插画（4 张欢迎大厅海报 + 2 张核心入门主场景，1200×675，160–221 KB/张，合计 1.12 MB）；新增 `ASSETS_MANIFEST.md` 记录 Batch 1 与 Batch 2 待补项；顺带修复欢迎大厅《雾港末班车》`moduleId` 拼写偏差 | `pnpm typecheck` 通过（20.01s）；`pnpm test` 94/94 通过（28.65s）；`pnpm build` 通过（26.35s，6 张素材均已完整打入 `apps/web/dist/assets/artwork/`） |
 | **Phase 5**：脱敏诊断包、新手引导报错优化、README 与总验收 (P3) | `PENDING` | - | 待执行：一键脱敏诊断导出、30 秒向导报错可读化、实用 `README.md` 重写、敏感信息扫描与总验收 | - |
 
 ---
@@ -108,6 +108,20 @@ cf d1 insights recommendations
 - **战术图窄屏精简站位 / 距离列表视图**：`apps/web/src/components/TacticalTable.tsx` 新增一键「站位列表 / 切回画布」切换（`<640px` 窄屏默认打开列表视图），按地图单位实时计算所有棋子到当前角色的精确距离，支持一步方向键微调走位与 GM 快捷显隐/移除，手机竖屏零双指拖拽负担。
 - **Web Audio 柔化与独立双音量控制**：新增 `apps/web/src/utils/audioMixer.ts`（单共享 `AudioContext` + iOS/移动端首次手势被动安全解锁 + `localStorage` 持久化）；重构 `ambientAudio.ts`（等功率余弦交叉淡入淡出无缝底噪循环、温暖低通母线、缓慢呼吸 LFO、柔和包络）与 `sfx.ts`（去除刺耳裸 `sawtooth`、平滑 ADSR 起音消除咔嗒声、2.6kHz 温暖低通母线）；`AmbientControl.tsx` 新增「总静音 + 氛围音音量 + 桌内音效音量」双滑杆控制。
 - **核心入门剧本打磨与可达性死锁自检**：修复 `TUTORIAL_MODULE_PACK`（《失窃的星铜怀表》）储藏室缺少自然语言别名（`储藏室`/`后屋`）与 `铜粉`/`现场` 关键词缺失、修复 `MODULE_MIDNIGHT_DORM_404`（《子夜四〇四》）`clue_inverse_freq` 导致单人选医学生/散打手软锁的问题；在 `packages/core/src/modules/validator.ts` 新增固定点可达性审计函数 `auditModuleReachability`，并新增 `packages/core/test/starter-modules-v12.test.ts`（4 项测试）覆盖全部 6 套官方剧本（0 error、0 warning、0 死锁、全预设角色单人可通关、0 秘密泄露）。
+
+---
+
+## Phase 4 静态视觉资源加载层与 Batch 1 高质量素材升级记录
+
+- **集中式静态资产清单与渐进降级层**：新增 `apps/web/src/utils/artworkManifest.ts` 与 `apps/web/src/components/ArtworkBackdrop.tsx`，采用相对 `BASE_URL` 路径解析（兼容 Vite 开发态、Fastify 静态托管与 Tauri 桌面端）、原生 `<picture>` WebP 优先 + JPEG/PNG 兼容、懒加载骨架占位与平滑淡入，并在加载失败或 Batch 2 未落盘槽位时无缝回退至原有程序化 `SceneIllustration` SVG，杜绝破图与无意义 404 请求。
+- **Batch 1 统一美学静图（严格 ≤ 6 张 · 串行生成与压缩）**：围绕低饱和度复古水彩铜版画基调（克制光影、无文字、无水印、左下角留暗区保字迹可读），依次生成并经 `System.Drawing` HighQualityBicubic 缩放压缩为 `1200×675`（Quality 84，单张 160.5–220.6 KB，合计 1,119.3 KB）存入 `apps/web/public/assets/artwork/`：
+  1. `poster-tutorial-watch.jpg`（160.5 KB）— 欢迎大厅《失窃的星铜怀表》海报
+  2. `poster-midnight-404.jpg`（169.5 KB）— 欢迎大厅《子夜四〇四》海报
+  3. `poster-greystone-ruins.jpg`（220.6 KB）— 欢迎大厅《灰岩哨站：哥布林遗迹》海报
+  4. `poster-mist-train.jpg`（173.4 KB）— 欢迎大厅《雾港末班车》海报
+  5. `scene-tutorial-watch.jpg`（206.2 KB）— 局内主场景《失窃的星铜怀表》钟表铺前厅全景
+  6. `scene-midnight-404.jpg`（189.0 KB）— 局内主场景《子夜四〇四》暴雨停电旧实验楼走廊全景
+- **接入与顺带修复**：将 `<ArtworkBackdrop />` 接入 `WelcomeHallModal.tsx` 与 `SceneStageBanner.tsx`（保留用户自定义上传底图 `backdropDataUrl` 最高优先级），同步修复 `WelcomeHallModal.tsx` 中《雾港末班车》海报原误填 `mod_fogharbor_train` 改为正确 `mod_mist_harbor_express`；新增仓库根目录 `ASSETS_MANIFEST.md` 完整记录 Batch 1 清单、一键转 WebP 命令及 Batch 2 待补齐规划。
 
 ---
 
