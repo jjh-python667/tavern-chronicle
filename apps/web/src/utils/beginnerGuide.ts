@@ -184,7 +184,15 @@ export function buildBeginnerActionOptions(
   const invs = Object.values(projectedState.investigators);
   const selfInv = (selfActorId ? projectedState.investigators[selfActorId] : undefined) ?? invs[0];
   const latestClue = projectedState.discoveredClues[projectedState.discoveredClues.length - 1];
-  const visibleNpc = projectedState.npcTracks?.[0];
+  const exploreLocs = state.explorationLocations ?? [];
+  const currentLocObj = exploreLocs.find((l) => l.current || l.name === location);
+  const visibleNpc =
+    (currentLocObj ? projectedState.npcTracks?.find((n) => n.locationId === currentLocObj.id) : undefined) ??
+    projectedState.npcTracks?.[0];
+  const nextTravelLoc =
+    exploreLocs.find((l) => !l.current && !l.locked && (currentLocObj?.connectedTo?.includes(l.id) ?? false)) ??
+    exploreLocs.find((l) => !l.current && !l.locked);
+  const isDarkNow = Boolean(projectedState.sceneDarkness && !projectedState.illuminated);
   const bestSkill = pickBestSpecialtySkill(selfInv, isDnd);
 
   const searchSkill = isDnd ? '察觉' : '侦查';
@@ -280,19 +288,51 @@ export function buildBeginnerActionOptions(
     });
   }
 
-  options.push({
-    id: 'team_discuss',
-    label: '和同伴商量对策',
-    actionText: '我压低声音把刚才观察到的情况分享给身边的同伴，询问大家打算先从哪里入手。',
-    iconKind: 'discuss',
-    shortPitch: '交换情报、分工合作，不掉血也不掉理智的安心交流。',
-    oddsPercent: null,
-    oddsLabel: '零风险对话',
-    risk: 'safe',
-    riskLabel: '安全零风险',
-    howItWorks: '纯角色对话交流，一般不会触发掷骰，文字会直接同步给所有联机队友与主持人。',
-    consequence: '零血量/理智损耗，适合多人开黑时统一分工，避免贸然单独行动踩雷。'
-  });
+  if (isDarkNow) {
+    options.push({
+      id: 'light_darkness',
+      label: '摸索照亮黑暗环境',
+      actionText: `周围太黑了！我停下来检查随身照明物，试着在「${location}」寻找应急灯源或点亮手电驱散黑暗。`,
+      iconKind: 'search',
+      shortPitch: '黑暗会让视觉类检定受阻，建议优先使用右侧背包里的手电/提灯/火把。',
+      skillBadge: '照明驱暗',
+      oddsPercent: null,
+      oddsLabel: '优先照明',
+      risk: 'safe',
+      riskLabel: '环境应对',
+      howItWorks: '若右侧角色卡「随身装备与道具」里有手电、提灯或火把，点击「使用」可立刻驱散黑暗并提振团队势头。',
+      consequence: '驱散昏暗后视觉检定不再吃惩罚骰/劣势，大幅提升后续搜证成功率。'
+    });
+  } else if (nextTravelLoc && (state.timeline.length > 1 || Boolean(latestClue))) {
+    options.push({
+      id: `travel_${nextTravelLoc.id}`,
+      label: `前往「${nextTravelLoc.name}」`,
+      actionText: `我收拾好随身装备，顺着通道前往「${nextTravelLoc.name}」继续探查。`,
+      iconKind: 'listen',
+      shortPitch: '探索已连通的新区域，寻找新线索、NPC 或推进主线进度。',
+      skillBadge: '探索移动',
+      oddsPercent: null,
+      oddsLabel: '切换场景',
+      risk: 'safe',
+      riskLabel: '安全移动',
+      howItWorks: '直接移动至已解锁的相邻地点（也可以随时点击上方「探索图」自由选择任意已解锁地点）。',
+      consequence: '零风险切换到新地点展开下一幕调查；原地点线索与状态完整保留。'
+    });
+  } else {
+    options.push({
+      id: 'team_discuss',
+      label: '和同伴商量对策',
+      actionText: '我压低声音把刚才观察到的情况分享给身边的同伴，询问大家打算先从哪里入手。',
+      iconKind: 'discuss',
+      shortPitch: '交换情报、分工合作，不掉血也不掉理智的安心交流。',
+      oddsPercent: null,
+      oddsLabel: '零风险对话',
+      risk: 'safe',
+      riskLabel: '安全零风险',
+      howItWorks: '纯角色对话交流，一般不会触发掷骰，文字会直接同步给所有联机队友与主持人。',
+      consequence: '零血量/理智损耗，适合多人开黑时统一分工，避免贸然单独行动踩雷。'
+    });
+  }
 
   if (selfInv && selfInv.hp > 0 && selfInv.hp <= Math.ceil(selfInv.maxHp * 0.6)) {
     options.push(

@@ -38,6 +38,7 @@ const abilities = [
 ] as const;
 
 const CombatTrackerPanel = lazy(() => import('./CombatTrackerPanel'));
+const OracleSparkPanel = lazy(() => import('./OracleSparkPanel'));
 
 export type RightInspectorTab = 'sheet' | 'dice' | 'branches';
 
@@ -1283,6 +1284,9 @@ export function RightInspector({
                 </button>
               </div>
             )}
+
+            {/* Ironsworn-inspired Oracle Sparks & Yes/No Oracle */}
+            <Suspense fallback={null}><OracleSparkPanel /></Suspense>
 
             {/* Combat Initiative Tracker */}
             {(initiative?.active || !seatSession) && (
