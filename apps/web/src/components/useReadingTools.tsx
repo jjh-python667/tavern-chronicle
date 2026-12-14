@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAppStore } from '../store/useAppStore';
 import { Search } from 'lucide-react';
 import { TimelineSearch } from './TimelineSearch';
 import type { Filter } from '../utils/reading';
@@ -17,39 +18,42 @@ export function useReadingTools(timeline: TimelineEntry[] | undefined, blocked: 
   const help = useRef<HTMLDialogElement>(null);
   const progress = useRef<HTMLDivElement>(null);
   const [open, show] = useState(false);
+  const settledDice = useAppStore(s => s.settledDiceIds);
   const [filter, setFilter] = useState<Filter>('全部');
   const [query, setQuery] = useState('');
   const [index, select] = useState(0);
-  const [count, setCount] = useState(0);
-  const matches = useRef<HTMLElement[]>([]);
+  const [matches, setMatches] = useState<HTMLElement[]>([]);
+  const count = matches.length;
   const reset = () => { setQuery(''); setFilter('全部'); select(0); };
   const close = () => { reset(); show(false); };
   const jump = (delta: number) => {
-    const n = matches.current.length;
+    const n = count;
     if (!n) return;
     const next = (index + delta + n) % n;
     select(next);
-    matches.current[next].scrollIntoView({ block: 'center' });
+    if (next === index || (!query && filter === '全部')) matches[next].scrollIntoView({ block: 'center' });
   };
 
   useLayoutEffect(() => {
     // Only search rendered text, never event payloads, inactive swipes or collapsed thoughts.
-    if (!open || !stage.current) return;
+    if (!open || !stage.current) {
+      setMatches(prev => prev.length ? [] : prev);
+      return;
+    }
     const needle = query.trim().toLocaleLowerCase();
-    matches.current = Array.from(stage.current.querySelectorAll<HTMLElement>('[data-rev-id]'))
+    const results = Array.from(stage.current.querySelectorAll<HTMLElement>('[data-rev-id]'))
       .filter(el => !needle || el.innerText.toLocaleLowerCase().includes(needle));
-    setCount(matches.current.length);
-    select(0);
-    if (needle || filter !== '全部') matches.current[0]?.scrollIntoView({ block: 'center' });
-    return () => { matches.current = []; };
-  }, [timeline, query, filter, open]);
+    setMatches(prev => prev.length === results.length && results.every((el, i) => el === prev[i]) ? prev : results);
+    select(i => Math.min(i, Math.max(0, results.length - 1)));
+  }, [timeline, settledDice, query, filter, open]);
 
   useLayoutEffect(() => {
-    const target = matches.current[index];
+    const target = matches[index];
     if (!target || !open || (!query && filter === '全部')) return;
+    target.scrollIntoView({ block: 'center' });
     target.dataset.found = 'true';
     return () => { delete target.dataset.found; };
-  }, [timeline, index, query, filter, open]);
+  }, [matches[index], query, filter, open]);
 
   const measure = () => {
     const el = stage.current;
@@ -106,7 +110,7 @@ export function useReadingTools(timeline: TimelineEntry[] | undefined, blocked: 
         {keyGuide.map(([key, label]) => <div key={key} className="flex justify-between gap-5 py-1.5"><kbd>{key}</kbd>{label}</div>)}
       </dialog>
       {open && <TimelineSearch query={query} filter={filter} count={count} current={index} jump={jump}
-        change={(text, type) => { setQuery(text); setFilter(type); }} close={close} />}
+        change={(text, type) => { setQuery(text); setFilter(type); select(0); }} close={close} />}
     </>,
     empty: open && !count && <div className="text-center text-sm py-3">没有匹配的回合　
       <button className="text-[var(--accent)] underline" onClick={reset}>清除筛选</button></div>

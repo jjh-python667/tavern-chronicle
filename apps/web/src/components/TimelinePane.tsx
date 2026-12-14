@@ -219,8 +219,6 @@ export function TimelinePane({
     el.style.height = `${Math.max(44, Math.min(el.scrollHeight, 144))}px`;
   }, [input]);
 
-
-
   useEffect(() => {
     if (!openTurnMenuId && !lightboxHandout) return;
     const onPointerDown = (e: MouseEvent) => {
@@ -1230,6 +1228,8 @@ export function TimelinePane({
                       >
                         <button
                           type="button"
+                          aria-label={`建议行动 ${idx + 1} · ${opt.riskLabel} · ${opt.oddsLabel}`}
+                          aria-description={`${opt.label} · ${opt.shortPitch}`}
                           disabled={isStreaming}
                           onClick={() => {
                             playUiSoftTapSfx();

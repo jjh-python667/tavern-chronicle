@@ -16,9 +16,7 @@ const browser = await chromium.launch({
 const base = await app.listen({ host: '127.0.0.1', port: 0 });
 
 function luminance(color) {
-  const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-  if (!match) return 0;
-  const [r, g, b] = match.slice(1).map((n) => Number(n) / 255);
+  const [r, g, b] = color.map(n => n / 255);
   const lin = (c) => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
@@ -56,6 +54,8 @@ try {
     };
     await page.goto(base);
     await page.getByRole('button', { name: /子夜四〇四/ }).first().click();
+    await page.locator('img[src*="poster-midnight"]').waitFor({ state: 'hidden' });
+    await page.locator('img[src*="scene-midnight"]').waitFor();
     await cards.first().waitFor();
     await press('Escape');
     await layout(height);
@@ -112,11 +112,29 @@ try {
       }
     }
     await press('Escape');
+    if (width === 1280) {
+      await page.locator('.chronicle-stage-bg').evaluate(el => { el.scrollTop = 0; });
+      await page.getByText('回到最新', { exact: true }).waitFor();
+      await send('1');
+      const unread = page.getByRole('button', { name: /有新动态/ });
+      await unread.waitFor();
+      await unread.click();
+      await unread.waitFor({state:'hidden'});
+    }
     await press('Control+k');
     const search = page.getByLabel('检索时间线', { exact: true });
     await search.fill('侦查');
     await page.locator('[data-found]').waitFor();
+    assert((await page.locator('[data-found]').innerText()).includes('侦查'));
+    await page.getByTitle('点击跳过动画').waitFor({ state: 'hidden', timeout: 30000 });
+    await search.fill('钥匙');
+    await page.waitForFunction(() => document.querySelector('[data-found]')?.innerText.includes('钥匙'));
+    await search.fill('守密人');
+    await page.waitForFunction(() => document.querySelectorAll('[data-rev-id]').length >= 2 &&
+      Number(document.querySelector('.reader-search output').textContent.split('/')[1]) >= 2);
+    const first = await page.locator('[data-found]').getAttribute('data-rev-id');
     await title('下一回合匹配').click();
+    assert.notEqual(await page.locator('[data-found]').getAttribute('data-rev-id'), first);
     const filter = page.getByLabel('时间线类型');
     await search.fill('');
     await filter.selectOption({ label: '仅检定与战斗' });
@@ -150,7 +168,18 @@ try {
         await page.locator('.notice-layer span').waitFor();
       }
       await page.locator('html[data-theme=' + theme + ']').waitFor();
-      const [fg, bg] = await prose.evaluate(el => [getComputedStyle(el).color, getComputedStyle(el.closest('.rounded-2xl')).backgroundColor]);
+      const [fg, bg] = await prose.evaluate(el => {
+        // Let Edge resolve OKLab and composite the translucent card over the application surface.
+        const ctx = document.createElement('canvas').getContext('2d');
+        const paint = color => {
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3));
+        };
+        paint(getComputedStyle(document.querySelector('main')).backgroundColor);
+        const surface = paint(getComputedStyle(el.closest('.rounded-2xl')).backgroundColor);
+        return [paint(getComputedStyle(el).color), surface];
+      });
       const values = [luminance(fg), luminance(bg)];
       const ratio = (Math.max(...values) + .05) / (Math.min(...values) + .05);
       assert(ratio > 4.5, fg + ' on ' + bg);
