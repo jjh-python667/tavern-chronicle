@@ -1,3 +1,11 @@
+import {
+  getAudioPrefs,
+  getEffectiveAmbientGain,
+  getSharedAudioContext,
+  setStoredAmbientVolume,
+  subscribeAudioPrefs
+} from './audioMixer';
+
 export type AmbientPreset = 'auto' | 'storm' | 'train' | 'arcane' | 'tense' | 'tavern';
 export type ConcreteAmbientPreset = Exclude<AmbientPreset, 'auto'>;
 
@@ -22,37 +30,75 @@ export function detectAmbientPreset(location: string, tension: string, campaignN
 interface ActiveGraph {
   ctx: AudioContext;
   master: GainNode;
+  warmthBus: BiquadFilterNode;
   sources: Array<AudioScheduledSourceNode>;
   timers: number[];
   preset: ConcreteAmbientPreset;
 }
 
+const MAX_AMBIENT_CEILING = 0.2;
 let activeGraph: ActiveGraph | null = null;
-let currentVolume = 0.25;
+let prefsSubscribed = false;
 
-function createNoiseBuffer(ctx: AudioContext, seconds = 3): AudioBuffer {
-  const length = ctx.sampleRate * seconds;
+function ensurePrefsSync(): void {
+  if (prefsSubscribed) return;
+  prefsSubscribed = true;
+  subscribeAudioPrefs(() => {
+    applyLiveAmbientGain();
+  });
+}
+
+function applyLiveAmbientGain(): void {
+  if (!activeGraph) return;
+  try {
+    const now = activeGraph.ctx.currentTime;
+    const target = Math.max(0.0001, getEffectiveAmbientGain() * MAX_AMBIENT_CEILING);
+    activeGraph.master.gain.cancelScheduledValues(now);
+    activeGraph.master.gain.setTargetAtTime(target, now, 0.14);
+  } catch {
+    // ignore WebAudio scheduling errors
+  }
+}
+
+/**
+ * Generates a warm brown-pink noise loop with a cosine crossfade at the wrap boundary
+ * so looping never produces periodic clicks or pops.
+ */
+function createSeamlessWarmNoiseBuffer(ctx: AudioContext, seconds = 4): AudioBuffer {
+  const length = Math.max(1024, Math.floor(ctx.sampleRate * seconds));
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = buffer.getChannelData(0);
+  const fadeSamples = Math.min(Math.floor(ctx.sampleRate * 0.22), Math.floor(length / 6));
+
   let last = 0;
-  for (let i = 0; i < length; i++) {
+  const raw = new Float32Array(length + fadeSamples);
+  for (let i = 0; i < raw.length; i++) {
     const white = Math.random() * 2 - 1;
-    // Soft brown-pink noise for rain/wind/train bed
-    last = (last + 0.03 * white) / 1.03;
-    data[i] = last * 3.2;
+    last = (last + 0.025 * white) / 1.025;
+    raw[i] = Math.max(-0.9, Math.min(0.9, last * 2.8));
   }
+
+  for (let i = 0; i < length; i++) {
+    data[i] = raw[i];
+  }
+  // Equal-power crossfade overlap tail into head for a completely click-free loop
+  for (let i = 0; i < fadeSamples; i++) {
+    const t = i / fadeSamples;
+    const fadeIn = Math.sin(t * Math.PI * 0.5);
+    const fadeOut = Math.cos(t * Math.PI * 0.5);
+    data[i] = raw[i] * fadeIn + raw[length + i] * fadeOut;
+  }
+
   return buffer;
 }
 
-export function stopAmbient(): void {
-  if (!activeGraph) return;
-  const g = activeGraph;
-  activeGraph = null;
+function teardownGraph(g: ActiveGraph): void {
   for (const t of g.timers) window.clearInterval(t);
   try {
     const now = g.ctx.currentTime;
     g.master.gain.cancelScheduledValues(now);
-    g.master.gain.setTargetAtTime(0.0001, now, 0.12);
+    g.master.gain.setValueAtTime(Math.max(0.0001, g.master.gain.value), now);
+    g.master.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
     window.setTimeout(() => {
       for (const s of g.sources) {
         try {
@@ -61,154 +107,182 @@ export function stopAmbient(): void {
           // already stopped
         }
       }
-      g.ctx.close().catch(() => {});
-    }, 400);
+      try {
+        g.master.disconnect();
+        g.warmthBus.disconnect();
+      } catch {
+        // already disconnected
+      }
+    }, 420);
   } catch {
     // ignore WebAudio teardown issues
   }
 }
 
+export function stopAmbient(): void {
+  if (!activeGraph) return;
+  const g = activeGraph;
+  activeGraph = null;
+  teardownGraph(g);
+}
+
 export function setAmbientVolume(volume: number): void {
-  currentVolume = Math.max(0.02, Math.min(1, volume));
-  if (activeGraph) {
-    try {
-      activeGraph.master.gain.setTargetAtTime(currentVolume * 0.22, activeGraph.ctx.currentTime, 0.08);
-    } catch {
-      // ignore
-    }
-  }
+  setStoredAmbientVolume(volume);
+  applyLiveAmbientGain();
 }
 
 export function getAmbientVolume(): number {
-  return currentVolume;
+  return getAudioPrefs().ambientVolume;
 }
 
 export function isAmbientRunning(): boolean {
   return activeGraph !== null;
 }
 
-export function startAmbient(preset: ConcreteAmbientPreset, volume = currentVolume): boolean {
+export function startAmbient(preset: ConcreteAmbientPreset, volume?: number): boolean {
   if (typeof window === 'undefined') return false;
-  currentVolume = Math.max(0.02, Math.min(1, volume));
+  ensurePrefsSync();
+  if (volume !== undefined) {
+    setStoredAmbientVolume(volume);
+  }
+
   if (activeGraph && activeGraph.preset === preset) {
-    setAmbientVolume(currentVolume);
+    applyLiveAmbientGain();
     return true;
   }
   stopAmbient();
 
-  const Ctor =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctor) return false;
+  const ctx = getSharedAudioContext(true);
+  if (!ctx) return false;
 
   try {
-    const ctx = new Ctor();
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
+    const now = ctx.currentTime;
+    const targetGain = Math.max(0.0001, getEffectiveAmbientGain() * MAX_AMBIENT_CEILING);
+
+    // Master warmth lowpass bus prevents ear-fatiguing sibilance & harsh upper harmonics
+    const warmthBus = ctx.createBiquadFilter();
+    warmthBus.type = 'lowpass';
+    warmthBus.frequency.value =
+      preset === 'arcane' ? 1650 : preset === 'storm' ? 1350 : preset === 'tavern' ? 1200 : 880;
+    warmthBus.Q.value = 0.55;
+
     const master = ctx.createGain();
-    master.gain.setValueAtTime(0.0001, ctx.currentTime);
-    master.gain.exponentialRampToValueAtTime(currentVolume * 0.22, ctx.currentTime + 0.6);
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.exponentialRampToValueAtTime(targetGain, now + 0.9);
+    warmthBus.connect(master);
     master.connect(ctx.destination);
 
     const sources: AudioScheduledSourceNode[] = [];
     const timers: number[] = [];
 
-    // Filtered noise bed (rain / wind / train / hearth)
+    // Seamless filtered warm noise bed
     const noise = ctx.createBufferSource();
-    noise.buffer = createNoiseBuffer(ctx, 4);
+    noise.buffer = createSeamlessWarmNoiseBuffer(ctx, 4.5);
     noise.loop = true;
+
     const filter = ctx.createBiquadFilter();
     const noiseGain = ctx.createGain();
-
     if (preset === 'storm') {
       filter.type = 'bandpass';
-      filter.frequency.value = 620;
-      filter.Q.value = 0.6;
-      noiseGain.gain.value = 0.65;
+      filter.frequency.value = 520;
+      filter.Q.value = 0.55;
+      noiseGain.gain.value = 0.52;
     } else if (preset === 'train') {
       filter.type = 'lowpass';
-      filter.frequency.value = 340;
-      noiseGain.gain.value = 0.7;
+      filter.frequency.value = 300;
+      noiseGain.gain.value = 0.58;
     } else if (preset === 'arcane') {
       filter.type = 'bandpass';
-      filter.frequency.value = 900;
-      filter.Q.value = 1.4;
-      noiseGain.gain.value = 0.18;
+      filter.frequency.value = 720;
+      filter.Q.value = 1.1;
+      noiseGain.gain.value = 0.14;
     } else if (preset === 'tense') {
       filter.type = 'lowpass';
-      filter.frequency.value = 220;
-      noiseGain.gain.value = 0.45;
+      filter.frequency.value = 190;
+      noiseGain.gain.value = 0.38;
     } else {
       filter.type = 'bandpass';
-      filter.frequency.value = 460;
-      filter.Q.value = 0.9;
-      noiseGain.gain.value = 0.35;
+      filter.frequency.value = 380;
+      filter.Q.value = 0.8;
+      noiseGain.gain.value = 0.3;
     }
     noise.connect(filter);
     filter.connect(noiseGain);
-    noiseGain.connect(master);
-    noise.start();
+    noiseGain.connect(warmthBus);
+    noise.start(now);
     sources.push(noise);
 
-    // Subtle harmonic drone
+    // Subtle breathing harmonic drone (slow LFO modulation prevents listening fatigue)
+    const droneBus = ctx.createGain();
+    droneBus.gain.value = 1;
+    const breathLfo = ctx.createOscillator();
+    const breathDepth = ctx.createGain();
+    breathLfo.type = 'sine';
+    breathLfo.frequency.value = preset === 'tense' ? 0.16 : 0.09;
+    breathDepth.gain.value = 0.18;
+    breathLfo.connect(breathDepth);
+    breathDepth.connect(droneBus.gain);
+    breathLfo.start(now);
+    sources.push(breathLfo);
+    droneBus.connect(warmthBus);
+
     const droneFreqs =
       preset === 'arcane'
-        ? [220, 329.63]
+        ? [196, 293.66]
         : preset === 'tense'
           ? [65.41, 98.0]
           : preset === 'storm'
             ? [110, 164.81]
             : preset === 'train'
               ? [82.41]
-              : [146.83, 220];
+              : [130.81, 196];
 
     for (const freq of droneFreqs) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
-      osc.type = preset === 'tense' ? 'triangle' : 'sine';
+      osc.type = 'sine';
       osc.frequency.value = freq;
-      g.gain.value = preset === 'arcane' ? 0.12 : preset === 'tense' ? 0.18 : 0.08;
+      g.gain.value = preset === 'arcane' ? 0.085 : preset === 'tense' ? 0.12 : 0.065;
       osc.connect(g);
-      g.connect(master);
-      osc.start();
+      g.connect(droneBus);
+      osc.start(now);
       sources.push(osc);
     }
 
-    // Gentle rhythmic accents (train rails / arcane clock / tense pulse)
+    // Soft rhythmic accents (smooth ADSR attack/release, routed through warmthBus)
     if (preset === 'train' || preset === 'arcane' || preset === 'tense') {
-      const intervalMs = preset === 'train' ? 950 : preset === 'arcane' ? 1400 : 1150;
+      const intervalMs = preset === 'train' ? 1050 : preset === 'arcane' ? 1850 : 1300;
       const timer = window.setInterval(() => {
-        if (!activeGraph || activeGraph.ctx !== ctx) return;
-        const now = ctx.currentTime;
+        if (!activeGraph || activeGraph.ctx !== ctx || ctx.state !== 'running') return;
+        const t0 = ctx.currentTime;
         const hit = (delay: number, freq: number, dur: number, peak: number) => {
           const osc = ctx.createOscillator();
           const g = ctx.createGain();
           osc.type = preset === 'arcane' ? 'sine' : 'triangle';
-          osc.frequency.setValueAtTime(freq, now + delay);
-          osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq * 0.6), now + delay + dur);
-          g.gain.setValueAtTime(0.0001, now + delay);
-          g.gain.exponentialRampToValueAtTime(peak, now + delay + 0.015);
-          g.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
+          osc.frequency.setValueAtTime(freq, t0 + delay);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq * 0.68), t0 + delay + dur);
+          g.gain.setValueAtTime(0.0001, t0 + delay);
+          g.gain.linearRampToValueAtTime(peak, t0 + delay + 0.032);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + delay + dur);
           osc.connect(g);
-          g.connect(master);
-          osc.start(now + delay);
-          osc.stop(now + delay + dur + 0.02);
+          g.connect(warmthBus);
+          osc.start(t0 + delay);
+          osc.stop(t0 + delay + dur + 0.03);
         };
         if (preset === 'train') {
-          hit(0, 115, 0.09, 0.24);
-          hit(0.18, 95, 0.09, 0.18);
+          hit(0, 108, 0.11, 0.16);
+          hit(0.2, 90, 0.11, 0.12);
         } else if (preset === 'arcane') {
-          hit(0, 880, 0.16, 0.08);
+          hit(0, 587.33, 0.28, 0.055);
         } else {
-          hit(0, 72, 0.18, 0.3);
-          hit(0.22, 62, 0.2, 0.22);
+          hit(0, 68, 0.22, 0.2);
+          hit(0.26, 58, 0.24, 0.14);
         }
       }, intervalMs);
       timers.push(timer);
     }
 
-    activeGraph = { ctx, master, sources, timers, preset };
+    activeGraph = { ctx, master, warmthBus, sources, timers, preset };
     return true;
   } catch {
     return false;

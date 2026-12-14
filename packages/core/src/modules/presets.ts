@@ -107,7 +107,7 @@ export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
   locations: [
     {
       id: 'loc_guard_room',
-      aliases: ['值班室'],
+      aliases: ['值班室', '门卫室'],
       name: '一楼值班室',
       connectedTo: ['loc_stairwell', 'loc_room_404'],
       publicDescription: '桌上摆着半杯还冒热气的浓茶、一本值班登记簿，墙上挂着全楼备用钥匙串。',
@@ -123,7 +123,7 @@ export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
     },
     {
       id: 'loc_room_404',
-      aliases: ['404'],
+      aliases: ['404', '404室', '实验室', '404实验室'],
       name: '404 声学隔离实验室',
       connectedTo: ['loc_stairwell', 'loc_guard_room'],
       lockedByClueId: 'clue_guard_log',
@@ -177,10 +177,10 @@ export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
     },
     {
       id: 'clue_inverse_freq',
-      check: { keywords: ['笔记', '实验日志', '示波器', '反相', '公式'], skills: ['物理学', '图书馆使用'], difficulty: 'regular', locationId: 'loc_room_404' },
+      check: { keywords: ['笔记', '实验日志', '示波器', '反相', '公式'], skills: ['物理学', '图书馆使用', '侦查'], difficulty: 'regular', locationId: 'loc_room_404' },
       title: '反相消除波段公式',
       summary: '笔记本夹层标出反相频率 317Hz。把示波器调到 317Hz，或许就能救出周屿。',
-      triggerCondition: '在 404 实验室成功通过【图书馆使用】或【物理学】检定'
+      triggerCondition: '在 404 实验室成功通过【物理学】/【图书馆使用】/【侦查】检定'
     },
     {
       id: 'clue_rescue',
@@ -1186,6 +1186,7 @@ export const TUTORIAL_MODULE_PACK: ModulePack = {
   locations: [
     {
       id: 'loc_watch_front',
+      aliases: ['前厅', '表铺', '钟表铺'],
       name: '钟表铺前厅',
       publicDescription: '被砸裂的玻璃展柜旁散落着淡淡的金色星铜粉末，一条脚印径直通往后方储藏室木门。',
       gmNotes: '实训起点，玩家可先侦查再前往储藏室。',
@@ -1193,6 +1194,7 @@ export const TUTORIAL_MODULE_PACK: ModulePack = {
     },
     {
       id: 'loc_watch_storage',
+      aliases: ['储藏室', '后屋', '后室', '后门'],
       name: '老旧储藏室',
       publicDescription: '堆满钟摆与零件箱的昏暗后室，窗台旁闪过一道握着闪亮怀表的黑影！',
       gmNotes: '实训对抗点：偷表贼影卫藏身于此。',
@@ -1206,7 +1208,7 @@ export const TUTORIAL_MODULE_PACK: ModulePack = {
       summary: '柜台下的泥鞋印还很新鲜，顺着星铜粉末的痕迹一路延伸进后方的「老旧储藏室」，窃贼还没走远！',
       triggerCondition: '在钟表铺前厅进行【侦查】检定或搜索柜台周围',
       check: {
-        keywords: ['展柜', '粉末', '鞋印', '侦查', '柜台', '观察', '搜查', '玻璃'],
+        keywords: ['展柜', '粉末', '铜粉', '鞋印', '脚印', '侦查', '柜台', '观察', '搜查', '玻璃', '地上', '现场', '痕迹'],
         skills: ['侦查'],
         difficulty: 'regular',
         locationId: 'loc_watch_front'

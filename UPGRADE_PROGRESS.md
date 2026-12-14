@@ -36,8 +36,8 @@
 |---|---|---|---|---|
 | **Phase 0**：仓库测绘、基线锁定、D1 排查与 CI 巡检 | `DONE` | `49512a3` | 切出 `feat/v1.2-polish`；完成全仓测绘、D1 归属核查、CI/Release 静态巡检并建立 `UPGRADE_PROGRESS.md` | `pnpm typecheck` 通过（21.54s）；`pnpm test` 79/79 通过（27.33s）；`ci.yml` / `release.yml` 近期云端全绿 |
 | **Phase 1**：联机稳态、增量补拉、动作幂等与防剧透加固 (P0) | `DONE` | `e7d13a0` | `room_seq` / `room_epoch` 200 条环形缓冲增量补拉与溢出自动回退；HTTP/WS 全写接口 `action_id` 幂等与并发单飞；双端心跳+切后台主动探活+顶部克制同步状态条；`cloudflared` 进程防孤儿与错误透出；重放/快照全路径防剧透隔离 | `pnpm typecheck` 通过（20.41s）；`pnpm test` 83/83 通过（28.90s，含新增 4 项同步/幂等/防剧透/心跳集成测试）；`pnpm build` 通过（31.33s） |
-| **Phase 2**：AI 三层记忆、双模型降延迟与防出戏提示词 (P1) | `DONE` | `(本提交)` | 三层上下文记忆管道（防剧透权威状态账本 / 后台非阻塞滚动摘要+安全降级 / 预算内最近原文）与判官上下文瘦身；判官 JSON 轻修复与单模型纯对话快路径；SSE/WS 阶段态实时反馈（`judging` → `narrating`）与超时中止保护；CoC 7e/D&D 5e 分化防出戏提示词；离线演示顶部引导条（一键跳 30 秒接入向导） | `pnpm typecheck` 通过（21.50s）；`pnpm test` 90/90 通过（29.40s，含新增 7 项核心/服务端 AI 管道测试）；`pnpm build` 通过（33.76s） |
-| **Phase 3**：手机竖屏手感、Web Audio 柔化与核心剧本自检 (P2-A) | `PENDING` | - | 待执行：375×812 / 390×844 适配与战术图列表视图、Web Audio 柔化与独立音量、入门剧本死锁/schema 自检 | - |
+| **Phase 2**：AI 三层记忆、双模型降延迟与防出戏提示词 (P1) | `DONE` | `31fa3aa` | 三层上下文记忆管道（防剧透权威状态账本 / 后台非阻塞滚动摘要+安全降级 / 预算内最近原文）与判官上下文瘦身；判官 JSON 轻修复与单模型纯对话快路径；SSE/WS 阶段态实时反馈（`judging` → `narrating`）与超时中止保护；CoC 7e/D&D 5e 分化防出戏提示词；离线演示顶部引导条（一键跳 30 秒接入向导） | `pnpm typecheck` 通过（21.50s）；`pnpm test` 90/90 通过（29.40s，含新增 7 项核心/服务端 AI 管道测试）；`pnpm build` 通过（33.76s） |
+| **Phase 3**：手机竖屏手感、Web Audio 柔化与核心剧本自检 (P2-A) | `DONE` | `(本提交)` | 375×812 / 390×844 安全区与 `visualViewport` 软键盘适配、44px 触控区、弹窗/抽屉互斥队列、新手/老手切换草稿与阅读锚点保留、2D 战术图「精简站位/距离列表视图」；Web Audio 无缝循环与平滑 ADSR 柔化、总静音+氛围音/交互音效独立双滑杆、移动端首次手势安全解锁；修复新手实训别名与《子夜四〇四》单人软锁，补齐 6 套内置剧本可达性与死锁自动化测试 | `pnpm typecheck` 通过（22.53s）；`pnpm test` 94/94 通过（30.93s，含新增 4 项剧本结构/可达性/单人通关测试）；`pnpm build` 通过（36.57s） |
 | **Phase 4**：静态视觉资源加载层与分批高质量素材升级 (P2-B) | `PENDING` | - | 待执行：集中式 WebP/PNG 资产清单 + SVG 兜底、Batch 1（≤6 张）素材生成压缩与 `ASSETS_MANIFEST.md` | - |
 | **Phase 5**：脱敏诊断包、新手引导报错优化、README 与总验收 (P3) | `PENDING` | - | 待执行：一键脱敏诊断导出、30 秒向导报错可读化、实用 `README.md` 重写、敏感信息扫描与总验收 | - |
 
@@ -98,6 +98,16 @@ cf d1 insights recommendations
 - **流式阶段态反馈与超时中止**：`orchestrator.ts` / `client.ts` / `useAppStore.ts` / `TimelinePane.tsx` 打通 SSE `event: stage` 与 WS `turn_stage`（`判定规则与检定条件中…` → `守密人/地下城主组织语言中…`），为判官（25s）与叙事（90s）增加超时保护及宿主机 `AbortController` 干净中止，超时不丢已落库骰点且可一键「重写旁白」重试。
 - **防出戏提示词与离线演示引导**：`context.ts` 区分 CoC 7e（冷峻悬疑）与 D&D 5e（动作史诗）守密人/地下城主基调，严禁越权替玩家行动、篡改数值、剧透【GM秘密】、机械播报与复读；`TimelinePane.tsx` 与 `TopBar.tsx` 增加可收起的「离线演示体验模式（接入模型解锁自由演绎）」提示条与一键跳转 30 秒接入向导，且新手 2×2 选择卡绝不隐藏自由输入框。
 - **新增专项测试**：`packages/core/test/context-v12.test.ts`（3 项）与 `apps/server/test/ai-pipeline.integration.test.ts`（4 项）全部通过，全仓测试由 83/83 增长至 90/90。
+
+---
+
+## Phase 3 手机竖屏手感、Web Audio 柔化与核心剧本自检记录
+
+- **手机竖屏与安全区适配**：`apps/web/index.html` 启用 `viewport-fit=cover`，`apps/web/src/index.css` 与 `App.tsx` 引入 `safe-area-inset-*` 与 `window.visualViewport` 实时高度同步（`--app-vvh`），软键盘弹起时输入区稳贴视口底端不被裁切；主交互按钮配置 ≥44px 触控热区，根节点防横向溢出。
+- **弹窗/抽屉互斥队列与模式切换保护**：`apps/web/src/App.tsx` 统一经由 `openModalSafe` / `openCharacterSheetSafe` / 抽屉切换清空冲突遮罩，杜绝移动端多层蒙层死锁；`useAppStore.ts` 与 `TimelinePane.tsx` 持久化按战役隔离的输入框草稿，并在切换「新手引导 ↔ 老手模式」时用 `useLayoutEffect` 锁定当前阅读回合锚点（`data-rev-id`），绝不丢字或跳回顶部。
+- **战术图窄屏精简站位 / 距离列表视图**：`apps/web/src/components/TacticalTable.tsx` 新增一键「站位列表 / 切回画布」切换（`<640px` 窄屏默认打开列表视图），按地图单位实时计算所有棋子到当前角色的精确距离，支持一步方向键微调走位与 GM 快捷显隐/移除，手机竖屏零双指拖拽负担。
+- **Web Audio 柔化与独立双音量控制**：新增 `apps/web/src/utils/audioMixer.ts`（单共享 `AudioContext` + iOS/移动端首次手势被动安全解锁 + `localStorage` 持久化）；重构 `ambientAudio.ts`（等功率余弦交叉淡入淡出无缝底噪循环、温暖低通母线、缓慢呼吸 LFO、柔和包络）与 `sfx.ts`（去除刺耳裸 `sawtooth`、平滑 ADSR 起音消除咔嗒声、2.6kHz 温暖低通母线）；`AmbientControl.tsx` 新增「总静音 + 氛围音音量 + 桌内音效音量」双滑杆控制。
+- **核心入门剧本打磨与可达性死锁自检**：修复 `TUTORIAL_MODULE_PACK`（《失窃的星铜怀表》）储藏室缺少自然语言别名（`储藏室`/`后屋`）与 `铜粉`/`现场` 关键词缺失、修复 `MODULE_MIDNIGHT_DORM_404`（《子夜四〇四》）`clue_inverse_freq` 导致单人选医学生/散打手软锁的问题；在 `packages/core/src/modules/validator.ts` 新增固定点可达性审计函数 `auditModuleReachability`，并新增 `packages/core/test/starter-modules-v12.test.ts`（4 项测试）覆盖全部 6 套官方剧本（0 error、0 warning、0 死锁、全预设角色单人可通关、0 秘密泄露）。
 
 ---
 

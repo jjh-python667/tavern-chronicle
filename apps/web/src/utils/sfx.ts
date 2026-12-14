@@ -1,24 +1,25 @@
+import {
+  getAudioPrefs,
+  getEffectiveSfxGain,
+  getSharedAudioContext,
+  setStoredSfxVolume
+} from './audioMixer';
+
 const SFX_STORAGE_KEY = 'tavern_sfx_enabled';
 
-let sharedAudioCtx: AudioContext | null = null;
+let sfxWarmBus: { ctx: AudioContext; filter: BiquadFilterNode } | null = null;
 
-function getAudioContext(): AudioContext | null {
-  if (typeof window === 'undefined') {
-    return null;
+function getSfxDestination(ctx: AudioContext): AudioNode {
+  if (sfxWarmBus && sfxWarmBus.ctx === ctx) {
+    return sfxWarmBus.filter;
   }
-  const Ctor =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctor) {
-    return null;
-  }
-  if (!sharedAudioCtx) {
-    sharedAudioCtx = new Ctor();
-  }
-  if (sharedAudioCtx.state === 'suspended') {
-    sharedAudioCtx.resume().catch(() => {});
-  }
-  return sharedAudioCtx;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 2600;
+  filter.Q.value = 0.55;
+  filter.connect(ctx.destination);
+  sfxWarmBus = { ctx, filter };
+  return filter;
 }
 
 export function getSfxEnabled(): boolean {
@@ -38,115 +39,152 @@ export function setSfxEnabled(enabled: boolean): void {
   }
 }
 
+export function getSfxVolume(): number {
+  return getAudioPrefs().sfxVolume;
+}
+
+export function setSfxVolume(volume: number): void {
+  setStoredSfxVolume(volume);
+}
+
+function getActiveSfxScale(): number {
+  if (!getSfxEnabled()) return 0;
+  return getEffectiveSfxGain();
+}
+
 function playTone(
   freqStart: number,
   freqEnd: number,
   durationSec: number,
   type: OscillatorType,
   gainPeak: number,
-  delaySec = 0
+  delaySec = 0,
+  attackSec = 0.014
 ): void {
-  const ctx = getAudioContext();
-  if (!ctx) {
-    return;
-  }
+  const scale = getActiveSfxScale();
+  if (scale <= 0.001) return;
+  const ctx = getSharedAudioContext(true);
+  if (!ctx) return;
+
   try {
     const startAt = ctx.currentTime + delaySec;
+    const dest = getSfxDestination(ctx);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = type;
+    const safePeak = Math.max(0.0002, gainPeak * scale);
+    const attack = Math.min(attackSec, durationSec * 0.4);
+
+    // Avoid raw harsh sawtooth/square harmonics; map to smooth warm triangle
+    osc.type = type === 'sawtooth' || type === 'square' ? 'triangle' : type;
     osc.frequency.setValueAtTime(freqStart, startAt);
     osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), startAt + durationSec);
+
     gain.gain.setValueAtTime(0.0001, startAt);
-    gain.gain.exponentialRampToValueAtTime(gainPeak, startAt + 0.012);
+    gain.gain.linearRampToValueAtTime(safePeak, startAt + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, startAt + durationSec);
+
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(dest);
     osc.start(startAt);
-    osc.stop(startAt + durationSec + 0.02);
+    osc.stop(startAt + durationSec + 0.025);
   } catch {
     // ignore audio playback restrictions before user gesture
   }
 }
 
 function playWoodClick(delaySec: number, pitchHz: number, gainPeak: number): void {
-  const ctx = getAudioContext();
+  const scale = getActiveSfxScale();
+  if (scale <= 0.001) return;
+  const ctx = getSharedAudioContext(true);
   if (!ctx) return;
+
   try {
     const startAt = ctx.currentTime + delaySec;
-    // Short filtered noise transient + woody resonant body for realistic dice clack on wood
-    const len = Math.max(1, Math.floor(ctx.sampleRate * 0.028));
+    const dest = getSfxDestination(ctx);
+    const len = Math.max(1, Math.floor(ctx.sampleRate * 0.03));
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const ch = buf.getChannelData(0);
     for (let i = 0; i < len; i++) {
-      const env = Math.pow(1 - i / len, 3.2);
-      ch[i] = (Math.random() * 2 - 1) * env;
+      const t = i / len;
+      // Smooth 2ms rise + soft exponential fall eliminates digital click artifacts
+      const rise = Math.min(1, t * 12);
+      const decay = Math.pow(1 - t, 3.0);
+      ch[i] = (Math.random() * 2 - 1) * rise * decay;
     }
+
     const noise = ctx.createBufferSource();
     noise.buffer = buf;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(pitchHz * 2.4, startAt);
-    bp.Q.value = 2.6;
+    bp.frequency.setValueAtTime(Math.min(1800, pitchHz * 2.1), startAt);
+    bp.Q.value = 2.0;
+
     const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(gainPeak, startAt);
-    nGain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.032);
+    const safePeak = Math.max(0.0002, gainPeak * scale);
+    nGain.gain.setValueAtTime(0.0001, startAt);
+    nGain.gain.linearRampToValueAtTime(safePeak, startAt + 0.004);
+    nGain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.036);
+
     noise.connect(bp);
     bp.connect(nGain);
-    nGain.connect(ctx.destination);
+    nGain.connect(dest);
     noise.start(startAt);
 
-    // Subtle wooden thud body
-    playTone(pitchHz, pitchHz * 0.55, 0.045, 'triangle', gainPeak * 0.55, delaySec);
+    // Warm wooden body resonance
+    playTone(pitchHz, pitchHz * 0.58, 0.05, 'triangle', gainPeak * 0.5, delaySec, 0.006);
   } catch {
     // ignore before gesture
   }
 }
 
 export function playDiceRollSfx(): void {
-  if (!getSfxEnabled()) {
-    return;
-  }
-  // 5 decaying wooden-table polyhedral bounces (fast rattle -> heavy final settle)
-  playWoodClick(0.0, 520, 0.09);
-  playWoodClick(0.055, 640, 0.075);
-  playWoodClick(0.115, 480, 0.085);
-  playWoodClick(0.195, 590, 0.065);
-  playWoodClick(0.305, 420, 0.095);
+  if (getActiveSfxScale() <= 0.001) return;
+  playWoodClick(0.0, 480, 0.08);
+  playWoodClick(0.058, 590, 0.068);
+  playWoodClick(0.12, 450, 0.075);
+  playWoodClick(0.2, 540, 0.06);
+  playWoodClick(0.31, 390, 0.085);
 }
 
 export function playUiSoftTapSfx(): void {
-  if (!getSfxEnabled()) return;
-  playWoodClick(0, 560, 0.035);
+  if (getActiveSfxScale() <= 0.001) return;
+  playWoodClick(0, 500, 0.03);
 }
 
 export function playPageTurnSfx(): void {
-  if (!getSfxEnabled()) return;
-  const ctx = getAudioContext();
+  const scale = getActiveSfxScale();
+  if (scale <= 0.001) return;
+  const ctx = getSharedAudioContext(true);
   if (!ctx) return;
+
   try {
     const startAt = ctx.currentTime;
-    const len = Math.floor(ctx.sampleRate * 0.16);
+    const dest = getSfxDestination(ctx);
+    const len = Math.floor(ctx.sampleRate * 0.17);
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const ch = buf.getChannelData(0);
     for (let i = 0; i < len; i++) {
       const t = i / len;
-      const env = Math.sin(Math.PI * t) * (1 - t * 0.4);
+      const env = Math.sin(Math.PI * t) * (1 - t * 0.35);
       ch[i] = (Math.random() * 2 - 1) * env;
     }
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1400, startAt);
-    bp.frequency.exponentialRampToValueAtTime(2600, startAt + 0.14);
-    bp.Q.value = 1.1;
+    bp.frequency.setValueAtTime(1100, startAt);
+    bp.frequency.exponentialRampToValueAtTime(1950, startAt + 0.15);
+    bp.Q.value = 1.0;
+
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.04, startAt);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.16);
+    const safePeak = Math.max(0.0002, 0.034 * scale);
+    gain.gain.setValueAtTime(0.0001, startAt);
+    gain.gain.linearRampToValueAtTime(safePeak, startAt + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.17);
+
     src.connect(bp);
     bp.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(dest);
     src.start(startAt);
   } catch {
     // ignore
@@ -154,73 +192,72 @@ export function playPageTurnSfx(): void {
 }
 
 export function playClueChimeSfx(): void {
-  if (!getSfxEnabled()) {
-    return;
-  }
-  playTone(587.33, 587.33, 0.16, 'sine', 0.045, 0);
-  playTone(880, 880, 0.28, 'sine', 0.04, 0.1);
+  if (getActiveSfxScale() <= 0.001) return;
+  playTone(523.25, 523.25, 0.2, 'sine', 0.04, 0, 0.018);
+  playTone(783.99, 783.99, 0.34, 'sine', 0.036, 0.11, 0.02);
 }
 
 export function playCritSfx(): void {
-  if (!getSfxEnabled()) return;
-  playTone(523.25, 523.25, 0.14, 'triangle', 0.055, 0);
-  playTone(659.25, 659.25, 0.16, 'triangle', 0.055, 0.08);
-  playTone(783.99, 1046.5, 0.34, 'sine', 0.065, 0.16);
+  if (getActiveSfxScale() <= 0.001) return;
+  playTone(440, 440, 0.16, 'triangle', 0.045, 0, 0.014);
+  playTone(554.37, 554.37, 0.18, 'triangle', 0.045, 0.085, 0.014);
+  playTone(659.25, 880, 0.38, 'sine', 0.055, 0.17, 0.02);
 }
 
 export function playFumbleSfx(): void {
-  if (!getSfxEnabled()) return;
-  playTone(185, 110, 0.24, 'sawtooth', 0.045, 0);
-  playTone(130, 72, 0.35, 'triangle', 0.05, 0.12);
+  if (getActiveSfxScale() <= 0.001) return;
+  playTone(174.61, 110, 0.28, 'triangle', 0.045, 0, 0.018);
+  playTone(123.47, 73.42, 0.38, 'sine', 0.05, 0.13, 0.022);
 }
 
 export function playSanShockSfx(): void {
-  if (!getSfxEnabled()) return;
-  playTone(440, 210, 0.38, 'sine', 0.05, 0);
-  playTone(110, 62, 0.22, 'triangle', 0.055, 0.06);
-  playTone(104, 58, 0.28, 'triangle', 0.05, 0.32);
+  if (getActiveSfxScale() <= 0.001) return;
+  playTone(392, 196, 0.42, 'sine', 0.042, 0, 0.025);
+  playTone(104, 62, 0.26, 'triangle', 0.048, 0.07, 0.02);
+  playTone(98, 55, 0.32, 'sine', 0.045, 0.34, 0.025);
 }
 
 export function playCombatHitSfx(): void {
-  if (!getSfxEnabled()) return;
-  playTone(210, 75, 0.11, 'sawtooth', 0.055, 0);
-  playTone(340, 140, 0.09, 'triangle', 0.04, 0.04);
+  if (getActiveSfxScale() <= 0.001) return;
+  playWoodClick(0, 260, 0.075);
+  playTone(185, 72, 0.13, 'triangle', 0.052, 0.005, 0.008);
+  playTone(290, 130, 0.1, 'sine', 0.035, 0.045, 0.01);
 }
 
 export function playHealSfx(): void {
-  if (!getSfxEnabled()) return;
-  playTone(440, 440, 0.16, 'sine', 0.04, 0);
-  playTone(554.37, 554.37, 0.18, 'sine', 0.04, 0.07);
-  playTone(659.25, 880, 0.28, 'sine', 0.045, 0.14);
+  if (getActiveSfxScale() <= 0.001) return;
+  playTone(392, 392, 0.18, 'sine', 0.036, 0, 0.02);
+  playTone(493.88, 493.88, 0.2, 'sine', 0.036, 0.08, 0.02);
+  playTone(587.33, 783.99, 0.32, 'sine', 0.04, 0.16, 0.022);
 }
 
 export function playDestinyCardSfx(): void {
-  if (!getSfxEnabled()) return;
-  playTone(392, 392, 0.14, 'triangle', 0.045, 0);
-  playTone(493.88, 493.88, 0.16, 'triangle', 0.045, 0.07);
-  playTone(587.33, 783.99, 0.32, 'sine', 0.05, 0.14);
+  if (getActiveSfxScale() <= 0.001) return;
+  playTone(392, 392, 0.16, 'triangle', 0.04, 0, 0.016);
+  playTone(493.88, 493.88, 0.18, 'triangle', 0.04, 0.08, 0.016);
+  playTone(587.33, 783.99, 0.34, 'sine', 0.044, 0.16, 0.02);
 }
 
 export function playMomentumSfx(): void {
-  if (!getSfxEnabled()) return;
-  playTone(329.63, 440, 0.12, 'triangle', 0.05, 0);
-  playTone(440, 659.25, 0.2, 'sine', 0.055, 0.08);
+  if (getActiveSfxScale() <= 0.001) return;
+  playTone(329.63, 440, 0.14, 'triangle', 0.044, 0, 0.014);
+  playTone(440, 659.25, 0.24, 'sine', 0.048, 0.085, 0.016);
 }
 
 export function playCutsceneStingSfx(kind: 'chapter' | 'scene' | 'encounter' | 'destiny' | 'crisis' | 'victory'): void {
-  if (!getSfxEnabled()) return;
+  if (getActiveSfxScale() <= 0.001) return;
   if (kind === 'encounter' || kind === 'crisis') {
-    playTone(130.81, 98, 0.42, 'sawtooth', 0.04, 0);
-    playTone(196, 146.83, 0.36, 'triangle', 0.04, 0.06);
+    playTone(130.81, 98, 0.46, 'triangle', 0.04, 0, 0.028);
+    playTone(196, 146.83, 0.4, 'sine', 0.038, 0.07, 0.025);
     return;
   }
   if (kind === 'victory') {
-    playTone(523.25, 523.25, 0.16, 'triangle', 0.05, 0);
-    playTone(659.25, 659.25, 0.18, 'triangle', 0.05, 0.1);
-    playTone(783.99, 1046.5, 0.42, 'sine', 0.06, 0.2);
+    playTone(440, 440, 0.18, 'triangle', 0.042, 0, 0.016);
+    playTone(554.37, 554.37, 0.2, 'triangle', 0.042, 0.1, 0.016);
+    playTone(659.25, 880, 0.46, 'sine', 0.05, 0.2, 0.022);
     return;
   }
-  playTone(196, 196, 0.34, 'sine', 0.035, 0);
-  playTone(293.66, 293.66, 0.4, 'triangle', 0.03, 0.08);
-  playTone(392, 392, 0.45, 'sine', 0.03, 0.16);
+  playTone(196, 196, 0.38, 'sine', 0.032, 0, 0.025);
+  playTone(293.66, 293.66, 0.42, 'triangle', 0.028, 0.09, 0.025);
+  playTone(392, 392, 0.48, 'sine', 0.028, 0.18, 0.028);
 }

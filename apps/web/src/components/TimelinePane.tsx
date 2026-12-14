@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   Bot,
@@ -921,6 +921,8 @@ export function TimelinePane({
     beginnerMode,
     activePoll,
     typingMembers,
+    composerDrafts,
+    setComposerDraft,
     sendTyping,
     abortActiveStream,
     clearError,
@@ -942,7 +944,12 @@ export function TimelinePane({
   const [exploreOpen, setExploreOpen] = useState(false);
   const [pollComposerOpen, setPollComposerOpen] = useState(false);
   const [offlineDemoDismissed, setOfflineDemoDismissed] = useState(false);
-  const [input, setInput] = useState('');
+  const activeCampaignKey = campaignState?.campaign.id ?? '_default';
+  const input = composerDrafts[activeCampaignKey] ?? '';
+  const setInput = (next: string | ((prev: string) => string)) => {
+    const resolved = typeof next === 'function' ? next(useAppStore.getState().composerDrafts[activeCampaignKey] ?? '') : next;
+    setComposerDraft(activeCampaignKey, resolved);
+  };
   const [whisperTargetSeatId, setWhisperTargetSeatId] = useState('');
   const [gmHint, setGmHint] = useState('');
   const [gmText, setGmText] = useState('');
@@ -983,10 +990,49 @@ export function TimelinePane({
   const [choicesExpanded, setChoicesExpanded] = useState(true);
   const [selectedBeginnerOptId, setSelectedBeginnerOptId] = useState<string | null>(null);
   const nearBottomRef = useRef(true);
+  const readingAnchorRef = useRef<{ revId: string; deltaTop: number } | null>(null);
+  const prevBeginnerModeRef = useRef(beginnerMode);
   const typingIdleRef = useRef<number | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const captureReadingAnchor = () => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const containerTop = container.getBoundingClientRect().top;
+    const nodes = container.querySelectorAll<HTMLElement>('[data-rev-id]');
+    for (const node of nodes) {
+      const rect = node.getBoundingClientRect();
+      if (rect.bottom > containerTop + 8) {
+        const revId = node.dataset.revId;
+        if (revId) {
+          readingAnchorRef.current = { revId, deltaTop: rect.top - containerTop };
+        }
+        return;
+      }
+    }
+  };
+
+  // Preserve reading anchor (and composer draft via store) smoothly when toggling Beginner <-> Veteran mode
+  useLayoutEffect(() => {
+    if (prevBeginnerModeRef.current === beginnerMode) return;
+    prevBeginnerModeRef.current = beginnerMode;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    if (nearBottomRef.current) {
+      container.scrollTop = container.scrollHeight;
+      return;
+    }
+    const anchor = readingAnchorRef.current;
+    if (!anchor) return;
+    const target = container.querySelector<HTMLElement>(`[data-rev-id="${anchor.revId}"]`);
+    if (target) {
+      const containerTop = container.getBoundingClientRect().top;
+      const currentDelta = target.getBoundingClientRect().top - containerTop;
+      container.scrollTop += currentDelta - anchor.deltaTop;
+    }
+  }, [beginnerMode]);
 
   const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
     nearBottomRef.current = true;
@@ -1485,6 +1531,9 @@ export function TimelinePane({
           if (near !== isNearBottom) {
             setIsNearBottom(near);
           }
+          if (!near) {
+            captureReadingAnchor();
+          }
         }}
         className="chronicle-stage-bg flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
       >
@@ -1537,7 +1586,7 @@ export function TimelinePane({
           const menuOpen = openTurnMenuId === revision.id;
 
           return (
-            <div key={revision.id} className="space-y-2.5 max-w-[780px] mx-auto">
+            <div key={revision.id} data-rev-id={revision.id} className="space-y-2.5 max-w-[780px] mx-auto">
               {/* Committed Structured Events */}
               {events.map((ev) => (
                 <EventBadgeCard
@@ -1806,7 +1855,7 @@ export function TimelinePane({
       )}
 
       {/* Input Composer */}
-      <div className="shrink-0 max-h-[46dvh] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg-panel)] px-3 sm:px-5 py-2">
+      <div className="shrink-0 max-h-[46dvh] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg-panel)] px-3 sm:px-5 pt-2 safe-bottom">
         <div className="max-w-[780px] mx-auto space-y-1.5">
           {/* Live Tabletop Reactions & Turn Spotlight Bar */}
           {tableReactions.length > 0 && (
@@ -2415,7 +2464,7 @@ export function TimelinePane({
               <button
                 type="button"
                 onClick={abortActiveStream}
-                className="h-11 px-4 rounded-xl bg-[var(--danger)] text-white font-semibold text-sm inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                className="touch-target-mobile h-11 px-4 rounded-xl bg-[var(--danger)] text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
               >
                 <Square className="w-4 h-4 fill-current" />
                 <span>停止</span>
@@ -2424,7 +2473,7 @@ export function TimelinePane({
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="h-11 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
+                className="touch-target-mobile h-11 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
               >
                 <Send className="w-4 h-4" />
                 <span>{whisperTargetSeatId ? '私聊' : '发送'}</span>

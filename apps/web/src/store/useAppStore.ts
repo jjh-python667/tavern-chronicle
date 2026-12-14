@@ -320,7 +320,9 @@ interface AppStore {
   pendingAssists: TableAssist[];
   selfReady: boolean;
   typingMembers: Array<{ seatId: string; playerName: string; expiresAt: number }>;
+  composerDrafts: Record<string, string>;
 
+  setComposerDraft: (campaignId: string, text: string) => void;
   setTheme: (theme: 'dark' | 'light') => void;
   toggleSfx: () => void;
   toggleBeginnerMode: () => void;
@@ -536,6 +538,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
   pendingAssists: [],
   selfReady: false,
   typingMembers: [],
+  composerDrafts: {},
+
+  setComposerDraft: (campaignId, text) => {
+    set((s) => {
+      if ((s.composerDrafts[campaignId] ?? '') === text) return s;
+      return { composerDrafts: { ...s.composerDrafts, [campaignId]: text } };
+    });
+  },
 
   setTheme: (theme) => {
     document.documentElement.setAttribute('data-theme', theme);
