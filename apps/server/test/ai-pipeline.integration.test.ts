@@ -81,6 +81,19 @@ describe('Phase 2: AI Pipeline Hardening (JSON Repair, Fast Path, Stage Feedback
     });
   });
 
+  it('preserves comma-brace text while repairing trailing commas outside JSON strings', () => {
+    const intent = parseIntentProposal('{"actionType":"SPEAK","payload":{"text":"这里,}别改",},}');
+    expect(intent.payload.text).toBe('这里,}别改');
+  });
+
+  it('keeps unrecognized actions on the judge path', () => {
+    for (const userInput of ['进入暗巷', '我翻遍书架', '我跳过裂缝', 'Search the desk', '好，我推门进去']) {
+      expect(canSkipRedundantJudgeCall({
+        userInput, isSingleModel: true, hasAdapterOverride: false, hasLockedClues: false, hasDestination: false
+      })).toBe(false);
+    }
+  });
+
   it('only skips redundant serial judge calls for pure casual dialogue in single-model presets', () => {
     expect(
       canSkipRedundantJudgeCall({
@@ -132,6 +145,7 @@ describe('Phase 2: AI Pipeline Hardening (JSON Repair, Fast Path, Stage Feedback
   });
 
   it('emits SSE stage transitions (judging -> narrating) and recovers gracefully from judge or narrator timeout', async () => {
+    let judgeAborted = false;
     const slowJudgeAdapter = new MockLlmAdapter();
     slowJudgeAdapter.proposeIntent = async (input) => {
       await new Promise<void>((resolve, reject) => {
@@ -140,6 +154,7 @@ describe('Phase 2: AI Pipeline Hardening (JSON Repair, Fast Path, Stage Feedback
         input.signal?.addEventListener(
           'abort',
           () => {
+            judgeAborted = true;
             clearTimeout(timer);
             reject(new Error('judge aborted by timeout'));
           },
@@ -172,6 +187,7 @@ describe('Phase 2: AI Pipeline Hardening (JSON Repair, Fast Path, Stage Feedback
       expect(res.statusCode).toBe(200);
       const frames = parseSseFrames(res.body);
       const stages = frames.filter((f) => f.event === 'stage').map((f) => f.data.stage);
+      expect(judgeAborted).toBe(true);
       expect(stages).toEqual(['judging', 'narrating']);
       const doneFrame = frames.find((f) => f.event === 'done');
       expect(doneFrame).toBeTruthy();

@@ -538,8 +538,7 @@ export class TurnOrchestrator {
           });
 
           let proposal: IntentProposal;
-          const judgeGuard = params.signal ? null : createLinkedTimeoutSignal(undefined, this.judgeTimeoutMs);
-          let judgeRaceTimer: ReturnType<typeof setTimeout> | null = null;
+          const judgeGuard = createLinkedTimeoutSignal(params.signal, this.judgeTimeoutMs);
           try {
             const judgePromise = adapters.gmIntent.proposeIntent({
               messages: gmCtx.messages,
@@ -547,24 +546,20 @@ export class TurnOrchestrator {
               availableSkills: intent.availableSkills,
               lockedClues: intent.lockedClues,
               destination: intent.destination,
-              signal: params.signal ?? judgeGuard?.signal,
+              signal: judgeGuard.signal,
               userInput: parsed.text,
               temperature: settings.temperature,
               maxTokens: Math.min(256, settings.maxOutputTokens)
             });
-            proposal =
-              this.judgeTimeoutMs > 0
-                ? await Promise.race([
-                    judgePromise,
-                    new Promise<never>((_res, rej) => {
-                      judgeRaceTimer = setTimeout(
-                        () => rej(new Error(`规则判官响应超时 (${Math.round(this.judgeTimeoutMs / 1000)}s)`)),
-                        this.judgeTimeoutMs
-                      );
-                      judgeRaceTimer.unref?.();
-                    })
-                  ])
-                : await judgePromise;
+            // Settle even if a third-party adapter ignores its abort signal.
+            proposal = await Promise.race([
+              judgePromise,
+              new Promise<never>((_, reject) => {
+                const signal = judgeGuard.signal;
+                signal.throwIfAborted();
+                signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+              })
+            ]);
           } catch (err) {
             if (params.signal?.aborted) throw err;
             proposal = {
@@ -572,8 +567,7 @@ export class TurnOrchestrator {
               payload: { actorId: defaultActorId, text: parsed.text }
             };
           } finally {
-            if (judgeRaceTimer) clearTimeout(judgeRaceTimer);
-            judgeGuard?.cleanup();
+            judgeGuard.cleanup();
           }
 
           params.signal?.throwIfAborted();

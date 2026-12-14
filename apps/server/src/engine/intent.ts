@@ -9,8 +9,8 @@ export type Consequence = {
 
 const difficultyOrder: CheckDifficulty[] = ['regular', 'hard', 'extreme'];
 
-const RISKY_OR_ACTION_PATTERN =
-  /(查看|仔细看|看一眼|偷看|检查|搜索|搜查|翻找|翻看|倾听|聆听|偷听|寻找|找找|撬|推开|拉开|砸|破坏|攻击|打击|出手|射击|逃跑|逃走|躲藏|潜行|偷窃|抢夺|说服|威胁|恐吓|欺骗|魅惑|交涉|套话|审问|打听|施法|治疗|急救|医学|解开|破解|调整|调试|检定|掷骰|暗格|机关|钥匙|撬锁|开锁|攀爬|跳跃|格斗|闪避|尸体|血迹|怪物|黑影|异常|咒语|符文|密信|日志|笔记|观察|侦查|察觉|调查|理智|SAN|疯狂|示波器|怀表)/i;
+// Unknown verbs (including non-Chinese input) must still reach the judge.
+const CASUAL_REMARK = /^(?:嗯+|哦+|好[的啊吧呀]?|你好|大家好|谢谢你?|不客气|明白了?|知道了?|没问题|没错|是的|对[呀啊]?|我同意(?:你的看法)?|大家一起吧|再见|哈哈+)$/;
 
 /**
  * In single-model presets (where judge & narrator share the exact same model endpoint),
@@ -28,8 +28,8 @@ export function canSkipRedundantJudgeCall(params: {
   if (params.hasLockedClues || params.hasDestination) return false;
   const trimmed = params.userInput.trim();
   if (!trimmed || trimmed.length > 120) return false;
-  if (RISKY_OR_ACTION_PATTERN.test(trimmed)) return false;
-  return true;
+  const phrases = trimmed.split(/[，。！？、,.!?\s]+/).filter(Boolean);
+  return phrases.length > 0 && phrases.every((phrase) => CASUAL_REMARK.test(phrase));
 }
 
 // Only IDs survive a proposal. All display text and restrictions come from the campaign.

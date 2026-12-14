@@ -256,7 +256,7 @@ export function formatAuthoritativeStateLedger(
 
   // Defense-in-depth: strictly filter seat-scoped clues even if caller passed an unprojected WorldState
   const visibleClues = state.discoveredClues.filter(
-    (c) => isGm || c.visibleSeatId == null || (seatId !== undefined && c.visibleSeatId === seatId)
+    (c) => isGm || c.visibleSeatId == null || (audience === 'player' && seatId !== undefined && c.visibleSeatId === seatId)
   );
   if (visibleClues.length > 0) {
     const clues = [...visibleClues].reverse();
@@ -265,7 +265,7 @@ export function formatAuthoritativeStateLedger(
   }
 
   const visibleHandouts = (state.handouts ?? []).filter(
-    (h) => isGm || h.visibleSeatId == null || (seatId !== undefined && h.visibleSeatId === seatId)
+    (h) => isGm || h.visibleSeatId == null || (audience === 'player' && seatId !== undefined && h.visibleSeatId === seatId)
   );
   if (visibleHandouts.length > 0) {
     details.push(`已分发物证/图片线索: ${visibleHandouts.map((h) => h.title).join(', ')}`);

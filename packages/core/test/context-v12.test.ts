@@ -193,6 +193,8 @@ describe('Phase 2: 3-Tier Context Memory Ledger, Budget Trimming & Prompt Harden
     expect(narratorLedger).not.toContain('MY_PRIVATE_CLUE');
     expect(narratorLedger).not.toContain('SECRET_OTHER_HANDOUT');
 
+    expect(formatAuthoritativeStateLedger(rawState, 'public_narrator', 'seat_a')).not.toContain('我的私密纸条');
+
     const playerALedger = formatAuthoritativeStateLedger(rawState, 'player', 'seat_a');
     expect(playerALedger).toContain('我的私密纸条');
     expect(playerALedger).not.toContain('OTHER_SEAT_SECRET_CLUE');

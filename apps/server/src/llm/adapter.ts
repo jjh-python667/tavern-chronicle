@@ -141,6 +141,7 @@ function escapeNewlinesInsideStrings(raw: string): string {
       continue;
     }
     if (ch === '"') inString = true;
+    if (ch === ',' && /^\s*[}\]]/.test(raw.slice(i + 1))) continue;
     out += ch;
   }
   return out;
@@ -149,8 +150,6 @@ function escapeNewlinesInsideStrings(raw: string): string {
 function lightweightRepairJson(candidate: string): string {
   let repaired = stripJsonCommentsOutsideStrings(candidate);
   repaired = escapeNewlinesInsideStrings(repaired);
-  // Remove trailing commas before closing object/array braces
-  repaired = repaired.replace(/,\s*([}\]])/g, '$1');
   return repaired.trim();
 }
 

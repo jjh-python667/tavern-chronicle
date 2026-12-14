@@ -443,8 +443,9 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       const expectedRevisionId = repo.getBranch(branchId)!.headRevisionId;
       const params = { campaignId: camp.id, branchId, expectedRevisionId };
       adapter.proposeIntent = async input => {
-        expect(input.signal).toBe(abort.signal);
+        expect(input.signal?.aborted).toBe(false);
         abort.abort();
+        expect(input.signal?.aborted).toBe(true);
         return { actionType: 'SPEAK', payload: {} };
       };
       await expect(orchestrator.executeTurn({ ...params, input: '行动', signal: abort.signal }, () => {})).rejects.toThrow();
