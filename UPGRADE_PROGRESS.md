@@ -200,3 +200,13 @@ cf d1 insights recommendations
 - **剧场表现与典藏海报**：重构 1080px Canvas 典藏结团海报（全自动中英换行、双层黄铜框、内嵌 D20 徽标与弹窗内实时预览）；新增大成功/大失败「全桌起哄」表情条、终局谢幕卡片与 AI 旁白篇幅/口吻预设。
 - **视觉满覆与前端瘦身**：完成 Batch 2 全部 4 张官方主场景横幅与 5 张入门调查员半身立绘（WebP + JPEG 双格式），全部 6 套官方模组实现手绘水彩铜版画全覆盖；对重型弹窗及 2D 战术图/探索图实施 `React.lazy` 分包，主包由 556.55 kB 降至 **343.63 kB**（零 Vite 告警，`vendor-misc` 保持 26.01 kB 零 `zod`）。
 - **串行验收**：`pnpm typecheck` 0 报错；`pnpm test` **133/133 通过**；`pnpm build` 0 告警；500 局模拟 **0 崩溃 / 0 软锁 / 0 泄密 / 0 重复称号**；Edge 桌面端与手机竖屏 Playwright 回归及真实浏览器 E2E 全绿。
+
+---
+
+## v1.6 后端加固与前端减法禅模式（2026-12-14 · `feat/v1.6-backend-power-ui-zen`）
+
+在 `feat/v1.5-grand-polish@167a22e` 基础上聚焦「后端做加法、前端做减法」，详见 [EVALUATION_REPORT_V16.md](./EVALUATION_REPORT_V16.md)：
+
+- **后端工程化加固**：SQLite 增加性能 PRAGMA、关闭前 `WAL TRUNCATE` checkpoint、7 个缺失 `campaign_id` 复合索引、400 条分块 `IN (...)` 安全批查、快照内容强一致 LRU 状态缓存与完整性校验；新增共享上游 LLM 指数退避重试与 `Retry-After` / 流安全回收层（覆盖 OpenAI / Anthropic / Gemini）；全站加入安全响应头、`POST /api/rooms/join` 滑动窗口 IP 限流（429）、WebSocket 单连接突发限流、删除战役全内存清理与本机房主专属 `GET /api/health/metrics`；修复离线叙事「只差一点」正则截断问题。
+- **前端减法与沉浸阅读**：移除重复的新手引导条与品牌副标题；离线引擎提示收敛为第 0 回合轻量提示条并在首步后自动退场；单人离线跑团隐藏顶部「同桌 (1)」占位栏释放约 64px 高度，并将角色定位说明改为职业旁按需 `Info` 图标；场景工具栏新增桌面端一键 **「沉浸 / 还原」（禅模式）**；将 1,140 行事件卡拆出为独立 `React.memo` 组件 `TimelineEventCard.tsx`（`TimelinePane.tsx` 瘦身约 40%），消除流式逐字输出期间的历史卡片重绘。
+- **串行验收**：`pnpm typecheck` 0 报错；`pnpm test` **139/139 通过**（新增 6 项后端加固集成测试）；`pnpm build` 主包 **343.84 kB**（0 告警）；500 局模拟 **0 崩溃 / 0 软锁 / 0 泄密 / 38.6% 命运触发 / 82.83% 骰面贴合**；Edge 三端 Playwright 与真实浏览器 1280×800 视觉及禅模式验收全绿。
