@@ -205,7 +205,7 @@ export function auditModuleReachability(pack: ModulePack): ModuleReachabilityRep
     for (const locId of Array.from(reachableLocs)) {
       const loc = locById.get(locId);
       if (!loc) continue;
-      for (const nextId of loc.connectedTo ?? []) {
+      for (const nextId of loc.connectedTo ?? locById.keys()) {
         const nextLoc = locById.get(nextId);
         if (!nextLoc || reachableLocs.has(nextId)) continue;
         if (!nextLoc.lockedByClueId || reachableClues.has(nextLoc.lockedByClueId)) {
@@ -235,6 +235,12 @@ export function auditModuleReachability(pack: ModulePack): ModuleReachabilityRep
       if (gate?.requiresAny && gate.requiresAny.length > 0 && !gate.requiresAny.some((req) => reachableClues.has(req))) {
         continue;
       }
+      if (gate?.clockDelta && !pack.clocks.some(clock => clock.id === gate.clockDelta?.clockId)) continue;
+      if (gate?.revealsLocationId) {
+        const target = locById.get(gate.revealsLocationId);
+        if (!target || (target.lockedByClueId && target.lockedByClueId !== clue.id &&
+          !reachableClues.has(target.lockedByClueId))) continue;
+      }
       reachableClues.add(clue.id);
       progressed = true;
 
@@ -244,7 +250,7 @@ export function auditModuleReachability(pack: ModulePack): ModuleReachabilityRep
     }
   }
 
-  const presetSkills = new Set<string>(['SAN', '幸运']);
+  const presetSkills = new Set<string>(pack.rulesetPackId === 'coc7e-subset' ? ['SAN', '幸运'] : []);
   for (const inv of pack.presetInvestigators ?? []) {
     for (const sk of Object.keys(inv.skills ?? {})) {
       presetSkills.add(sk);

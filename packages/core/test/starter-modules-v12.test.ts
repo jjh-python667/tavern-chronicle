@@ -21,6 +21,20 @@ describe('Phase 3: Starter & Built-in Module Structure, Reachability & Solo-Play
     }
   });
 
+  it('matches server movement with omitted edges and rejects a circular reveal lock', () => {
+    const pack = structuredClone(MODULE_MIDNIGHT_DORM_404);
+    const [start, target] = pack.locations;
+    pack.scene.location = start.name;
+    delete start.connectedTo;
+    delete target.lockedByClueId;
+    expect(auditModuleReachability(pack).reachableLocationIds).toContain(target.id);
+    const [first, second] = pack.clues;
+    target.lockedByClueId = second.id;
+    first.check!.revealsLocationId = target.id;
+    second.check!.requires = first.id;
+    expect(auditModuleReachability(pack).unreachableClueIds).toContain(first.id);
+  });
+
   it('confirms zero clue or location deadlocks via fixed-point reachability simulation for every built-in module', () => {
     for (const pack of allOfficialPacks) {
       const reach = auditModuleReachability(pack);
@@ -56,7 +70,7 @@ describe('Phase 3: Starter & Built-in Module Structure, Reachability & Solo-Play
 
       // Every preset investigator should be able to clear every gated clue solo without soft-lock
       for (const inv of pack.presetInvestigators) {
-        const invSkills = new Set([...Object.keys(inv.skills), 'SAN', '幸运']);
+        const invSkills = new Set([...Object.keys(inv.skills), ...(pack.rulesetPackId === 'coc7e-subset' ? ['SAN', '幸运'] : [])]);
         for (const clue of pack.clues ?? []) {
           const reqSkills = clue.check?.skills ?? [];
           if (reqSkills.length === 0) continue;
