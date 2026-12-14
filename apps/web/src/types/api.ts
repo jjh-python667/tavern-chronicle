@@ -170,6 +170,18 @@ export interface DiceStageRoll {
   outcome: 'critical' | 'success' | 'failure' | 'fumble' | 'san_shock' | 'neutral';
   badgeText: string;
   subtitle?: string;
+  band?: 'critical' | 'strong' | 'narrow_win' | 'success' | 'narrow_loss' | 'failure' | 'fumble';
+  margin?: number;
+  pairKey?: string;
+  flavorLine?: string;
+  faces?: {
+    tens?: number[];
+    chosenTens?: number;
+    units?: number;
+    d20s?: number[];
+    kept?: number;
+  };
+  consequences?: { id: string; label: string }[];
 }
 
 export interface CutsceneBanner {

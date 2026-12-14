@@ -231,6 +231,65 @@ export function playHealSfx(): void {
   playTone(587.33, 783.99, 0.32, 'sine', 0.04, 0.16, 0.022);
 }
 
+export type RollBandSting = 'critical' | 'strong' | 'narrow_win' | 'success' | 'narrow_loss' | 'failure' | 'fumble' | 'san_shock';
+
+const rollTickTimers: number[] = [];
+
+export function startRollTicks(fast: boolean): void {
+  stopRollTicks();
+  if (getActiveSfxScale() <= 0.001) return;
+  const gaps = fast ? [0, 90, 180, 280, 390, 520] : [0, 110, 230, 360, 510, 670];
+  for (const [i, delay] of gaps.entries()) {
+    rollTickTimers.push(window.setTimeout(() => playWoodClick(0, 420 + (i % 3) * 40, 0.045), delay));
+  }
+}
+
+export function stopRollTicks(): void {
+  while (rollTickTimers.length) {
+    const id = rollTickTimers.pop();
+    if (id !== undefined) window.clearTimeout(id);
+  }
+}
+
+export function playBandSting(band: RollBandSting): void {
+  if (getActiveSfxScale() <= 0.001) return;
+  if (band === 'critical') {
+    playTone(392, 523.25, 0.22, 'triangle', 0.04, 0, 0.02);
+    playTone(659.25, 783.99, 0.32, 'sine', 0.036, 0.12, 0.02);
+    return;
+  }
+  if (band === 'strong' || band === 'success') {
+    playTone(349.23, 440, 0.18, 'triangle', 0.034, 0, 0.018);
+    playTone(523.25, 523.25, 0.22, 'sine', 0.03, 0.1, 0.018);
+    return;
+  }
+  if (band === 'narrow_win') {
+    playTone(311.13, 392, 0.16, 'triangle', 0.032, 0, 0.016);
+    playTone(466.16, 587.33, 0.26, 'sine', 0.03, 0.09, 0.018);
+    return;
+  }
+  if (band === 'narrow_loss') {
+    playTone(196, 146.83, 0.22, 'sine', 0.034, 0, 0.02);
+    playTone(98, 98, 0.28, 'triangle', 0.03, 0.12, 0.03);
+    return;
+  }
+  if (band === 'fumble') {
+    playTone(130.81, 82.41, 0.26, 'triangle', 0.04, 0, 0.02);
+    playTone(73.42, 55, 0.34, 'sine', 0.036, 0.1, 0.024);
+    return;
+  }
+  if (band === 'san_shock') {
+    playSanShockSfx();
+    return;
+  }
+  playTone(220, 174.61, 0.2, 'sine', 0.03, 0, 0.02);
+}
+
+export function playOmenTick(): void {
+  if (getActiveSfxScale() <= 0.001) return;
+  playTone(196, 164.81, 0.16, 'sine', 0.028, 0, 0.02);
+}
+
 export function playDestinyCardSfx(): void {
   if (getActiveSfxScale() <= 0.001) return;
   playTone(392, 392, 0.16, 'triangle', 0.04, 0, 0.016);

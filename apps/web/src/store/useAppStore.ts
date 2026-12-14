@@ -53,8 +53,10 @@ import {
   playCritSfx,
   playCutsceneStingSfx,
   playDestinyCardSfx,
+  playBandSting,
   playDiceRollSfx,
   playFumbleSfx,
+  playOmenTick,
   playHealSfx,
   playMomentumSfx,
   playPageTurnSfx,
@@ -256,6 +258,47 @@ function extractDiceStageRoll(events: GameEvent[]): DiceStageRoll | null {
   return null;
 }
 
+function extractDiceStageQueue(events: GameEvent[]): DiceStageRoll[] {
+  const queue: DiceStageRoll[] = [];
+  for (const ev of events) {
+    const one = extractDiceStageRoll([ev]);
+    if (!one) continue;
+    const p = ev.payload;
+    const band = typeof p.band === 'string' ? (p.band as DiceStageRoll['band']) : undefined;
+    const tens = Array.isArray(p.tensDice) ? (p.tensDice as number[]) : undefined;
+    const d20s = Array.isArray(p.rolls) ? (p.rolls as number[]) : undefined;
+    queue.push({
+      ...one,
+      band,
+      margin: typeof p.margin === 'number' ? p.margin : undefined,
+      pairKey: ev.id,
+      flavorLine: typeof p.flavorLine === 'string' ? p.flavorLine : undefined,
+      consequences: Array.isArray(p.consequences) ? (p.consequences as { id: string; label: string }[]) : undefined,
+      faces: {
+        ...(tens && tens.length > 1 ? { tens, chosenTens: Number(p.chosenTens ?? tens[0]), units: Number(p.unitsDie ?? 0) } : {}),
+        ...(d20s && d20s.length > 1 ? { d20s, kept: Number(p.roll ?? d20s[0]) } : {})
+      }
+    });
+    const damage = Number(p.damage ?? p.sanLoss ?? 0);
+    if ((ev.eventType === 'SAN_CHECK_RESOLVED' || ev.eventType === 'COC_COMBAT_RESOLVED' || ev.eventType === 'DND_ATTACK_RESOLVED') && damage > 0) {
+      queue.push({
+        id: `${ev.id}:follow`,
+        pairKey: ev.id,
+        actorName: one.actorName,
+        title: ev.eventType === 'SAN_CHECK_RESOLVED' ? '理智损失' : '伤害',
+        dieLabel: ev.eventType === 'DND_ATTACK_RESOLVED' ? String(p.damageNotation ?? 'dmg') : 'dmg',
+        value: damage,
+        maxFace: Math.max(4, damage),
+        formula: ev.eventType === 'SAN_CHECK_RESOLVED' ? `SAN -${damage}` : `${damage} 点伤害`,
+        outcome: one.outcome,
+        badgeText: ev.eventType === 'SAN_CHECK_RESOLVED' ? `SAN -${damage}` : `-${damage}`,
+        band
+      });
+    }
+  }
+  return queue;
+}
+
 const seenStageEventIds = new Set<string>();
 const seenVfxEventIds = new Set<string>();
 let activeStreamController: AbortController | null = null;
@@ -312,7 +355,9 @@ interface AppStore {
   diceAnimEnabled: boolean;
   vfxEnabled: boolean;
   cutsceneEnabled: boolean;
-  activeDiceStage: DiceStageRoll | null;
+  activeDiceStage: DiceStageRoll[];
+  settledDiceIds: string[];
+  diceFastMotion: boolean;
   activeCutscene: CutsceneBanner | null;
   vfxBursts: VfxBurst[];
   customBestiary: BestiaryTemplate[];
@@ -335,6 +380,8 @@ interface AppStore {
   importCustomBestiary: (templates: BestiaryTemplate[]) => number;
   clearCustomBestiary: () => void;
   dismissDiceStage: () => void;
+  toggleDiceFast: () => void;
+  commitDiceSettle: (stage: DiceStageRoll) => void;
   triggerTableEventsFeedback: (events: GameEvent[]) => void;
   createPoll: (question: string, options: string[]) => boolean;
   votePoll: (optionId: string) => boolean;
@@ -530,7 +577,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
   diceAnimEnabled: loadDiceAnimEnabled(),
   vfxEnabled: loadVfxEnabled(),
   cutsceneEnabled: loadCutsceneEnabled(),
-  activeDiceStage: null,
+  activeDiceStage: [],
+  settledDiceIds: [],
+  diceFastMotion: (() => {
+    try { return localStorage.getItem('trpg_dice_fast') === '1'; } catch { return false; }
+  })(),
   activeCutscene: null,
   vfxBursts: [],
   customBestiary: loadCustomBestiary(),
@@ -575,7 +626,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     } catch {
       // ignore storage errors
     }
-    set({ diceAnimEnabled: next, ...(next ? {} : { activeDiceStage: null }) });
+    set({ diceAnimEnabled: next, ...(next ? {} : { activeDiceStage: [] }) });
   },
 
   toggleVfx: () => {
@@ -644,28 +695,50 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ customBestiary: [] });
   },
 
-  dismissDiceStage: () => set({ activeDiceStage: null }),
+  dismissDiceStage: () => set((s) => {
+    const head = s.activeDiceStage[0];
+    if (!head) return { activeDiceStage: [] };
+    const pair = head.pairKey;
+    const rest = pair ? s.activeDiceStage.filter((roll) => roll.pairKey !== pair) : s.activeDiceStage.slice(1);
+    return { activeDiceStage: rest };
+  }),
+
+  toggleDiceFast: () => set((s) => {
+    const next = !s.diceFastMotion;
+    try { localStorage.setItem('trpg_dice_fast', next ? '1' : '0'); } catch { /* ignore */ }
+    return { diceFastMotion: next };
+  }),
+
+  commitDiceSettle: (stage) => {
+    set((s) => ({ settledDiceIds: [...s.settledDiceIds, stage.id].slice(-80) }));
+    if (!get().sfxEnabled) return;
+    const band = stage.band ?? (stage.outcome === 'critical' ? 'critical' : stage.outcome === 'fumble' ? 'fumble' : stage.outcome === 'san_shock' ? 'san_shock' : stage.outcome === 'success' ? 'success' : 'failure');
+    playBandSting(band);
+    if (band === 'fumble') {
+      document.documentElement.classList.add('table-shake');
+      window.setTimeout(() => document.documentElement.classList.remove('table-shake'), 320);
+      get().pushVfxBurst({ kind: 'fumble_recoil', label: '大失败' });
+    } else if (band === 'critical') {
+      get().pushVfxBurst({ kind: 'combat_crit', label: '大成功', sublabel: stage.badgeText });
+    } else if (band === 'narrow_loss') {
+      get().pushVfxBurst({ kind: 'san_glitch', label: '只差一线' });
+    }
+  },
 
   triggerTableEventsFeedback: (events) => {
-    const stage = extractDiceStageRoll(events);
-    if (stage && !seenStageEventIds.has(stage.id)) {
+    const incoming = extractDiceStageQueue(events).filter((stage) => !seenStageEventIds.has(stage.id));
+    for (const stage of incoming) {
       seenStageEventIds.add(stage.id);
       if (seenStageEventIds.size > 120) {
         const first = seenStageEventIds.values().next().value;
         if (first) seenStageEventIds.delete(first);
       }
+    }
+    if (incoming.length > 0) {
       if (get().diceAnimEnabled) {
-        set({ activeDiceStage: stage });
-      }
-      if (get().sfxEnabled) {
-        if (stage.outcome === 'critical') playCritSfx();
-        else if (stage.outcome === 'fumble') playFumbleSfx();
-        else if (stage.outcome === 'san_shock') playSanShockSfx();
-        else if (events.some((e) => e.eventType === 'COC_COMBAT_RESOLVED' || e.eventType === 'DND_ATTACK_RESOLVED')) {
-          playCombatHitSfx();
-        } else {
-          playDiceRollSfx();
-        }
+        set((s) => ({ activeDiceStage: [...s.activeDiceStage, ...incoming].slice(-8) }));
+      } else if (get().sfxEnabled) {
+        for (const stage of incoming) get().commitDiceSettle(stage);
       }
     }
 
@@ -679,16 +752,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
       }
       const p = ev.payload;
 
-      if (ev.eventType === 'SKILL_CHECK_RESOLVED') {
-        if (p.tier === 'critical') {
-          get().pushVfxBurst({
-            kind: 'combat_crit',
-            label: '✨ 大成功！',
-            sublabel: '团队势头 +1'
-          });
-        } else if (p.tier === 'fumble') {
-          get().pushVfxBurst({ kind: 'fumble_recoil', label: '💥 大失败！' });
-        }
+      if (ev.eventType === 'DESTINY_CARD_DRAWN' || ev.eventType === 'DESTINY_REVEALED') {
+        if (get().sfxEnabled) playDestinyCardSfx();
+        get().pushVfxBurst({ kind: 'destiny_card', label: String(p.title ?? '命运') });
+      } else if (ev.eventType === 'OMEN_NUDGED' || typeof p.omenDelta === 'number') {
+        if (get().sfxEnabled && Number(p.omenDelta ?? 0) > 0) playOmenTick();
       } else if (ev.eventType === 'COC_COMBAT_RESOLVED') {
         const dmg = Number(p.damage ?? 0);
         if (p.winner === 'attacker' && dmg > 0) {

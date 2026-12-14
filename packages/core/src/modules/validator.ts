@@ -60,6 +60,28 @@ export function validateModulePack(pack: ModulePack): ModuleValidationReport {
     }
   }
 
+  const destinyIds = new Set<string>();
+  for (const card of pack.destinyEvents ?? []) {
+    if (destinyIds.has(card.id)) {
+      issues.push({ severity: 'error', code: 'DUPLICATE_DESTINY_ID', message: `重复的命运事件 ID: ${card.id}` });
+    }
+    destinyIds.add(card.id);
+    if (card.ruleset !== pack.rulesetPackId && pack.rulesetPackId !== 'freeform-tavern') {
+      issues.push({
+        severity: 'error',
+        code: 'DESTINY_RULESET_MISMATCH',
+        message: `命运事件「${card.title}」的规则与模组不一致`
+      });
+    }
+    if (card.choices && (card.choices.length < 2 || card.choices.length > 3)) {
+      issues.push({
+        severity: 'error',
+        code: 'DESTINY_CHOICE_COUNT',
+        message: `命运事件「${card.title}」需要 2 到 3 个选项`
+      });
+    }
+  }
+
   // NPC track location references
   for (const npc of pack.npcTracks ?? []) {
     if (npcIds.has(npc.id)) {

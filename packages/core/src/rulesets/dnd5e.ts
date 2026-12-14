@@ -1,6 +1,7 @@
 import { MAP_ACTIONS } from '../schemas.js';
 import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
 import { SCENARIO_ACTIONS, adjudicateScenario, applyScenarioEvent, isScenarioAction, isScenarioEvent, validateScenario } from '../scenario-state.js';
+import { installRollFeel } from '../roll-feel.js';
 import {
   AddInvestigatorPayloadSchema,
   AdjustStatPayloadSchema,
@@ -171,6 +172,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
       initiative: seed?.initiative,
       ...(seed?.clocks !== undefined ? { clocks: structuredClone(seed.clocks) } : {}),
       ...(seed?.npcTracks !== undefined ? { npcTracks: structuredClone(seed.npcTracks) } : {}),
+      ...(seed?.moduleDestinyEvents !== undefined ? { moduleDestinyEvents: structuredClone(seed.moduleDestinyEvents) } : {}),
       rollingSummary: seed?.rollingSummary,
       secretNotes: seed?.secretNotes ?? [],
       facts: seed?.facts ?? []
@@ -1111,3 +1113,4 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
     }
   }
 };
+installRollFeel(Dnd5eSubsetRuleset);

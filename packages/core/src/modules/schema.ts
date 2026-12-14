@@ -2,6 +2,40 @@ import type { CharacterCard } from '../types.js';
 import { z } from 'zod';
 import { CheckDifficultySchema, CampaignModeSchema, InvestigatorStateSchema, LoreEntryInputSchema, NpcAttitudeSchema } from '../schemas.js';
 
+export const DestinyChoiceSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  skill: z.string().min(1),
+  odds: z.string().min(1),
+  cost: z.string().min(1),
+  payoff: z.string().min(1),
+  difficulty: CheckDifficultySchema.optional(),
+  successMomentum: z.number().int().optional(),
+  failureMomentum: z.number().int().optional(),
+  successHp: z.number().int().optional(),
+  failureHp: z.number().int().optional(),
+  successLuck: z.number().int().optional(),
+  failureLuck: z.number().int().optional(),
+  successBond: z.number().int().optional(),
+  failureBond: z.number().int().optional()
+});
+
+export const DestinyCardSchema = z.object({
+  id: z.string().min(1),
+  ruleset: z.enum(['coc7e-subset', 'dnd5e-subset']),
+  kind: z.enum(['boon', 'twist', 'hazard', 'encounter', 'interlude']),
+  title: z.string().min(1),
+  subtitle: z.string().default(''),
+  description: z.string().min(1),
+  effectHint: z.string().default(''),
+  momentumDelta: z.number().int().optional(),
+  luckDelta: z.number().int().optional(),
+  hpDelta: z.number().int().optional(),
+  bondDelta: z.number().int().optional(),
+  spawnEnemyTemplateId: z.string().optional(),
+  choices: z.array(DestinyChoiceSchema).min(2).max(3).optional()
+});
+
 export const ModuleCharacterSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -92,7 +126,8 @@ export const ModulePackSchema = z.object({
   clues: z.array(ModuleClueSchema).default([]),
   clocks: z.array(ModuleClockSchema).default([]),
   npcTracks: z.array(ModuleNpcTrackSchema).default([]),
-  loreEntries: z.array(LoreEntryInputSchema).default([])
+  loreEntries: z.array(LoreEntryInputSchema).default([]),
+  destinyEvents: z.array(DestinyCardSchema).optional()
 });
 
 export function moduleDetails(card: CharacterCard | null) {
@@ -100,7 +135,8 @@ export function moduleDetails(card: CharacterCard | null) {
     locations: ModuleLocationSchema.array().safeParse(card?.rawExtensions.locations).data ?? [],
     clues: ModuleClueSchema.array().safeParse(card?.rawExtensions.clues).data ?? [],
     clocks: ModuleClockSchema.array().safeParse(card?.rawExtensions.clocks).data ?? [],
-    npcTracks: ModuleNpcTrackSchema.array().safeParse(card?.rawExtensions.npcTracks).data ?? []
+    npcTracks: ModuleNpcTrackSchema.array().safeParse(card?.rawExtensions.npcTracks).data ?? [],
+    destinyEvents: DestinyCardSchema.array().safeParse(card?.rawExtensions.destinyEvents).data ?? []
   };
 }
 

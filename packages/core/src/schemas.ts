@@ -91,7 +91,11 @@ export const ActionTypeSchema = z.enum([
   'ADVANCE_CLOCK',
   'UPDATE_NPC_ATTITUDE',
   'DRAW_DESTINY',
-  'SPEND_MOMENTUM'
+  'SPEND_MOMENTUM',
+  'RESOLVE_DESTINY_CHOICE',
+  'INTERVENE_DESTINY',
+  'REVEAL_DESTINY_EVENT',
+  'NUDGE_OMEN'
 ]);
 
 export const SpeakPayloadSchema = z.object({
@@ -305,7 +309,8 @@ export const UpdateConditionPayloadSchema = z.object({
 export const TakeRestPayloadSchema = z.object({
   actorId: z.string().min(1),
   kind: z.enum(['short', 'long']),
-  hitDiceToSpend: z.number().int().min(0).max(20).default(1)
+  hitDiceToSpend: z.number().int().min(0).max(20).default(1),
+  drawInterlude: z.boolean().optional()
 });
 
 export const NpcAttitudeSchema = z.enum(['hostile', 'wary', 'neutral', 'friendly', 'trusted']);
@@ -469,7 +474,26 @@ export const LoreEntryInputSchema = z.object({
 
 export const DrawDestinyPayloadSchema = z.object({
   actorId: z.string().min(1).optional(),
-  cardId: z.string().min(1).optional()
+  cardId: z.string().min(1).optional(),
+  visibility: z.enum(['public', 'gm_only']).optional()
+});
+
+export const ResolveDestinyChoicePayloadSchema = z.object({
+  choiceId: z.string().min(1),
+  actorId: z.string().min(1).optional()
+});
+
+export const InterveneDestinyPayloadSchema = z.object({
+  payWith: z.enum(['momentum', 'luck']),
+  actorId: z.string().min(1).optional()
+});
+
+export const RevealDestinyPayloadSchema = z.object({
+  actorId: z.string().min(1).optional()
+});
+
+export const NudgeOmenPayloadSchema = z.object({
+  delta: z.number().int().min(-3).max(6)
 });
 
 export const SpendMomentumPayloadSchema = z.object({

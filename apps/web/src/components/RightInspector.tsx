@@ -841,6 +841,14 @@ export function RightInspector({
                         ))}
                       </span>
                       <span className="font-mono text-[10px] text-[var(--text-muted)]">{momentum}/3</span>
+                      <span className="inline-flex items-center gap-0.5 ml-1" aria-label={`预兆张力 ${projectedState.omenTension ?? 0}/6`}>
+                        {Array.from({ length: 6 }, (_, idx) => (
+                          <span key={idx} className={`w-1.5 h-1.5 rounded-full border ${idx < (projectedState.omenTension ?? 0) ? 'bg-violet-300 border-violet-200 omen-pip' : 'border-[var(--border-strong)]'}`} />
+                        ))}
+                      </span>
+                      <span className="font-mono text-[10px] text-[var(--text-muted)]" title="队伍羁绊满 3 点会共鸣，团队势头 +1">
+                        羁绊 {projectedState.partyBond ?? 0}/3
+                      </span>
                     </div>
                     <div className="flex items-center gap-1">
                       {momentumPrimed ? (

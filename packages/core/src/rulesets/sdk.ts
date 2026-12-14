@@ -35,7 +35,10 @@ const GM_ONLY_SAMPLE_COMMANDS: CommandSample[] = [
     }
   },
   { actionType: 'ADVANCE_CLOCK', payload: { clockId: 'clk1', delta: 1, title: 'C', max: 6 } },
-  { actionType: 'UPDATE_NPC_ATTITUDE', payload: { npcId: 'n1', name: 'NPC', attitude: 'wary' } }
+  { actionType: 'UPDATE_NPC_ATTITUDE', payload: { npcId: 'n1', name: 'NPC', attitude: 'wary' } },
+  { actionType: 'DRAW_DESTINY', payload: {} },
+  { actionType: 'REVEAL_DESTINY_EVENT', payload: {} },
+  { actionType: 'NUDGE_OMEN', payload: { delta: 1 } }
 ];
 
 const PLAYER_SAMPLES: CommandSample[] = [

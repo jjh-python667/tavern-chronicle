@@ -336,11 +336,12 @@ export function parseSlashCommand(rawInput: string, actorId: string, rulesetPack
     const tokens = rest.split(/\s+/).filter(Boolean);
     const kindTok = (tokens[0] ?? 'short').toLowerCase();
     const kind = kindTok === 'long' || kindTok === '长休' ? 'long' : 'short';
-    const hitDiceToSpend = tokens[1] && /^\d+$/.test(tokens[1]) ? parseInt(tokens[1], 10) : 1;
+    const hitDiceToSpend = tokens.find((tok) => /^\d+$/.test(tok)) ? parseInt(tokens.find((tok) => /^\d+$/.test(tok)) as string, 10) : 1;
+    const drawInterlude = tokens.some((tok) => tok === '插曲' || tok === '营地' || tok.toLowerCase() === 'interlude');
     return {
       kind: 'direct',
       actionType: 'TAKE_REST',
-      payload: { actorId, kind, hitDiceToSpend }
+      payload: { actorId, kind, hitDiceToSpend, ...(drawInterlude ? { drawInterlude: true } : {}) }
     };
   }
 

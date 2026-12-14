@@ -148,6 +148,11 @@ export interface AssembleContextInput {
   excludedCrossBranchCount?: number;
 }
 
+function dramaSuffix(p: Record<string, unknown>): string {
+  if (!p.band && !p.lastRollDrama && !p.flavorLine) return '';
+  return ` 戏剧=${String(p.bandLabel ?? p.lastRollDrama ?? p.band ?? '')} 差额=${String(p.margin ?? '')} 钩子=${String(p.flavorLine ?? '')}`;
+}
+
 export function summarizeEventForPrompt(ev: GameEvent): string {
   const p = ev.payload;
   switch (ev.eventType) {
@@ -156,9 +161,9 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
     case 'SKILL_CHECK_RESOLVED': {
       if (p.dieType === 'd20') {
         const mod = Number(p.modifier ?? 0);
-        return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(DC ${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d20=${String(p.roll)} (${mod >= 0 ? `+${mod}` : mod}) = ${String(p.total)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}`;
+        return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(DC ${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d20=${String(p.roll)} (${mod >= 0 ? `+${mod}` : mod}) = ${String(p.total)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}${dramaSuffix(p)}`;
       }
-      return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(目标≤${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d100=${String(p.roll)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}`;
+      return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(目标≤${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d100=${String(p.roll)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}${dramaSuffix(p)}`;
     }
     case 'SAN_CHECK_RESOLVED':
       return `[理智检定] ${String(p.actorName)} (${String(p.reason).slice(0, 140)}) 骰出 ${String(p.roll)}/${String(p.currentSan)}, ${p.success ? '成功' : '失败'}, 理智损失 ${String(p.sanLoss)}${p.temporaryInsanityTriggered ? '【触发临时性疯狂】' : ''}`;
@@ -218,6 +223,16 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
       return `[NPC 态度] ${String(p.name ?? p.npcId)} -> ${String(p.attitude)}${p.reason ? ` (${String(p.reason)})` : ''}`;
     case 'DESTINY_CARD_DRAWN':
       return `[命运事件卡] 「${String(p.title)}」(${String(p.subtitle ?? '')}): ${String(p.description ?? '')}`;
+    case 'DESTINY_ATMOSPHERE':
+      return `[命运低语] ${String(p.line ?? '空气沉了一沉')}`;
+    case 'DESTINY_CHOICE_RESOLVED':
+      return `[命运抉择] 「${String(p.title)}」选择「${String(p.choiceLabel)}」，${String(p.skill)} 骰出 ${String(p.roll)}，${p.success ? '成功' : '失败'}。戏剧=${String(p.bandLabel ?? p.lastRollDrama ?? '')} 钩子=${String(p.flavorLine ?? '')}`;
+    case 'DESTINY_REVEALED':
+      return `[命运揭晓] 「${String(p.title)}」：${String(p.description ?? '')}`;
+    case 'DESTINY_INTERVENED':
+      return `[命运改写] ${String(p.actorName ?? '有人')} 用${p.payWith === 'luck' ? '幸运' : '团队势头'}把命运翻了一面`;
+    case 'OMEN_NUDGED':
+      return `[预兆] 张力现在是 ${String(p.omenTensionAfter ?? '')}/6`;
     case 'MOMENTUM_SPENT':
       return `[消耗团队势头] ${String(p.actorName ?? p.actorId)} 消耗 1 点团队势头：${String(p.purpose ?? '')}`;
     default:
@@ -301,6 +316,16 @@ export function formatAuthoritativeStateLedger(
         .map((n) => `${n.name}[${attitudeLabel[n.attitude] ?? n.attitude}]${isGm && n.gmAgenda ? `(密:${n.gmAgenda})` : ''}`)
         .join('、')}`
     );
+  }
+  lines.push(`预兆张力 ${state.omenTension ?? 0}/6 · 队伍羁绊 ${state.partyBond ?? 0}/3`);
+  if (state.lastRollDrama) lines.push(`最近掷骰戏剧: ${state.lastRollDrama}`);
+  if (state.openDestiny) {
+    const hidden = state.openDestiny.hidden && !state.openDestiny.revealed;
+    if (!hidden || isGm) {
+      lines.push(`待决命运「${state.openDestiny.title}」${state.openDestiny.choices?.length ? '，等待选择' : ''}`);
+    } else if (state.openDestiny.atmosphereLine) {
+      lines.push(`桌面气氛: ${state.openDestiny.atmosphereLine}`);
+    }
   }
   if (isGm && state.secretNotes.length > 0) {
     lines.push(`GM 秘密笔记: ${state.secretNotes.map((n) => `${n.title}:${n.content}`).join('; ')}`);

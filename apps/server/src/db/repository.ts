@@ -1013,6 +1013,7 @@ export class Repository {
     sceneOverride?: WorldState['scene'];
     clocks?: WorldState['clocks'];
     npcTracks?: WorldState['npcTracks'];
+    moduleDestinyEvents?: WorldState['moduleDestinyEvents'];
   }): Campaign {
     return withTransaction(this.db, () => {
       const ruleset = getRulesetPack(input.rulesetPackId);
@@ -1109,7 +1110,10 @@ export class Repository {
         investigators: invMap,
         scene: input.sceneOverride,
         ...(input.clocks && input.clocks.length > 0 ? { clocks: input.clocks } : {}),
-        ...(input.npcTracks && input.npcTracks.length > 0 ? { npcTracks: input.npcTracks } : {})
+        ...(input.npcTracks && input.npcTracks.length > 0 ? { npcTracks: input.npcTracks } : {}),
+        ...(input.moduleDestinyEvents && input.moduleDestinyEvents.length > 0
+          ? { moduleDestinyEvents: input.moduleDestinyEvents }
+          : {})
       });
       this.db
         .prepare('INSERT INTO snapshots (revision_id, campaign_id, state_json, created_at) VALUES (?, ?, ?, ?)')
@@ -1510,7 +1514,8 @@ export class Repository {
         clues: mod.clues,
         locations: mod.locations,
         clocks: mod.clocks ?? [],
-        npcTracks: mod.npcTracks ?? []
+        npcTracks: mod.npcTracks ?? [],
+        destinyEvents: mod.destinyEvents ?? []
       },
       specVersion: 'custom'
     };
@@ -1533,7 +1538,8 @@ export class Repository {
       openingNarration: mod.openingNarration,
       sceneOverride: mod.scene,
       clocks: mod.clocks,
-      npcTracks: mod.npcTracks
+      npcTracks: mod.npcTracks,
+      moduleDestinyEvents: mod.destinyEvents
     });
   }
 
@@ -1609,6 +1615,7 @@ export class Repository {
       clues,
       clocks: state.clocks ?? details.clocks,
       npcTracks: (state.npcTracks ?? details.npcTracks).map((n) => ({ ...n, gmAgenda: n.gmAgenda ?? '' })),
+      destinyEvents: details.destinyEvents.length > 0 ? details.destinyEvents : state.moduleDestinyEvents,
       loreEntries: lore.map((l) => ({
         title: l.title,
         keys: l.keys,

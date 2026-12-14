@@ -92,7 +92,23 @@ function EventBadgeCard({
   const [dialogueDraft, setDialogueDraft] = useState('');
   const [editBusy, setEditBusy] = useState(false);
   const [showRuleHelp, setShowRuleHelp] = useState(false);
+  const settledDiceIds = useAppStore((s) => s.settledDiceIds);
+  const diceQueue = useAppStore((s) => s.activeDiceStage);
+  const sendTurn = useAppStore((s) => s.sendTurn);
+  const spendMomentum = useAppStore((s) => s.spendMomentum);
   const p = ev.payload;
+  const settling = diceQueue.some((roll) => roll.id === ev.id || roll.pairKey === ev.id) && !settledDiceIds.includes(ev.id);
+  if (
+    settling &&
+    ['SKILL_CHECK_RESOLVED', 'SAN_CHECK_RESOLVED', 'COC_COMBAT_RESOLVED', 'DND_ATTACK_RESOLVED', 'SAVING_THROW_RESOLVED', 'DEATH_SAVE_RESOLVED', 'DICE_ROLLED'].includes(ev.eventType)
+  ) {
+    return (
+      <div className="rule-card space-y-1">
+        <div className="font-semibold text-[var(--text-main)]">{String(p.actorName ?? p.skillName ?? '掷骰')}</div>
+        <div className="text-[var(--text-muted)]">faces settling…</div>
+      </div>
+    );
+  }
   const beginnerNote = beginnerMode ? explainEventForBeginner(ev) : null;
   const renderBeginnerNote = () =>
     beginnerNote ? (
@@ -302,6 +318,38 @@ function EventBadgeCard({
         {String(p.reason ?? '').trim() && (
           <div className="text-[11px] text-[var(--text-muted)] leading-relaxed">
             行动：{String(p.reason)}
+          </div>
+        )}
+        {typeof p.flavorLine === 'string' && p.flavorLine && (
+          <div className="text-[11px] text-[var(--text-main)] leading-relaxed">{p.flavorLine}</div>
+        )}
+        {Array.isArray(p.consequences) && p.consequences.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {(p.consequences as { id: string; label: string }[]).map((chip) => (
+              <span key={chip.id} className="px-1.5 py-0.5 rounded-full border border-[var(--border)] text-[10px] text-[var(--text-muted)]">{chip.label}</span>
+            ))}
+          </div>
+        )}
+        {Array.isArray(p.recoveryOffers) && (
+          <div className="flex flex-wrap gap-1.5">
+            {(p.recoveryOffers as { id: string; label: string; highlight?: boolean; shortfall?: number }[]).map((offer) => (
+              <button
+                key={offer.id}
+                type="button"
+                onClick={() => {
+                  const actorId = String(p.actorId ?? '');
+                  if (offer.id === 'burn_luck' && offer.shortfall) {
+                    onBurnLuck({ actorId, amount: offer.shortfall, skillName: String(p.skillName ?? ''), previousRoll: Number(p.roll), requiredThreshold: Number(p.requiredThreshold) });
+                  } else if (offer.id === 'push') onPushRoll(String(p.skillName ?? ''));
+                  else if (offer.id === 'spend_momentum') void spendMomentum(actorId, '下一次检定获得奖励骰或优势');
+                  else if (offer.id === 'ask_ally') void sendTurn({ input: '我转向同伴，请他们帮一把或先给我急救。' });
+                  else void sendTurn({ input: '我换个角度：不硬撞，改走另一条路。' });
+                }}
+                className={`px-2 py-1 rounded-md border text-[10px] ${offer.highlight ? 'border-amber-300 bg-amber-400/20 text-amber-100' : 'border-[var(--border)] text-[var(--text-muted)]'}`}
+              >
+                {offer.label}
+              </button>
+            ))}
           </div>
         )}
         {(showBurnLuck || showPushRoll) && (
@@ -848,7 +896,50 @@ function EventBadgeCard({
         {Boolean(p.summary) && (
           <div className="text-[var(--text-main)] leading-relaxed">{String(p.summary)}</div>
         )}
+        {Boolean(p.description) && (
+          <div className="text-[var(--text-main)] leading-relaxed">{String(p.description)}</div>
+        )}
+        {Array.isArray(p.choices) && (
+          <div className="flex flex-col gap-1">
+            {(p.choices as { id: string; label: string; skill: string; odds: string; cost: string; payoff: string }[]).map((choice) => (
+              <button
+                key={choice.id}
+                type="button"
+                onClick={() => void sendTurn({ directCommand: { actionType: 'RESOLVE_DESTINY_CHOICE', payload: { choiceId: choice.id, actorId: String(p.actorId ?? '') } } })}
+                className="text-left rounded-md border border-[var(--border)] px-2 py-1 hover:border-[var(--accent)]"
+              >
+                <span className="font-semibold">{choice.label}</span>
+                <span className="block text-[10px] text-[var(--text-muted)]">{choice.skill} · {choice.odds} · 代价 {choice.cost} · {choice.payoff}</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => void sendTurn({ directCommand: { actionType: 'INTERVENE_DESTINY', payload: { payWith: 'momentum', actorId: String(p.actorId ?? '') } } })}
+              className="text-left text-[10px] text-amber-200"
+            >
+              改写一次命运（消耗 1 点团队势头，或在 CoC 中消耗 5 点幸运）
+            </button>
+          </div>
+        )}
         {renderBeginnerNote()}
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'DESTINY_ATMOSPHERE') {
+    return (
+      <div className="rounded-xl border border-violet-400/40 bg-violet-500/10 px-3.5 py-2 text-xs text-violet-100">
+        {String(p.line ?? '空气沉了一沉。')}
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'DESTINY_REVEALED' || ev.eventType === 'DESTINY_CHOICE_RESOLVED') {
+    return (
+      <div className="destiny-arrive rounded-xl border border-amber-300/50 px-3.5 py-2 text-xs space-y-1">
+        <div className="font-semibold">{ev.eventType === 'DESTINY_REVEALED' ? '命运揭晓' : '命运已决'} · {String(p.title ?? '')}</div>
+        <div>{String(p.description ?? p.choiceLabel ?? '')}</div>
+        {typeof p.flavorLine === 'string' && <div className="text-[var(--text-muted)]">{p.flavorLine}</div>}
       </div>
     );
   }
