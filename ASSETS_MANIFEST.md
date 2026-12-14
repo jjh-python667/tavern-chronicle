@@ -18,24 +18,18 @@
 
 ---
 
-## Batch 1 — 已交付静态素材（共 6 张 · 总计 1,119.3 KB）
+## Batch 1 — 已交付静态素材（共 6 张 · WebP 723.4 KiB，JPEG 回退 1,119.3 KiB）
 
 | 资源 ID | 文件路径（相对 `apps/web/public/`） | 分辨率 | 体积 | 对应场景 / 入口 | 视觉构图摘要 |
 |---|---|---:|---:|---|---|
-| `poster_tutorial` | `assets/artwork/poster-tutorial-watch.jpg` | 1200×675 | 160.5 KB | 欢迎大厅海报 · 《失窃的星铜怀表》 | 雨夜老钟表匠工作台、碎裂玻璃展罩、铜齿轮与淡金星铜粉轨迹通向微掩后门 |
-| `poster_dorm_404` | `assets/artwork/poster-midnight-404.jpg` | 1200×675 | 169.5 KB | 欢迎大厅海报 · 《子夜四〇四》 | 暴雨停电夜 80 年代旧理学实验楼全景，仅四楼转角实验室泛起微弱暗红应急灯并映于积水 |
-| `poster_greystone` | `assets/artwork/poster-greystone-ruins.jpg` | 1200×675 | 220.6 KB | 欢迎大厅海报 · 《灰岩哨站：哥布林遗迹》 | 暮色松林中的风化矮人太阳石拱门、石像鬼与微弱篝火轻烟 |
-| `poster_mist_train` | `assets/artwork/poster-mist-train.jpg` | 1200×675 | 173.4 KB | 欢迎大厅海报 · 《雾港末班车》 | 1928 暴风雪海岸铁轨停靠的蒸汽特快，暖黄车窗与尾厢结霜铜铃 |
-| `scene_tutorial` | `assets/artwork/scene-tutorial-watch.jpg` | 1200×675 | 206.2 KB | 局内主场景横幅 · 《失窃的星铜怀表》 | 老钟表铺前厅全景：摆钟架、碎玻璃柜台与带金色星铜粉的湿泥脚印直通后屋储藏室 |
-| `scene_campus` | `assets/artwork/scene-midnight-404.jpg` | 1200×675 | 189.0 KB | 局内主场景横幅 · 《子夜四〇四》 | 停电暴雨夜旧实验楼走廊全景：雨窗、值班室热茶与钥匙板、走廊尽头暗红应急光 |
+| `poster_tutorial` | `assets/artwork/poster-tutorial-watch.{webp,jpg}` | 1200×675 | 117.5 / 160.5 KiB | 欢迎大厅海报 · 《失窃的星铜怀表》 | 雨夜老钟表匠工作台、碎裂玻璃展罩、铜齿轮与淡金星铜粉轨迹通向微掩后门 |
+| `poster_dorm_404` | `assets/artwork/poster-midnight-404.{webp,jpg}` | 1200×675 | 118.6 / 169.5 KiB | 欢迎大厅海报 · 《子夜四〇四》 | 暴雨停电夜 80 年代旧理学实验楼全景，仅四楼转角实验室泛起微弱暗红应急灯并映于积水 |
+| `poster_greystone` | `assets/artwork/poster-greystone-ruins.{webp,jpg}` | 1200×675 | 136.9 / 220.6 KiB | 欢迎大厅海报 · 《灰岩哨站：哥布林遗迹》 | 暮色松林中的风化矮人太阳石拱门、石像鬼与微弱篝火轻烟 |
+| `poster_mist_train` | `assets/artwork/poster-mist-train.{webp,jpg}` | 1200×675 | 117.6 / 173.4 KiB | 欢迎大厅海报 · 《雾港末班车》 | 1928 暴风雪海岸铁轨停靠的蒸汽特快，暖黄车窗与尾厢结霜铜铃 |
+| `scene_tutorial` | `assets/artwork/scene-tutorial-watch.{webp,jpg}` | 1200×675 | 118.0 / 206.2 KiB | 局内主场景横幅 · 《失窃的星铜怀表》 | 老钟表铺前厅全景：摆钟架、碎玻璃柜台与带金色星铜粉的湿泥脚印直通后屋储藏室 |
+| `scene_campus` | `assets/artwork/scene-midnight-404.{webp,jpg}` | 1200×675 | 114.9 / 189.0 KiB | 局内主场景横幅 · 《子夜四〇四》 | 停电暴雨夜旧实验楼走廊全景：雨窗、值班室热茶与钥匙板、走廊尽头暗红应急光 |
 
-> **说明**：当前宿主机未安装 `cwebp` / Pillow WebP 编码器，Batch 1 已通过 `System.Drawing` HighQualityBicubic 缩放至 `1200×675`、Quality 84 高质压缩为 160–220 KB 的 JPEG；`artworkManifest.ts` 与 `<ArtworkBackdrop />` 已原生支持 `<picture>` WebP 优先 + JPEG/PNG 降级 + SVG 兜底。若后续宿主机安装了 `cwebp`，可执行下方命令一键生成同目录 `.webp` 并在 `artworkManifest.ts` 填入 `webp` 字段：
->
-> ```bash
-> for f in apps/web/public/assets/artwork/*.jpg; do
->   cwebp -q 82 "$f" -o "${f%.jpg}.webp"
-> done
-> ```
+> 体积按 WebP / JPEG 排列。使用宿主机已有的 Sharp 编码，保留原始分辨率和 JPEG 回退。灰岩哨站海报纹理较密，保留质量 75，其余五张质量 75–83。支持 WebP 的浏览器优先加载 WebP，加载失败时重试 JPEG，最后回退至程序化 SVG。
 
 ---
 

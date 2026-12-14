@@ -31,6 +31,7 @@ export const APP_ICON_URL = assetUrl('app-icon-192.png');
 export const POSTER_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtworkAsset>> = {
   tutorial: {
     id: 'poster_tutorial',
+    webp: assetUrl('assets/artwork/poster-tutorial-watch.webp'),
     src: assetUrl('assets/artwork/poster-tutorial-watch.jpg'),
     width: 1200,
     height: 675,
@@ -41,6 +42,7 @@ export const POSTER_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtwor
   },
   campus: {
     id: 'poster_dorm_404',
+    webp: assetUrl('assets/artwork/poster-midnight-404.webp'),
     src: assetUrl('assets/artwork/poster-midnight-404.jpg'),
     width: 1200,
     height: 675,
@@ -51,6 +53,7 @@ export const POSTER_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtwor
   },
   dnd_ruins: {
     id: 'poster_greystone',
+    webp: assetUrl('assets/artwork/poster-greystone-ruins.webp'),
     src: assetUrl('assets/artwork/poster-greystone-ruins.jpg'),
     width: 1200,
     height: 675,
@@ -61,6 +64,7 @@ export const POSTER_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtwor
   },
   train: {
     id: 'poster_mist_train',
+    webp: assetUrl('assets/artwork/poster-mist-train.webp'),
     src: assetUrl('assets/artwork/poster-mist-train.jpg'),
     width: 1200,
     height: 675,
@@ -74,6 +78,7 @@ export const POSTER_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtwor
 export const SCENE_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtworkAsset>> = {
   tutorial: {
     id: 'scene_tutorial',
+    webp: assetUrl('assets/artwork/scene-tutorial-watch.webp'),
     src: assetUrl('assets/artwork/scene-tutorial-watch.jpg'),
     width: 1200,
     height: 675,
@@ -84,6 +89,7 @@ export const SCENE_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtwork
   },
   campus: {
     id: 'scene_campus',
+    webp: assetUrl('assets/artwork/scene-midnight-404.webp'),
     src: assetUrl('assets/artwork/scene-midnight-404.jpg'),
     width: 1200,
     height: 675,
