@@ -8,6 +8,7 @@ import { MockLlmAdapter } from '../apps/server/dist/llm/mock.js';
 import {
   BUILTIN_MODULE_PACKS,
   TUTORIAL_MODULE_PACK,
+  buildSessionRecap,
   filterEventsByAudience,
   projectWorldStateForAudience,
   summarizeEventForPrompt
@@ -162,6 +163,9 @@ let sessions = 0;
 let crashes = 0;
 let softLocks = 0;
 let secretLeaks = 0;
+let duplicateMedalSessions = 0;
+let npcPromotions = 0;
+let darknessClears = 0;
 let flatSum = 0;
 let flatMax = 0;
 let combatGaps = [];
@@ -247,7 +251,14 @@ try {
     plans.push(['check', investigate, '把线索串起来', 0, 0]);
     if (i % 6 === 0) plans.push(['secret-roll']);
     if (i % 5 === 0 && isDnd) plans.push(['rest']);
-    if (!isDnd && i % 4 === 0) plans.push(['heal']);
+    const firstNpc = (state.npcTracks ?? [])[0];
+    if (firstNpc) {
+      const npcSkill = (firstNpc.favoredSkills ?? []).find((s) => skills.includes(s)) ?? social;
+      plans.push(['npc-social', npcSkill, `向${firstNpc.name}交涉`, firstNpc.id]);
+    }
+    if (!isDnd && i % 4 === 0) {
+      plans.push(['powercut-and-light']);
+    }
 
     const usable = (actor?.gear ?? []).find((item) => item.uses > 0);
     if (usable) {
@@ -352,6 +363,25 @@ try {
         res = safe(gm.id, 'ROLL_DICE', { notation: '1d100', label: '暗处的低语', secret: true });
       } else if (kind === 'rest') {
         res = safe(seat.id, 'TAKE_REST', { actorId: seat.actorId, kind: i % 2 === 0 ? 'short' : 'long', hitDiceToSpend: 1 });
+      } else if (kind === 'npc-social') {
+        res = safe(seat.id, 'ATTEMPT_CHECK', {
+          actorId: seat.actorId,
+          skillName: plan[1],
+          npcId: plan[3],
+          difficulty: 'regular',
+          bonusDice: 0,
+          penaltyDice: 0,
+          pushed: false,
+          reason: plan[2]
+        });
+      } else if (kind === 'powercut-and-light') {
+        safe(gm.id, 'DRAW_DESTINY', { actorId: seat.actorId, cardId: 'coc_dest_powercut' });
+        const light = (state.investigators[seat.actorId]?.gear ?? []).find((g) => g.effect.type === 'clear_darkness' && g.uses > 0);
+        if (light) {
+          res = safe(seat.id, 'USE_ITEM', { actorId: seat.actorId, itemId: light.id });
+        } else {
+          res = safe(seat.id, 'APPLY_HEALING', { actorId: seat.actorId, targetActorId: seat.actorId, mode: 'first_aid' });
+        }
       } else if (kind === 'heal') {
         res = safe(seat.id, 'APPLY_HEALING', { actorId: seat.actorId, targetActorId: seat.actorId, mode: 'first_aid' });
       }
@@ -369,6 +399,8 @@ try {
       sinceCombat += 1;
       for (const ev of res.events) {
         if (ev.eventType === 'DESTINY_CARD_DRAWN') destinyDraws += 1;
+        if (ev.eventType === 'ITEM_USED' && ev.payload?.clearedDarkness === true) darknessClears += 1;
+        if (ev.eventType === 'SKILL_CHECK_RESOLVED' && ev.payload?.npcPromoted === true) npcPromotions += 1;
         if (ev.eventType === 'COC_COMBAT_RESOLVED' || ev.eventType === 'DND_ATTACK_RESOLVED') {
           combatGaps.push(sinceCombat);
           sinceCombat = 0;
@@ -423,6 +455,12 @@ try {
       if (!open && npc.secretHint && packed.includes(npc.secretHint)) secretLeaks += 1;
       if (npc.gmAgenda && packed.includes(npc.gmAgenda)) secretLeaks += 1;
     }
+    const ancestry = repo.getRevisionAncestry(camp.id, head);
+    const allEvs = repo.getEventsForRevisions(ancestry.map((r) => r.id));
+    const visibleEvs = filterEventsByAudience(allEvs, 'player', seat.id).visible;
+    const recap = buildSessionRecap(visibleEvs, playerView);
+    const awardTitles = recap.awards.map((a) => a.title);
+    if (new Set(awardTitles).size !== awardTitles.length) duplicateMedalSessions += 1;
     flatSum += flat;
     if (failedStreak >= 3) softLocks += 1;
   }
@@ -475,6 +513,9 @@ try {
     crashes,
     softLocks,
     secretLeaks,
+    duplicateMedalSessions,
+    npcPromotions,
+    darknessClears,
     destinyDraws,
     destinyRate: sessions ? destinyDraws / sessions : 0,
     bandCounts,
