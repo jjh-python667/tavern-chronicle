@@ -413,7 +413,9 @@ export class TurnOrchestrator {
             'UPDATE_SUMMARY',
             'ADVANCE_CLOCK',
             'UPDATE_NPC_ATTITUDE',
-            'DRAW_DESTINY'
+            'DRAW_DESTINY',
+            'REVEAL_DESTINY_EVENT',
+            'NUDGE_OMEN'
           ].includes(actionType)
         ) {
           throw new ForbiddenError(`玩家席位无权直接执行 ${actionType}`);
@@ -432,7 +434,9 @@ export class TurnOrchestrator {
           'REMOVE_ITEM',
           'UPDATE_INVESTIGATOR',
           'BURN_LUCK',
-          'SPEND_MOMENTUM'
+          'SPEND_MOMENTUM',
+          'RESOLVE_DESTINY_CHOICE',
+          'INTERVENE_DESTINY'
         ].includes(actionType)
       ) {
         if (callerIsPlayerSeat || !payload.actorId) {
@@ -664,7 +668,8 @@ export class TurnOrchestrator {
       'ADVANCE_CLOCK',
       'UPDATE_NPC_ATTITUDE',
       'DRAW_DESTINY',
-      'SPEND_MOMENTUM'
+      'SPEND_MOMENTUM',
+      'NUDGE_OMEN'
     ].includes(actionType);
     const skipAiNarratorForHumanGm =
       campaign.mode === 'human_gm';

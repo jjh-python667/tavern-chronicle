@@ -502,3 +502,16 @@ button:disabled { cursor: not-allowed; opacity: .48; }
   color: color-mix(in srgb, var(--accent) 42%, var(--text-main));
   font-weight: 500;
 }
+.table-shake { animation: tableShake 0.28s ease-in-out; }
+@keyframes tableShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-2px); }
+  75% { transform: translateX(2px); }
+}
+.dice-breath { animation: diceBreath 0.22s ease-in-out 2; }
+@keyframes diceBreath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.015); }
+}
+.omen-pip { box-shadow: 0 0 6px rgba(196, 181, 253, 0.65); }
+.destiny-arrive { animation: chronicleBeatIn 0.36s ease-out both; }

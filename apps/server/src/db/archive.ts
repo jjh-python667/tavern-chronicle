@@ -233,7 +233,14 @@ const snapshotSchema = z.object({
   tacticalMap: TacticalMapStateSchema.nullish(),
   clocks: z.array(z.object({ id: z.string(), current: z.number(), max: z.number().positive(), visibility: z.enum(['public', 'gm_only']) })).optional(),
   npcTracks: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
-  momentum: z.number().int().min(0).max(3).optional()
+  momentum: z.number().int().min(0).max(3).optional(),
+  omenTension: z.number().int().min(0).max(6).optional(),
+  partyBond: z.number().int().min(0).max(3).optional(),
+  recentDestinyIds: z.array(z.string()).optional(),
+  recentFlavorLineIds: z.array(z.string()).optional(),
+  lastRollDrama: z.string().optional(),
+  moduleDestinyEvents: z.array(z.object({ id: z.string() }).passthrough()).optional(),
+  openDestiny: z.object({ cardId: z.string() }).passthrough().nullable().optional()
 });
 
 // Remap structural references only. User-authored prose and actor/skill dictionary keys are local to a campaign.

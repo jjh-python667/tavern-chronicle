@@ -461,7 +461,19 @@ export class MockLlmAdapter implements LlmAdapter {
       const succeeded = line.includes('结果=成功');
       const tier = line.match(/等级=([^,，\s]+)/)?.[1] ?? '';
       const skillName = line.match(/检定「([^」]+)」/)?.[1] ?? '行动';
-      if (tier === 'critical') {
+      const hook = line.match(/钩子=([^|]+)/)?.[1]?.trim();
+      const drama = line.match(/戏剧=([^差钩]+)/)?.[1]?.trim();
+      const tail =
+        drama?.includes('只差') || drama?.includes('险')
+          ? '差的就是这一线，桌上还有幸运、势头，或者换个角度。'
+          : tier === 'fumble' || drama?.includes('大失败') || drama?.includes('丑')
+            ? '别在原地硬撞。换条路，或者让同伴先拉你一把。'
+            : succeeded
+              ? '趁这一下还热，决定下一步怎么用。'
+              : '失败没有把路封死。换技能、绕开，或请同伴补上。';
+      if (hook) {
+        full = `${hook}${drama ? `（${drama}）` : ''}\n\n${tail}`;
+      } else if (tier === 'critical') {
         full = flavor.critCue;
       } else if (tier === 'fumble') {
         full = flavor.fumbleCue;

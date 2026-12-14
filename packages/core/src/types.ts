@@ -91,7 +91,11 @@ export type ActionType =
   | 'ADVANCE_CLOCK'
   | 'UPDATE_NPC_ATTITUDE'
   | 'DRAW_DESTINY'
-  | 'SPEND_MOMENTUM';
+  | 'SPEND_MOMENTUM'
+  | 'RESOLVE_DESTINY_CHOICE'
+  | 'INTERVENE_DESTINY'
+  | 'REVEAL_DESTINY_EVENT'
+  | 'NUDGE_OMEN';
 
 export interface Command {
   commandId: string;
@@ -287,6 +291,20 @@ export interface WorldState {
   clocks?: ClockState[];
   npcTracks?: NpcTrackState[];
   momentum?: number;
+  /** 0–6. At 6 the engine resets to 0 and draws one destiny event. */
+  omenTension?: number;
+  /** Recent destiny card ids, newest last. Kept short so a card is not drawn twice in a row. */
+  recentDestinyIds?: string[];
+  /** 0–2 while building, resets when resonance fires. */
+  partyBond?: number;
+  /** Pending choice / hidden destiny. Absent on old saves. */
+  openDestiny?: import('./destiny-deck.js').OpenDestiny | null;
+  /** Scenario-authored cards mixed into the deck at draw time. */
+  moduleDestinyEvents?: import('./destiny-deck.js').DestinyCard[];
+  /** Last five flavor-line ids, so narration does not repeat. */
+  recentFlavorLineIds?: string[];
+  /** Short authoritative drama hint for the host and the offline engine. */
+  lastRollDrama?: string;
   rollingSummary?: string;
   secretNotes: SecretNote[];
   facts: string[];

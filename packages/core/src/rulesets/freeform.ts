@@ -1,6 +1,7 @@
 import { MAP_ACTIONS } from '../schemas.js';
 import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
 import { SCENARIO_ACTIONS, adjudicateScenario, applyScenarioEvent, isScenarioAction, isScenarioEvent, validateScenario } from '../scenario-state.js';
+import { installRollFeel } from '../roll-feel.js';
 import {
   ChangeScenePayloadSchema,
   EstablishFactPayloadSchema,
@@ -47,6 +48,7 @@ export const FreeformTavernRuleset: RulesetPack = {
       ...(seed?.tacticalMap !== undefined ? { tacticalMap: seed.tacticalMap } : {}),
       ...(seed?.clocks !== undefined ? { clocks: structuredClone(seed.clocks) } : {}),
       ...(seed?.npcTracks !== undefined ? { npcTracks: structuredClone(seed.npcTracks) } : {}),
+      ...(seed?.moduleDestinyEvents !== undefined ? { moduleDestinyEvents: structuredClone(seed.moduleDestinyEvents) } : {}),
       scene: seed?.scene ?? {
         location: '提灯者酒馆',
         time: '雨夜 21:30',
@@ -326,3 +328,4 @@ export const FreeformTavernRuleset: RulesetPack = {
     }
   }
 };
+installRollFeel(FreeformTavernRuleset);

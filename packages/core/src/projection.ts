@@ -118,6 +118,33 @@ export function projectWorldStateForAudience(
       ? {
           npcTracks: state.npcTracks.map(({ gmAgenda: _omitted, ...pub }) => pub)
         }
-      : {})
+      : {}),
+    ...(state.recentDestinyIds ? { recentDestinyIds: [] } : {}),
+    ...(state.moduleDestinyEvents ? { moduleDestinyEvents: [] } : {}),
+    ...(state.openDestiny ? { openDestiny: projectOpenDestiny(state.openDestiny, false) } : {})
+  };
+}
+
+function projectOpenDestiny(open: WorldState['openDestiny'], isGm: boolean): WorldState['openDestiny'] {
+  if (!open) return open ?? null;
+  if (isGm || !open.hidden || open.revealed) return open;
+  return {
+    cardId: '',
+    title: '',
+    subtitle: '',
+    description: '',
+    effectHint: '',
+    kind: 'twist',
+    hidden: true,
+    revealed: false,
+    intervened: open.intervened,
+    atmosphereLine: open.atmosphereLine,
+    effectsApplied: false,
+    momentumDelta: 0,
+    luckDelta: 0,
+    hpDelta: 0,
+    bondDelta: 0,
+    actorId: null,
+    spawnEnemyTemplateId: null
   };
 }

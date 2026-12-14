@@ -239,6 +239,34 @@ export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
       enabled: true,
       constant: false
     }
+  ],
+  destinyEvents: [
+    {
+      id: 'coc_midnight_tape',
+      ruleset: 'coc7e-subset',
+      kind: 'twist',
+      title: '走廊里的第二段录音',
+      subtitle: '子夜四〇四',
+      description: '应急灯闪到最暗时，墙里的广播自己放了一句只有周屿会叫的外号。',
+      effectHint: '听完，或立刻切断广播。',
+      choices: [
+        { id: 'hear_tape', label: '把句子听完', skill: '聆听', odds: '聆听 ≤ 技能', cost: '多听一秒', payoff: '对上五年前的频率', successMomentum: 1, failureHp: -1 },
+        { id: 'cut_power', label: '拔掉楼层广播', skill: '机械维修', odds: '机械维修 ≤ 技能', cost: '走廊更黑', payoff: '声音停下，羁绊 +1', successBond: 1 }
+      ]
+    },
+    {
+      id: 'coc_midnight_rest',
+      ruleset: 'coc7e-subset',
+      kind: 'interlude',
+      title: '楼梯转角的干电池',
+      subtitle: '子夜四〇四 · 插曲',
+      description: '有人从口袋里摸出两节还没漏液的电池。手电只能再亮一会儿，或者分给同伴。',
+      effectHint: '决定这点光给谁。',
+      choices: [
+        { id: 'share_cell', label: '分一节给同伴', skill: '说服', odds: '说服 ≤ 技能', cost: '你的手电更暗', payoff: '羁绊 +1', successBond: 1, successMomentum: 1 },
+        { id: 'keep_beam', label: '自己留着照门锁', skill: '侦查', odds: '侦查 ≤ 技能', cost: '同伴暂时看不清', payoff: '看清锁的型号', successMomentum: 1 }
+      ]
+    }
   ]
 };
 
@@ -600,6 +628,34 @@ export const MODULE_GREYSTONE_RUINS: ModulePack = {
       enabled: true,
       constant: false
     }
+  ],
+  destinyEvents: [
+    {
+      id: 'dnd_greystone_watchfire',
+      ruleset: 'dnd5e-subset',
+      kind: 'interlude',
+      title: '哨站熄火前的一锅汤',
+      subtitle: '灰岩哨站',
+      description: '北郊的风把营火压矮。队长没回来之前，这锅汤是你们仅有的热气。',
+      effectHint: '守夜，或把汤让给伤员。',
+      choices: [
+        { id: 'soup', label: '先给伤员', skill: '医药', odds: '医药 DC 12', cost: '你还饿着', payoff: '恢复 2 HP，羁绊 +1', difficulty: 'regular', successHp: 2, successBond: 1 },
+        { id: 'north_watch', label: '去北栅听风', skill: '察觉', odds: '察觉 DC 12', cost: '离开火堆', payoff: '提前听见斥候', difficulty: 'regular', successMomentum: 1 }
+      ]
+    },
+    {
+      id: 'dnd_greystone_glyph',
+      ruleset: 'dnd5e-subset',
+      kind: 'twist',
+      title: '门楣上新亮的矮人符',
+      subtitle: '灰岩哨站',
+      description: '你们经过时，石门楣自己亮起一枚没人点过的符。光只够读一个词。',
+      effectHint: '读，或用手挡住再前进。',
+      choices: [
+        { id: 'read_glyph', label: '把那个词读出来', skill: '奥秘', odds: '奥秘 DC 15', cost: '可能念错', payoff: '知道机关顺序', difficulty: 'hard', successMomentum: 1 },
+        { id: 'cover_glyph', label: '用斗篷罩住再走', skill: '隐匿', odds: '隐匿 DC 12', cost: '没读到词', payoff: '不被光暴露', difficulty: 'regular', successLuck: 0, failureHp: -2 }
+      ]
+    }
   ]
 };
 
@@ -854,6 +910,34 @@ export const MODULE_MIST_HARBOR_EXPRESS: ModulePack = {
       priority: 160,
       enabled: true,
       constant: false
+    }
+  ],
+  destinyEvents: [
+    {
+      id: 'coc_harbor_whistle',
+      ruleset: 'coc7e-subset',
+      kind: 'hazard',
+      title: '第七节车厢的汽笛',
+      subtitle: '雾港末班车',
+      description: '时刻表上没有这一声。汽笛短得像有人在月台喊一个已经下车的名字。',
+      effectHint: '听名字，或拉上车厢门。',
+      choices: [
+        { id: 'hear_name', label: '听清那个名字', skill: '聆听', odds: '聆听 ≤ 技能', cost: '雾会跟进来', payoff: '对上怀表上的时间', successMomentum: 1, failureHp: -1 },
+        { id: 'shut_door', label: '拉上隔门', skill: '力量', odds: '力量 ≤ 技能', cost: '把门轴拉响', payoff: '雾停在门外', failureHp: -1, successBond: 1 }
+      ]
+    },
+    {
+      id: 'coc_harbor_berth',
+      ruleset: 'coc7e-subset',
+      kind: 'interlude',
+      title: '卧铺上的一壶温茶',
+      subtitle: '雾港末班车 · 插曲',
+      description: '列车员留下一壶还温的茶，杯子却比人数少一只。没人承认自己刚才看见了多出来的乘客。',
+      effectHint: '把茶分掉，或对着空杯子问。',
+      choices: [
+        { id: 'share_tea', label: '按活着的人分', skill: '心理学', odds: '心理学 ≤ 技能', cost: '有人会少一口', payoff: '羁绊 +1', successBond: 1, successMomentum: 1 },
+        { id: 'ask_empty', label: '问那只空杯子', skill: '话术', odds: '话术 ≤ 技能', cost: '答案可能不是人话', payoff: '得到一句能用的站名', successMomentum: 1, failureLuck: -1 }
+      ]
     }
   ]
 };

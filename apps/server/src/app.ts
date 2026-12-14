@@ -832,6 +832,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         'ADVANCE_CLOCK',
         'UPDATE_NPC_ATTITUDE',
         'DRAW_DESTINY',
+        'REVEAL_DESTINY_EVENT',
+        'NUDGE_OMEN',
         'SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN', 'REMOVE_MAP_TOKEN', 'UPDATE_MAP_FOG'
       ].includes(body.directCommand.actionType)
     ) {
