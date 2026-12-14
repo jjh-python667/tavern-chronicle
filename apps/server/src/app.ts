@@ -27,7 +27,6 @@ import {
   importWorldInfoJson,
   listRulesetPacks,
   parseMarkdownScenario,
-  redactSensitiveText,
   sanitizeDiagnosticsPayload,
   serializeModuleToMarkdown,
   validateModulePack
@@ -1398,9 +1397,9 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     if (settings.baseUrl) {
       try {
         const parsed = new URL(settings.baseUrl);
-        safeBaseUrl = `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
+        safeBaseUrl = parsed.origin;
       } catch {
-        safeBaseUrl = redactSensitiveText(settings.baseUrl);
+        safeBaseUrl = '[INVALID_URL]';
       }
     }
 
@@ -1432,7 +1431,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         state: tunnelStatus.state,
         binaryAvailable: tunnelStatus.binaryAvailable,
         hasActivePublicUrl: Boolean(tunnelStatus.publicUrl),
-        error: tunnelStatus.error ? redactSensitiveText(tunnelStatus.error) : null
+        error: tunnelStatus.error ? '穿透服务异常' : null
       },
       campaigns: {
         totalCount: campaigns.length
@@ -1455,7 +1454,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     ) => {
       try {
         const res = await adapter.testConnection(cfg);
-        if (res.ok) return { ok: true, detail: res.detail };
+        if (res.ok) return { ok: true, detail: '模型连接成功' };
         const guidance = classifyLlmConnectionError({
           provider,
           baseUrl,

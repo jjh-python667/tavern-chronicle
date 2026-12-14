@@ -368,7 +368,7 @@ describe('Phase 2: AI Pipeline Hardening (JSON Repair, Fast Path, Stage Feedback
 
   it('serves host-only sanitized /api/diagnostics stripping saved API keys & tunnel URLs and returns readable error guidance on /api/settings/test', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response('{"error":{"message":"Unauthorized for key sk-host-supersecret-999999"}}', {
+      new Response('{"error":{"message":"Unauthorized opaquecredential (sk-host-supersecret-999999)"}}', {
         status: 401,
         headers: { 'Content-Type': 'application/json' }
       })
@@ -471,6 +471,7 @@ describe('Phase 2: AI Pipeline Hardening (JSON Repair, Fast Path, Stage Feedback
       expect(testJson.ok).toBe(false);
       expect(testJson.guidance?.category).toBe('auth');
       expect(testJson.guidance?.actions.length).toBeGreaterThanOrEqual(2);
+      expect(testRes.body).not.toContain('opaquecredential');
       expect(testRes.body).not.toContain('sk-host-supersecret-999999');
     } finally {
       fetchSpy.mockRestore();

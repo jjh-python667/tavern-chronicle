@@ -1,4 +1,4 @@
-import { formatDiagnosticsText, sanitizeDiagnosticsPayload } from '@tavern/core/browser';
+import { classifyLlmConnectionError, formatDiagnosticsText, sanitizeDiagnosticsPayload } from '@tavern/core/browser';
 import { apiJson, isTauriDesktop } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 import { getAudioPrefs } from './audioMixer';
@@ -11,9 +11,9 @@ export async function buildSanitizedDiagnosticsBundle(): Promise<Record<string, 
     try {
       const res = await apiJson<{ diagnostics: Record<string, unknown> }>('/api/diagnostics');
       serverDiagnostics = res.diagnostics;
-    } catch (err) {
+    } catch {
       serverDiagnostics = {
-        unavailableReason: err instanceof Error ? err.message : '无法读取服务端诊断信息'
+        unavailableReason: '无法读取服务端诊断信息'
       };
     }
   }
@@ -54,7 +54,9 @@ export async function buildSanitizedDiagnosticsBundle(): Promise<Record<string, 
           onlineMemberCount: st.onlineMembers.length
         }
       : null,
-    recentErrorBanner: st.errorBanner ?? null,
+    recentErrorCategory: st.errorBanner
+      ? classifyLlmConnectionError({ provider: st.settings?.provider ?? '', rawError: st.errorBanner }).category
+      : null,
     server: serverDiagnostics
   };
 

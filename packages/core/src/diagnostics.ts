@@ -8,7 +8,7 @@ export interface LlmErrorGuidance {
 }
 
 const SENSITIVE_KEY_RE =
-  /^(?:.*(?:api[-_]?key|token|secret|password|passwd|authorization|cookie|credential|proxy[-_]?auth|room[-_]?code|private[-_]?key).*)$/i;
+  /^(?:.*(?:^key$|^join$|customHeaders|api[-_]?key|token|secret|password|passwd|authorization|cookie|credential|proxy[-_]?auth|room[-_]?code|private[-_]?key).*)$/i;
 
 const SAFE_BOOLEAN_INDICATOR_RE = /^(?:has|is)[A-Z][A-Za-z0-9_]*$/;
 const SAFE_TOKEN_METRIC_RE =
@@ -31,22 +31,14 @@ export function redactSensitiveText(raw: string): string {
   if (!raw) return '';
   let text = String(raw);
 
-  // 1. Proxy / Basic-Auth credentials inside URLs (http://user:pass@host)
-  text = text.replace(/(https?:\/\/)([^:@/\s"'`]+):([^@/\s"'`]+)@/gi, '$1[REDACTED_CRED]@');
-
-  // 2. Full Cloudflare Quick Tunnel URLs (never leak active public tunnel hostname)
-  text = text.replace(/https?:\/\/[a-z0-9-]+\.trycloudflare\.com(?:\/[^\s"'`<>]*)?/gi, 'https://[REDACTED_TUNNEL].trycloudflare.com');
-
-  // 3. Sensitive URL query parameters (?key=..., &token=..., &gmToken=...)
+  // Do not depend on a particular proxy scheme, query parameter spelling or key prefix.
+  text = text.replace(/([a-z][\w+.-]*:\/\/)[^\s/"'<>]+@/gi, '$1[REDACTED_CRED]@');
+  text = text.replace(/(?:[a-z0-9-]+\.)+trycloudflare\.com\b/gi, '[REDACTED_TUNNEL].trycloudflare.com');
+  text = text.replace(/([?&#][^\s?&#="'<>]+=)[^&#\s"'<>]*/g, '$1[REDACTED]');
+  text = text.replace(/\b(?:tok_[a-f0-9]{32}|gm_[a-f0-9]{24})\b/gi, '[REDACTED_TOKEN]');
+  text = text.replace(/\bBearer\s+[\w.~+/=-]+/gi, 'Bearer [REDACTED]');
   text = text.replace(
-    /([?&](?:key|api_key|apikey|token|gmtoken|seattoken|access_token|secret|password)=)([^&\s"'`<>]+)/gi,
-    '$1[REDACTED]'
-  );
-
-  // 4. Authorization / Bearer / Cookie / Custom auth headers in raw logs
-  text = text.replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}/gi, '$1[REDACTED]');
-  text = text.replace(
-    /((?:authorization|x-api-key|x-seat-token|x-gm-token|cookie|set-cookie)\s*[:=]\s*)([^\r\n;,"'`]+)/gi,
+    /((?:authorization|cookie|x-[\w-]+|api[ _-]?key|(?:seat|gm|access)[_-]?token|room[_-]?code|房间码|邀请码)["']?\s*[:=：]\s*)[^\r\n]+/gi,
     '$1[REDACTED]'
   );
 
@@ -95,7 +87,7 @@ export function sanitizeDiagnosticsPayload<T>(input: T): T {
       if (seen.has(obj)) return '[CIRCULAR]';
       seen.add(obj);
 
-      if (keyHint && /^headers$/i.test(keyHint)) {
+      if (keyHint && /headers$/i.test(keyHint)) {
         const cleanHeaders: Record<string, string> = {};
         for (const [hk, hv] of Object.entries(obj)) {
           cleanHeaders[hk] = SAFE_HEADER_NAMES.has(hk.toLowerCase())
@@ -190,16 +182,17 @@ export function classifyLlmConnectionError(input: {
   rawError: string;
 }): LlmErrorGuidance {
   const providerLabel = detectProviderLabel(input.provider, input.baseUrl);
-  const sanitizedDetail = redactSensitiveText(input.rawError || '').slice(0, 260);
-  const lower = sanitizedDetail.toLowerCase();
+  const lower = input.rawError.toLowerCase();
   const baseLower = (input.baseUrl ?? '').toLowerCase();
 
   let status = input.statusCode;
   if (!status) {
-    const m = sanitizedDetail.match(/\b(?:http\s*|status\s*|\()?(400|401|402|403|404|408|429|500|502|503|504)\b/i);
+    const m = lower.match(/\b(?:http\s*|status\s*|\()?(400|401|402|403|404|408|429|500|502|503|504)\b/i);
     if (m) status = Number(m[1]);
   }
 
+  // Upstreams sometimes echo arbitrary credentials in their response body.
+  const sanitizedDetail = status ? 'HTTP ' + status : '';
   const isLocalHost = baseLower.includes('127.0.0.1') || baseLower.includes('localhost') || baseLower.includes('11434');
 
   // 1. Local Ollama / local runtime offline
@@ -215,7 +208,7 @@ export function classifyLlmConnectionError(input: {
       category: 'ollama_offline',
       providerLabel,
       title: '本机模型服务未启动',
-      summary: `无法连接到 ${providerLabel}（${input.baseUrl || 'http://127.0.0.1:11434/v1'}），本机推理服务可能未运行。`,
+      summary: `无法连接到 ${providerLabel}，本机推理服务可能未运行。`,
       actions: [
         '先打开 Ollama（系统托盘出现羊驼图标）或在终端运行 ollama serve。',
         '确认已至少下载一个中文模型（例如执行：ollama pull qwen2.5:7b）。',
@@ -289,9 +282,11 @@ export function classifyLlmConnectionError(input: {
       category: 'not_found',
       providerLabel,
       title: '接口路径或模型名称不存在（404）',
-      summary: `${providerLabel} 未找到当前模型「${input.model || '未填写'}」或接口路径不匹配。`,
+      summary: `${providerLabel} 未找到当前模型或接口路径不匹配。`,
       actions: [
-        '确认 OpenAI 兼容接口的 Base URL 以 `/v1` 结尾（如 `https://api.deepseek.com/v1`）。',
+        input.provider === 'anthropic' ? 'Claude 官方根地址使用 https://api.anthropic.com，勿重复追加 /v1/messages。'
+          : input.provider === 'gemini' ? 'Gemini 官方地址应包含 /v1beta，检查模型是否支持生成内容。'
+          : '确认 OpenAI 兼容接口的 Base URL 以 `/v1` 结尾（如 `https://api.deepseek.com/v1`）。',
         '点击输入框旁的「拉取模型列表」直接点选，避免手输大小写或前缀拼写误差。',
         isLocalHost ? '若是 Ollama 本机模型，请先运行 `ollama list` 核对本地模型全名。' : '确认中转站确实上架了所选模型 ID。'
       ],

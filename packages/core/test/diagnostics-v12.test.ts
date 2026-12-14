@@ -7,6 +7,26 @@ import {
 } from '../src/index.js';
 
 describe('Phase 5: Sanitized Diagnostics Redaction & 30s AI Setup Error Guidance', () => {
+  it('drops unlabelled tunnel hosts, nested credentials, custom headers, URL parameters and multi-cookie logs', () => {
+    const payload = {
+      gmToken: { nested: 'PRIVATE' }, requestHeaders: { 'Internal-App': 'PRIVATE' },
+      logs: ['PRIVATE.trycloudflare.com', 'socks5://me:PRIVATE@relay.local',
+        'Cookie: sid=abc; second=PRIVATE', 'roomCode: PRIVATE', 'X-Relay-Auth: PRIVATE',
+        'at worker (/v1?signature=PRIVATE&api-key=PRIVATE&join=PRIVATE)',
+        'failure {"gmToken":"PRIVATE"}', 'apiKey=PRIVATE', 'Bearer abc'],
+      hasApiKey: true, contextWindowTokens: 8192, maxOutputTokens: 256
+    };
+    for (const output of [JSON.stringify(sanitizeDiagnosticsPayload(payload)), formatDiagnosticsText(payload)]) {
+      expect(output).not.toMatch(/PRIVATE|Bearer abc/);
+      expect(output).toContain('8192');
+    }
+    const guidance = classifyLlmConnectionError({
+      provider: 'openai-compat', baseUrl: 'https://api.siliconflow.cn/v1', rawError: 'HTTP 401: PRIVATE'
+    });
+    expect(guidance.providerLabel).toContain('硅基流动');
+    expect(JSON.stringify(guidance)).not.toContain('PRIVATE');
+  });
+
   it('strips API keys, Bearer/Cookie/custom headers, seat/GM tokens, proxy creds, emails, and full tunnel URLs across JSON and TXT exports', () => {
     const dirtyPayload = {
       exportedAt: '2026-12-14T11:00:00Z',
