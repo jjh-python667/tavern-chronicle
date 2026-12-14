@@ -108,9 +108,7 @@ export function installAudioGestureUnlock(): void {
 
   const unlock = () => {
     try {
-      if (sharedCtx && sharedCtx.state === 'suspended') {
-        void sharedCtx.resume().catch(() => {});
-      }
+      getSharedAudioContext(true);
     } catch {
       // ignore autoplay/unlock restrictions
     }

@@ -108,7 +108,7 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-1.5 w-68 max-w-[calc(100vw-1rem)] rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl p-3 text-xs space-y-3 z-40">
+        <div className="absolute right-0 mt-1.5 max-h-[calc(var(--app-vvh,100dvh)-9rem)] overflow-y-auto w-68 max-w-[calc(100vw-1rem)] rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl p-3 text-xs space-y-3 z-40">
           {/* Master Mute Header */}
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
             <span className="font-semibold text-[var(--text-main)]">声画与音量控制</span>

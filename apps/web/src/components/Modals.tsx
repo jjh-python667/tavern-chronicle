@@ -1020,7 +1020,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 {testResult.guidance.sanitizedDetail && (
                   <details className="text-[10px] text-[var(--text-muted)]">
                     <summary className="cursor-pointer hover:text-[var(--text-main)]">
-                      查看脱敏后的上游返回摘录
+                      查看上游 HTTP 状态
                     </summary>
                     <div className="mt-1 rounded bg-[var(--bg-input)] border border-[var(--border)] p-2 font-mono break-all">
                       {testResult.guidance.sanitizedDetail}

@@ -158,7 +158,7 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
     const px = Math.hypot(a.x - b.x, a.y - b.y);
     const cells = px / Math.max(1, board.grid.size);
     const dist = cells * board.grid.unitScale;
-    const rounded = dist >= 10 ? Math.round(dist) : Math.round(dist * 10) / 10;
+    const rounded = Number(dist.toFixed(1));
     return `${rounded} ${board.grid.unitLabel}`;
   };
 
@@ -177,9 +177,9 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
 
   const stepToken = (t: MapToken, dxCells: number, dyCells: number) => {
     if (busy) return;
-    const step = Math.max(8, board.grid.size);
-    const nx = Math.max(8, Math.min(board.width - 8, Math.round(t.x + dxCells * step)));
-    const ny = Math.max(8, Math.min(board.height - 8, Math.round(t.y + dyCells * step)));
+    const nx = Math.max(0, Math.min(board.width, t.x + dxCells * board.grid.size));
+    const ny = Math.max(0, Math.min(board.height, t.y + dyCells * board.grid.size));
+    if (nx === t.x && ny === t.y) return;
     void mapCommand('MOVE_MAP_TOKEN', { id: t.id, x: nx, y: ny });
   };
 
@@ -297,7 +297,7 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
           <div className="space-y-1.5">
             {board.tokens.map((t) => {
               const isAnchor = anchorToken?.id === t.id;
-              const canMoveToken = gm || (!t.locked && Boolean(actorId && t.actorId === actorId));
+              const canMoveToken = gm || (t.kind === 'pc' && !t.locked && Boolean(actorId && t.actorId === actorId));
               return (
                 <div
                   key={t.id}
@@ -331,7 +331,7 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
                     {canMoveToken && (
                       <div className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-0.5">
                         <button
@@ -339,7 +339,7 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
                           disabled={busy}
                           aria-label={`将 ${t.label} 向上移动一格`}
                           onClick={() => stepToken(t, 0, -1)}
-                          className="w-8 h-8 sm:w-7 sm:h-7 rounded flex items-center justify-center hover:bg-[var(--bg-panel)]"
+                          className="w-11 h-11 sm:w-7 sm:h-7 rounded flex items-center justify-center hover:bg-[var(--bg-panel)]"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
                         </button>
@@ -348,7 +348,7 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
                           disabled={busy}
                           aria-label={`将 ${t.label} 向下移动一格`}
                           onClick={() => stepToken(t, 0, 1)}
-                          className="w-8 h-8 sm:w-7 sm:h-7 rounded flex items-center justify-center hover:bg-[var(--bg-panel)]"
+                          className="w-11 h-11 sm:w-7 sm:h-7 rounded flex items-center justify-center hover:bg-[var(--bg-panel)]"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
                         </button>
@@ -357,7 +357,7 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
                           disabled={busy}
                           aria-label={`将 ${t.label} 向左移动一格`}
                           onClick={() => stepToken(t, -1, 0)}
-                          className="w-8 h-8 sm:w-7 sm:h-7 rounded flex items-center justify-center hover:bg-[var(--bg-panel)]"
+                          className="w-11 h-11 sm:w-7 sm:h-7 rounded flex items-center justify-center hover:bg-[var(--bg-panel)]"
                         >
                           <ArrowLeft className="w-3.5 h-3.5" />
                         </button>
@@ -366,7 +366,7 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
                           disabled={busy}
                           aria-label={`将 ${t.label} 向右移动一格`}
                           onClick={() => stepToken(t, 1, 0)}
-                          className="w-8 h-8 sm:w-7 sm:h-7 rounded flex items-center justify-center hover:bg-[var(--bg-panel)]"
+                          className="w-11 h-11 sm:w-7 sm:h-7 rounded flex items-center justify-center hover:bg-[var(--bg-panel)]"
                         >
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
@@ -379,7 +379,7 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
                           disabled={busy}
                           title={t.hidden ? '公开棋子' : '隐藏棋子'}
                           onClick={() => void mapCommand('UPSERT_MAP_TOKEN', { ...t, hidden: !t.hidden })}
-                          className="w-8 h-8 sm:w-7 sm:h-7 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] flex items-center justify-center"
+                          className="w-11 h-11 sm:w-7 sm:h-7 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] flex items-center justify-center"
                         >
                           {t.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
@@ -388,7 +388,7 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
                           disabled={busy}
                           title="移除棋子"
                           onClick={() => void mapCommand('REMOVE_MAP_TOKEN', { id: t.id })}
-                          className="w-8 h-8 sm:w-7 sm:h-7 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--danger)] flex items-center justify-center"
+                          className="w-11 h-11 sm:w-7 sm:h-7 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--danger)] flex items-center justify-center"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

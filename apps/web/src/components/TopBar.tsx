@@ -122,7 +122,7 @@ export function TopBar({
               : '真实 AI';
 
   return (
-    <header className="safe-top min-h-13 shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)] px-2.5 sm:px-4 py-1 flex items-center justify-between gap-2 z-30">
+    <header className="safe-top min-h-13 max-sm:gap-1 max-sm:px-1.5 shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)] px-2.5 sm:px-4 py-1 flex items-center justify-between gap-2 z-30">
       {/* Left: Brand (opens Welcome Hall) + Campaign Switching & Module Library */}
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <button
@@ -221,7 +221,7 @@ export function TopBar({
                 key={m.id}
                 type="button"
                 onClick={() => setViewMode(m.id)}
-                className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-colors cursor-pointer ${
                   active
                     ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm font-semibold'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -253,7 +253,7 @@ export function TopBar({
               : '当前为「老手桌面」：已展开 KP 幕后、快捷指令与完整属性（点击可切回清爽的「新手模式」）'
           }
         >
-          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <Sparkles className="hidden sm:inline w-3.5 h-3.5 shrink-0" />
           <span className="hidden md:inline">{beginnerMode ? '新手模式' : '老手桌面'}</span>
           <span className="md:hidden">{beginnerMode ? '新手' : '老手'}</span>
         </button>
@@ -328,7 +328,7 @@ export function TopBar({
               <Users className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span className="hidden md:inline">联机</span>
               {onlineMembers.length > 0 && (
-                <span className="px-1.5 rounded-full bg-[var(--success)]/20 text-[var(--success)] font-mono text-[10px]">
+                <span className="hidden sm:inline px-1.5 rounded-full bg-[var(--success)]/20 text-[var(--success)] font-mono text-[10px]">
                   {onlineMembers.length}
                 </span>
               )}

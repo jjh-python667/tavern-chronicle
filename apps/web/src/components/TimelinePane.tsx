@@ -1855,8 +1855,8 @@ export function TimelinePane({
       )}
 
       {/* Input Composer */}
-      <div className="shrink-0 max-h-[46dvh] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg-panel)] px-3 sm:px-5 pt-2 safe-bottom">
-        <div className="max-w-[780px] mx-auto space-y-1.5">
+      <div className="flex flex-col max-h-[calc(var(--app-vvh,100dvh)*0.46)] min-h-0 border-t border-[var(--border)] bg-[var(--bg-panel)] px-3 sm:px-5 pt-2 safe-bottom">
+        <div className="w-full max-w-[780px] mx-auto space-y-1.5 overflow-y-auto min-h-0">
           {/* Live Tabletop Reactions & Turn Spotlight Bar */}
           {tableReactions.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -2286,7 +2286,7 @@ export function TimelinePane({
 
               {/* Disco Elysium / BG3 Style Interactive Story Choice Cards (2x2 Grid, zero horizontal clip) */}
               {choicesExpanded && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-2 gap-1.5">
                   {beginnerOptions.map((opt) => {
                     const ChoiceIcon =
                       opt.iconKind === 'search'
@@ -2326,16 +2326,16 @@ export function TimelinePane({
                           }}
                           className="flex-1 text-left px-2.5 py-2 min-w-0 space-y-1 cursor-pointer disabled:opacity-45"
                         >
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-main)] group-hover:text-[var(--accent)] truncate">
+                          <div className="flex flex-col items-start sm:flex-row sm:items-center justify-between gap-1.5">
+                            <span className="max-w-full inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-main)] group-hover:text-[var(--accent)] truncate">
                               <ChoiceIcon className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                              <span className="truncate">{opt.label}</span>
+                              <span className="whitespace-normal line-clamp-2 sm:truncate sm:block">{opt.label}</span>
                             </span>
                             <span className={`px-1.5 py-0.2 rounded-full border text-[10px] font-medium shrink-0 ${oddsTone}`}>
                               {opt.oddsLabel}
                             </span>
                           </div>
-                          <div className="text-[10px] text-[var(--text-muted)] line-clamp-1">
+                          <div className="hidden sm:line-clamp-1 text-[10px] text-[var(--text-muted)]">
                             {opt.skillBadge ? `${opt.skillBadge} · ` : ''}
                             {opt.shortPitch}
                           </div>
@@ -2432,55 +2432,54 @@ export function TimelinePane({
               </div>
             </div>
           )}
-
-          <form onSubmit={handleSubmit} className="flex gap-2 items-end">
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={input}
-              onChange={(e) => {
-                setInput(e.target.value);
-                notifyTyping(e.target.value);
-              }}
-              onBlur={() => sendTyping(false)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void handleSubmit();
-                }
-              }}
-              placeholder={
-                whisperTargetSeatId
-                  ? '输入私聊密语（仅目标席位与 GM 可见，不触发 AI 公开旁白）...'
-                  : campaign.mode === 'human_gm'
-                    ? '用大白话描述你的行动，等待主持人裁决…'
-                    : beginnerMode
-                      ? '用大白话描述你想做什么（例：我蹲下仔细摸摸地上的痕迹），或点上方卡片直接行动…'
-                      : isDnd ? '描述行动，或输入 /rc 察觉…' : '描述行动，或输入 /rc 侦查…'
-              }
-              className="min-w-0 flex-1 min-h-[44px] max-h-36 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"
-            />
-            {isStreaming ? (
-              <button
-                type="button"
-                onClick={abortActiveStream}
-                className="touch-target-mobile h-11 px-4 rounded-xl bg-[var(--danger)] text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-              >
-                <Square className="w-4 h-4 fill-current" />
-                <span>停止</span>
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!input.trim()}
-                className="touch-target-mobile h-11 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
-              >
-                <Send className="w-4 h-4" />
-                <span>{whisperTargetSeatId ? '私聊' : '发送'}</span>
-              </button>
-            )}
-          </form>
         </div>
+        <form onSubmit={handleSubmit} className="w-full max-w-[780px] mx-auto mt-1.5 shrink-0 flex gap-2 items-end">
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value);
+              notifyTyping(e.target.value);
+            }}
+            onBlur={() => sendTyping(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void handleSubmit();
+              }
+            }}
+            placeholder={
+              whisperTargetSeatId
+                ? '输入私聊密语（仅目标席位与 GM 可见，不触发 AI 公开旁白）...'
+                : campaign.mode === 'human_gm'
+                  ? '用大白话描述你的行动，等待主持人裁决…'
+                  : beginnerMode
+                    ? '说说你想做什么，或点上方卡片…'
+                    : isDnd ? '描述行动，或输入 /rc 察觉…' : '描述行动，或输入 /rc 侦查…'
+            }
+            className="min-w-0 flex-1 min-h-[44px] max-h-36 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"
+          />
+          {isStreaming ? (
+            <button
+              type="button"
+              onClick={abortActiveStream}
+              className="touch-target-mobile h-11 px-4 rounded-xl bg-[var(--danger)] text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Square className="w-4 h-4 fill-current" />
+              <span>停止</span>
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              className="touch-target-mobile h-11 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
+            >
+              <Send className="w-4 h-4" />
+              <span>{whisperTargetSeatId ? '私聊' : '发送'}</span>
+            </button>
+          )}
+        </form>
       </div>
 
       {lightboxHandout && (

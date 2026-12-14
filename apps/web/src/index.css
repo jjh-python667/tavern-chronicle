@@ -333,15 +333,22 @@ button:disabled { cursor: not-allowed; opacity: .48; }
     max-width: none;
     opacity: 0;
   }
-  .campaign-picker span { max-height: 4.05em; overflow-y: auto; text-wrap: balance; }
+  .campaign-picker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header button { justify-content: center; }
+  .scene-toolbar button,
+  .choice-card-lift button,
+  header button,
+  .campaign-picker,
   .touch-target-mobile {
     min-height: 44px;
     min-width: 44px;
   }
   .map-tools button {
-    min-height: 38px;
-    min-width: 38px;
+    min-height: 44px;
+    min-width: 44px;
   }
+  .scene-toolbar button { justify-content: center; }
+  .scene-controls button { padding-inline: 4px; }
   .choice-card-lift > button {
     min-height: 48px;
   }

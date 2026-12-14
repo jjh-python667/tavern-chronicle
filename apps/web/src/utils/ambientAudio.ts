@@ -52,9 +52,10 @@ function applyLiveAmbientGain(): void {
   if (!activeGraph) return;
   try {
     const now = activeGraph.ctx.currentTime;
-    const target = Math.max(0.0001, getEffectiveAmbientGain() * MAX_AMBIENT_CEILING);
+    const target = getEffectiveAmbientGain() * MAX_AMBIENT_CEILING;
     activeGraph.master.gain.cancelScheduledValues(now);
-    activeGraph.master.gain.setTargetAtTime(target, now, 0.14);
+    activeGraph.master.gain.setValueAtTime(activeGraph.master.gain.value, now);
+    activeGraph.master.gain.linearRampToValueAtTime(target, now + 0.08);
   } catch {
     // ignore WebAudio scheduling errors
   }
@@ -97,8 +98,8 @@ function teardownGraph(g: ActiveGraph): void {
   try {
     const now = g.ctx.currentTime;
     g.master.gain.cancelScheduledValues(now);
-    g.master.gain.setValueAtTime(Math.max(0.0001, g.master.gain.value), now);
-    g.master.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+    g.master.gain.setValueAtTime(g.master.gain.value, now);
+    g.master.gain.linearRampToValueAtTime(0, now + 0.34);
     window.setTimeout(() => {
       for (const s of g.sources) {
         try {
@@ -128,7 +129,6 @@ export function stopAmbient(): void {
 
 export function setAmbientVolume(volume: number): void {
   setStoredAmbientVolume(volume);
-  applyLiveAmbientGain();
 }
 
 export function getAmbientVolume(): number {
@@ -157,7 +157,7 @@ export function startAmbient(preset: ConcreteAmbientPreset, volume?: number): bo
 
   try {
     const now = ctx.currentTime;
-    const targetGain = Math.max(0.0001, getEffectiveAmbientGain() * MAX_AMBIENT_CEILING);
+    const targetGain = getEffectiveAmbientGain() * MAX_AMBIENT_CEILING;
 
     // Master warmth lowpass bus prevents ear-fatiguing sibilance & harsh upper harmonics
     const warmthBus = ctx.createBiquadFilter();
@@ -167,8 +167,8 @@ export function startAmbient(preset: ConcreteAmbientPreset, volume?: number): bo
     warmthBus.Q.value = 0.55;
 
     const master = ctx.createGain();
-    master.gain.setValueAtTime(0.0001, now);
-    master.gain.exponentialRampToValueAtTime(targetGain, now + 0.9);
+    master.gain.setValueAtTime(0, now);
+    master.gain.linearRampToValueAtTime(targetGain, now + 0.9);
     warmthBus.connect(master);
     master.connect(ctx.destination);
 
