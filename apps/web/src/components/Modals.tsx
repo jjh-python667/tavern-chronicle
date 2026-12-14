@@ -1,8 +1,30 @@
 import { useRef, useState } from 'react';
-import { PLAY_STYLE_LIST, getPlayStyleMeta } from '@tavern/core/browser';
-import { Check, ChevronDown, ChevronRight, Copy, Cpu, Dices, ExternalLink, Loader2, Plus, RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
+import {
+  PLAY_STYLE_LIST,
+  classifyLlmConnectionError,
+  getPlayStyleMeta,
+  type LlmErrorGuidance
+} from '@tavern/core/browser';
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Cpu,
+  Dices,
+  Download,
+  ExternalLink,
+  Loader2,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  X
+} from 'lucide-react';
 import { copyTextSafe } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
+import { downloadSanitizedDiagnostics } from '../utils/diagnosticsExport';
 import type { CampaignMode, CampaignPlayStyle, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings, LocalRuntimeDiscovery } from '../types/api';
 
 function ModalShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -64,7 +86,9 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const [showDualModel, setShowDualModel] = useState(
     Boolean(settings?.gmIntentProvider || settings?.gmIntentModel !== undefined || settings?.gmIntentBaseUrl || settings?.gmIntentApiKey)
   );
-  const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
+  const [testResult, setTestResult] = useState<{ ok: boolean; detail: string; guidance?: LlmErrorGuidance } | null>(null);
+  const [diagNotice, setDiagNotice] = useState<string | null>(null);
+  const [diagBusy, setDiagBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [scanBusy, setScanBusy] = useState(false);
   const [localRuntimes, setLocalRuntimes] = useState<LocalRuntimeDiscovery[] | null>(null);
@@ -118,8 +142,14 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   };
 
   const presets: Array<{ label: string; provider: LlmProviderKind; baseUrl: string; model: string; clearKey?: boolean }> = [
-    { label: '本地演示 Mock (免 Key)', provider: 'mock', baseUrl: '', model: 'local-mock-chronicle-v1', clearKey: true },
+    { label: '离线演示引擎 (免 Key)', provider: 'mock', baseUrl: '', model: 'local-mock-chronicle-v1', clearKey: true },
     { label: 'DeepSeek', provider: 'openai-compat', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+    {
+      label: '硅基流动',
+      provider: 'openai-compat',
+      baseUrl: 'https://api.siliconflow.cn/v1',
+      model: 'deepseek-ai/DeepSeek-V3'
+    },
     {
       label: 'OpenRouter / 中转站',
       provider: 'openai-compat',
@@ -179,12 +209,40 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setTestResult(null);
     try {
-      const res = await testSettings(form);
+      const res = (await testSettings(form)) as { ok: boolean; detail: string; guidance?: LlmErrorGuidance };
+      if (!res.ok && !res.guidance) {
+        res.guidance = classifyLlmConnectionError({
+          provider: form.provider,
+          baseUrl: form.baseUrl,
+          model: form.model,
+          rawError: res.detail
+        });
+      }
       setTestResult(res);
     } catch (err) {
-      setTestResult({ ok: false, detail: err instanceof Error ? err.message : '测试失败' });
+      const raw = err instanceof Error ? err.message : '测试失败';
+      const guidance = classifyLlmConnectionError({
+        provider: form.provider,
+        baseUrl: form.baseUrl,
+        model: form.model,
+        rawError: raw
+      });
+      setTestResult({ ok: false, detail: `${guidance.title}：${guidance.summary}`, guidance });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleExportDiagnostics = async (format: 'json' | 'txt') => {
+    setDiagBusy(true);
+    setDiagNotice(null);
+    try {
+      const filename = await downloadSanitizedDiagnostics(format);
+      setDiagNotice(`已导出脱敏诊断包：${filename}（API Key / 令牌 / 邮箱 / 隧道域名已自动剔除）`);
+    } catch (err) {
+      setDiagNotice(err instanceof Error ? err.message : '导出诊断包失败');
+    } finally {
+      setDiagBusy(false);
     }
   };
 
@@ -901,18 +959,76 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 </div>
               )}
             </div>
+            {/* One-Click Sanitized Diagnostics Export */}
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <div className="text-xs font-semibold text-[var(--text-main)] inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[var(--success)]" />
+                    <span>故障排查 · 一键导出脱敏诊断包</span>
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    自动剥离全部 API Key、Authorization/Cookie、席位令牌、代理凭据、邮箱与完整隧道 URL。
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={diagBusy}
+                    onClick={() => void handleExportDiagnostics('txt')}
+                    className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>导出 TXT</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={diagBusy}
+                    onClick={() => void handleExportDiagnostics('json')}
+                    className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>导出 JSON</span>
+                  </button>
+                </div>
+              </div>
+              {diagNotice && (
+                <div className="text-[11px] text-[var(--success)] bg-[var(--success)]/10 border border-[var(--success)]/30 rounded-lg px-2.5 py-1.5">
+                  {diagNotice}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
         {testResult && (
           <div
-            className={`rounded-lg border px-3 py-2 text-xs ${
+            className={`rounded-xl border px-3 py-2.5 text-xs space-y-1.5 ${
               testResult.ok
                 ? 'border-[var(--success)]/50 bg-[var(--success)]/10 text-[var(--success)]'
                 : 'border-[var(--danger)]/50 bg-[var(--danger)]/10 text-[var(--danger)]'
             }`}
           >
-            {testResult.detail}
+            <div className="font-semibold">{testResult.detail}</div>
+            {!testResult.ok && testResult.guidance && (
+              <div className="space-y-1.5 pt-1 border-t border-[var(--danger)]/25 text-[11px] text-[var(--text-main)]">
+                <ul className="list-disc list-inside space-y-0.5 text-[var(--text-muted)]">
+                  {testResult.guidance.actions.map((step, idx) => (
+                    <li key={idx}>{step}</li>
+                  ))}
+                </ul>
+                {testResult.guidance.sanitizedDetail && (
+                  <details className="text-[10px] text-[var(--text-muted)]">
+                    <summary className="cursor-pointer hover:text-[var(--text-main)]">
+                      查看脱敏后的上游返回摘录
+                    </summary>
+                    <div className="mt-1 rounded bg-[var(--bg-input)] border border-[var(--border)] p-2 font-mono break-all">
+                      {testResult.guidance.sanitizedDetail}
+                    </div>
+                  </details>
+                )}
+              </div>
+            )}
           </div>
         )}
 

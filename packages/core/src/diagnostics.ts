@@ -1,0 +1,381 @@
+export interface LlmErrorGuidance {
+  category: 'auth' | 'quota' | 'timeout' | 'ollama_offline' | 'not_found' | 'format_or_url' | 'network' | 'unknown';
+  providerLabel: string;
+  title: string;
+  summary: string;
+  actions: string[];
+  sanitizedDetail: string;
+}
+
+const SENSITIVE_KEY_RE =
+  /^(?:.*(?:api[-_]?key|token|secret|password|passwd|authorization|cookie|credential|proxy[-_]?auth|room[-_]?code|private[-_]?key).*)$/i;
+
+const SAFE_BOOLEAN_INDICATOR_RE = /^(?:has|is)[A-Z][A-Za-z0-9_]*$/;
+const SAFE_TOKEN_METRIC_RE =
+  /(?:windowTokens|outputTokens|inputTokens|promptTokens|completionTokens|totalTokens|tokenBudget|tokenLimit|tokenCount)$/i;
+
+function isSensitiveField(key: string | undefined, val: unknown): boolean {
+  if (!key || !SENSITIVE_KEY_RE.test(key)) return false;
+  if (typeof val === 'boolean' && SAFE_BOOLEAN_INDICATOR_RE.test(key)) return false;
+  if (typeof val === 'number' && SAFE_TOKEN_METRIC_RE.test(key)) return false;
+  return true;
+}
+
+const SAFE_HEADER_NAMES = new Set(['content-type', 'accept', 'user-agent', 'cache-control']);
+
+/**
+ * Redacts API keys, Bearer/header secrets, cookies, proxy credentials, emails,
+ * seat/GM tokens, and full Cloudflare Quick Tunnel URLs from arbitrary text.
+ */
+export function redactSensitiveText(raw: string): string {
+  if (!raw) return '';
+  let text = String(raw);
+
+  // 1. Proxy / Basic-Auth credentials inside URLs (http://user:pass@host)
+  text = text.replace(/(https?:\/\/)([^:@/\s"'`]+):([^@/\s"'`]+)@/gi, '$1[REDACTED_CRED]@');
+
+  // 2. Full Cloudflare Quick Tunnel URLs (never leak active public tunnel hostname)
+  text = text.replace(/https?:\/\/[a-z0-9-]+\.trycloudflare\.com(?:\/[^\s"'`<>]*)?/gi, 'https://[REDACTED_TUNNEL].trycloudflare.com');
+
+  // 3. Sensitive URL query parameters (?key=..., &token=..., &gmToken=...)
+  text = text.replace(
+    /([?&](?:key|api_key|apikey|token|gmtoken|seattoken|access_token|secret|password)=)([^&\s"'`<>]+)/gi,
+    '$1[REDACTED]'
+  );
+
+  // 4. Authorization / Bearer / Cookie / Custom auth headers in raw logs
+  text = text.replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}/gi, '$1[REDACTED]');
+  text = text.replace(
+    /((?:authorization|x-api-key|x-seat-token|x-gm-token|cookie|set-cookie)\s*[:=]\s*)([^\r\n;,"'`]+)/gi,
+    '$1[REDACTED]'
+  );
+
+  // 5. Well-known API key prefixes (OpenAI/DeepSeek/SiliconFlow/OpenRouter/Claude/Gemini/Groq/xAI/GitHub)
+  text = text.replace(/\bsk-ant-[A-Za-z0-9_-]{8,}\b/g, '[REDACTED_API_KEY]');
+  text = text.replace(/\bsk-or-v1-[A-Za-z0-9_-]{8,}\b/g, '[REDACTED_API_KEY]');
+  text = text.replace(/\bsk-[A-Za-z0-9_-]{10,}\b/g, '[REDACTED_API_KEY]');
+  text = text.replace(/\bAIza[0-9A-Za-z_-]{16,}\b/g, '[REDACTED_API_KEY]');
+  text = text.replace(/\bgsk_[A-Za-z0-9_-]{10,}\b/g, '[REDACTED_API_KEY]');
+  text = text.replace(/\bxai-[A-Za-z0-9_-]{10,}\b/g, '[REDACTED_API_KEY]');
+  text = text.replace(/\bgh[pousr]_[A-Za-z0-9]{12,}\b/g, '[REDACTED_TOKEN]');
+  text = text.replace(/\bgithub_pat_[A-Za-z0-9_]{16,}\b/g, '[REDACTED_TOKEN]');
+
+  // 6. Email addresses
+  text = text.replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[REDACTED_EMAIL]');
+
+  return text;
+}
+
+/**
+ * Recursively sanitizes any diagnostics object/array so no secrets, keys, tokens,
+ * custom headers, emails, proxy credentials, or tunnel URLs can leak into exported bundles.
+ */
+export function sanitizeDiagnosticsPayload<T>(input: T): T {
+  const seen = new WeakSet<object>();
+
+  const walk = (val: unknown, keyHint?: string): unknown => {
+    if (val === null || val === undefined) return val;
+    if (typeof val === 'string') {
+      if (isSensitiveField(keyHint, val)) {
+        return val.trim() ? '[REDACTED]' : '';
+      }
+      return redactSensitiveText(val);
+    }
+    if (typeof val === 'number' || typeof val === 'boolean') {
+      if (isSensitiveField(keyHint, val)) return '[REDACTED]';
+      return val;
+    }
+    if (Array.isArray(val)) {
+      if (seen.has(val)) return '[CIRCULAR]';
+      seen.add(val);
+      return val.map((item) => walk(item));
+    }
+    if (typeof val === 'object') {
+      const obj = val as Record<string, unknown>;
+      if (seen.has(obj)) return '[CIRCULAR]';
+      seen.add(obj);
+
+      if (keyHint && /^headers$/i.test(keyHint)) {
+        const cleanHeaders: Record<string, string> = {};
+        for (const [hk, hv] of Object.entries(obj)) {
+          cleanHeaders[hk] = SAFE_HEADER_NAMES.has(hk.toLowerCase())
+            ? redactSensitiveText(String(hv ?? ''))
+            : '[REDACTED_HEADER]';
+        }
+        return cleanHeaders;
+      }
+
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(obj)) {
+        if (isSensitiveField(k, v)) {
+          if (typeof v === 'string' && !v.trim()) {
+            out[k] = '';
+          } else if (v === null || v === undefined) {
+            out[k] = null;
+          } else {
+            out[k] = '[REDACTED]';
+          }
+          continue;
+        }
+        out[k] = walk(v, k);
+      }
+      return out;
+    }
+    return redactSensitiveText(String(val));
+  };
+
+  return walk(input) as T;
+}
+
+/**
+ * Formats a diagnostics object into a sanitized, readable plain-text report safe for bug reports.
+ */
+export function formatDiagnosticsText(rawPayload: Record<string, unknown>): string {
+  const safe = sanitizeDiagnosticsPayload(rawPayload);
+  const lines: string[] = [
+    '============================================================',
+    '  跑团编年史 · TRPG Chronicle 脱敏诊断报告 (Sanitized)',
+    '============================================================',
+    `生成时间: ${String(safe.exportedAt ?? new Date().toISOString())}`,
+    '隐私声明: 已自动脱敏全部 API Key、令牌、Cookie、自定义请求头、代理凭据、邮箱与完整隧道域名。',
+    ''
+  ];
+
+  const renderSection = (title: string, data: unknown) => {
+    lines.push(`--- ${title} ---`);
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
+        const rendered =
+          typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || v === null
+            ? String(v)
+            : JSON.stringify(v);
+        lines.push(`  ${k}: ${rendered}`);
+      }
+    } else {
+      lines.push(`  ${JSON.stringify(data)}`);
+    }
+    lines.push('');
+  };
+
+  for (const [key, value] of Object.entries(safe)) {
+    if (key === 'exportedAt') continue;
+    renderSection(key, value);
+  }
+
+  return lines.join('\n');
+}
+
+function detectProviderLabel(provider: string, baseUrl = ''): string {
+  const u = baseUrl.toLowerCase();
+  if (provider === 'mock') return '离线演示引擎';
+  if (u.includes('11434') || u.includes('ollama')) return 'Ollama 本机模型';
+  if (u.includes('127.0.0.1') || u.includes('localhost')) return '本机离线推理服务';
+  if (u.includes('deepseek')) return 'DeepSeek';
+  if (u.includes('siliconflow')) return '硅基流动 (SiliconFlow)';
+  if (u.includes('openrouter')) return 'OpenRouter';
+  if (provider === 'anthropic' || u.includes('anthropic')) return 'Anthropic Claude';
+  if (provider === 'gemini' || u.includes('generativelanguage.googleapis')) return 'Google Gemini';
+  return 'OpenAI 兼容接口 / 中转站';
+}
+
+/**
+ * Converts cryptic upstream HTTP / network / format failures into readable, actionable Chinese hints
+ * for the 30-second AI Setup Wizard across DeepSeek, SiliconFlow, OpenRouter, Claude, Gemini, and Ollama.
+ */
+export function classifyLlmConnectionError(input: {
+  provider: string;
+  baseUrl?: string;
+  model?: string;
+  statusCode?: number;
+  rawError: string;
+}): LlmErrorGuidance {
+  const providerLabel = detectProviderLabel(input.provider, input.baseUrl);
+  const sanitizedDetail = redactSensitiveText(input.rawError || '').slice(0, 260);
+  const lower = sanitizedDetail.toLowerCase();
+  const baseLower = (input.baseUrl ?? '').toLowerCase();
+
+  let status = input.statusCode;
+  if (!status) {
+    const m = sanitizedDetail.match(/\b(?:http\s*|status\s*|\()?(400|401|402|403|404|408|429|500|502|503|504)\b/i);
+    if (m) status = Number(m[1]);
+  }
+
+  const isLocalHost = baseLower.includes('127.0.0.1') || baseLower.includes('localhost') || baseLower.includes('11434');
+
+  // 1. Local Ollama / local runtime offline
+  if (
+    isLocalHost &&
+    (lower.includes('econnrefused') ||
+      lower.includes('fetch failed') ||
+      lower.includes('failed to fetch') ||
+      lower.includes('connect') ||
+      lower.includes('服务未启动'))
+  ) {
+    return {
+      category: 'ollama_offline',
+      providerLabel,
+      title: '本机模型服务未启动',
+      summary: `无法连接到 ${providerLabel}（${input.baseUrl || 'http://127.0.0.1:11434/v1'}），本机推理服务可能未运行。`,
+      actions: [
+        '先打开 Ollama（系统托盘出现羊驼图标）或在终端运行 ollama serve。',
+        '确认已至少下载一个中文模型（例如执行：ollama pull qwen2.5:7b）。',
+        '启动后点击向导中的「扫描本机模型」自动选择已拉取的模型。'
+      ],
+      sanitizedDetail
+    };
+  }
+
+  // 2. Authentication / Permission (401 / 403)
+  if (
+    status === 401 ||
+    status === 403 ||
+    lower.includes('unauthorized') ||
+    lower.includes('invalid_api_key') ||
+    lower.includes('authentication') ||
+    lower.includes('api key not valid') ||
+    lower.includes('permission denied')
+  ) {
+    const actions = [
+      `核对 ${providerLabel} API Key 是否复制完整、首尾无多余空格或换行。`,
+      '确认该密钥尚未被吊销，且所属账号已开通对应 API 调用权限。'
+    ];
+    if (input.provider === 'anthropic' || input.provider === 'gemini' || baseLower.includes('openrouter')) {
+      actions.push('若直连海外官方接口报 403，请确认网络区域支持或改用国内可直连的 DeepSeek / 硅基流动。');
+    } else {
+      actions.push('若使用中转站，请确认中转站密钥与所选协议（OpenAI 兼容 / Claude / Gemini）一致。');
+    }
+    return {
+      category: 'auth',
+      providerLabel,
+      title: '身份校验失败（401 / 403）',
+      summary: `${providerLabel} 拒绝了当前 API Key 或访问权限。`,
+      actions,
+      sanitizedDetail
+    };
+  }
+
+  // 3. Quota / Rate limit / Balance (402 / 429)
+  if (
+    status === 429 ||
+    status === 402 ||
+    lower.includes('rate limit') ||
+    lower.includes('quota') ||
+    lower.includes('insufficient_quota') ||
+    lower.includes('insufficient balance') ||
+    lower.includes('余额不足') ||
+    lower.includes('resource_exhausted')
+  ) {
+    return {
+      category: 'quota',
+      providerLabel,
+      title: '余额不足或触发限流（429）',
+      summary: `${providerLabel} 当前账号额度已用尽，或短时间请求频率达到上限。`,
+      actions: [
+        `登录 ${providerLabel} 控制台检查可用余额或免费额度是否已耗尽。`,
+        '若是免费通道限流（如 OpenRouter `:free` 模型），请等待 10–30 秒重试，或切换至 DeepSeek / 硅基流动。'
+      ],
+      sanitizedDetail
+    };
+  }
+
+  // 4. 404 / Model not found / missing /v1
+  if (
+    status === 404 ||
+    lower.includes('model_not_found') ||
+    lower.includes('not found') ||
+    lower.includes('does not exist')
+  ) {
+    return {
+      category: 'not_found',
+      providerLabel,
+      title: '接口路径或模型名称不存在（404）',
+      summary: `${providerLabel} 未找到当前模型「${input.model || '未填写'}」或接口路径不匹配。`,
+      actions: [
+        '确认 OpenAI 兼容接口的 Base URL 以 `/v1` 结尾（如 `https://api.deepseek.com/v1`）。',
+        '点击输入框旁的「拉取模型列表」直接点选，避免手输大小写或前缀拼写误差。',
+        isLocalHost ? '若是 Ollama 本机模型，请先运行 `ollama list` 核对本地模型全名。' : '确认中转站确实上架了所选模型 ID。'
+      ],
+      sanitizedDetail
+    };
+  }
+
+  // 5. Timeout / Abort
+  if (
+    status === 408 ||
+    status === 504 ||
+    lower.includes('timeout') ||
+    lower.includes('timed out') ||
+    lower.includes('aborted') ||
+    lower.includes('etimedout') ||
+    lower.includes('超时')
+  ) {
+    return {
+      category: 'timeout',
+      providerLabel,
+      title: '连接超时',
+      summary: `连接 ${providerLabel} 长时间无响应。`,
+      actions: [
+        '检查当前网络是否稳定；海外接口（Claude / Gemini / OpenRouter）需确认代理可用。',
+        '国内直连推荐优先切换为 DeepSeek 或硅基流动，首字响应更稳更快。'
+      ],
+      sanitizedDetail
+    };
+  }
+
+  // 6. Incompatible response / HTML / CORS / Invalid URL
+  if (
+    lower.includes('<!doctype') ||
+    lower.includes('<html') ||
+    lower.includes('unexpected token') ||
+    lower.includes('invalid url') ||
+    lower.includes('cors') ||
+    lower.includes('格式无效') ||
+    lower.includes('json')
+  ) {
+    return {
+      category: 'format_or_url',
+      providerLabel,
+      title: '接口地址或协议格式不兼容',
+      summary: `${providerLabel} 返回了非预期格式（常见于填成网页地址或协议选择不一致）。`,
+      actions: [
+        '检查 Base URL 是否误填成了官网首页，应填写 API 根地址（例：`https://api.deepseek.com/v1`）。',
+        '核对顶部协议类型：DeepSeek / 硅基流动 / OpenRouter / Ollama 请选 `OpenAI 兼容`；官方 Claude 选 `Anthropic`；官方 Gemini 选 `Gemini`。'
+      ],
+      sanitizedDetail
+    };
+  }
+
+  // 7. General network / DNS / 5xx
+  if (
+    (status && status >= 500) ||
+    lower.includes('enotfound') ||
+    lower.includes('econnreset') ||
+    lower.includes('fetch failed') ||
+    lower.includes('failed to fetch') ||
+    lower.includes('network')
+  ) {
+    return {
+      category: 'network',
+      providerLabel,
+      title: '网络无法访问或上游服务波动',
+      summary: `暂时无法连通 ${providerLabel}，可能是 DNS/代理异常或服务商短时维护。`,
+      actions: [
+        '检查 Base URL 域名拼写是否准确，并确认本机网络/代理设置正常。',
+        '稍候几秒后重试，或先切回「离线演示引擎」继续体验规则流程。'
+      ],
+      sanitizedDetail
+    };
+  }
+
+  return {
+    category: 'unknown',
+    providerLabel,
+    title: '连接测试未通过',
+    summary: `${providerLabel} 返回了异常响应，请核对地址、密钥与模型名称。`,
+    actions: [
+      '确认协议类型、Base URL（含 `/v1`）与模型名称均填写正确。',
+      '如仍无法解决，可在设置或帮助页导出「脱敏诊断包」用于排查。'
+    ],
+    sanitizedDetail
+  };
+}

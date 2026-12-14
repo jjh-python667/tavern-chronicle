@@ -19,6 +19,7 @@ import {
   LoreEntryInputSchema,
   ModulePackSchema,
   TUTORIAL_MODULE_PACK,
+  classifyLlmConnectionError,
   expandRoleplayMacros,
   generateCoc7eInvestigator,
   generateDnd5eHero,
@@ -26,6 +27,8 @@ import {
   importWorldInfoJson,
   listRulesetPacks,
   parseMarkdownScenario,
+  redactSensitiveText,
+  sanitizeDiagnosticsPayload,
   serializeModuleToMarkdown,
   validateModulePack
 } from '@tavern/core';
@@ -1378,14 +1381,106 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return { settings: repo.saveSettings(next) };
   });
 
+  app.get('/api/diagnostics', async (req) => {
+    assertHost(req);
+    const settings = repo.getSettings();
+    const campaigns = repo.listCampaigns();
+    const tunnelStatus = tunnel.getStatus();
+
+    let safeBaseUrl = '';
+    if (settings.baseUrl) {
+      try {
+        const parsed = new URL(settings.baseUrl);
+        safeBaseUrl = `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
+      } catch {
+        safeBaseUrl = redactSensitiveText(settings.baseUrl);
+      }
+    }
+
+    const rawBundle = {
+      exportedAt: new Date().toISOString(),
+      server: {
+        nodeVersion: process.version,
+        platform: process.platform,
+        arch: process.arch,
+        lanEnabled: runtimeInfo.host === '0.0.0.0' || runtimeInfo.host === '::',
+        staticUiReady: runtimeInfo.staticUiReady
+      },
+      llmConfig: {
+        provider: settings.provider,
+        baseUrl: safeBaseUrl,
+        model: settings.model,
+        hasApiKey: Boolean(settings.apiKey?.trim()),
+        dualModelEnabled: Boolean(
+          settings.gmIntentProvider || settings.gmIntentModel || settings.gmIntentBaseUrl || settings.gmIntentApiKey
+        ),
+        gmIntentProvider: settings.gmIntentProvider ?? null,
+        gmIntentModel: settings.gmIntentModel ?? null,
+        hasGmIntentApiKey: Boolean(settings.gmIntentApiKey?.trim()),
+        contextWindowTokens: settings.contextWindowTokens,
+        maxOutputTokens: settings.maxOutputTokens,
+        autoSummaryInterval: settings.autoSummaryInterval ?? 12
+      },
+      tunnel: {
+        state: tunnelStatus.state,
+        binaryAvailable: tunnelStatus.binaryAvailable,
+        hasActivePublicUrl: Boolean(tunnelStatus.publicUrl),
+        error: tunnelStatus.error ? redactSensitiveText(tunnelStatus.error) : null
+      },
+      campaigns: {
+        totalCount: campaigns.length
+      }
+    };
+
+    return { diagnostics: sanitizeDiagnosticsPayload(rawBundle) };
+  });
+
   app.post('/api/settings/test', async (req) => {
     assertHost(req);
     const cfg = LlmSettingsSchema.parse(req.body);
     const { narrator, gmIntent } = resolveAdapters(cfg);
-    const main = await narrator.testConnection(cfg);
-    if (!main.ok || !(cfg.gmIntentProvider || cfg.gmIntentModel || cfg.gmIntentBaseUrl || cfg.gmIntentApiKey)) return main;
-    const judge = await gmIntent.testConnection(cfg);
-    return { ok: judge.ok, detail: '叙事 · ' + main.detail + ' / 判官 · ' + judge.detail };
+
+    const runCheck = async (
+      adapter: LlmAdapter,
+      provider: string,
+      baseUrl: string,
+      model: string
+    ) => {
+      try {
+        const res = await adapter.testConnection(cfg);
+        if (res.ok) return { ok: true, detail: res.detail };
+        const guidance = classifyLlmConnectionError({
+          provider,
+          baseUrl,
+          model,
+          rawError: res.detail
+        });
+        return { ok: false, detail: `${guidance.title}：${guidance.summary}`, guidance };
+      } catch (err) {
+        const raw = err instanceof Error ? err.message : '连接异常';
+        const guidance = classifyLlmConnectionError({
+          provider,
+          baseUrl,
+          model,
+          rawError: raw
+        });
+        return { ok: false, detail: `${guidance.title}：${guidance.summary}`, guidance };
+      }
+    };
+
+    const main = await runCheck(narrator, cfg.provider, cfg.baseUrl, cfg.model);
+    if (!main.ok || !(cfg.gmIntentProvider || cfg.gmIntentModel || cfg.gmIntentBaseUrl || cfg.gmIntentApiKey)) {
+      return main;
+    }
+    const judgeProvider = cfg.gmIntentProvider ?? cfg.provider;
+    const judgeBaseUrl = cfg.gmIntentBaseUrl?.trim() || cfg.baseUrl;
+    const judgeModel = cfg.gmIntentModel?.trim() || cfg.model;
+    const judge = await runCheck(gmIntent, judgeProvider, judgeBaseUrl, judgeModel);
+    return {
+      ok: judge.ok,
+      detail: '叙事 · ' + main.detail + ' / 判官 · ' + judge.detail,
+      ...(judge.ok ? {} : { guidance: judge.guidance })
+    };
   });
 
   app.get('/api/settings/local-models', async (req) => {

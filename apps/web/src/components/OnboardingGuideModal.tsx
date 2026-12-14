@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Command,
   Dices,
+  Download,
   GraduationCap,
   HelpCircle,
   Rocket,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 
 import { useAppStore } from '../store/useAppStore';
+import { downloadSanitizedDiagnostics } from '../utils/diagnosticsExport';
 
 export type GuideTab = 'quickstart' | 'multiplayer' | 'antisp' | 'commands';
 
@@ -64,6 +66,7 @@ export function OnboardingGuideModal({
 }) {
   const [activeTab, setActiveTab] = useState<GuideTab>(initialTab);
   const [launchingTutorial, setLaunchingTutorial] = useState(false);
+  const [diagHint, setDiagHint] = useState<string | null>(null);
   const launchTutorial = useAppStore((s) => s.launchTutorial);
 
   useEffect(() => {
@@ -315,9 +318,38 @@ export function OnboardingGuideModal({
                     <strong className="text-[var(--text-main)]">换设备重连 / 席位被占</strong>：每个席位绑有独立令牌防止误抢；如好友换浏览器重连，房主可在「联机」弹窗点该席位的 <strong>「释放」</strong>，再让好友重新输入邀请码认领即可。
                   </li>
                 </ul>
-                <div className="text-[11px] text-[var(--text-muted)] pt-1 border-t border-[var(--border)]/60">
-                  安全提示：请仅在局域网或加密虚拟内网中与熟人联机，切勿将未鉴权的本地服务端口直接暴露到公网路由器。
+                <div className="text-[11px] text-[var(--text-muted)] pt-1 border-t border-[var(--border)]/60 flex flex-wrap items-center justify-between gap-2">
+                  <span>安全提示：请仅在局域网或加密虚拟内网中与熟人联机，切勿将未鉴权的本地服务端口直接暴露到公网路由器。</span>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const file = await downloadSanitizedDiagnostics('txt');
+                        setDiagHint(`已导出脱敏诊断包：${file}`);
+                      }}
+                      className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download className="w-3 h-3" />
+                      导出脱敏诊断 (TXT)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const file = await downloadSanitizedDiagnostics('json');
+                        setDiagHint(`已导出脱敏诊断包：${file}`);
+                      }}
+                      className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download className="w-3 h-3" />
+                      JSON
+                    </button>
+                  </div>
                 </div>
+                {diagHint && (
+                  <div className="text-[11px] text-[var(--success)]">
+                    {diagHint}（所有 API Key、令牌、邮箱与隧道 URL 已自动脱敏）
+                  </div>
+                )}
               </div>
             </div>
           )}

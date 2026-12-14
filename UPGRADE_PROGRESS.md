@@ -38,8 +38,8 @@
 | **Phase 1**：联机稳态、增量补拉、动作幂等与防剧透加固 (P0) | `DONE` | `e7d13a0` | `room_seq` / `room_epoch` 200 条环形缓冲增量补拉与溢出自动回退；HTTP/WS 全写接口 `action_id` 幂等与并发单飞；双端心跳+切后台主动探活+顶部克制同步状态条；`cloudflared` 进程防孤儿与错误透出；重放/快照全路径防剧透隔离 | `pnpm typecheck` 通过（20.41s）；`pnpm test` 83/83 通过（28.90s，含新增 4 项同步/幂等/防剧透/心跳集成测试）；`pnpm build` 通过（31.33s） |
 | **Phase 2**：AI 三层记忆、双模型降延迟与防出戏提示词 (P1) | `DONE` | `31fa3aa` | 三层上下文记忆管道（防剧透权威状态账本 / 后台非阻塞滚动摘要+安全降级 / 预算内最近原文）与判官上下文瘦身；判官 JSON 轻修复与单模型纯对话快路径；SSE/WS 阶段态实时反馈（`judging` → `narrating`）与超时中止保护；CoC 7e/D&D 5e 分化防出戏提示词；离线演示顶部引导条（一键跳 30 秒接入向导） | `pnpm typecheck` 通过（21.50s）；`pnpm test` 90/90 通过（29.40s，含新增 7 项核心/服务端 AI 管道测试）；`pnpm build` 通过（33.76s） |
 | **Phase 3**：手机竖屏手感、Web Audio 柔化与核心剧本自检 (P2-A) | `DONE` | `41aa3e7` | 375×812 / 390×844 安全区与 `visualViewport` 软键盘适配、44px 触控区、弹窗/抽屉互斥队列、新手/老手切换草稿与阅读锚点保留、2D 战术图「精简站位/距离列表视图」；Web Audio 无缝循环与平滑 ADSR 柔化、总静音+氛围音/交互音效独立双滑杆、移动端首次手势安全解锁；修复新手实训别名与《子夜四〇四》单人软锁，补齐 6 套内置剧本可达性与死锁自动化测试 | `pnpm typecheck` 通过（22.53s）；`pnpm test` 94/94 通过（30.93s，含新增 4 项剧本结构/可达性/单人通关测试）；`pnpm build` 通过（36.57s） |
-| **Phase 4**：静态视觉资源加载层与分批高质量素材升级 (P2-B) | `DONE` | `(本提交)` | 集中式静态素材清单 `artworkManifest.ts` + `<ArtworkBackdrop />` 渐进加载/WebP 优先/程序化 SVG 无缝降级；按统一低饱和度复古水彩铜版画风格串行生成并压缩 Batch 1 共 6 张静态插画（4 张欢迎大厅海报 + 2 张核心入门主场景，1200×675，160–221 KB/张，合计 1.12 MB）；新增 `ASSETS_MANIFEST.md` 记录 Batch 1 与 Batch 2 待补项；顺带修复欢迎大厅《雾港末班车》`moduleId` 拼写偏差 | `pnpm typecheck` 通过（20.01s）；`pnpm test` 94/94 通过（28.65s）；`pnpm build` 通过（26.35s，6 张素材均已完整打入 `apps/web/dist/assets/artwork/`） |
-| **Phase 5**：脱敏诊断包、新手引导报错优化、README 与总验收 (P3) | `PENDING` | - | 待执行：一键脱敏诊断导出、30 秒向导报错可读化、实用 `README.md` 重写、敏感信息扫描与总验收 | - |
+| **Phase 4**：静态视觉资源加载层与分批高质量素材升级 (P2-B) | `DONE` | `b83833b` | 集中式静态素材清单 `artworkManifest.ts` + `<ArtworkBackdrop />` 渐进加载/WebP 优先/程序化 SVG 无缝降级；按统一低饱和度复古水彩铜版画风格串行生成并压缩 Batch 1 共 6 张静态插画（4 张欢迎大厅海报 + 2 张核心入门主场景，1200×675，160–221 KB/张，合计 1.12 MB）；新增 `ASSETS_MANIFEST.md` 记录 Batch 1 与 Batch 2 待补项；顺带修复欢迎大厅《雾港末班车》`moduleId` 拼写偏差 | `pnpm typecheck` 通过（20.01s）；`pnpm test` 94/94 通过（28.65s）；`pnpm build` 通过（26.35s，6 张素材均已完整打入 `apps/web/dist/assets/artwork/`） |
+| **Phase 5**：脱敏诊断包、新手引导报错优化、README 与总验收 (P3) | `DONE` | `(本提交)` | 集中式脱敏与报错分类引擎 `diagnostics.ts`（覆盖密钥/Bearer/Cookie/自定义头/席位与 GM 令牌/代理凭据/邮箱/完整隧道域名）；房主专用 `GET /api/diagnostics` + 设置页/帮助页一键导出 TXT/JSON 脱敏诊断包；`POST /api/settings/test` 与 30 秒接入向导可读中文排查指引（新增硅基流动快捷方案）；实用化重写 `README.md`；完成全仓敏感信息、产物追踪与串行总验收 | `pnpm typecheck` 通过（16.09s）；`pnpm test` 97/97 通过（24.09s，含新增 3 项脱敏与向导报错测试）；`pnpm build` 通过（20.01s）；`git diff --check` / 敏感信息扫描 / 产物扫描全 0 告警 |
 
 ---
 
@@ -125,13 +125,38 @@ cf d1 insights recommendations
 
 ---
 
-## 遗留事项与真机人工验收项
+## Phase 5 脱敏诊断包、30 秒 AI 报错引导、README 与总验收记录
 
-1. **[外部阻塞 · 宿主机操作]** 在宿主机执行上方 `wrangler d1 list` / `wrangler d1 insights` 命令，定位实际产生每日 500 万行读取的另一个仓库并针对性补索引/降频轮询。
-2. **[版本元数据对齐 · 待 Phase 5]** 仓库 `package.json`、`apps/desktop/src-tauri/Cargo.toml`、`apps/desktop/src-tauri/tauri.conf.json` 当前仍标为 `1.0.0`，待 Phase 5 最终验收发版前按需统一更新。
-3. **[待后续阶段真机验收]**
-   - Phase 1 完成后：局域网 + Cloudflare Quick Tunnel 下手机锁屏切后台 30 秒回前台增量补拉与双击防重复扣资源实测。
-   - Phase 2 完成后：接入真实 DeepSeek / Ollama 连续跑 20 轮不失忆、不抢戏与流式阶段态体感验收。
-   - Phase 3 完成后：iPhone / Android 竖屏（375×812 / 390×844）软键盘弹起、战术图列表切换与 Web Audio 柔化听感验收。
-   - Phase 4 完成后：Batch 1 静图质感抽查与 Batch 2 剩余场景/头像补齐决策。
-   - Phase 5 完成后：人工复核 `feat/v1.2-polish` 全部改动后自行决定 `git merge` / `git push` / 发版。
+- **集中式脱敏与报错分类引擎**：新增 `packages/core/src/diagnostics.ts`（并从 `index.ts` 与 `browser.ts` 同步导出），提供 `redactSensitiveText`、`sanitizeDiagnosticsPayload`、`formatDiagnosticsText` 与 `classifyLlmConnectionError`：
+  - 严格脱敏各类 API Key（`sk-*` / `sk-ant-*` / `sk-or-v1-*` / `AIza*` / `gsk_*` / `xai-*` / `gh*_*` / `github_pat_*`）、`Authorization` / `Bearer`、`Cookie` / `Set-Cookie`、自定义请求头、席位/GM 令牌、房间邀请码、代理凭据（`http://user:pass@host`）、邮箱及完整 Cloudflare Quick Tunnel 域名；同时安全保留布尔配置标记（如 `hasApiKey`）与数值 Token 预算字段（如 `contextWindowTokens`、`maxOutputTokens`）。
+  - 将常见模型连接失败按 **401/403 密钥权限、402/429 余额或限流、Ollama 本机未启动、404 缺少 `/v1` 或模型名错误、连接超时、HTML/协议格式不兼容、5xx/网络异常** 自动转为可读中文排查步骤（覆盖 DeepSeek、硅基流动、OpenRouter、Ollama、Anthropic Claude、Google Gemini）。
+- **前后端一键导出与接入向导升级**：`apps/server/src/app.ts` 新增房主专用 `GET /api/diagnostics`（访客返回 `403`）并升级 `POST /api/settings/test` 返回结构化 `guidance`；前端新增 `apps/web/src/utils/diagnosticsExport.ts`，在 `Modals.tsx`（模型设置 → 跑团引擎）与 `OnboardingGuideModal.tsx`（多人联机指南）接入 **「一键导出脱敏诊断包（TXT / JSON）」**，同时在模型向导新增 **硅基流动 SiliconFlow** 快捷方案与结构化报错排查卡片。
+- **实用化重写 `README.md`**：精简并聚焦 1+5 官方剧本、确定性事件溯源内核、三层记忆与双模型快路径、手机竖屏与战术图列表视图、局域网/隧道增量同步、30 秒 AI 接入方案表、Node 26 / pnpm 12 本地开发命令及脱敏诊断导出；保留无失效链接的截图/GIF 注释占位，5 个关联文档链接均已校验存在。
+- **新增专项测试**：`packages/core/test/diagnostics-v12.test.ts`（2 项）与 `apps/server/test/ai-pipeline.integration.test.ts` 第 5 项集成测试（验证 `/api/diagnostics` 访客 403、房主全字段脱敏与 `/api/settings/test` 中文引导不泄露密钥）。
+
+### v1.2 全周期总验收对比（基线 `main@6c03de4` → `feat/v1.2-polish`）
+
+| 验收维度 | 基线 (`main@6c03de4`) | 最终 (`feat/v1.2-polish`) | 说明 |
+|---|---|---|---|
+| **全仓类型检查 (`pnpm typecheck`)** | ✅ 21.54s | ✅ **16.09s** | `@tavern/core` / `@tavern/server` / `@tavern/web` 零报错 |
+| **核心单测 (`@tavern/core`)** | 11 文件 · 45/45 | **14 文件 · 54/54** (+9) | 新增三层记忆、6 套剧本可达性、脱敏与报错分类测试 |
+| **服务端集成测试 (`@tavern/server`)** | 4 文件 · 34/34 | **6 文件 · 43/43** (+9) | 新增增量补拉/幂等/心跳/防剧透、AI 异步摘要/超时、诊断脱敏测试 |
+| **全量测试总计 (`pnpm test`)** | 15 文件 · 79/79 (27.33s) | **20 文件 · 97/97 (24.09s)** | **+18 项真实自动化测试，零跳测、零造假** |
+| **生产构建 (`pnpm build`)** | ✅ 通过 | ✅ **20.01s**（2,324 模块） | 6 张 Batch 1 静态插画均完整打入 `apps/web/dist/assets/artwork/` |
+| **卫生与安全扫描** | — | ✅ **全 0 告警** | `git diff --check` 退出码 0；0 个 `.db`/`dist`/`target`/`resources`/`binaries`/`.env` 被追踪；非测试 diff 敏感信息扫描 0 命中 |
+
+---
+
+## 遗留事项与 10 分钟真机人工总验收清单
+
+### 外部阻塞与发版前人工确认项
+1. **[外部阻塞 · Cloudflare D1 (`BLOCKED_EXTERNAL`)]** 当前仓库无任何 D1/Workers/Pages/wrangler 配置；请在登录 Cloudflare 的宿主机终端运行上方 `npx wrangler d1 list` 与 `npx wrangler d1 insights`（或 `cf d1 insights`）定位实际产生每日 500 万行读取的另一个项目仓库。
+2. **[版本号元数据统一（合入发布前按需调整）]** 根目录 `package.json`、`apps/desktop/src-tauri/Cargo.toml`、`apps/desktop/src-tauri/tauri.conf.json` 当前仍标为 `1.0.0`，建议在人工决定打 `v1.2.0` Release 标签前统一同步为 `1.2.0`。
+3. **[未执行远端推送]** 全程严守 `ALLOW_GIT_PUSH: false`，`feat/v1.2-polish` 全部 6 个原子提交仅保留在本地，请复核后再自行合入 `main` 与推送。
+
+### 10 分钟真机人工验收清单
+1. **[2 分钟 · 联机稳态与幂等]** 桌面端 `pnpm host:lan` 开房，手机同 Wi-Fi 或 Quick Tunnel 扫码入座 → 锁屏/切后台 30 秒后切回前台，确认顶部同步状态条自动补拉无漏消息、无重复消息；弱网下快速连点行动/投票/烧幸运确认不双扣资源，且玩家端看不到 KP 暗骰与秘密备注。
+2. **[2 分钟 · 30 秒 AI 向导与报错指引]** 在「模型」弹窗故意填错密钥或关闭本机 Ollama 点「测试连通性」，核对中文报错卡片给出明确修复步骤且不显示真实 Key；再填入真实 DeepSeek / 硅基流动 / Ollama 密钥实测连续跑 10–15 轮（确认流式阶段提示、不抢戏、不改骰点）。
+3. **[2 分钟 · 手机竖屏手感与柔化音频]** 手机竖屏（375×812 / 390×844）聚焦输入框弹出软键盘确认不被遮挡；切到 2D 战术图确认默认进入「精简站位 / 距离列表视图」且可切回画布；切换「新手 ↔ 老手」确认输入草稿与阅读位置不丢失；开启底噪+交互音效调节独立双滑杆确认柔和无爆音。
+4. **[2 分钟 · Batch 1 静图质感抽查]** 浏览欢迎大厅 4 张剧本海报及进入《失窃的星铜怀表》《子夜四〇四》查看局内主场景横幅，确认复古水彩铜版画质感统一、左下角文字清晰无破图，并评估是否后续安排 Batch 2 剩余场景/头像补齐。
+5. **[2 分钟 · 一键脱敏诊断包核查]** 在「模型设置 → 跑团引擎」与「帮助指南 → 多人联机指南」各点击一次导出 TXT / JSON 诊断包，用文本编辑器搜索您填写的 API Key、房间码或隧道子域名，确认全部被脱敏替换且无泄露。

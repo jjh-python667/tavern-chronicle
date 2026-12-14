@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FixedDiceSource, MODULE_MIDNIGHT_DORM_404 } from '@tavern/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../src/app.js';
 import { canSkipRedundantJudgeCall } from '../src/engine/intent.js';
 import { parseIntentProposal, parseIntentProposalSafe, type LlmAdapter } from '../src/llm/adapter.js';
@@ -346,6 +346,118 @@ describe('Phase 2: AI Pipeline Hardening (JSON Repair, Fast Path, Stage Feedback
       );
       expect(narratorPrompts.at(-1)).not.toContain('【异步精炼摘要】');
     } finally {
+      await app.close();
+    }
+  });
+
+  it('serves host-only sanitized /api/diagnostics stripping saved API keys & tunnel URLs and returns readable error guidance on /api/settings/test', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('{"error":{"message":"Unauthorized for key sk-host-supersecret-999999"}}', {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+
+    const { app, repo } = await createServerApp({
+      dbPath: makeTempDb(),
+      tunnelOverride: {
+        getStatus: () => ({
+          state: 'running',
+          binaryAvailable: true,
+          binaryPath: null,
+          publicUrl: 'https://secret-live-tunnel-777.trycloudflare.com',
+          error: 'warn: contact ops@example.com with https://secret-live-tunnel-777.trycloudflare.com',
+          installHint: ''
+        }),
+        installBinary: async () => ({
+          state: 'idle',
+          binaryAvailable: true,
+          binaryPath: null,
+          publicUrl: null,
+          error: null,
+          installHint: ''
+        }),
+        start: async () => ({
+          state: 'running',
+          binaryAvailable: true,
+          binaryPath: null,
+          publicUrl: 'https://secret-live-tunnel-777.trycloudflare.com',
+          error: null,
+          installHint: ''
+        }),
+        stop: () => ({
+          state: 'idle',
+          binaryAvailable: true,
+          binaryPath: null,
+          publicUrl: null,
+          error: null,
+          installHint: ''
+        })
+      },
+      hubOptions: { heartbeatIntervalMs: 0 }
+    });
+
+    try {
+      const camp = repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404 });
+      const room = repo.getCampaignRoom(camp.id);
+      const unclaimed = repo.getSeats(camp.id).filter((s) => s.role === 'player' && !s.claimedBy);
+      const guest = repo.joinRoom({ roomCode: room.roomCode, playerName: '访客测试', seatId: unclaimed[0]?.id });
+
+      repo.saveSettings({
+        ...repo.getSettings(),
+        provider: 'openai-compat',
+        baseUrl: 'https://proxyUser:proxyPass88@api.deepseek.com/v1?token=inline_tok_555',
+        apiKey: 'sk-host-supersecret-999999',
+        model: 'deepseek-chat',
+        gmIntentApiKey: 'sk-ant-judge-supersecret-888888'
+      });
+
+      // Guest cannot access host diagnostics
+      const guestRes = await app.inject({
+        method: 'GET',
+        url: '/api/diagnostics',
+        headers: { 'x-seat-token': guest.token }
+      });
+      expect(guestRes.statusCode).toBe(403);
+
+      // Host receives strictly sanitized diagnostics
+      const hostRes = await app.inject({ method: 'GET', url: '/api/diagnostics' });
+      expect(hostRes.statusCode).toBe(200);
+      const body = hostRes.body;
+      expect(body).toContain('deepseek-chat');
+      expect(body).toContain('"hasApiKey":true');
+      expect(body).toContain('"hasActivePublicUrl":true');
+      expect(body).not.toContain('sk-host-supersecret-999999');
+      expect(body).not.toContain('sk-ant-judge-supersecret-888888');
+      expect(body).not.toContain('secret-live-tunnel-777.trycloudflare.com');
+      expect(body).not.toContain('proxyUser:proxyPass88');
+      expect(body).not.toContain('inline_tok_555');
+      expect(body).not.toContain('ops@example.com');
+
+      // /api/settings/test returns actionable Chinese error guidance with redacted key
+      const testRes = await app.inject({
+        method: 'POST',
+        url: '/api/settings/test',
+        payload: {
+          ...repo.getSettings(),
+          provider: 'openai-compat',
+          baseUrl: 'https://api.deepseek.com/v1',
+          apiKey: 'sk-host-supersecret-999999',
+          model: 'deepseek-chat'
+        }
+      });
+      expect(testRes.statusCode).toBe(200);
+      const testJson = testRes.json() as {
+        ok: boolean;
+        detail: string;
+        guidance?: { category: string; actions: string[]; sanitizedDetail: string };
+      };
+      expect(testJson.ok).toBe(false);
+      expect(testJson.guidance?.category).toBe('auth');
+      expect(testJson.guidance?.actions.length).toBeGreaterThanOrEqual(2);
+      expect(testRes.body).not.toContain('sk-host-supersecret-999999');
+    } finally {
+      fetchSpy.mockRestore();
       await app.close();
     }
   });
