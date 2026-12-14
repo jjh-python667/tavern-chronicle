@@ -122,7 +122,7 @@ export function TopBar({
               : '真实 AI';
 
   return (
-    <header className="safe-top min-h-13 max-sm:gap-1 max-sm:px-1.5 shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)] px-2.5 sm:px-4 py-1 flex items-center justify-between gap-2 z-30">
+    <header className="safe-top min-h-12 max-sm:gap-1 max-sm:px-1.5 shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)] px-2.5 sm:px-4 py-1 flex items-center justify-between gap-2 z-30">
       {/* Left: Brand (opens Welcome Hall) + Campaign Switching & Module Library */}
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <button
@@ -141,7 +141,6 @@ export function TopBar({
           </div>
           <div className="hidden xl:block leading-tight">
             <div className="text-sm font-bold tracking-tight">跑团编年史</div>
-            <div className="text-[10px] text-[var(--text-muted)]">点击回启程大厅</div>
           </div>
         </button>
 

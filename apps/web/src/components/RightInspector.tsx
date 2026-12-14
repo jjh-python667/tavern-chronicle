@@ -9,6 +9,7 @@ import {
   Flame,
   GitBranch,
   Handshake,
+  Info,
   Megaphone,
   MessageCircle,
   Minus,
@@ -96,6 +97,7 @@ export function RightInspector({
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [itemTargets, setItemTargets] = useState<Record<string, string>>({});
   const [advancedSheetOpen, setAdvancedSheetOpen] = useState(false);
+  const [roleNoteOpen, setRoleNoteOpen] = useState(false);
   const [attackPreset, setAttackPreset] = useState<QuickAttackPreset | null>(null);
   const [oocDraft, setOocDraft] = useState('');
 
@@ -295,8 +297,8 @@ export function RightInspector({
         </div>
       )}
 
-      {/* Compact Online Members Strip + OOC Chat & Quick Reactions */}
-      {(onlineMembers.length > 0 || seats.length > 1 || wsStatus === 'connected') && (
+      {/* Compact Online Members Strip + OOC Chat & Quick Reactions (only shown when multiplayer/guest/OOC/reconnecting) */}
+      {(onlineMembers.length > 1 || Boolean(seatSession) || oocOpen || wsStatus === 'reconnecting') && (
         <div className="px-3 py-2 border-b border-[var(--border)] space-y-1.5 shrink-0">
           <div className="flex items-center justify-between gap-1.5">
             <span className="text-[11px] font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5 min-w-0">
@@ -585,7 +587,20 @@ export function RightInspector({
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-[var(--text-muted)] truncate">{inv.occupation}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] truncate flex items-center gap-1">
+                          <span className="truncate">{inv.occupation}</span>
+                          {beginnerMode && inv.notes && (
+                            <button
+                              type="button"
+                              onClick={() => setRoleNoteOpen((v) => !v)}
+                              aria-expanded={roleNoteOpen}
+                              className="inline-flex items-center text-[var(--accent)]/80 hover:text-[var(--accent)] cursor-pointer shrink-0"
+                              title="查看角色定位说明"
+                            >
+                              <Info className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                     {onOpenCharacterSheet && !viewingOtherSeat && !inv.isEnemy && (
@@ -624,9 +639,9 @@ export function RightInspector({
                     )}
                   </div>
 
-                  {beginnerMode && inv.notes && (
+                  {beginnerMode && inv.notes && roleNoteOpen && (
                     <p
-                      className="rounded-lg border border-[var(--accent)]/25 bg-[var(--accent-soft)]/35 px-2 py-1 text-[10px] leading-relaxed text-[var(--text-muted)] line-clamp-2"
+                      className="rounded-lg border border-[var(--accent)]/25 bg-[var(--accent-soft)]/35 px-2 py-1 text-[10px] leading-relaxed text-[var(--text-muted)]"
                       title={inv.notes}
                     >
                       <strong className="text-[var(--accent)]">定位：</strong>

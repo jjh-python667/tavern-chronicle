@@ -20,8 +20,10 @@ import {
   Lock,
   MapPin,
   Map as MapIcon,
+  Maximize2,
   Megaphone,
   MessageCircle,
+  Minimize2,
   MoreHorizontal,
   PanelLeft,
   PanelRight,
@@ -1202,8 +1204,10 @@ function EventBadgeCard({
 export function TimelinePane({
   leftRailOpen = false,
   rightRailOpen = false,
+  zenMode = false,
   onToggleLeftRail,
   onToggleRightRail,
+  onToggleZenMode,
   onOpenRightBranchTab,
   onOpenRecap,
   onOpenModules,
@@ -1211,8 +1215,10 @@ export function TimelinePane({
 }: {
   leftRailOpen?: boolean;
   rightRailOpen?: boolean;
+  zenMode?: boolean;
   onToggleLeftRail?: () => void;
   onToggleRightRail?: () => void;
+  onToggleZenMode?: () => void;
   onOpenRightBranchTab?: () => void;
   onOpenRecap?: () => void;
   onOpenModules?: () => void;
@@ -1307,7 +1313,6 @@ export function TimelinePane({
   const [narrationSaveBusy, setNarrationSaveBusy] = useState(false);
 
   const [isNearBottom, setIsNearBottom] = useState(true);
-  const [beginnerTipsDismissed, setBeginnerTipsDismissed] = useState(false);
   const [choicesExpanded, setChoicesExpanded] = useState(true);
   const [selectedBeginnerOptId, setSelectedBeginnerOptId] = useState<string | null>(null);
   const nearBottomRef = useRef(true);
@@ -1464,20 +1469,6 @@ export function TimelinePane({
   const publicClocks = (projectedState.clocks ?? []).filter((c) => c.visibility === 'public');
   const singlePublicClock = publicClocks.length === 1 ? publicClocks[0] : null;
   const didFirstAction = timeline.length > 1;
-  const didFirstCheck = timeline.some((t) =>
-    t.events.some((e) =>
-      [
-        'SKILL_CHECK_RESOLVED',
-        'SAN_CHECK_RESOLVED',
-        'COC_COMBAT_RESOLVED',
-        'DND_ATTACK_RESOLVED',
-        'SAVING_THROW_RESOLVED',
-        'DICE_ROLLED'
-      ].includes(e.eventType)
-    )
-  );
-  const foundFirstClue = projectedState.discoveredClues.length > 0;
-  const showBeginnerStrip = beginnerMode && !beginnerTipsDismissed && !(didFirstAction && didFirstCheck && foundFirstClue);
   const notifyTyping = (nextText: string) => {
     if (typingIdleRef.current !== null) {
       clearTimeout(typingIdleRef.current);
@@ -1639,6 +1630,22 @@ export function TimelinePane({
                 场景
               </button>
             )}
+            {onToggleZenMode && (
+              <button
+                type="button"
+                onClick={onToggleZenMode}
+                aria-pressed={zenMode}
+                className={`hidden lg:inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium cursor-pointer shrink-0 transition-colors ${
+                  zenMode
+                    ? 'border-[var(--accent)]/65 bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+                title={zenMode ? '退出沉浸阅读（恢复两侧栏）' : '一键进入沉浸阅读（收起左右侧栏，专注剧场正文）'}
+              >
+                {zenMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                <span className="hidden xl:inline">{zenMode ? '还原' : '沉浸'}</span>
+              </button>
+            )}
             {onToggleRightRail && (
               <button
                 type="button"
@@ -1798,25 +1805,23 @@ export function TimelinePane({
         </div>
       )}
 
-      {/* Offline Built-in Engine Expectation Banner (Host only, dismissible, 1-click 30s AI Wizard) */}
-      {!seatSession && settings?.provider === 'mock' && !offlineDemoDismissed && (
+      {/* Quiet Turn-0 Offline Demo Notice (auto-retires after the player's first move; TopBar always shows model status) */}
+      {!seatSession && settings?.provider === 'mock' && !offlineDemoDismissed && !didFirstAction && (
         <div className="mx-auto w-full max-w-[780px] px-3 sm:px-6 pt-2">
-          <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 px-3 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[var(--text-main)] min-w-0">
-              <Sparkles className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-              <span className="font-semibold text-[var(--accent)] shrink-0">离线演示体验模式</span>
-              <span className="text-[var(--text-muted)] truncate">
-                （内置剧本演绎引擎，接入模型解锁高自由度即兴剧情与长记忆）
-              </span>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-panel)]/90 px-3 py-1.5 text-[11px] flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)] min-w-0">
+              <Sparkles className="w-3 h-3 text-[var(--accent)] shrink-0" />
+              <span className="font-medium text-[var(--text-main)] shrink-0">内置剧本引擎</span>
+              <span className="truncate">可直接开玩，也可随时接入 DeepSeek 等大模型解锁即兴长记忆</span>
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
               {onOpenSettings && (
                 <button
                   type="button"
                   onClick={onOpenSettings}
-                  className="px-2.5 py-0.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[11px] font-semibold hover:brightness-110 cursor-pointer"
+                  className="px-2 py-0.5 rounded-md border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] font-medium hover:brightness-110 cursor-pointer"
                 >
-                  30 秒接入模型
+                  接入模型
                 </button>
               )}
               <button
@@ -1825,7 +1830,7 @@ export function TimelinePane({
                 aria-label="收起离线演示提示"
                 className="p-0.5 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-3 h-3" />
               </button>
             </div>
           </div>
@@ -1911,23 +1916,6 @@ export function TimelinePane({
             </div>
           );
         })()}
-
-        {showBeginnerStrip && !campaignState.isTutorial && !didFirstAction && (
-          <div className="chronicle-beat-in max-w-[780px] mx-auto rounded-xl border border-[var(--accent)]/35 bg-[var(--accent-soft)]/55 px-3.5 py-2 text-xs flex items-center justify-between gap-2">
-            <span className="text-[var(--text-main)] inline-flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-              <span>故事已经开场——点下方任意一张<strong>故事选择卡</strong>，或直接打字说出你想做什么即可开始！</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setBeginnerTipsDismissed(true)}
-              className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer shrink-0"
-              title="收起提示"
-            >
-              知道了
-            </button>
-          </div>
-        )}
 
         {timeline.map((item, turnIdx) => {
           const { revision, events, activeNarration, narrations } = item;
@@ -2623,14 +2611,14 @@ export function TimelinePane({
               <div className="flex items-center justify-between gap-2 px-0.5">
                 <span className="text-[11px] font-semibold text-[var(--accent)] inline-flex items-center gap-1">
                   <Sparkles className="w-3 h-3" />
-                  接下来你想做什么？（点卡片直接行动，或直接在下方自由输入）
+                  建议行动
                 </span>
                 <button
                   type="button"
                   onClick={() => setChoicesExpanded((v) => !v)}
                   className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
                 >
-                  {choicesExpanded ? '收起选项' : '展开建议'}
+                  {choicesExpanded ? '收起' : '展开建议'}
                   {choicesExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
                 </button>
               </div>
@@ -2704,7 +2692,7 @@ export function TimelinePane({
                             setSelectedBeginnerOptId(null);
                             void sendTurn({ input: opt.actionText });
                           }}
-                          className="flex-1 text-left px-2.5 py-2 min-w-0 space-y-1 cursor-pointer disabled:opacity-45"
+                          className="flex-1 text-left px-2.5 py-1.5 min-w-0 space-y-0.5 cursor-pointer disabled:opacity-45"
                         >
                           <div className="flex flex-col items-start sm:flex-row sm:items-center justify-between gap-1.5">
                             <span className="max-w-full inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-main)] group-hover:text-[var(--accent)] truncate">

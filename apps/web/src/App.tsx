@@ -40,6 +40,7 @@ export function App() {
   const [editingSheetInvId, setEditingSheetInvId] = useState<string | null>(null);
   const [winWidth, setWinWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1440));
   const checkedFirstVisitRef = useRef(false);
+  const preZenRailsRef = useRef<{ left: boolean; right: boolean }>({ left: true, right: true });
 
   useEffect(() => {
     void bootstrap();
@@ -84,6 +85,20 @@ export function App() {
   const canPinRight = winWidth >= 1024;
   const desktopLeftOpen = canPinLeft && leftPinned;
   const desktopRightOpen = canPinRight && rightPinned;
+  const zenMode = canPinRight && !desktopLeftOpen && !desktopRightOpen;
+
+  const handleToggleZenMode = () => {
+    if (!canPinRight) return;
+    if (zenMode) {
+      setLeftPinned(preZenRailsRef.current.left);
+      setRightPinned(preZenRailsRef.current.right);
+    } else {
+      preZenRailsRef.current = { left: leftPinned, right: rightPinned };
+      setLeftPinned(false);
+      setRightPinned(false);
+      setDrawer('none');
+    }
+  };
 
   const openModalSafe = (
     next: 'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | null
@@ -184,8 +199,10 @@ export function App() {
               key={campaignState?.campaign.id}
               leftRailOpen={desktopLeftOpen || drawer === 'left'}
               rightRailOpen={desktopRightOpen || drawer === 'right'}
+              zenMode={zenMode}
               onToggleLeftRail={handleToggleLeftRail}
               onToggleRightRail={handleToggleRightRail}
+              onToggleZenMode={canPinRight ? handleToggleZenMode : undefined}
               onOpenRightBranchTab={handleOpenRightBranchTab}
               onOpenRecap={() => openModalSafe('recap')}
               onOpenModules={() => openModalSafe('modules')}

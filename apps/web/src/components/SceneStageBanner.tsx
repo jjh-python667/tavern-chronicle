@@ -53,7 +53,7 @@ export function SceneStageBanner({
   };
 
   return (
-    <div className="group max-w-[780px] mx-auto relative rounded-2xl overflow-hidden border border-[var(--border)] h-36 sm:h-40 shadow-lg select-none">
+    <div className="group max-w-[780px] mx-auto relative rounded-2xl overflow-hidden border border-[var(--border)] h-32 sm:h-36 shadow-lg select-none">
       {backdropDataUrl ? (
         <img
           src={backdropDataUrl}
