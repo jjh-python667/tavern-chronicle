@@ -95,7 +95,9 @@ export const ActionTypeSchema = z.enum([
   'RESOLVE_DESTINY_CHOICE',
   'INTERVENE_DESTINY',
   'REVEAL_DESTINY_EVENT',
-  'NUDGE_OMEN'
+  'NUDGE_OMEN',
+  'USE_ITEM',
+  'SUBMIT_DEDUCTION'
 ]);
 
 export const SpeakPayloadSchema = z.object({
@@ -112,7 +114,37 @@ export const AttemptCheckPayloadSchema = z.object({
   penaltyDice: z.number().int().min(0).max(2).default(0),
   pushed: z.boolean().default(false),
   stakes: z.string().optional(),
-  reason: z.string().optional()
+  reason: z.string().optional(),
+  npcId: z.string().min(1).optional()
+});
+
+export const GearEffectSchema = z.object({
+  type: z.enum(['heal_hp', 'restore_san', 'grant_bonus_die', 'grant_momentum', 'clear_darkness']),
+  notation: z.string().min(1).max(32).optional(),
+  amount: z.number().int().min(0).max(99).optional()
+});
+
+export const GearItemSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(40),
+  kind: z.enum(['consumable', 'tool', 'key_item']),
+  uses: z.number().int().min(0).max(99),
+  maxUses: z.number().int().min(1).max(99),
+  effect: GearEffectSchema,
+  exhausted: z.boolean().optional()
+});
+
+export const UseItemPayloadSchema = z.object({
+  actorId: z.string().min(1),
+  itemId: z.string().min(1).optional(),
+  itemName: z.string().min(1).optional(),
+  targetActorId: z.string().min(1).optional()
+});
+
+export const SubmitDeductionPayloadSchema = z.object({
+  actorId: z.string().min(1),
+  clueIds: z.array(z.string().min(1)).min(2).max(3),
+  guess: z.string().max(200).optional()
 });
 
 export const SanCheckPayloadSchema = z.object({
@@ -194,6 +226,8 @@ export const InvestigatorStateSchema = z.object({
   attributes: z.record(z.string(), z.number().int()).optional(),
   skills: z.record(z.string(), z.number().int().min(-20).max(99)),
   inventory: z.array(z.string()).default([]),
+  gear: z.array(GearItemSchema).optional(),
+  pendingBonusDie: z.boolean().optional(),
   conditions: z.array(z.string()).default([]),
   notes: z.string().max(4000).optional(),
   avatarDataUrl: ImageDataUrlSchema.nullable().optional(),

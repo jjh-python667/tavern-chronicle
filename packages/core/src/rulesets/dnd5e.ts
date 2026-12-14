@@ -1,6 +1,7 @@
 import { MAP_ACTIONS } from '../schemas.js';
 import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
 import { SCENARIO_ACTIONS, adjudicateScenario, applyScenarioEvent, isScenarioAction, isScenarioEvent, validateScenario } from '../scenario-state.js';
+import { GAMEPLAY_ACTIONS, adjudicateGameplay, applyGameplayEvent, depthSeed, isGameplayAction, isGameplayEvent, noteResolvedCheck, validateGameplay } from '../gameplay-depth.js';
 import { installRollFeel } from '../roll-feel.js';
 import {
   AddInvestigatorPayloadSchema,
@@ -126,6 +127,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
     supportedActions: [
       ...MAP_ACTIONS,
       ...SCENARIO_ACTIONS,
+      ...GAMEPLAY_ACTIONS,
       'SPEAK',
       'ATTEMPT_CHECK',
       'ADJUST_STAT',
@@ -173,6 +175,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
       ...(seed?.clocks !== undefined ? { clocks: structuredClone(seed.clocks) } : {}),
       ...(seed?.npcTracks !== undefined ? { npcTracks: structuredClone(seed.npcTracks) } : {}),
       ...(seed?.moduleDestinyEvents !== undefined ? { moduleDestinyEvents: structuredClone(seed.moduleDestinyEvents) } : {}),
+      ...depthSeed(seed),
       rollingSummary: seed?.rollingSummary,
       secretNotes: seed?.secretNotes ?? [],
       facts: seed?.facts ?? []
@@ -182,6 +185,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
   validate(state: WorldState, command: Command, seat: Seat): ValidationResult {
     if (isMapAction(command.actionType)) return validateMap(state, command, seat);
     if (isScenarioAction(command.actionType)) return validateScenario(state, command, seat);
+    if (isGameplayAction(command.actionType)) return validateGameplay(state, command, seat);
     switch (command.actionType) {
       case 'SPEAK': {
         const res = SpeakPayloadSchema.safeParse(command.payload);
@@ -372,6 +376,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
   adjudicate(state: WorldState, command: Command, rng: DiceSource): EventDraft[] {
     if (isMapAction(command.actionType)) return adjudicateMap(command.actionType, command.payload);
     if (isScenarioAction(command.actionType)) return adjudicateScenario(state, command, rng);
+    if (isGameplayAction(command.actionType)) return adjudicateGameplay(state, command, rng);
     switch (command.actionType) {
       case 'SPEAK': {
         const p = SpeakPayloadSchema.parse(command.payload);
@@ -387,14 +392,16 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
         const p = AttemptCheckPayloadSchema.parse(command.payload);
         const inv = state.investigators[p.actorId];
         const modifier = inv.skills[p.skillName] ?? inv.attributes?.[p.skillName] ?? 0;
+        const bonusFromItem = inv.pendingBonusDie ? 1 : 0;
+        const bonusDice = p.bonusDice + bonusFromItem;
         const r1 = rng.roll('1d20').total;
         let chosenRoll = r1;
         let rolls = [r1];
-        if (p.bonusDice > 0 && p.penaltyDice === 0) {
+        if (bonusDice > 0 && p.penaltyDice === 0) {
           const r2 = rng.roll('1d20').total;
           rolls = [r1, r2];
           chosenRoll = Math.max(r1, r2);
-        } else if (p.penaltyDice > 0 && p.bonusDice === 0) {
+        } else if (p.penaltyDice > 0 && bonusDice === 0) {
           const r2 = rng.roll('1d20').total;
           rolls = [r1, r2];
           chosenRoll = Math.min(r1, r2);
@@ -416,11 +423,13 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
               roll: chosenRoll,
               rolls,
               total: evalRes.total,
-              bonusDice: p.bonusDice,
+              bonusDice,
               penaltyDice: p.penaltyDice,
               tier: evalRes.tier,
               success: evalRes.success,
-              reason: p.reason ?? ''
+              reason: p.reason ?? '',
+              consumedBonusDie: bonusFromItem > 0,
+              ...(p.npcId ? { npcId: p.npcId } : {})
             }
           }
         ];
@@ -829,6 +838,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
   reduce(state: WorldState, event: Pick<GameEvent, 'eventType' | 'payload'>): WorldState {
     if (isMapEvent(event.eventType)) return applyMapEvent(state, event);
     if (isScenarioEvent(event.eventType)) return applyScenarioEvent(state, event);
+    if (isGameplayEvent(event.eventType)) return applyGameplayEvent(state, event);
     const next: WorldState = structuredClone(state);
     switch (event.eventType) {
       case 'DIALOGUE_SPOKEN': {
@@ -837,6 +847,7 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
       }
       case 'SKILL_CHECK_RESOLVED': {
         next.round += 1;
+        noteResolvedCheck(next, event.payload);
         if (event.payload.tier === 'critical') {
           next.momentum = Math.min(3, (next.momentum ?? 0) + 1);
         } else if (event.payload.tier === 'fumble' && (next.momentum ?? 0) > 0) {

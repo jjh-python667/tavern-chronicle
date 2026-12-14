@@ -1,6 +1,7 @@
 import { MAP_ACTIONS } from '../schemas.js';
 import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
 import { SCENARIO_ACTIONS, adjudicateScenario, applyScenarioEvent, isScenarioAction, isScenarioEvent, validateScenario } from '../scenario-state.js';
+import { GAMEPLAY_ACTIONS, adjudicateGameplay, applyGameplayEvent, depthSeed, isGameplayAction, isGameplayEvent, noteResolvedCheck, validateGameplay } from '../gameplay-depth.js';
 import { installRollFeel } from '../roll-feel.js';
 import {
   AddInvestigatorPayloadSchema,
@@ -94,6 +95,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
     supportedActions: [
       ...MAP_ACTIONS,
       ...SCENARIO_ACTIONS,
+      ...GAMEPLAY_ACTIONS,
       'SPEAK',
       'ATTEMPT_CHECK',
       'SAN_CHECK',
@@ -139,6 +141,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
       ...(seed?.clocks !== undefined ? { clocks: structuredClone(seed.clocks) } : {}),
       ...(seed?.npcTracks !== undefined ? { npcTracks: structuredClone(seed.npcTracks) } : {}),
       ...(seed?.moduleDestinyEvents !== undefined ? { moduleDestinyEvents: structuredClone(seed.moduleDestinyEvents) } : {}),
+      ...depthSeed(seed),
       rollingSummary: seed?.rollingSummary,
       secretNotes: seed?.secretNotes ?? [],
       facts: seed?.facts ?? []
@@ -148,6 +151,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
   validate(state: WorldState, command: Command, seat: Seat): ValidationResult {
     if (isMapAction(command.actionType)) return validateMap(state, command, seat);
     if (isScenarioAction(command.actionType)) return validateScenario(state, command, seat);
+    if (isGameplayAction(command.actionType)) return validateGameplay(state, command, seat);
     switch (command.actionType) {
       case 'SPEAK': {
         const res = SpeakPayloadSchema.safeParse(command.payload);
@@ -366,6 +370,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
   adjudicate(state: WorldState, command: Command, rng: DiceSource): EventDraft[] {
     if (isMapAction(command.actionType)) return adjudicateMap(command.actionType, command.payload);
     if (isScenarioAction(command.actionType)) return adjudicateScenario(state, command, rng);
+    if (isGameplayAction(command.actionType)) return adjudicateGameplay(state, command, rng);
     switch (command.actionType) {
       case 'SPEAK': {
         const p = SpeakPayloadSchema.parse(command.payload);
@@ -381,7 +386,8 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         const p = AttemptCheckPayloadSchema.parse(command.payload);
         const inv = state.investigators[p.actorId];
         const skillValue = p.skillName === '幸运' ? inv.luck : inv.skills[p.skillName];
-        const d100 = rng.rollD100WithModifiers(p.bonusDice, p.penaltyDice);
+        const bonusFromItem = inv.pendingBonusDie ? 1 : 0;
+        const d100 = rng.rollD100WithModifiers(p.bonusDice + bonusFromItem, p.penaltyDice);
         const evalRes = evaluateCoc7eTier(d100.total, skillValue, p.difficulty);
         return [
           {
@@ -403,7 +409,9 @@ export const Coc7eSubsetRuleset: RulesetPack = {
               success: evalRes.success,
               pushed: p.pushed,
               stakes: p.stakes ?? '',
-              reason: p.reason ?? ''
+              reason: p.reason ?? '',
+              consumedBonusDie: bonusFromItem > 0,
+              ...(p.npcId ? { npcId: p.npcId } : {})
             }
           }
         ];
@@ -843,6 +851,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
   reduce(state: WorldState, event: Pick<GameEvent, 'eventType' | 'payload'>): WorldState {
     if (isMapEvent(event.eventType)) return applyMapEvent(state, event);
     if (isScenarioEvent(event.eventType)) return applyScenarioEvent(state, event);
+    if (isGameplayEvent(event.eventType)) return applyGameplayEvent(state, event);
     const next: WorldState = structuredClone(state);
     switch (event.eventType) {
       case 'DIALOGUE_SPOKEN': {
@@ -851,6 +860,7 @@ export const Coc7eSubsetRuleset: RulesetPack = {
       }
       case 'SKILL_CHECK_RESOLVED': {
         next.round += 1;
+        noteResolvedCheck(next, event.payload);
         if (event.payload.success === true) {
           const actorId = String(event.payload.actorId ?? '');
           const skillName = String(event.payload.skillName ?? '');

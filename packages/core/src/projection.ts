@@ -1,3 +1,4 @@
+import { projectDeductions, projectNpcForAudience } from './gameplay-depth.js';
 import type { RulesetPack } from './rulesets/interface.js';
 import type { AudienceScope, GameEvent, LoreEntry, WorldState } from './types.js';
 
@@ -116,9 +117,10 @@ export function projectWorldStateForAudience(
       : {}),
     ...(state.npcTracks
       ? {
-          npcTracks: state.npcTracks.map(({ gmAgenda: _omitted, ...pub }) => pub)
+          npcTracks: state.npcTracks.map((npc) => projectNpcForAudience(npc, false))
         }
       : {}),
+    ...(state.deductions ? { deductions: projectDeductions(state, false) } : {}),
     ...(state.recentDestinyIds ? { recentDestinyIds: [] } : {}),
     ...(state.moduleDestinyEvents ? { moduleDestinyEvents: [] } : {}),
     ...(state.openDestiny ? { openDestiny: projectOpenDestiny(state.openDestiny, false) } : {})

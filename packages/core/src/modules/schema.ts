@@ -93,7 +93,27 @@ export const ModuleNpcTrackSchema = z.object({
   attitude: NpcAttitudeSchema.default('neutral'),
   locationId: z.string().optional(),
   publicSummary: z.string().default(''),
-  gmAgenda: z.string().default('')
+  gmAgenda: z.string().default(''),
+  personality: z.string().optional(),
+  favoredSkills: z.array(z.string()).optional(),
+  memories: z.array(z.string()).max(5).optional(),
+  secretHint: z.string().optional()
+});
+
+export const DeductionSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  requiredClueIds: z.array(z.string().min(1)).min(2).max(3),
+  summary: z.string().default(''),
+  unlockClueId: z.string().optional(),
+  unlockClueTitle: z.string().optional(),
+  unlockClueSummary: z.string().optional(),
+  momentumReward: z.number().int().min(0).max(3).optional(),
+  bondReward: z.number().int().min(0).max(3).optional(),
+  clockAdvance: z.object({
+    clockId: z.string().min(1),
+    delta: z.number().int().min(1).max(3)
+  }).optional()
 });
 
 export const ModuleAiNpcSchema = z.object({
@@ -127,7 +147,8 @@ export const ModulePackSchema = z.object({
   clocks: z.array(ModuleClockSchema).default([]),
   npcTracks: z.array(ModuleNpcTrackSchema).default([]),
   loreEntries: z.array(LoreEntryInputSchema).default([]),
-  destinyEvents: z.array(DestinyCardSchema).optional()
+  destinyEvents: z.array(DestinyCardSchema).optional(),
+  deductions: z.array(DeductionSchema).optional()
 });
 
 export function moduleDetails(card: CharacterCard | null) {
@@ -136,7 +157,8 @@ export function moduleDetails(card: CharacterCard | null) {
     clues: ModuleClueSchema.array().safeParse(card?.rawExtensions.clues).data ?? [],
     clocks: ModuleClockSchema.array().safeParse(card?.rawExtensions.clocks).data ?? [],
     npcTracks: ModuleNpcTrackSchema.array().safeParse(card?.rawExtensions.npcTracks).data ?? [],
-    destinyEvents: DestinyCardSchema.array().safeParse(card?.rawExtensions.destinyEvents).data ?? []
+    destinyEvents: DestinyCardSchema.array().safeParse(card?.rawExtensions.destinyEvents).data ?? [],
+    deductions: DeductionSchema.array().safeParse(card?.rawExtensions.deductions).data ?? []
   };
 }
 

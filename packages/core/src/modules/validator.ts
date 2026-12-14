@@ -82,6 +82,37 @@ export function validateModulePack(pack: ModulePack): ModuleValidationReport {
     }
   }
 
+  const deductionIds = new Set<string>();
+  for (const row of pack.deductions ?? []) {
+    if (deductionIds.has(row.id)) {
+      issues.push({ severity: 'error', code: 'DUPLICATE_DEDUCTION_ID', message: `重复的推理 ID: ${row.id}` });
+    }
+    deductionIds.add(row.id);
+    for (const clueId of row.requiredClueIds) {
+      if (!clueIds.has(clueId)) {
+        issues.push({
+          severity: 'error',
+          code: 'DANGLING_DEDUCTION_CLUE',
+          message: `推理「${row.title}」引用了不存在的线索: ${clueId}`
+        });
+      }
+    }
+    if (row.unlockClueId && !clueIds.has(row.unlockClueId)) {
+      issues.push({
+        severity: 'error',
+        code: 'DANGLING_DEDUCTION_UNLOCK',
+        message: `推理「${row.title}」要解锁的线索不存在: ${row.unlockClueId}`
+      });
+    }
+    if (row.clockAdvance && !clockIds.has(row.clockAdvance.clockId)) {
+      issues.push({
+        severity: 'error',
+        code: 'DANGLING_DEDUCTION_CLOCK',
+        message: `推理「${row.title}」要推动的时钟不存在: ${row.clockAdvance.clockId}`
+      });
+    }
+  }
+
   // NPC track location references
   for (const npc of pack.npcTracks ?? []) {
     if (npcIds.has(npc.id)) {
