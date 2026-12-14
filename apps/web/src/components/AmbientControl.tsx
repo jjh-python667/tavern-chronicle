@@ -34,6 +34,11 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
     toggleVfx,
     toggleCutscene
   } = useAppStore();
+  const [size, setSize] = useState(() => localStorage.getItem('chronicle.reading') ?? 'standard');
+  useEffect(() => {
+    document.documentElement.dataset.reading = size;
+    localStorage.setItem('chronicle.reading', size);
+  }, [size]);
   const [open, setOpen] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [preset, setPreset] = useState<AmbientPreset>('auto');
@@ -109,6 +114,13 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
 
       {open && (
         <div className="absolute right-0 mt-1.5 max-h-[calc(var(--app-vvh,100dvh)-9rem)] overflow-y-auto w-68 max-w-[calc(100vw-1rem)] rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl p-3 text-xs space-y-3 z-40">
+          <div className="flex items-center gap-1" role="group" aria-label="阅读字号">
+            <span className="mr-auto">阅读字号</span>
+            {[['compact', '紧凑', 'A-'], ['standard', '标准', 'A'], ['large', '舒适大字', 'A+']].map(([id, label, glyph]) =>
+              <button key={id} type="button" title={label} aria-pressed={size === id} onClick={() => setSize(id)}
+                className="rounded-lg px-3 py-2 bg-[var(--bg-elevated)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)]">{glyph}</button>
+            )}
+          </div>
           {/* Master Mute Header */}
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
             <span className="font-semibold text-[var(--text-main)]">声画与音量控制</span>
