@@ -31,7 +31,7 @@ export interface StaticPortraitAsset {
 export const APP_ICON_URL = assetUrl('app-icon-192.png');
 
 /**
- * Centralized static visual artwork manifest (Batch 1 + Batch 2 complete across all 6 official modules).
+ * Centralized static visual artwork manifest (Batch 1 + Batch 2 + Batch 3: 25 artworks / 50 WebP+JPEG files across all 8 official modules).
  * Entries not present here seamlessly fall back to procedural <SceneIllustration /> SVGs
  * without emitting broken image requests.
  */

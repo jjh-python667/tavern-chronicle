@@ -1092,34 +1092,38 @@ export function RightInspector({
                             const targetId = itemTargets[gear.id] ?? inv.id;
                             const canUse = canEditInv && !dead && !isStreaming && gear.uses > 0 && !gear.exhausted;
                             return (
-                              <div key={gear.id} className="flex flex-wrap items-center gap-1.5 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px] text-[var(--text-main)]">
-                                <span className="font-medium">{gear.name}</span>
-                                <span className="rounded border border-[var(--border)] px-1 text-[var(--text-muted)]">{gearEffectLabel(gear.effect)} {gear.uses}/{gear.maxUses}</span>
-                                {gear.uses <= 0 || gear.exhausted ? <span className="text-[var(--text-muted)]">已用尽</span> : null}
-                                {medical && canUse && (
-                                  <select
-                                    aria-label={`${gear.name}的使用对象`}
-                                    value={targetId}
-                                    onChange={(e) => setItemTargets((prev) => ({ ...prev, [gear.id]: e.target.value }))}
-                                    className="min-h-9 rounded border border-[var(--border)] bg-[var(--bg-panel)] px-1 text-[var(--text-main)]"
-                                  >
-                                    {investigators
-                                      .filter((mate) => !mate.isEnemy)
-                                      .map((mate) => (
-                                        <option key={mate.id} value={mate.id}>
-                                          {mate.id === inv.id ? '自己' : mate.name}
-                                        </option>
-                                      ))}
-                                  </select>
-                                )}
+                              <div key={gear.id} className="flex items-center justify-between gap-1.5 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px] text-[var(--text-main)]">
+                                <div className="min-w-0 flex flex-wrap items-center gap-1">
+                                  <span className="font-medium truncate">{gear.name}</span>
+                                  <span className="rounded border border-[var(--border)] px-1 text-[10px] text-[var(--text-muted)] shrink-0">{gearEffectLabel(gear.effect)} {gear.uses}/{gear.maxUses}</span>
+                                  {gear.uses <= 0 || gear.exhausted ? <span className="text-[10px] text-[var(--text-muted)] shrink-0">已用尽</span> : null}
+                                </div>
                                 {canUse && (
-                                  <button
-                                    type="button"
-                                    onClick={() => void act('USE_ITEM', { itemId: gear.id, itemName: gear.name, targetActorId: medical ? targetId : inv.id })}
-                                    className="min-h-9 px-3 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-semibold cursor-pointer disabled:opacity-40"
-                                  >
-                                    使用
-                                  </button>
+                                  <div className="ml-auto flex items-center gap-1 shrink-0">
+                                    {medical && (
+                                      <select
+                                        aria-label={`${gear.name}的使用对象`}
+                                        value={targetId}
+                                        onChange={(e) => setItemTargets((prev) => ({ ...prev, [gear.id]: e.target.value }))}
+                                        className="min-h-9 max-w-[74px] rounded border border-[var(--border)] bg-[var(--bg-panel)] px-1 text-[11px] text-[var(--text-main)]"
+                                      >
+                                        {investigators
+                                          .filter((mate) => !mate.isEnemy)
+                                          .map((mate) => (
+                                            <option key={mate.id} value={mate.id}>
+                                              {mate.id === inv.id ? '自己' : mate.name}
+                                            </option>
+                                          ))}
+                                      </select>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => void act('USE_ITEM', { itemId: gear.id, itemName: gear.name, targetActorId: medical ? targetId : inv.id })}
+                                      className="min-h-9 px-2.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-semibold cursor-pointer disabled:opacity-40 shrink-0"
+                                    >
+                                      使用
+                                    </button>
+                                  </div>
                                 )}
                               </div>
                             );

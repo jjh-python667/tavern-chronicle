@@ -231,3 +231,8 @@ cf d1 insights recommendations
 - 开源题材与交互：新增 2 套全新开源灵感官方模组（官方剧本增至 8 套）——CoC 7e《雾灯守望塔：沉雾中的回声》与致敬 CC-BY *Mausritter/Cairn* 的 D&D 5e《微光鼠堡：失落的橡果钟》；新增 *Ironsworn* 懒加载「灵感神谕表 (Oracle)」面板与上下文感知新手跨地点探索/黑暗照明建议卡。
 - 美术全覆与赏画：新增 10 幅手绘典藏原画与立绘（20 个 WebP/JPEG 文件），8 套官方模组 100% 独立封面与场景覆盖，新增「赏画」全屏原画灯箱。
 - 串行验收：`pnpm typecheck` 0 报错；`pnpm test` **146/146 通过**；`pnpm build` 主包 **349.03 kB**（0 告警）；500 局 8 模组模拟 0 崩溃 / 0 软锁 / 0 泄密 / 633 条去重叙事；`check-beginner-journey.mjs`、`check-mobile.mjs`、`check-v14-ui.mjs`、`check-v17-ui.mjs` 四套 Edge Playwright 全绿。
+
+### v1.9 臻美精修与实机视觉验收（`feat/v1.9-masterpiece-polish`，2026-12-15）
+- 引擎缺陷根治：修复 `scenario-state.ts` 带分支抉择的停电命运卡（如 `coc_lh_blackout`）在公开发牌/揭晓时未立即触发 `sceneDarkness` 的问题（保留 `gm_only` 防剧透与逆转回滚）；修复 `orchestrator.ts` / `projection.ts` / `context.ts` 遗漏 `DEDUCTION_SOLVED.unlockClueId` 导致玩家视图丢失推理解锁线索与阻塞连锁推理的缺陷；补充 `v18-open-modules.integration.test.ts` 双新模组端到端 + 战争迷雾 + 连锁推理 + 归档一致测试。
+- 前端臻美打磨：修复 `useAppStore.ts` 命运卡分镜死分支与理智震颤 `san_glitch` 优先级，补齐推理/道具音效；全量纯中文化所有过场眉标与模组数量文案；升级 `JoinRoomModal.tsx` 为全幅手绘海报底图；强化 `ExplorationMap.tsx`（`已探 X/Y`、在场 NPC 计数角标、双击相邻地点直达、实机验收后优化 SVG 节点字重）并精修 `RightInspector.tsx` 道具栏对齐基线。
+- 文档同步与全检：更新 `README.md`、`ASSETS_MANIFEST.md`（Batch 3 全量实测体积表）与 `EVALUATION_REPORT_V19.md`；串行验收 `pnpm typecheck` 0 报错、`pnpm test` **149/149 通过**、`pnpm build` 主包 **349.63 kB**（0 告警）、500 局模拟 0 崩溃/0 软锁/0 泄密/骰面贴合率 82.45%、4 套 Edge Playwright + 实机浏览器目视验收全绿，并重编独立 Windows 桌面端与刷新桌面快捷方式。

@@ -207,9 +207,9 @@ export function ExplorationMap({ onClose }: ExplorationMapProps) {
                     strokeDasharray={loc.locked ? '4 3' : undefined}
                   />
                   {locNpcs.length > 0 && !loc.locked && (
-                    <g transform="translate(46, -15)">
-                      <circle r="7" fill="var(--accent)" />
-                      <text y="3" textAnchor="middle" fill="var(--accent-fg)" fontSize="8.5" fontWeight="700">
+                    <g transform="translate(51, -18)">
+                      <circle r="7.5" fill="var(--accent)" />
+                      <text y="3" textAnchor="middle" fill="var(--accent-fg)" fontSize="8.5" fontWeight="600">
                         {locNpcs.length}
                       </text>
                     </g>
@@ -218,8 +218,8 @@ export function ExplorationMap({ onClose }: ExplorationMapProps) {
                     y="-2"
                     textAnchor="middle"
                     fill="var(--text-main)"
-                    fontSize="11"
-                    fontWeight={loc.current ? '700' : '600'}
+                    fontSize="11.5"
+                    fontWeight={loc.current ? '600' : '500'}
                   >
                     {label}
                   </text>
