@@ -33,7 +33,7 @@ import {
 } from '@tavern/core';
 import type { AudienceScope, DiceSource, InvestigatorState, ModulePack } from '@tavern/core';
 import { z } from 'zod';
-import { openSqlite } from './db/connection.js';
+import { checkpointSqlite, openSqlite } from './db/connection.js';
 import { NotFoundError, Repository, RevisionConflictError, ValidationFailedError, ForbiddenError } from './db/repository.js';
 import { initSchema } from './db/schema.js';
 import { ARCHIVE_MAX_COMPRESSED_BYTES, exportCampaignArchive, importCampaignArchive } from './db/archive.js';
@@ -41,6 +41,7 @@ import { TurnOrchestrator, type SsePacket, type TurnOrchestratorOptions } from '
 import { matchesImage } from './image-asset.js';
 import type { LlmAdapter } from './llm/adapter.js';
 import { resolveAdapters } from './llm/factory.js';
+import { getLlmTransportMetrics } from './llm/resilience.js';
 import { RealtimeHub, type RealtimeHubOptions, type RoomConnection } from './realtime/hub.js';
 import { extractActionId, RoomIdempotencyCache } from './realtime/idempotency.js';
 import { QuickTunnelManager, type TunnelStatus } from './realtime/tunnel.js';
@@ -64,8 +65,44 @@ export interface CreateAppOptions {
   tunnelOverride?: Pick<QuickTunnelManager, 'getStatus' | 'installBinary' | 'start' | 'stop'>;
   hubOptions?: RealtimeHubOptions;
   orchestratorOptions?: TurnOrchestratorOptions;
+  joinRateLimitPerMin?: number;
   gmToken?: string;
   runtimeInfo?: RuntimeNetworkState;
+}
+
+class SlidingRateLimiter {
+  private readonly buckets = new Map<string, number[]>();
+
+  consume(key: string, limit: number, windowMs = 60_000): { allowed: boolean; retryAfterSec: number } {
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const prev = this.buckets.get(key) ?? [];
+    const recent = prev.filter((ts) => ts > cutoff);
+    if (recent.length >= limit) {
+      const oldest = recent[0] ?? now;
+      const retryAfterSec = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+      this.buckets.set(key, recent);
+      return { allowed: false, retryAfterSec };
+    }
+    recent.push(now);
+    this.buckets.set(key, recent);
+    if (this.buckets.size > 500) {
+      const oldestKey = this.buckets.keys().next().value;
+      if (oldestKey !== undefined) this.buckets.delete(oldestKey);
+    }
+    return { allowed: true, retryAfterSec: 0 };
+  }
+}
+
+class RateLimitError extends Error {
+  readonly statusCode = 429;
+  constructor(
+    message: string,
+    public readonly retryAfterSec: number
+  ) {
+    super(message);
+    this.name = 'RateLimitError';
+  }
 }
 
 class AuthError extends Error {
@@ -190,6 +227,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
   const hub = new RealtimeHub(options.hubOptions);
   const httpIdempotency = new RoomIdempotencyCache<unknown>();
+  const joinLimiter = new SlidingRateLimiter();
+  const startedAtMs = Date.now();
   const tunnelDataDir = options.dbPath === ':memory:' ? process.cwd() : dirname(options.dbPath);
   const tunnel = options.tunnelOverride ?? new QuickTunnelManager(tunnelDataDir);
   const orchestrator = new TurnOrchestrator(
@@ -228,6 +267,13 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     if (origin && !isAllowedOrigin(origin, hostHeader)) {
       return reply.status(403).send({ error: `拒绝未授权跨域请求 Origin: ${origin}` });
     }
+  });
+
+  app.addHook('onSend', async (_req, reply, payload) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'no-referrer');
+    reply.header('X-Frame-Options', 'SAMEORIGIN');
+    return payload;
   });
 
   function resolveCaller(
@@ -291,6 +337,10 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   }
 
   app.setErrorHandler((err, _req, reply) => {
+    if (err instanceof RateLimitError) {
+      reply.header('Retry-After', String(err.retryAfterSec));
+      return reply.status(429).send({ error: err.message });
+    }
     if (
       err instanceof AuthError ||
       err instanceof ForbiddenError ||
@@ -313,10 +363,24 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
   app.get('/api/health', async () => ({
     ok: true,
-    version: '0.2.0',
+    version: '1.2.0',
+    uptimeSec: Math.round((Date.now() - startedAtMs) / 1000),
     sqliteWal: true,
     rulesets: listRulesetPacks().map((r) => r.manifest)
   }));
+
+  app.get('/api/health/metrics', async (req) => {
+    assertHost(req);
+    return {
+      ok: true,
+      uptimeSec: Math.round((Date.now() - startedAtMs) / 1000),
+      memoryRssMb: Math.round((process.memoryUsage().rss / (1024 * 1024)) * 10) / 10,
+      storage: repo.getStorageMetrics(),
+      integrity: repo.verifyDatabaseIntegrity(),
+      realtime: hub.getHubMetrics(),
+      llmTransport: getLlmTransportMetrics()
+    };
+  });
 
   app.get('/api/network-info', async (req) => {
     assertHost(req);
@@ -458,6 +522,13 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   });
 
   app.post('/api/rooms/join', async (req) => {
+    const remoteIp = req.ip || 'unknown';
+    const isLocal = isLoopbackIp(remoteIp) && !hasProxyHeaders(req);
+    const limit = options.joinRateLimitPerMin ?? (isLocal ? 120 : 20);
+    const gate = joinLimiter.consume(remoteIp, limit);
+    if (!gate.allowed) {
+      throw new RateLimitError(`加入房间尝试过于频繁，请 ${gate.retryAfterSec} 秒后再试`, gate.retryAfterSec);
+    }
     const Body = z.object({
       roomCode: z.string().min(1),
       playerName: z.string().min(1),
@@ -554,6 +625,9 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   app.delete('/api/campaigns/:id', async (req) => {
     assertHost(req);
     const { id } = req.params as { id: string };
+    hub.purgeCampaign(id);
+    orchestrator.purgeCampaign(id);
+    httpIdempotency.clearRoom(id);
     repo.deleteCampaign(id);
     return { ok: true };
   });
@@ -756,6 +830,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
           hub.handleClientPing(connection, msg);
           return;
         }
+        if (!hub.allowIncomingMessage(connection)) return;
         if (msg.type === 'sync_resume') {
           const rawSeq = msg.last_seen_seq ?? msg.lastSeenSeq;
           const rawEpoch = msg.room_epoch ?? msg.roomEpoch;
@@ -1437,7 +1512,10 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       },
       campaigns: {
         totalCount: campaigns.length
-      }
+      },
+      storage: repo.getStorageMetrics(),
+      realtime: hub.getHubMetrics(),
+      llmTransport: getLlmTransportMetrics()
     };
 
     return { diagnostics: sanitizeDiagnosticsPayload(rawBundle) };
@@ -1742,6 +1820,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     orchestrator.close();
     hub.close();
     tunnel.stop();
+    checkpointSqlite(db, options.dbPath);
     db.close();
   });
 

@@ -77,11 +77,129 @@ interface RawRow {
   [key: string]: unknown;
 }
 
+const SQL_IN_CHUNK_SIZE = 400;
+const STATE_CACHE_LIMIT = 64;
+
+function chunkIds<T>(items: T[], size = SQL_IN_CHUNK_SIZE): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+interface StateCacheEntry {
+  snapRevId: string | null;
+  snapJson: string | null;
+  eventCount: number;
+  state: WorldState;
+}
+
 export class Repository {
+  private readonly stateCache = new Map<string, StateCacheEntry>();
+  private stateCacheHits = 0;
+  private stateCacheMisses = 0;
+
   constructor(
     public readonly db: DatabaseSync,
     private readonly defaultRng: DiceSource = new LiveDiceSource()
   ) {}
+
+  private cacheState(
+    campaignId: string,
+    revisionId: string,
+    entry: StateCacheEntry
+  ): void {
+    const key = `${campaignId}:${revisionId}`;
+    this.stateCache.delete(key);
+    this.stateCache.set(key, {
+      snapRevId: entry.snapRevId,
+      snapJson: entry.snapJson,
+      eventCount: entry.eventCount,
+      state: structuredClone(entry.state)
+    });
+    if (this.stateCache.size > STATE_CACHE_LIMIT) {
+      const oldest = this.stateCache.keys().next().value;
+      if (oldest !== undefined) this.stateCache.delete(oldest);
+    }
+  }
+
+  private getCachedState(
+    campaignId: string,
+    revisionId: string,
+    snapRevId: string | null,
+    snapJson: string | null,
+    eventCount: number
+  ): WorldState | null {
+    const key = `${campaignId}:${revisionId}`;
+    const hit = this.stateCache.get(key);
+    if (
+      !hit ||
+      hit.snapRevId !== snapRevId ||
+      hit.snapJson !== snapJson ||
+      hit.eventCount !== eventCount
+    ) {
+      this.stateCacheMisses += 1;
+      if (hit) this.stateCache.delete(key);
+      return null;
+    }
+    this.stateCacheHits += 1;
+    // Refresh LRU recency
+    this.stateCache.delete(key);
+    this.stateCache.set(key, hit);
+    return structuredClone(hit.state);
+  }
+
+  invalidateCampaignCache(campaignId: string): void {
+    const prefix = `${campaignId}:`;
+    for (const key of this.stateCache.keys()) {
+      if (key.startsWith(prefix)) this.stateCache.delete(key);
+    }
+  }
+
+  getStorageMetrics(): {
+    campaigns: number;
+    revisions: number;
+    events: number;
+    snapshots: number;
+    journalMode: string;
+    pageCount: number;
+    pageSize: number;
+    estimatedDbBytes: number;
+    stateCacheSize: number;
+    stateCacheHits: number;
+    stateCacheMisses: number;
+  } {
+    const count = (table: string) => Number((this.db.prepare(`SELECT COUNT(*) as cnt FROM ${table}`).get() as { cnt: number }).cnt);
+    const jmRow = this.db.prepare('PRAGMA journal_mode').get() as Record<string, unknown> | undefined;
+    const pcRow = this.db.prepare('PRAGMA page_count').get() as Record<string, unknown> | undefined;
+    const psRow = this.db.prepare('PRAGMA page_size').get() as Record<string, unknown> | undefined;
+    const pageCount = Number(pcRow ? Object.values(pcRow)[0] : 0);
+    const pageSize = Number(psRow ? Object.values(psRow)[0] : 0);
+    return {
+      campaigns: count('campaigns'),
+      revisions: count('revisions'),
+      events: count('events'),
+      snapshots: count('snapshots'),
+      journalMode: String(jmRow ? Object.values(jmRow)[0] : 'unknown'),
+      pageCount,
+      pageSize,
+      estimatedDbBytes: pageCount * pageSize,
+      stateCacheSize: this.stateCache.size,
+      stateCacheHits: this.stateCacheHits,
+      stateCacheMisses: this.stateCacheMisses
+    };
+  }
+
+  verifyDatabaseIntegrity(): { ok: boolean; detail: string } {
+    try {
+      const row = this.db.prepare('PRAGMA quick_check(1)').get() as Record<string, unknown> | undefined;
+      const result = String(row ? Object.values(row)[0] : 'unknown');
+      return { ok: result.toLowerCase() === 'ok', detail: result };
+    } catch (err) {
+      return { ok: false, detail: err instanceof Error ? err.message : 'integrity check failed' };
+    }
+  }
 
   saveAsset(campaignId: string, mimeType: string, data: Buffer) {
     if (!this.getCampaign(campaignId)) throw new NotFoundError('战役不存在');
@@ -137,6 +255,7 @@ export class Repository {
   }
 
   deleteCampaign(campaignId: string): void {
+    this.invalidateCampaignCache(campaignId);
     this.db.prepare('DELETE FROM campaigns WHERE id = ?').run(campaignId);
   }
 
@@ -420,18 +539,25 @@ export class Repository {
 
   getEventsForRevisions(revisionIds: string[]): GameEvent[] {
     if (revisionIds.length === 0) return [];
-    const placeholders = revisionIds.map(() => '?').join(',');
-    const rows = this.db
-      .prepare(
-        `SELECT e.*, r.seq_no
-         FROM events e
-         JOIN revisions r ON r.id = e.revision_id
-         WHERE e.revision_id IN (${placeholders})
-         ORDER BY r.seq_no ASC, e.seq_in_rev ASC`
-      )
-      .all(...revisionIds) as RawRow[];
+    const collected: Array<RawRow & { seq_no: number }> = [];
+    for (const batch of chunkIds(revisionIds)) {
+      const placeholders = batch.map(() => '?').join(',');
+      const rows = this.db
+        .prepare(
+          `SELECT e.*, r.seq_no
+           FROM events e
+           JOIN revisions r ON r.id = e.revision_id
+           WHERE e.revision_id IN (${placeholders})
+           ORDER BY r.seq_no ASC, e.seq_in_rev ASC`
+        )
+        .all(...batch) as Array<RawRow & { seq_no: number }>;
+      collected.push(...rows);
+    }
+    if (revisionIds.length > SQL_IN_CHUNK_SIZE) {
+      collected.sort((a, b) => Number(a.seq_no) - Number(b.seq_no) || Number(a.seq_in_rev) - Number(b.seq_in_rev));
+    }
 
-    return rows.map((r) => ({
+    return collected.map((r) => ({
       id: String(r.id),
       campaignId: String(r.campaign_id),
       revisionId: String(r.revision_id),
@@ -455,25 +581,39 @@ export class Repository {
       throw new NotFoundError(`找不到版本链头节点: ${headRevisionId}`);
     }
     const revIds = ancestry.map((r) => r.id);
-    const placeholders = revIds.map(() => '?').join(',');
-    const snapRows = this.db
-      .prepare(
-        `SELECT s.revision_id, s.state_json, r.seq_no
-         FROM snapshots s
-         JOIN revisions r ON r.id = s.revision_id
-         WHERE s.revision_id IN (${placeholders})
-         ORDER BY r.seq_no DESC
-         LIMIT 1`
-      )
-      .all(...revIds) as RawRow[];
-
     const allEvents = this.getEventsForRevisions(revIds);
+
+    let bestSnap: { revision_id: string; state_json: string; seq_no: number } | null = null;
+    for (const batch of chunkIds(revIds)) {
+      const placeholders = batch.map(() => '?').join(',');
+      const snapRow = this.db
+        .prepare(
+          `SELECT s.revision_id, s.state_json, r.seq_no
+           FROM snapshots s
+           JOIN revisions r ON r.id = s.revision_id
+           WHERE s.revision_id IN (${placeholders})
+           ORDER BY r.seq_no DESC
+           LIMIT 1`
+        )
+        .get(...batch) as { revision_id: string; state_json: string; seq_no: number } | undefined;
+      if (snapRow && (!bestSnap || Number(snapRow.seq_no) > Number(bestSnap.seq_no))) {
+        bestSnap = snapRow;
+      }
+    }
+
+    const snapRevId = bestSnap ? String(bestSnap.revision_id) : null;
+    const snapJson = bestSnap ? String(bestSnap.state_json) : null;
+    const cached = this.getCachedState(campaign.id, headRevisionId, snapRevId, snapJson, allEvents.length);
+    if (cached) {
+      return { ancestry, state: cached, allEvents };
+    }
+
     let baseState: WorldState;
     let suffixEvents: GameEvent[];
 
-    if (snapRows.length > 0) {
-      const snapSeq = Number(snapRows[0].seq_no);
-      baseState = JSON.parse(String(snapRows[0].state_json)) as WorldState;
+    if (bestSnap) {
+      const snapSeq = Number(bestSnap.seq_no);
+      baseState = JSON.parse(String(bestSnap.state_json)) as WorldState;
       const suffixRevIds = new Set(ancestry.filter((r) => r.seqNo > snapSeq).map((r) => r.id));
       suffixEvents = allEvents.filter((e) => suffixRevIds.has(e.revisionId));
     } else {
@@ -482,6 +622,12 @@ export class Repository {
     }
 
     const state = replayState(ruleset, baseState, suffixEvents);
+    this.cacheState(campaign.id, headRevisionId, {
+      snapRevId,
+      snapJson,
+      eventCount: allEvents.length,
+      state
+    });
     return { ancestry, state, allEvents };
   }
 
@@ -492,18 +638,21 @@ export class Repository {
   getNarrationsByRevision(ids: string[], edits?: Map<string, string>): Map<string, Narration[]> {
     const result = new Map<string, Narration[]>();
     if (!ids.length) return result;
-    const rows = this.db.prepare(`SELECT * FROM narrations WHERE revision_id IN (${ids.map(() => '?').join(',')}) ORDER BY swipe_index`)
-      .all(...ids);
-    for (const r of rows) {
-      const revisionId = String(r.revision_id);
-      const list = result.get(revisionId) ?? [];
-      list.push({
-        id: String(r.id), campaignId: String(r.campaign_id), revisionId,
-        audience: r.audience as Narration['audience'], swipeIndex: Number(r.swipe_index), isActive: false,
-        content: edits?.get(String(r.id)) ?? String(r.content),
-        modelId: String(r.model_id), createdAt: String(r.created_at)
-      });
-      result.set(revisionId, list);
+    for (const batch of chunkIds(ids)) {
+      const rows = this.db
+        .prepare(`SELECT * FROM narrations WHERE revision_id IN (${batch.map(() => '?').join(',')}) ORDER BY swipe_index`)
+        .all(...batch);
+      for (const r of rows) {
+        const revisionId = String(r.revision_id);
+        const list = result.get(revisionId) ?? [];
+        list.push({
+          id: String(r.id), campaignId: String(r.campaign_id), revisionId,
+          audience: r.audience as Narration['audience'], swipeIndex: Number(r.swipe_index), isActive: false,
+          content: edits?.get(String(r.id)) ?? String(r.content),
+          modelId: String(r.model_id), createdAt: String(r.created_at)
+        });
+        result.set(revisionId, list);
+      }
     }
     return result;
   }
@@ -943,10 +1092,15 @@ export class Repository {
       )
       .run(newBranchId, campaignId, name, fromRevisionId, parentBranchId, fromRevisionId, now);
 
-    this.db.prepare(`INSERT INTO branch_text_edits (branch_id, revision_id, record_id, content)
-      SELECT ?, revision_id, record_id, content FROM branch_text_edits
-      WHERE branch_id = ? AND revision_id IN (${ancestry.map(() => '?').join(',')})`)
-      .run(newBranchId, parentBranchId, ...ancestry.map(r => r.id));
+    for (const batch of chunkIds(ancestry.map((r) => r.id))) {
+      this.db
+        .prepare(
+          `INSERT INTO branch_text_edits (branch_id, revision_id, record_id, content)
+           SELECT ?, revision_id, record_id, content FROM branch_text_edits
+           WHERE branch_id = ? AND revision_id IN (${batch.map(() => '?').join(',')})`
+        )
+        .run(newBranchId, parentBranchId, ...batch);
+    }
 
     for (const ancRev of ancestry) {
       const chosenNarId = parentChoices[ancRev.id];

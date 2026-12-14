@@ -256,6 +256,19 @@ export class TurnOrchestrator {
     this.pendingAsyncSummaries.set(params.branchId, task);
   }
 
+  private setTelemetry(campaignId: string, telemetry: ContextTelemetry): void {
+    this.lastTelemetryByCampaign.delete(campaignId);
+    this.lastTelemetryByCampaign.set(campaignId, telemetry);
+    if (this.lastTelemetryByCampaign.size > 50) {
+      const oldest = this.lastTelemetryByCampaign.keys().next().value;
+      if (oldest !== undefined) this.lastTelemetryByCampaign.delete(oldest);
+    }
+  }
+
+  purgeCampaign(campaignId: string): void {
+    this.lastTelemetryByCampaign.delete(campaignId);
+  }
+
   getLastTelemetry(campaignId: string): ContextTelemetry | null {
     return this.lastTelemetryByCampaign.get(campaignId) ?? null;
   }
@@ -771,7 +784,7 @@ export class TurnOrchestrator {
       asyncRollingSummary: activeAsyncSummary,
       excludedCrossBranchCount
     });
-    this.lastTelemetryByCampaign.set(campaign.id, narratorCtx.telemetry);
+    this.setTelemetry(campaign.id, narratorCtx.telemetry);
 
     const generationPromise = (async (): Promise<Narration> => {
       let streamedSoFar = '';
@@ -921,7 +934,7 @@ export class TurnOrchestrator {
       asyncRollingSummary: activeAsyncSummary,
       excludedCrossBranchCount: Math.max(0, totalCampaignRevs - ancestry.length)
     });
-    this.lastTelemetryByCampaign.set(campaign.id, narratorCtx.telemetry);
+    this.setTelemetry(campaign.id, narratorCtx.telemetry);
 
     let streamedSoFar = '';
     const narGuard = createLinkedTimeoutSignal(params.signal, this.narratorTimeoutMs);

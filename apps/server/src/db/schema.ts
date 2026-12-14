@@ -194,6 +194,15 @@ export function initSchema(db: DatabaseSync): void {
       updated_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_roster_ruleset ON roster_characters(ruleset_pack_id, updated_at DESC);
+
+    -- Composite & campaign-scoped indexes to keep long-running multi-branch campaigns O(log N)
+    CREATE INDEX IF NOT EXISTS idx_branches_campaign ON branches(campaign_id, created_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_seats_campaign ON seats(campaign_id);
+    CREATE INDEX IF NOT EXISTS idx_commands_campaign ON commands(campaign_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_events_campaign_rev ON events(campaign_id, revision_id, seq_in_rev);
+    CREATE INDEX IF NOT EXISTS idx_snapshots_campaign ON snapshots(campaign_id);
+    CREATE INDEX IF NOT EXISTS idx_assets_campaign ON campaign_assets(campaign_id);
+    CREATE INDEX IF NOT EXISTS idx_branch_memory_campaign ON branch_memory_summaries(campaign_id);
   `);
 
   // Safe migration for existing Phase 1 DBs missing actor_id / claimed_by on seats

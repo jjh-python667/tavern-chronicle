@@ -1,5 +1,6 @@
 import type { ChatMessage, LlmSettings } from '@tavern/core';
 import { parseIntentProposal, type IntentProposal, type LlmAdapter, type ProposeIntentInput, type StreamNarrationInput } from './adapter.js';
+import { consumeStreamBody, fetchWithRetry } from './resilience.js';
 
 export class GeminiAdapter implements LlmAdapter {
   readonly modelId: string;
@@ -38,15 +39,19 @@ export class GeminiAdapter implements LlmAdapter {
 
   async proposeIntent(input: ProposeIntentInput): Promise<IntentProposal> {
     const body = this.toContents(input.messages);
-    const res = await fetch(this.endpoint('generateContent'), {
-      method: 'POST',
-      signal: input.signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...body,
-        generationConfig: { temperature: Math.min(0.2, input.temperature), maxOutputTokens: Math.min(256, input.maxTokens) }
-      })
-    });
+    const res = await fetchWithRetry(
+      this.endpoint('generateContent'),
+      {
+        method: 'POST',
+        signal: input.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...body,
+          generationConfig: { temperature: Math.min(0.2, input.temperature), maxOutputTokens: Math.min(256, input.maxTokens) }
+        })
+      },
+      { provider: 'gemini', operation: 'intent' }
+    );
     if (!res.ok) throw new Error(`Gemini 错误 (${res.status}): ${await res.text()}`);
     const json = (await res.json()) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
@@ -58,29 +63,29 @@ export class GeminiAdapter implements LlmAdapter {
   async streamNarration(input: StreamNarrationInput, onDelta: (chunk: string) => void): Promise<string> {
     const body = this.toContents(input.messages);
     const url = this.endpoint('streamGenerateContent') + '&alt=sse';
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: input.signal,
-      body: JSON.stringify({
-        ...body,
-        generationConfig: {
-          temperature: input.temperature,
-          maxOutputTokens: input.maxTokens,
-          ...(input.topP !== undefined ? { topP: input.topP } : {})
-        }
-      })
-    });
+    const res = await fetchWithRetry(
+      url,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: input.signal,
+        body: JSON.stringify({
+          ...body,
+          generationConfig: {
+            temperature: input.temperature,
+            maxOutputTokens: input.maxTokens,
+            ...(input.topP !== undefined ? { topP: input.topP } : {})
+          }
+        })
+      },
+      { provider: 'gemini', operation: 'narrate' }
+    );
     if (!res.ok || !res.body) throw new Error(`Gemini 流式失败 (${res.status}): ${await res.text()}`);
 
-    const reader = res.body.getReader();
     const decoder = new TextDecoder('utf8');
     let buffer = '';
     let full = '';
-    while (true) {
-      if (input.signal?.aborted) break;
-      const { value, done } = await reader.read();
-      if (done) break;
+    await consumeStreamBody(res.body, input.signal, (value) => {
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() ?? '';
@@ -105,19 +110,24 @@ export class GeminiAdapter implements LlmAdapter {
           onDelta(delta);
         }
       }
-    }
+    });
     return full;
   }
 
   async testConnection(_settings: LlmSettings): Promise<{ ok: boolean; detail: string }> {
-    const res = await fetch(this.endpoint('generateContent'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: 'OK' }] }],
-        generationConfig: { maxOutputTokens: 16 }
-      })
-    });
+    const res = await fetchWithRetry(
+      this.endpoint('generateContent'),
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: 'OK' }] }],
+          generationConfig: { maxOutputTokens: 16 }
+        })
+      },
+      { maxRetries: 1, provider: 'gemini', operation: 'test' }
+    );
     if (!res.ok) return { ok: false, detail: `HTTP ${res.status}: ${await res.text()}` };
     return { ok: true, detail: `Gemini 模型连通 (${this.modelId})` };
   }

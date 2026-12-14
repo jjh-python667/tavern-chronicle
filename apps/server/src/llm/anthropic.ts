@@ -1,5 +1,6 @@
 import type { ChatMessage, LlmSettings } from '@tavern/core';
 import { parseIntentProposal, type IntentProposal, type LlmAdapter, type ProposeIntentInput, type StreamNarrationInput } from './adapter.js';
+import { consumeStreamBody, fetchWithRetry } from './resilience.js';
 
 export class AnthropicAdapter implements LlmAdapter {
   readonly modelId: string;
@@ -32,22 +33,26 @@ export class AnthropicAdapter implements LlmAdapter {
 
   async proposeIntent(input: ProposeIntentInput): Promise<IntentProposal> {
     const { system, rest } = this.splitSystem(input.messages);
-    const res = await fetch(this.endpoint('/v1/messages'), {
-      method: 'POST',
-      signal: input.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': this.apiKey,
-        'anthropic-version': '2023-06-01'
+    const res = await fetchWithRetry(
+      this.endpoint('/v1/messages'),
+      {
+        method: 'POST',
+        signal: input.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': this.apiKey,
+          'anthropic-version': '2023-06-01'
+        },
+        body: JSON.stringify({
+          model: this.modelId,
+          max_tokens: Math.min(256, input.maxTokens),
+          temperature: Math.min(0.2, input.temperature),
+          system,
+          messages: rest
+        })
       },
-      body: JSON.stringify({
-        model: this.modelId,
-        max_tokens: Math.min(256, input.maxTokens),
-        temperature: Math.min(0.2, input.temperature),
-        system,
-        messages: rest
-      })
-    });
+      { provider: 'anthropic', operation: 'intent' }
+    );
     if (!res.ok) throw new Error(`Anthropic 接口错误 (${res.status}): ${await res.text()}`);
     const json = (await res.json()) as { content?: Array<{ text?: string }> };
     const text = json.content?.map((c) => c.text ?? '').join('') ?? '';
@@ -56,34 +61,34 @@ export class AnthropicAdapter implements LlmAdapter {
 
   async streamNarration(input: StreamNarrationInput, onDelta: (chunk: string) => void): Promise<string> {
     const { system, rest } = this.splitSystem(input.messages);
-    const res = await fetch(this.endpoint('/v1/messages'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': this.apiKey,
-        'anthropic-version': '2023-06-01'
+    const res = await fetchWithRetry(
+      this.endpoint('/v1/messages'),
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': this.apiKey,
+          'anthropic-version': '2023-06-01'
+        },
+        signal: input.signal,
+        body: JSON.stringify({
+          model: this.modelId,
+          max_tokens: input.maxTokens,
+          temperature: Math.max(0, Math.min(1, input.temperature)),
+          stream: true,
+          system,
+          messages: rest
+        })
       },
-      signal: input.signal,
-      body: JSON.stringify({
-        model: this.modelId,
-        max_tokens: input.maxTokens,
-        temperature: Math.max(0, Math.min(1, input.temperature)),
-        stream: true,
-        system,
-        messages: rest
-      })
-    });
+      { provider: 'anthropic', operation: 'narrate' }
+    );
     if (!res.ok || !res.body) throw new Error(`Anthropic 流式失败 (${res.status}): ${await res.text()}`);
 
-    const reader = res.body.getReader();
     const decoder = new TextDecoder('utf8');
     let buffer = '';
     let full = '';
     let sawStop = false;
-    while (true) {
-      if (input.signal?.aborted) break;
-      const { value, done } = await reader.read();
-      if (done) break;
+    await consumeStreamBody(res.body, input.signal, (value) => {
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() ?? '';
@@ -107,7 +112,7 @@ export class AnthropicAdapter implements LlmAdapter {
           sawStop = true;
         }
       }
-    }
+    });
     if (input.signal?.aborted) {
       return full;
     }
@@ -121,19 +126,24 @@ export class AnthropicAdapter implements LlmAdapter {
   }
 
   async testConnection(_settings: LlmSettings): Promise<{ ok: boolean; detail: string }> {
-    const res = await fetch(this.endpoint('/v1/messages'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': this.apiKey,
-        'anthropic-version': '2023-06-01'
+    const res = await fetchWithRetry(
+      this.endpoint('/v1/messages'),
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': this.apiKey,
+          'anthropic-version': '2023-06-01'
+        },
+        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({
+          model: this.modelId,
+          max_tokens: 16,
+          messages: [{ role: 'user', content: 'OK' }]
+        })
       },
-      body: JSON.stringify({
-        model: this.modelId,
-        max_tokens: 16,
-        messages: [{ role: 'user', content: 'OK' }]
-      })
-    });
+      { maxRetries: 1, provider: 'anthropic', operation: 'test' }
+    );
     if (!res.ok) return { ok: false, detail: `HTTP ${res.status}: ${await res.text()}` };
     return { ok: true, detail: `Anthropic 模型连通 (${this.modelId})` };
   }

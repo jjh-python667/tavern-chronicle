@@ -1,5 +1,6 @@
 import type { LlmSettings } from '@tavern/core';
 import { parseIntentProposal, type IntentProposal, type LlmAdapter, type ProposeIntentInput, type StreamNarrationInput } from './adapter.js';
+import { consumeStreamBody, fetchWithRetry } from './resilience.js';
 
 export class OpenAiCompatAdapter implements LlmAdapter {
   readonly modelId: string;
@@ -23,17 +24,21 @@ export class OpenAiCompatAdapter implements LlmAdapter {
   }
 
   async proposeIntent(input: ProposeIntentInput): Promise<IntentProposal> {
-    const res = await fetch(this.endpoint('/chat/completions'), {
-      method: 'POST',
-      signal: input.signal,
-      headers: this.headers(),
-      body: JSON.stringify({
-        model: this.modelId,
-        temperature: Math.min(0.2, input.temperature),
-        max_tokens: Math.min(256, input.maxTokens),
-        messages: input.messages
-      })
-    });
+    const res = await fetchWithRetry(
+      this.endpoint('/chat/completions'),
+      {
+        method: 'POST',
+        signal: input.signal,
+        headers: this.headers(),
+        body: JSON.stringify({
+          model: this.modelId,
+          temperature: Math.min(0.2, input.temperature),
+          max_tokens: Math.min(256, input.maxTokens),
+          messages: input.messages
+        })
+      },
+      { provider: 'openai-compat', operation: 'intent' }
+    );
 
     if (!res.ok) {
       throw new Error(`OpenAI 兼容接口错误 (${res.status}): ${await res.text()}`);
@@ -59,18 +64,21 @@ export class OpenAiCompatAdapter implements LlmAdapter {
       bodyObj.presence_penalty = input.presencePenalty;
     }
 
-    const res = await fetch(this.endpoint('/chat/completions'), {
-      method: 'POST',
-      headers: this.headers(),
-      signal: input.signal,
-      body: JSON.stringify(bodyObj)
-    });
+    const res = await fetchWithRetry(
+      this.endpoint('/chat/completions'),
+      {
+        method: 'POST',
+        headers: this.headers(),
+        signal: input.signal,
+        body: JSON.stringify(bodyObj)
+      },
+      { provider: 'openai-compat', operation: 'narrate' }
+    );
 
     if (!res.ok || !res.body) {
       throw new Error(`OpenAI 流式生成失败 (${res.status}): ${await res.text()}`);
     }
 
-    const reader = res.body.getReader();
     const decoder = new TextDecoder('utf8');
     let buffer = '';
     let full = '';
@@ -83,10 +91,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
       onDelta(chunk);
     };
 
-    while (true) {
-      if (input.signal?.aborted) break;
-      const { value, done } = await reader.read();
-      if (done) break;
+    await consumeStreamBody(res.body, input.signal, (value) => {
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() ?? '';
@@ -127,7 +132,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
           emitChunk(delta);
         }
       }
-    }
+    });
     if (inThink) {
       emitChunk('\n</think>');
     }
@@ -135,15 +140,20 @@ export class OpenAiCompatAdapter implements LlmAdapter {
   }
 
   async testConnection(_settings: LlmSettings): Promise<{ ok: boolean; detail: string }> {
-    const res = await fetch(this.endpoint('/chat/completions'), {
-      method: 'POST',
-      headers: this.headers(),
-      body: JSON.stringify({
-        model: this.modelId,
-        max_tokens: 16,
-        messages: [{ role: 'user', content: '回复 OK' }]
-      })
-    });
+    const res = await fetchWithRetry(
+      this.endpoint('/chat/completions'),
+      {
+        method: 'POST',
+        headers: this.headers(),
+        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({
+          model: this.modelId,
+          max_tokens: 16,
+          messages: [{ role: 'user', content: '回复 OK' }]
+        })
+      },
+      { maxRetries: 1, provider: 'openai-compat', operation: 'test' }
+    );
     if (!res.ok) {
       return { ok: false, detail: `HTTP ${res.status}: ${await res.text()}` };
     }

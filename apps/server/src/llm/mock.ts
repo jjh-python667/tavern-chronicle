@@ -484,6 +484,10 @@ export class MockLlmAdapter implements LlmAdapter {
           ? `\n\n对方原本紧绷的防线终于松动——${npcShiftMatch[1].replace(',撬开隐秘情报', '')}，压低声音道出了一句藏了许久的隐秘实情（已在左侧「剧情」NPC 档案中解锁）。`
           : `\n\n这番交锋明显改变了气氛（${npcShiftMatch[1]}）。`
         : '';
+      const darknessNote =
+        line.includes('昏暗受阻') && !succeeded
+          ? '\n\n伸手不见五指的黑暗严重拖累了你的视线——如果背包里有手电、打火机或火把，先点亮它驱散昏暗会事半功倍。'
+          : '';
       const tail =
         drama?.includes('只差') || drama?.includes('险')
           ? '差的就是这一线，桌上还有幸运、势头，或者换个角度。'
@@ -492,12 +496,15 @@ export class MockLlmAdapter implements LlmAdapter {
             : succeeded
               ? '趁这一下还热，决定下一步怎么用。'
               : '失败没有把路封死。换技能、绕开，或请同伴补上。';
+      const conciseMode = sys.includes('简洁快节奏');
       if (hook) {
-        full = `${hook}${drama ? `（${drama}）` : ''}${npcNote}\n\n${tail}`;
+        full = conciseMode
+          ? `${hook}${npcNote}${darknessNote}`
+          : `${hook}${drama ? `（${drama}）` : ''}${npcNote}${darknessNote}\n\n${tail}`;
       } else if (tier === 'critical') {
         full = `${flavor.critCue}${npcNote}`;
       } else if (tier === 'fumble') {
-        full = `${flavor.fumbleCue}${npcNote}`;
+        full = `${flavor.fumbleCue}${npcNote}${darknessNote}`;
       } else if (succeeded) {
         const base = flavor.successCue[seed % flavor.successCue.length];
         full =
@@ -509,13 +516,23 @@ export class MockLlmAdapter implements LlmAdapter {
         full =
           (swipe === 0
             ? base
-            : `这一次「${skillName}」没能如愿奏效。${base}`) + npcNote;
+            : `这一次「${skillName}」没能如愿奏效。${base}`) + npcNote + darknessNote;
       }
     } else if (sceneMatch) {
       full = flavor.arrival(sceneMatch[1].trim());
     } else if (dialogueMatch) {
       const spoken = dialogueMatch[2].trim();
-      if (/商量|同伴|大家|队友|分工/.test(spoken)) {
+      const knownClues = sys.match(/已公开线索:\s*([^\n]+)/)?.[1]?.trim();
+      const isDarkNow = sys.includes('当前场景陷入昏暗');
+      if (isDarkNow && /黑|暗|灯|亮|手电|火把/.test(spoken)) {
+        full = `周围一片漆黑，只能勉强辨出墙面与门框的模糊轮廓。在「${location}」盲目摸索容易吃暗亏——不妨先从右侧背包点亮手电、打火机或火把。`;
+      } else if (/线索|推理|分析|总结|整理/.test(spoken)) {
+        full = knownClues
+          ? `你们在「${location}」低声把目前已掌握的线索摊开对照：${knownClues}。如果觉得其中两三条隐约指向同一件事，随时可以点开左侧「线索推理板」拼合验证。`
+          : `目前「${location}」桌面上还没有拿到实打实的物证——不妨先仔细搜查眼前最显眼的异常物件，或找在场的人套套话。`;
+      } else if (/受伤|治疗|急救|休息|药|状态/.test(spoken)) {
+        full = `众人稍微放慢了脚步检查各自的伤势与装备。在「${location}」贸然硬撑并不可取，需要包扎或稳住心神时，可以直接使用右侧角色卡里的急救道具或短暂休整。`;
+      } else if (/商量|同伴|大家|队友|分工/.test(spoken)) {
         full = `${flavor.ambient[seed % flavor.ambient.length]}\n\n众人围拢过来低声交换了眼色。简短的商议让原本紧绷的气氛安稳了不少——接下来由谁打头阵、先探查哪一处，全看你们的决定。`;
       } else {
         full = flavor.dialogueReply[seed % flavor.dialogueReply.length];

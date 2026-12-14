@@ -117,6 +117,7 @@ export class RealtimeHub {
   private readonly spotlights = new Map<string, TurnSpotlight>();
   private readonly lastChatByConn = new WeakMap<RoomConnection, number>();
   private readonly lastReactionByConn = new WeakMap<RoomConnection, number>();
+  private readonly msgWindowByConn = new WeakMap<RoomConnection, { start: number; count: number }>();
   private readonly wsActionCache = new RoomIdempotencyCache<{ room_seq: number; room_epoch: string }>();
   private readonly maxBufferSize: number;
   private readonly heartbeatIntervalMs: number;
@@ -138,6 +139,72 @@ export class RealtimeHub {
       clearInterval(this.heartbeatTimer);
       this.heartbeatTimer = null;
     }
+  }
+
+  /**
+   * Sliding 5-second per-connection burst guard to prevent abusive WS flooding.
+   */
+  allowIncomingMessage(conn: RoomConnection, maxPer5s = 40): boolean {
+    const now = Date.now();
+    const rec = this.msgWindowByConn.get(conn);
+    if (!rec || now - rec.start >= 5000) {
+      this.msgWindowByConn.set(conn, { start: now, count: 1 });
+      return true;
+    }
+    if (rec.count >= maxPer5s) return false;
+    rec.count += 1;
+    return true;
+  }
+
+  /**
+   * Evicts all in-memory room state (buffers, polls, assists, OOC, spotlights, sockets)
+   * when a campaign is deleted, eliminating unbounded memory growth over long host uptimes.
+   */
+  purgeCampaign(campaignId: string): void {
+    const set = this.rooms.get(campaignId);
+    if (set) {
+      for (const conn of Array.from(set)) {
+        try {
+          conn.socket.close(4010, 'Campaign deleted');
+        } catch {
+          // ignore close errors
+        }
+      }
+      this.rooms.delete(campaignId);
+    }
+    this.syncStates.delete(campaignId);
+    this.oocMessages.delete(campaignId);
+    this.wsActionCache.clearRoom(campaignId);
+    const prefix = `${campaignId}:`;
+    for (const key of this.polls.keys()) {
+      if (key.startsWith(prefix)) this.polls.delete(key);
+    }
+    for (const key of this.assists.keys()) {
+      if (key.startsWith(prefix)) this.assists.delete(key);
+    }
+    for (const key of this.spotlights.keys()) {
+      if (key.startsWith(prefix)) this.spotlights.delete(key);
+    }
+  }
+
+  getHubMetrics(): {
+    activeRooms: number;
+    activeConnections: number;
+    trackedSyncRooms: number;
+    bufferedEvents: number;
+    activePolls: number;
+  } {
+    let activeConnections = 0;
+    for (const set of this.rooms.values()) activeConnections += set.size;
+    let bufferedEvents = 0;
+    for (const st of this.syncStates.values()) bufferedEvents += st.buffer.length;
+    return {
+      activeRooms: this.rooms.size,
+      activeConnections,
+      trackedSyncRooms: this.syncStates.size,
+      bufferedEvents,
+      activePolls: this.polls.size
+    };
   }
 
   private scopeKey(campaignId: string, branchId: string): string {
