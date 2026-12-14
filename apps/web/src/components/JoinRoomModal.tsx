@@ -5,7 +5,9 @@ import { getRecoverableSeatSession } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 import type { InvestigatorState, RoomPreview, SeatSession } from '../types/api';
 import { COC_BEGINNER_ARCHETYPES, DND_BEGINNER_ARCHETYPES, MODE_EXPLAINERS } from '../utils/beginnerGuide';
-import { detectSceneArtTheme, SceneIllustration } from './SceneIllustration';
+import { resolvePosterArtwork } from '../utils/artworkManifest';
+import { ArtworkBackdrop } from './ArtworkBackdrop';
+import { detectSceneArtTheme } from './SceneIllustration';
 
 const RANDOM_NAMES = ['陆遥', '沈知意', '顾言', '叶岚', '周景行', '林清晏'];
 const RANDOM_OCCUPATIONS = ['私家侦探', '民俗学者', '摄影记者', '法医助理', '古籍修复师', '无线电爱好者'];
@@ -111,6 +113,9 @@ export function JoinRoomModal({
 
   const isDnd = preview?.rulesetPackId === 'dnd5e-subset';
   const archetypes = isDnd ? DND_BEGINNER_ARCHETYPES : COC_BEGINNER_ARCHETYPES;
+  const joinTheme = preview
+    ? detectSceneArtTheme(preview.campaignName, preview.scene?.location ?? '', preview.rulesetPackId)
+    : 'campus';
 
   return (
     <div className="desk-overlay fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
@@ -201,10 +206,13 @@ export function JoinRoomModal({
           {preview && (
             <form onSubmit={handleJoin} className="space-y-4 pt-2 border-t border-[var(--border)]">
               {/* Atmospheric Invitation Poster Header (strictly spoiler-free) */}
-              <div className="rounded-2xl border border-[var(--accent)]/40 bg-[var(--bg-elevated)] overflow-hidden text-xs">
-                <div className="relative h-28 w-full overflow-hidden">
-                  <SceneIllustration
-                    theme={detectSceneArtTheme(preview.campaignName, preview.scene?.location ?? '', preview.rulesetPackId)}
+              <div className="rounded-2xl border border-[var(--accent)]/40 bg-[var(--bg-elevated)] overflow-hidden text-xs shadow-sm">
+                <div className="relative h-32 sm:h-36 w-full overflow-hidden ring-1 ring-inset ring-white/10">
+                  <ArtworkBackdrop
+                    asset={resolvePosterArtwork(joinTheme)}
+                    fallbackTheme={joinTheme}
+                    alt={preview.campaignName}
+                    priority
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/15 p-3.5 flex flex-col justify-between">
                     <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">

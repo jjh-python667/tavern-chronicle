@@ -168,7 +168,7 @@ export function OnboardingGuideModal({
                     )}
                   </div>
                   <p className="text-xs text-[var(--text-muted)]">
-                    内置 5 套开箱即玩世界观与全员 3–4 张预设角色卡：《子夜四〇四》（CoC 校园微恐）、《雾港末班车：失踪的第七节车厢》（CoC 1928 蒸汽列车）、《星坠学院：失控的秘法钟楼》（D&D 魔法学院）、《布莱克伍德庄园》（CoC 经典宅邸）、《灰岩哨站：哥布林遗迹》（D&D 地城探险）。同时支持上传 Word（<code>.docx</code>）/ Markdown（<code>.md</code>/<code>.txt</code>）剧本自动防剧透拆解。
+                    内置 7 套完整世界观 + 1 套 2 分钟教学（共 8 套官方手绘剧本，每套自带 3–4 张预设角色卡）：《子夜四〇四》（CoC 校园微恐）、《雾港末班车》（CoC 1928 蒸汽列车）、《微光鼠堡：失落的橡果钟》（D&D 微缩童话奇幻）、《雾灯守望塔》（CoC 孤岛海洋悬疑）、《星坠学院》（D&D 魔法学院）、《布莱克伍德庄园》（CoC 维多利亚古宅）、《灰岩哨站》（D&D 地城探险）。同时支持上传 Word（<code>.docx</code>）/ Markdown（<code>.md</code>/<code>.txt</code>）剧本自动防剧透拆解。
                   </p>
                 </div>
 
@@ -213,14 +213,20 @@ export function OnboardingGuideModal({
                     )}
                   </div>
                   <p className="text-xs text-[var(--text-muted)]">
-                    初次打开无需 API Key，默认使用内置中文 <code>Mock</code> 演示引擎。接入 DeepSeek / OpenAI / Claude / Gemini / Ollama 时，可存为多套 <strong>API 预设</strong>一键切换，还支持开启「双模型拆分」（轻量模型判定规则、主力模型精修文笔）及自定义系统提示词。流式输出时随时可点红色「停止」中断。
+                    初次打开无需 API Key，默认使用内置中文演示引擎。一键支持 DeepSeek、硅基流动、通义千问（百炼）、智谱 GLM、Kimi、OpenRouter、Claude、Gemini 及本机 Ollama / LM Studio，可存为多套预设、导出无密钥调参配置，并支持「双模型拆分」与流式一键停止。
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-input)] p-3 text-xs text-[var(--text-muted)]">
-                <strong className="text-[var(--text-main)]">核心机制提示 · 重写旁白 (Swipe) ≠ 改行动分叉 (Fork)：</strong>
-                点「重写旁白」会<strong>严格沿用同一组骰面与状态</strong>重Roll文笔；点「改行动分叉」才会回到上一回合之前派生产生全新平行时间线。
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-input)] p-3 text-xs text-[var(--text-muted)] space-y-1.5">
+                <div>
+                  <strong className="text-[var(--text-main)]">核心机制提示 · 重写旁白 (Swipe) ≠ 改行动分叉 (Fork)：</strong>
+                  点「重写旁白」会<strong>严格沿用同一组骰面与状态</strong>重润文笔；点「改行动分叉」才会回到上一回合之前派生全新平行时间线。
+                </div>
+                <div>
+                  <strong className="text-[var(--text-main)]">桌面效率技巧：</strong>
+                  按 <code className="font-mono">1</code>–<code className="font-mono">4</code> 直接选建议卡、按 <code className="font-mono">Z</code> 进入沉浸阅读、按 <code className="font-mono">?</code> 查看全部快捷键；点场景横幅「赏画」可全屏欣赏手绘原画；右侧骰盘内藏 *Ironsworn* 风格「灵感神谕表」供即兴抽签。
+                </div>
               </div>
             </div>
           )}

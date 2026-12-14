@@ -770,11 +770,44 @@ export const useAppStore = create<AppStore>((set, get) => ({
       }
       const p = ev.payload;
 
+      // Independent omen tension tick so failed SAN/combat checks never have their primary VFX swallowed
+      if (ev.eventType === 'OMEN_NUDGED' || (typeof p.omenDelta === 'number' && Number(p.omenDelta) > 0)) {
+        if (get().sfxEnabled && Number(p.omenDelta ?? 1) > 0) playOmenTick();
+      }
+
       if (ev.eventType === 'DESTINY_CARD_DRAWN' || ev.eventType === 'DESTINY_REVEALED') {
-        if (get().sfxEnabled) playDestinyCardSfx();
-        get().pushVfxBurst({ kind: 'destiny_card', label: String(p.title ?? '命运') });
-      } else if (ev.eventType === 'OMEN_NUDGED' || typeof p.omenDelta === 'number') {
-        if (get().sfxEnabled && Number(p.omenDelta ?? 0) > 0) playOmenTick();
+        const isHiddenCard = ev.eventType === 'DESTINY_CARD_DRAWN' && Boolean(p.hidden);
+        if (!isHiddenCard) {
+          if (get().sfxEnabled) playDestinyCardSfx();
+          get().pushVfxBurst({
+            kind: 'destiny_card',
+            label: `🃏 ${String(p.title ?? '命运事件')}`,
+            sublabel: String(p.effectHint ?? p.subtitle ?? '')
+          });
+          get().triggerCutscene({
+            kind: 'destiny',
+            eyebrow: '命运牌翻开 · 局势突变',
+            title: String(p.title ?? '命运转折'),
+            subtitle: String(p.description ?? p.effectHint ?? ''),
+            durationMs: 2200
+          });
+        }
+      } else if (ev.eventType === 'DEDUCTION_SOLVED') {
+        get().pushVfxBurst({
+          kind: 'clue_starburst',
+          label: `🧩 推理成立`,
+          sublabel: String(p.title ?? '')
+        });
+        if (get().sfxEnabled) playClueChimeSfx();
+      } else if (ev.eventType === 'ITEM_USED') {
+        const hpDelta = Number(p.hpDelta ?? 0);
+        if (hpDelta > 0) {
+          get().pushVfxBurst({ kind: 'heal_motes', label: `💚 +${hpDelta} HP`, sublabel: String(p.itemName ?? '') });
+          if (get().sfxEnabled) playHealSfx();
+        } else if (Boolean(p.illuminatedScene)) {
+          get().pushVfxBurst({ kind: 'clue_starburst', label: '🔦 驱散昏暗', sublabel: String(p.itemName ?? '') });
+          if (get().sfxEnabled) playClueChimeSfx();
+        }
       } else if (ev.eventType === 'COC_COMBAT_RESOLVED') {
         const dmg = Number(p.damage ?? 0);
         if (p.winner === 'attacker' && dmg > 0) {
@@ -829,20 +862,6 @@ export const useAppStore = create<AppStore>((set, get) => ({
         if (get().sfxEnabled) playClueChimeSfx();
       } else if (ev.eventType === 'HANDOUT_SHARED' || ev.eventType === 'CHECK_REQUESTED') {
         if (get().sfxEnabled) playClueChimeSfx();
-      } else if (ev.eventType === 'DESTINY_CARD_DRAWN') {
-        get().pushVfxBurst({
-          kind: 'destiny_card',
-          label: `🃏 ${String(p.title ?? '命运事件')}`,
-          sublabel: String(p.effectSummary ?? '')
-        });
-        if (get().sfxEnabled) playDestinyCardSfx();
-        get().triggerCutscene({
-          kind: 'destiny',
-          eyebrow: 'DESTINY CARD · 命运事件降临',
-          title: String(p.title ?? '命运转折'),
-          subtitle: String(p.summary ?? ''),
-          durationMs: 2200
-        });
       } else if (ev.eventType === 'MOMENTUM_SPENT') {
         get().pushVfxBurst({
           kind: 'momentum_surge',
@@ -854,7 +873,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         if (get().sfxEnabled) playPageTurnSfx();
         get().triggerCutscene({
           kind: 'scene',
-          eyebrow: 'SCENE TRANSITION · 场景转场',
+          eyebrow: '场景转场',
           title: String(p.location ?? '新区域'),
           subtitle: `${String(p.time ?? '')} · ${String(p.tension ?? '')}`,
           durationMs: 1900
@@ -864,7 +883,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         if (inv?.isEnemy) {
           get().triggerCutscene({
             kind: 'encounter',
-            eyebrow: 'ENCOUNTER · 遭遇战打响',
+            eyebrow: '突发遭遇 · 战斗打响',
             title: inv.name || '敌对目标现身',
             subtitle: inv.occupation || '请立即准备检定或展开对抗！',
             durationMs: 2000
@@ -876,7 +895,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         if (p.visibility === 'public' && cur >= max) {
           get().triggerCutscene({
             kind: 'crisis',
-            eyebrow: 'CLOCK FILLED · 倒计时触发',
+            eyebrow: '进度时钟满格 · 危机触发',
             title: String(p.title ?? '危机降临'),
             subtitle: typeof p.note === 'string' && p.note ? p.note : '局势已经迈入关键拐点！',
             durationMs: 2300
@@ -1261,7 +1280,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const loaded = get().campaignState;
       get().triggerCutscene({
         kind: 'chapter',
-        eyebrow: camp.rulesetPackId === 'dnd5e-subset' ? 'D&D 5e CAMPAIGN · 冒险启程' : 'CoC 7e CHRONICLE · 帷幕拉开',
+        eyebrow: camp.rulesetPackId === 'dnd5e-subset' ? 'D&D 5e · 冒险启程' : 'CoC 7e · 帷幕拉开',
         title: camp.name,
         subtitle: loaded ? `${loaded.projectedState.scene.location} · ${loaded.projectedState.scene.time}` : undefined,
         durationMs: 1850
@@ -1553,7 +1572,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     await get().connectRealtime(res.campaign.id, nextMode);
     get().triggerCutscene({
       kind: 'chapter',
-      eyebrow: 'PROLOGUE · 新战役序章',
+      eyebrow: '新战役序章',
       title: res.campaign.name,
       subtitle: get().campaignState?.projectedState.scene.location,
       durationMs: 2100
@@ -1677,7 +1696,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     await get().connectRealtime(res.campaign.id, nextMode);
     get().triggerCutscene({
       kind: 'chapter',
-      eyebrow: res.campaign.rulesetPackId === 'dnd5e-subset' ? 'ADVENTURE BEGINS · D&D 5e 启程' : 'CASE OPENED · CoC 7e 开团',
+      eyebrow: res.campaign.rulesetPackId === 'dnd5e-subset' ? 'D&D 5e · 冒险启程' : 'CoC 7e · 档案启封',
       title: res.campaign.name,
       subtitle: get().campaignState?.projectedState.scene.location,
       durationMs: 2200
@@ -1700,7 +1719,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     await get().connectRealtime(res.campaign.id, 'trpg');
     get().triggerCutscene({
       kind: 'chapter',
-      eyebrow: 'TUTORIAL QUEST · 2 分钟可玩实训',
+      eyebrow: '2 分钟实战实训 · 帷幕拉开',
       title: '失窃的星铜怀表',
       subtitle: '跟着上方 5 步任务栏，亲手完成一次调查寻证与实战对抗！',
       durationMs: 2300
