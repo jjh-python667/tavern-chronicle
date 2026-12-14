@@ -1,20 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import { CharacterSheetModal } from './components/CharacterSheetModal';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { CinematicCutsceneOverlay } from './components/CinematicCutsceneOverlay';
-import { JoinRoomModal } from './components/JoinRoomModal';
 import { LeftSidebar } from './components/LeftSidebar';
-import { NewCampaignModal, SettingsModal } from './components/Modals';
-import { ModuleLibraryModal } from './components/ModuleLibraryModal';
-import { hasSeenOnboarding, OnboardingGuideModal, type GuideTab } from './components/OnboardingGuideModal';
+import type { GuideTab } from './components/OnboardingGuideModal';
 import { RightInspector, type RightInspectorTab } from './components/RightInspector';
-import { RoomModal } from './components/RoomModal';
-import { RosterModal } from './components/RosterModal';
-import { SessionRecapModal } from './components/SessionRecapModal';
 import { TableVfxLayer } from './components/TableVfxLayer';
 import { TimelinePane } from './components/TimelinePane';
 import { TopBar } from './components/TopBar';
-import { WelcomeHallModal } from './components/WelcomeHallModal';
 import { useAppStore } from './store/useAppStore';
+import { hasSeenOnboarding } from './utils/onboardingState';
+
+const CharacterSheetModal = lazy(() => import('./components/CharacterSheetModal').then((m) => ({ default: m.CharacterSheetModal })));
+const JoinRoomModal = lazy(() => import('./components/JoinRoomModal').then((m) => ({ default: m.JoinRoomModal })));
+const NewCampaignModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.NewCampaignModal })));
+const SettingsModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.SettingsModal })));
+const ModuleLibraryModal = lazy(() => import('./components/ModuleLibraryModal').then((m) => ({ default: m.ModuleLibraryModal })));
+const OnboardingGuideModal = lazy(() => import('./components/OnboardingGuideModal').then((m) => ({ default: m.OnboardingGuideModal })));
+const RoomModal = lazy(() => import('./components/RoomModal').then((m) => ({ default: m.RoomModal })));
+const RosterModal = lazy(() => import('./components/RosterModal').then((m) => ({ default: m.RosterModal })));
+const SessionRecapModal = lazy(() => import('./components/SessionRecapModal').then((m) => ({ default: m.SessionRecapModal })));
+const WelcomeHallModal = lazy(() => import('./components/WelcomeHallModal').then((m) => ({ default: m.WelcomeHallModal })));
 
 export function App() {
   const {
@@ -222,59 +226,67 @@ export function App() {
         </>
       )}
 
-      <CharacterSheetModal
-        open={Boolean(editingInvestigator)}
-        onClose={() => openCharacterSheetSafe(null)}
-        investigator={editingInvestigator}
-        rulesetPackId={campaignState?.campaign.rulesetPackId ?? 'coc7e-subset'}
-      />
+      <Suspense fallback={null}>
+        {editingInvestigator && (
+          <CharacterSheetModal
+            open={true}
+            onClose={() => openCharacterSheetSafe(null)}
+            investigator={editingInvestigator}
+            rulesetPackId={campaignState?.campaign.rulesetPackId ?? 'coc7e-subset'}
+          />
+        )}
 
-      {modal === 'settings' && <SettingsModal onClose={() => openModalSafe(null)} />}
-      {modal === 'new_campaign' && <NewCampaignModal onClose={() => openModalSafe(null)} />}
-      {modal === 'modules' && <ModuleLibraryModal onClose={() => openModalSafe(null)} />}
-      {modal === 'roster' && <RosterModal onClose={() => openModalSafe(null)} />}
-      {modal === 'recap' && <SessionRecapModal onClose={() => openModalSafe(null)} />}
-      {modal === 'room' && (
-        <RoomModal
-          onClose={() => openModalSafe(null)}
-          onOpenJoin={() => openModalSafe('join')}
-          onOpenGuide={() => {
-            setGuideTab('multiplayer');
-            openModalSafe('guide');
-          }}
-        />
-      )}
-      <WelcomeHallModal
-        open={modal === 'welcome'}
-        isGuest={Boolean(seatSession)}
-        onClose={() => openModalSafe(null)}
-        onOpenJoin={() => openModalSafe('join')}
-        onOpenModules={() => openModalSafe('modules')}
-        onOpenSettings={() => openModalSafe('settings')}
-        onOpenManual={() => {
-          setGuideTab('quickstart');
-          openModalSafe('guide');
-        }}
-      />
-      <OnboardingGuideModal
-        open={modal === 'guide'}
-        initialTab={guideTab}
-        isGuest={Boolean(seatSession)}
-        onClose={() => openModalSafe(null)}
-        onOpenModules={() => openModalSafe('modules')}
-        onOpenRoom={() => openModalSafe('room')}
-        onOpenSettings={() => openModalSafe('settings')}
-      />
-      {showJoinModal && (
-        <JoinRoomModal
-          initialCode={pendingJoinCode}
-          canDismiss={true}
-          onClose={() => {
-            clearPendingJoinCode();
-            if (modal === 'join') openModalSafe(null);
-          }}
-        />
-      )}
+        {modal === 'settings' && <SettingsModal onClose={() => openModalSafe(null)} />}
+        {modal === 'new_campaign' && <NewCampaignModal onClose={() => openModalSafe(null)} />}
+        {modal === 'modules' && <ModuleLibraryModal onClose={() => openModalSafe(null)} />}
+        {modal === 'roster' && <RosterModal onClose={() => openModalSafe(null)} />}
+        {modal === 'recap' && <SessionRecapModal onClose={() => openModalSafe(null)} />}
+        {modal === 'room' && (
+          <RoomModal
+            onClose={() => openModalSafe(null)}
+            onOpenJoin={() => openModalSafe('join')}
+            onOpenGuide={() => {
+              setGuideTab('multiplayer');
+              openModalSafe('guide');
+            }}
+          />
+        )}
+        {modal === 'welcome' && (
+          <WelcomeHallModal
+            open={true}
+            isGuest={Boolean(seatSession)}
+            onClose={() => openModalSafe(null)}
+            onOpenJoin={() => openModalSafe('join')}
+            onOpenModules={() => openModalSafe('modules')}
+            onOpenSettings={() => openModalSafe('settings')}
+            onOpenManual={() => {
+              setGuideTab('quickstart');
+              openModalSafe('guide');
+            }}
+          />
+        )}
+        {modal === 'guide' && (
+          <OnboardingGuideModal
+            open={true}
+            initialTab={guideTab}
+            isGuest={Boolean(seatSession)}
+            onClose={() => openModalSafe(null)}
+            onOpenModules={() => openModalSafe('modules')}
+            onOpenRoom={() => openModalSafe('room')}
+            onOpenSettings={() => openModalSafe('settings')}
+          />
+        )}
+        {showJoinModal && (
+          <JoinRoomModal
+            initialCode={pendingJoinCode}
+            canDismiss={true}
+            onClose={() => {
+              clearPendingJoinCode();
+              if (modal === 'join') openModalSafe(null);
+            }}
+          />
+        )}
+      </Suspense>
       <TableVfxLayer />
       <CinematicCutsceneOverlay />
     </div>

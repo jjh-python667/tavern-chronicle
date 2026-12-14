@@ -13,7 +13,7 @@ import {
 import { useAppStore } from '../store/useAppStore';
 import { APP_ICON_URL, resolvePosterArtwork } from '../utils/artworkManifest';
 import { ArtworkBackdrop } from './ArtworkBackdrop';
-import { markOnboardingSeen } from './OnboardingGuideModal';
+import { markOnboardingSeen } from '../utils/onboardingState';
 import { type SceneArtTheme } from './SceneIllustration';
 
 interface StoryPoster {

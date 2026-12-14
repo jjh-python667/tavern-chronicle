@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   Bot,
@@ -46,12 +46,13 @@ import { AmbientControl } from './AmbientControl';
 import { AvatarBadge } from './AvatarBadge';
 import { ClockDial } from './ClockDial';
 import { DiceStageOverlay } from './DiceStageOverlay';
-import { ExplorationMap } from './ExplorationMap';
 import { PartyPollBar } from './PartyPollBar';
 import { SceneStageBanner } from './SceneStageBanner';
-import { TacticalTable } from './TacticalTable';
 import { TutorialQuestHud } from './TutorialQuestHud';
 import { ChronicleProse } from './ChronicleProse';
+
+const ExplorationMap = lazy(() => import('./ExplorationMap').then((m) => ({ default: m.ExplorationMap })));
+const TacticalTable = lazy(() => import('./TacticalTable').then((m) => ({ default: m.TacticalTable })));
 import { buildBeginnerActionOptions, explainEventForBeginner } from '../utils/beginnerGuide';
 import { compressImageFileToDataUrl } from '../utils/imageCompress';
 import { playUiSoftTapSfx } from '../utils/sfx';
@@ -1760,8 +1761,10 @@ export function TimelinePane({
         </div>
       )}
 
-      {exploreOpen && <ExplorationMap onClose={() => setExploreOpen(false)} />}
-      {mapOpen && <TacticalTable key={activeBranch.id} state={campaignState} />}
+      <Suspense fallback={null}>
+        {exploreOpen && <ExplorationMap onClose={() => setExploreOpen(false)} />}
+        {mapOpen && <TacticalTable key={activeBranch.id} state={campaignState} />}
+      </Suspense>
       <DiceStageOverlay />
 
       {/* Restrained Non-Blocking Sync & Reconnect Strip */}
