@@ -34,8 +34,8 @@
 
 | 阶段 | 状态 | Commit SHA | 核心改动 | 验证结果 |
 |---|---|---|---|---|
-| **Phase 0**：仓库测绘、基线锁定、D1 排查与 CI 巡检 | `DONE` | 本提交（待 Phase 1 回填短 SHA） | 切出 `feat/v1.2-polish`；完成全仓测绘、D1 归属核查、CI/Release 静态巡检并建立 `UPGRADE_PROGRESS.md` | `pnpm typecheck` 通过（21.54s）；`pnpm test` 79/79 通过（27.33s）；`ci.yml` / `release.yml` 近期云端全绿 |
-| **Phase 1**：联机稳态、增量补拉、动作幂等与防剧透加固 (P0) | `PENDING` | - | 待执行：`room_seq` 环形缓冲与补拉、写操作 `action_id` 幂等、心跳与切后台恢复、防剧透全路径复核 | - |
+| **Phase 0**：仓库测绘、基线锁定、D1 排查与 CI 巡检 | `DONE` | `49512a3` | 切出 `feat/v1.2-polish`；完成全仓测绘、D1 归属核查、CI/Release 静态巡检并建立 `UPGRADE_PROGRESS.md` | `pnpm typecheck` 通过（21.54s）；`pnpm test` 79/79 通过（27.33s）；`ci.yml` / `release.yml` 近期云端全绿 |
+| **Phase 1**：联机稳态、增量补拉、动作幂等与防剧透加固 (P0) | `DONE` | `(本提交)` | `room_seq` / `room_epoch` 200 条环形缓冲增量补拉与溢出自动回退；HTTP/WS 全写接口 `action_id` 幂等与并发单飞；双端心跳+切后台主动探活+顶部克制同步状态条；`cloudflared` 进程防孤儿与错误透出；重放/快照全路径防剧透隔离 | `pnpm typecheck` 通过（20.41s）；`pnpm test` 83/83 通过（28.90s，含新增 4 项同步/幂等/防剧透/心跳集成测试）；`pnpm build` 通过（31.33s） |
 | **Phase 2**：AI 三层记忆、双模型降延迟与防出戏提示词 (P1) | `PENDING` | - | 待执行：权威状态账本/异步滚动摘要/原文三层组装、判官 JSON 容错与阶段态流式反馈、防出戏加固 | - |
 | **Phase 3**：手机竖屏手感、Web Audio 柔化与核心剧本自检 (P2-A) | `PENDING` | - | 待执行：375×812 / 390×844 适配与战术图列表视图、Web Audio 柔化与独立音量、入门剧本死锁/schema 自检 | - |
 | **Phase 4**：静态视觉资源加载层与分批高质量素材升级 (P2-B) | `PENDING` | - | 待执行：集中式 WebP/PNG 资产清单 + SVG 兜底、Batch 1（≤6 张）素材生成压缩与 `ASSETS_MANIFEST.md` | - |
@@ -77,6 +77,16 @@ cf d1 insights recommendations
   - Node 版本（`26`）、pnpm 版本（`12.23.0`）、`--frozen-lockfile`、`pnpm build`、`pnpm test`、`pnpm bundle:sidecar:release`、`--config src-tauri/tauri.release.conf.json` 与 `SHA256SUMS.txt` 校验和上传步骤均一致完整。
   - 实测远端最新记录：`CI (main)` 在 `6c03de4` 上全绿（`1m17s`），`Release Desktop Installers (v1.1.0)` 双端 Windows + macOS 构建全绿（`6m23s`）。
 - 未修改工作流文件与任何发布密钥。
+
+---
+
+## Phase 1 联机稳态与防剧透加固记录
+
+- **房间有序序号与增量补拉**：`apps/server/src/realtime/hub.ts` 为每间房维护单调递增 `room_seq`、房间纪元 `room_epoch` 与 200 条环形缓冲区；客户端重连携带 `last_seen_seq` / `room_epoch` 时按序补发缺失事件并下发 `sync_caught_up`，遇缓冲区溢出、纪元变化或序号异常则下发 `sync_resync_required` 触发前端全量快照回退。高频逐字流式分片 `narration_delta` 仅实时推送不占环形缓冲，避免长旁白挤爆重放窗口。
+- **全路径防剧透隔离**：实时广播、环形缓冲增量重放、以及全量快照回退均按已认证连接的 `(audience, seatId)` 动态执行 `filterEventsByAudience` 与 `projectWorldStateForAudience`，确保 `/rh` 暗骰、`GM_SECRET_NOTE`、他人 `WHISPER`、`gm_only` 时钟、`gmAgenda` 与 `gm_secret` 词条零泄露。
+- **全链路 `action_id` 幂等与单飞**：新增 `apps/server/src/realtime/idempotency.ts`；回合编排 `apps/server/src/engine/orchestrator.ts` 对并发重复 `action_id` 加单飞锁（防止重复调用 `proposeIntent` 与双扣幸运/资源），对带显式 `action_id` 的断网重放允许跨 head 安全命中幂等；HTTP JSON 写接口（`/gm/publish`、`/ai-npc/act`、`/summary`、`/fork`、`/roster/import`）与 WS 写操作（投票、桌外聊天、反应、聚光灯、协助、准备）统一按 `action_id` 去重。
+- **心跳探活、切后台恢复与 `cloudflared` 健壮性**：服务端 20s 心跳巡检 + 50s 静默死连接剔除；前端 `apps/web/src/api/client.ts` / `useAppStore.ts` / `TimelinePane.tsx` 增加 8s `pong` 超时重连、带抖动指数退避（上限 15s）、`visibilitychange`/`online` 3s 快速探活与顶部克制非阻塞同步状态条（含「立即重连」按钮）；`apps/server/src/realtime/tunnel.ts` 增加并发启动合并、主进程退出子进程清理与中文断连诊断透出。
+- **新增回归测试**：`apps/server/test/sync-hardening.integration.test.ts` 4 项端到端集成测试全部通过（有序补拉 + 溢出/纪元回退、HTTP/WS 并发与跨 head 幂等去重、增量重放 + 快照回退双路径防剧透隔离、原始半开 TCP 静默死连接心跳剔除）。
 
 ---
 

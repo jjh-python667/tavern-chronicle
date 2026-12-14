@@ -39,7 +39,8 @@ import { TurnOrchestrator, type SsePacket } from './engine/orchestrator.js';
 import { matchesImage } from './image-asset.js';
 import type { LlmAdapter } from './llm/adapter.js';
 import { resolveAdapters } from './llm/factory.js';
-import { RealtimeHub, type RoomConnection } from './realtime/hub.js';
+import { RealtimeHub, type RealtimeHubOptions, type RoomConnection } from './realtime/hub.js';
+import { extractActionId, RoomIdempotencyCache } from './realtime/idempotency.js';
 import { QuickTunnelManager, type TunnelStatus } from './realtime/tunnel.js';
 
 export interface RuntimeNetworkState {
@@ -54,6 +55,7 @@ export interface CreateAppOptions {
   rng?: DiceSource;
   adapterOverride?: { narrator: LlmAdapter; gmIntent: LlmAdapter };
   tunnelOverride?: Pick<QuickTunnelManager, 'getStatus' | 'installBinary' | 'start' | 'stop'>;
+  hubOptions?: RealtimeHubOptions;
   gmToken?: string;
   runtimeInfo?: RuntimeNetworkState;
 }
@@ -178,7 +180,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   const repo = new Repository(db, options.rng);
   repo.ensureDemoSeed();
 
-  const hub = new RealtimeHub();
+  const hub = new RealtimeHub(options.hubOptions);
+  const httpIdempotency = new RoomIdempotencyCache<unknown>();
   const tunnelDataDir = options.dbPath === ':memory:' ? process.cwd() : dirname(options.dbPath);
   const tunnel = options.tunnelOverride ?? new QuickTunnelManager(tunnelDataDir);
   const orchestrator = new TurnOrchestrator(repo, options.rng, options.adapterOverride, hub);
@@ -199,7 +202,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       cb(null, {
         origin: isAllowedOrigin(origin, hostHeader),
         methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-        allowedHeaders: ['Content-Type', 'x-seat-token', 'x-gm-token']
+        allowedHeaders: ['Content-Type', 'x-seat-token', 'x-gm-token', 'x-action-id']
       });
     }
   });
@@ -368,45 +371,54 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return { ok: true };
   });
 
-  app.post('/api/campaigns/:id/roster/import', async (req) => {
+  app.post('/api/campaigns/:id/roster/import', async (req, reply) => {
     assertHost(req);
     const { id } = req.params as { id: string };
     const Body = z.object({ rosterId: z.string().min(1) });
     const b = Body.parse(req.body);
-    const camp = repo.getCampaign(id);
-    if (!camp) throw new NotFoundError(`找不到战役: ${id}`);
-    const saved = repo.getRosterCharacter(b.rosterId);
-    if (!saved) throw new NotFoundError(`找不到档案库角色: ${b.rosterId}`);
-    if (saved.rulesetPackId !== camp.rulesetPackId) {
-      throw new ValidationFailedError(
-        `规则体系不匹配：角色「${saved.name}」属于 ${saved.rulesetPackId}，无法导入 ${camp.rulesetPackId} 战役`
-      );
-    }
-    const branch = repo.getBranch(camp.activeBranchId)!;
-    const gmSeat = repo.getSeats(id).find((s) => s.role === 'gm') ?? repo.getSeats(id)[0];
-    const importedInv: InvestigatorState = {
-      ...structuredClone(saved.investigator),
-      id: `${camp.rulesetPackId === 'dnd5e-subset' ? 'hero' : 'inv'}_roster_${randomUUID().slice(0, 6)}`,
-      isEnemy: false
+    const actionId = extractActionId(req.body, req.headers['x-action-id']);
+    const run = async () => {
+      const camp = repo.getCampaign(id);
+      if (!camp) throw new NotFoundError(`找不到战役: ${id}`);
+      const saved = repo.getRosterCharacter(b.rosterId);
+      if (!saved) throw new NotFoundError(`找不到档案库角色: ${b.rosterId}`);
+      if (saved.rulesetPackId !== camp.rulesetPackId) {
+        throw new ValidationFailedError(
+          `规则体系不匹配：角色「${saved.name}」属于 ${saved.rulesetPackId}，无法导入 ${camp.rulesetPackId} 战役`
+        );
+      }
+      const branch = repo.getBranch(camp.activeBranchId)!;
+      const gmSeat = repo.getSeats(id).find((s) => s.role === 'gm') ?? repo.getSeats(id)[0];
+      const importedInv: InvestigatorState = {
+        ...structuredClone(saved.investigator),
+        id: `${camp.rulesetPackId === 'dnd5e-subset' ? 'hero' : 'inv'}_roster_${randomUUID().slice(0, 6)}`,
+        isEnemy: false
+      };
+      const commitRes = repo.commitCommandAtomic({
+        commandId: actionId ? `roster_${actionId}` : `cmd_roster_${randomUUID().slice(0, 10)}`,
+        campaignId: camp.id,
+        branchId: branch.id,
+        expectedRevisionId: branch.headRevisionId,
+        seatId: gmSeat.id,
+        actionType: 'ADD_INVESTIGATOR',
+        payload: { investigator: importedInv }
+      });
+      if (!commitRes.idempotentHit) {
+        hub.broadcastHeadUpdated(camp.id, branch.id, commitRes.revision.id);
+        hub.broadcastAdjudicated(camp.id, {
+          branchId: branch.id,
+          revision: commitRes.revision,
+          events: commitRes.events,
+          state: commitRes.state
+        });
+        hub.broadcastRefresh(camp.id, branch.id);
+      }
+      return { investigator: importedInv, revision: commitRes.revision };
     };
-    const commitRes = repo.commitCommandAtomic({
-      commandId: `cmd_roster_${randomUUID().slice(0, 10)}`,
-      campaignId: camp.id,
-      branchId: branch.id,
-      expectedRevisionId: branch.headRevisionId,
-      seatId: gmSeat.id,
-      actionType: 'ADD_INVESTIGATOR',
-      payload: { investigator: importedInv }
-    });
-    hub.broadcastHeadUpdated(camp.id, branch.id, commitRes.revision.id);
-    hub.broadcastAdjudicated(camp.id, {
-      branchId: branch.id,
-      revision: commitRes.revision,
-      events: commitRes.events,
-      state: commitRes.state
-    });
-    hub.broadcastRefresh(camp.id, branch.id);
-    return { investigator: importedInv, revision: commitRes.revision };
+    if (!actionId) return run();
+    const { value, replayed } = await httpIdempotency.runOnce(id, `roster_import:${actionId}`, run);
+    if (replayed) reply.header('x-idempotent-replay', 'true');
+    return value;
   });
 
   // Public room preview & join endpoints for classmates on LAN / Virtual LAN
@@ -661,10 +673,17 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return reply.type(asset.mimeType).send(asset.bytes);
   });
 
-  // Realtime WebSocket endpoint with per-seat audience isolation
+  // Realtime WebSocket endpoint with per-seat audience isolation, seq replay & heartbeat
   app.get('/api/campaigns/:id/ws', { websocket: true }, (socket, req) => {
     const { id } = req.params as { id: string };
-    const q = req.query as { token?: string; gmToken?: string; branchId?: string; audience?: string };
+    const q = req.query as {
+      token?: string;
+      gmToken?: string;
+      branchId?: string;
+      audience?: string;
+      last_seen_seq?: string;
+      room_epoch?: string;
+    };
     let caller: CallerContext;
     try {
       caller = resolveCaller(req, id, { token: q.token, gmToken: q.gmToken });
@@ -696,29 +715,56 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       playerName: caller.playerName,
       audience
     };
-    const detach = hub.addConnection(connection);
+
+    const parsedLastSeq =
+      q.last_seen_seq !== undefined && /^\d+$/.test(q.last_seen_seq.trim())
+        ? Number.parseInt(q.last_seen_seq.trim(), 10)
+        : undefined;
+    const resumeOpts =
+      parsedLastSeq !== undefined
+        ? {
+            lastSeenSeq: parsedLastSeq,
+            roomEpoch: typeof q.room_epoch === 'string' && q.room_epoch.trim() ? q.room_epoch.trim() : undefined
+          }
+        : undefined;
+
+    const detach = hub.addConnection(connection, resumeOpts);
+
+    socket.on('pong', () => hub.markAlive(connection));
 
     socket.on('message', (raw: Buffer | string) => {
       try {
-        if (raw.length > 2048) return;
+        if (raw.length > 4096) return;
+        hub.markAlive(connection);
         const msg = JSON.parse(raw.toString()) as Record<string, unknown>;
+        if (msg.type === 'pong') return;
+        if (msg.type === 'ping') {
+          hub.handleClientPing(connection, msg);
+          return;
+        }
+        if (msg.type === 'sync_resume') {
+          const rawSeq = msg.last_seen_seq ?? msg.lastSeenSeq;
+          const rawEpoch = msg.room_epoch ?? msg.roomEpoch;
+          hub.handleSyncResume(connection, {
+            lastSeenSeq: typeof rawSeq === 'number' ? rawSeq : Number(rawSeq),
+            roomEpoch: typeof rawEpoch === 'string' ? rawEpoch : undefined
+          });
+          return;
+        }
         if (msg.type === 'map_ping') hub.ping(connection, msg);
-        if (msg.type === 'set_ready') hub.setReady(connection, Boolean(msg.ready));
-        if (msg.type === 'reset_ready') hub.resetAllReady(connection, caller.isHost || caller.isGmAuthorized);
+        if (msg.type === 'set_ready') hub.setReady(connection, Boolean(msg.ready), msg);
+        if (msg.type === 'reset_ready') hub.resetAllReady(connection, caller.isHost || caller.isGmAuthorized, msg);
         if (msg.type === 'typing') hub.typing(connection, msg);
         if (msg.type === 'poll_create') hub.createPoll(connection, msg);
         if (msg.type === 'poll_vote') hub.votePoll(connection, msg);
-        if (msg.type === 'poll_close') hub.closePoll(connection);
+        if (msg.type === 'poll_close') hub.closePoll(connection, msg);
         if (msg.type === 'offer_assist') hub.offerAssist(connection, msg);
         if (msg.type === 'consume_assist') hub.consumeAssist(connection, msg);
         if (msg.type === 'ooc_chat') hub.sendOocChat(connection, msg);
         if (msg.type === 'table_reaction') hub.sendReaction(connection, msg);
         if (msg.type === 'turn_spotlight') hub.setTurnSpotlight(connection, msg, caller.isHost || caller.isGmAuthorized);
-        if (msg.type === 'ping') {
-          socket.send(JSON.stringify({ type: 'pong', ...(typeof msg.ts === 'number' ? { ts: msg.ts } : {}) }));
-        }
       } catch {
-        // ignore malformed ping frames
+        // ignore malformed frames
       }
     });
 
@@ -732,6 +778,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       branchId: z.string().min(1),
       expectedRevisionId: z.string().min(1),
       commandId: z.string().optional(),
+      action_id: z.string().min(1).max(128).optional(),
+      actionId: z.string().min(1).max(128).optional(),
       input: z.string().optional(),
       beginnerMode: z.boolean().optional(),
       directCommand: z
@@ -743,6 +791,9 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         .optional()
     });
     const body = Body.parse(req.body);
+    const headerActionId = extractActionId(undefined, req.headers['x-action-id']);
+    const resolvedActionId = body.action_id ?? body.actionId ?? headerActionId ?? undefined;
+    const effectiveCommandId = resolvedActionId ?? body.commandId;
     const mapTurn = Boolean(body.directCommand && isMapAction(body.directCommand.actionType));
     const gmAuthorized = caller.isGmAuthorized || (mapTurn && caller.isHost);
     if (body.directCommand?.seatRole === 'gm' && !gmAuthorized) {
@@ -799,7 +850,13 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
           callerSeatId: caller.seatId,
           isGmAuthorized: gmAuthorized,
           signal: abortController.signal,
-          ...body
+          branchId: body.branchId,
+          expectedRevisionId: body.expectedRevisionId,
+          commandId: effectiveCommandId,
+          actionIdUsed: Boolean(resolvedActionId),
+          input: body.input,
+          beginnerMode: body.beginnerMode,
+          directCommand: body.directCommand
         },
         (pkt) => {
           if (!reply.raw.writableEnded) {
@@ -844,7 +901,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return orchestrator.generateGmAssistDraft({ campaignId: id, ...b });
   });
 
-  app.post('/api/campaigns/:id/gm/publish', async (req) => {
+  app.post('/api/campaigns/:id/gm/publish', async (req, reply) => {
     const { id } = req.params as { id: string };
     const caller = resolveCaller(req, id);
     if (!caller.isGmAuthorized) throw new AuthError(403, '仅 GM 可发布正式主持人旁白');
@@ -856,10 +913,18 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       authorName: z.string().optional()
     });
     const b = Body.parse(req.body);
-    return orchestrator.publishGmNarration({ campaignId: id, ...b });
+    const actionId = extractActionId(req.body, req.headers['x-action-id']);
+    if (!actionId) return orchestrator.publishGmNarration({ campaignId: id, ...b });
+    const { value, replayed } = await httpIdempotency.runOnce(
+      id,
+      `gm_publish:${caller.seatId ?? 'gm'}:${actionId}`,
+      () => orchestrator.publishGmNarration({ campaignId: id, ...b })
+    );
+    if (replayed) reply.header('x-idempotent-replay', 'true');
+    return value;
   });
 
-  app.post('/api/campaigns/:id/ai-npc/act', async (req) => {
+  app.post('/api/campaigns/:id/ai-npc/act', async (req, reply) => {
     const { id } = req.params as { id: string };
     const caller = resolveCaller(req, id);
     if (!caller.isHost && !caller.isGmAuthorized) throw new AuthError(403, '仅房主或 GM 可触发 AI 队友行动');
@@ -870,7 +935,15 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       prompt: z.string().optional()
     });
     const b = Body.parse(req.body);
-    return orchestrator.runAiNpcTurn({ campaignId: id, ...b });
+    const actionId = extractActionId(req.body, req.headers['x-action-id']);
+    if (!actionId) return orchestrator.runAiNpcTurn({ campaignId: id, ...b });
+    const { value, replayed } = await httpIdempotency.runOnce(
+      id,
+      `ai_npc_act:${caller.seatId ?? 'host'}:${actionId}`,
+      () => orchestrator.runAiNpcTurn({ campaignId: id, ...b })
+    );
+    if (replayed) reply.header('x-idempotent-replay', 'true');
+    return value;
   });
 
   app.post('/api/campaigns/:id/revisions/:revId/swipe', async (req, reply) => {
@@ -964,7 +1037,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return { event: updated };
   });
 
-  app.post('/api/campaigns/:id/summary', async (req) => {
+  app.post('/api/campaigns/:id/summary', async (req, reply) => {
     const { id } = req.params as { id: string };
     const caller = resolveCaller(req, id);
     if (!caller.isHost && !caller.isGmAuthorized) {
@@ -976,7 +1049,15 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       manualText: z.string().optional()
     });
     const b = Body.parse(req.body);
-    return orchestrator.generateRollingSummary({ campaignId: id, ...b });
+    const actionId = extractActionId(req.body, req.headers['x-action-id']);
+    if (!actionId) return orchestrator.generateRollingSummary({ campaignId: id, ...b });
+    const { value, replayed } = await httpIdempotency.runOnce(
+      id,
+      `summary:${caller.seatId ?? 'host'}:${actionId}`,
+      () => orchestrator.generateRollingSummary({ campaignId: id, ...b })
+    );
+    if (replayed) reply.header('x-idempotent-replay', 'true');
+    return value;
   });
 
   app.post('/api/campaigns/:id/revisions/:revId/select-narration', async (req) => {
@@ -997,7 +1078,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return res;
   });
 
-  app.post('/api/campaigns/:id/fork', async (req) => {
+  app.post('/api/campaigns/:id/fork', async (req, reply) => {
     const { id } = req.params as { id: string };
     const caller = resolveCaller(req, id);
     if (!caller.isHost && !caller.isGmAuthorized) {
@@ -1009,14 +1090,21 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       name: z.string().optional()
     });
     const b = Body.parse(req.body);
-    const branch = repo.forkBranch({
-      campaignId: id,
-      sourceBranchId: b.sourceBranchId,
-      fromRevisionId: b.fromRevisionId,
-      name: b.name
-    });
-    hub.broadcastRefresh(id, branch.id);
-    return { branch };
+    const actionId = extractActionId(req.body, req.headers['x-action-id']);
+    const run = async () => {
+      const branch = repo.forkBranch({
+        campaignId: id,
+        sourceBranchId: b.sourceBranchId,
+        fromRevisionId: b.fromRevisionId,
+        name: b.name
+      });
+      hub.broadcastRefresh(id, branch.id);
+      return { branch };
+    };
+    if (!actionId) return run();
+    const { value, replayed } = await httpIdempotency.runOnce(id, `fork:${caller.seatId ?? 'host'}:${actionId}`, run);
+    if (replayed) reply.header('x-idempotent-replay', 'true');
+    return value;
   });
 
   app.post('/api/campaigns/:id/switch-branch', async (req) => {
@@ -1541,6 +1629,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   }
 
   app.addHook('onClose', async () => {
+    hub.close();
     tunnel.stop();
     db.close();
   });

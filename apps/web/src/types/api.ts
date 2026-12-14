@@ -42,6 +42,7 @@ export interface SeatSession {
 }
 
 export type WsConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+export type WsSyncStatus = 'idle' | 'reconnecting' | 'syncing' | 'synced';
 
 export interface OocChatMessage {
   id: string;

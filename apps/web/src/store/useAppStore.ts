@@ -4,6 +4,7 @@ import {
   apiJson,
   connectCampaignWebSocket,
   downloadFromApi,
+  generateActionId,
   generateClientId,
   getStoredSeatSession,
   setDesktopLanMode,
@@ -41,7 +42,8 @@ import type {
   TurnSpotlight,
   UiViewMode,
   VfxBurst,
-  WsConnectionStatus
+  WsConnectionStatus,
+  WsSyncStatus
 } from '../types/api';
 import {
   getSfxEnabled,
@@ -280,6 +282,7 @@ interface AppStore {
 
   // Phase 2 Multiplayer & Module state
   wsStatus: WsConnectionStatus;
+  wsSyncStatus: WsSyncStatus;
   wsLatencyMs: number | null;
   seatSession: SeatSession | null;
   pendingJoinCode: string | null;
@@ -340,6 +343,7 @@ interface AppStore {
   setOocOpen: (open: boolean) => void;
   sendTableReaction: (emoji: string, label: string) => boolean;
   setTurnSpotlight: (targetSeatId: string | null, targetName?: string, note?: string) => boolean;
+  reconnectRealtimeNow: () => void;
   abortActiveStream: () => void;
   setViewMode: (mode: UiViewMode) => Promise<void>;
   clearError: () => void;
@@ -498,6 +502,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   errorBanner: null,
 
   wsStatus: 'disconnected',
+  wsSyncStatus: 'idle',
   wsLatencyMs: null,
   seatSession: getStoredSeatSession(),
   pendingJoinCode: null,
@@ -781,34 +786,34 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   createPoll: (question, options) => {
-    const sent = realtime?.send({ type: 'poll_create', question, options });
+    const sent = realtime?.send({ type: 'poll_create', action_id: generateActionId(), question, options });
     if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法发起队伍表决。' });
     return Boolean(sent);
   },
 
   votePoll: (optionId) => {
-    const sent = realtime?.send({ type: 'poll_vote', optionId });
+    const sent = realtime?.send({ type: 'poll_vote', action_id: generateActionId(), optionId });
     if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法投票。' });
     return Boolean(sent);
   },
 
   closePoll: () => {
-    return Boolean(realtime?.send({ type: 'poll_close' }));
+    return Boolean(realtime?.send({ type: 'poll_close', action_id: generateActionId() }));
   },
 
   offerAssist: (targetActorId, note, helperName) => {
-    const sent = realtime?.send({ type: 'offer_assist', targetActorId, note, helperName });
+    const sent = realtime?.send({ type: 'offer_assist', action_id: generateActionId(), targetActorId, note, helperName });
     if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法发送协助。' });
     return Boolean(sent);
   },
 
   consumeAssist: (targetActorId, assistId) => {
-    realtime?.send({ type: 'consume_assist', targetActorId, assistId });
+    realtime?.send({ type: 'consume_assist', action_id: generateActionId(), targetActorId, assistId });
   },
 
   toggleReady: () => {
     const next = !get().selfReady;
-    const sent = realtime?.send({ type: 'set_ready', ready: next });
+    const sent = realtime?.send({ type: 'set_ready', action_id: generateActionId(), ready: next });
     if (sent) {
       set({ selfReady: next });
     } else {
@@ -817,7 +822,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   resetAllReady: () => {
-    const sent = realtime?.send({ type: 'reset_ready' });
+    const sent = realtime?.send({ type: 'reset_ready', action_id: generateActionId() });
     if (sent) set({ selfReady: false });
     return Boolean(sent);
   },
@@ -829,7 +834,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   sendOocMessage: (text) => {
     const clean = text.trim();
     if (!clean) return false;
-    const sent = realtime?.send({ type: 'ooc_chat', text: clean });
+    const sent = realtime?.send({ type: 'ooc_chat', action_id: generateActionId(), text: clean });
     if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法发送桌外消息。' });
     return Boolean(sent);
   },
@@ -839,18 +844,28 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   sendTableReaction: (emoji, label) => {
-    return Boolean(realtime?.send({ type: 'table_reaction', emoji, label }));
+    return Boolean(realtime?.send({ type: 'table_reaction', action_id: generateActionId(), emoji, label }));
   },
 
   setTurnSpotlight: (targetSeatId, targetName, note) => {
     return Boolean(
       realtime?.send({
         type: 'turn_spotlight',
+        action_id: generateActionId(),
         targetSeatId: targetSeatId ?? '',
         ...(targetName ? { targetName } : {}),
         ...(note ? { note } : {})
       })
     );
+  },
+
+  reconnectRealtimeNow: () => {
+    if (realtime) {
+      realtime.reconnectNow();
+    } else {
+      const id = get().activeCampaignId;
+      if (id) void get().connectRealtime(id);
+    }
   },
 
   abortActiveStream: () => {
@@ -884,6 +899,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       remoteStreamingText: '',
       remoteStreamingRevisionId: null,
       wsStatus: 'connecting',
+      wsSyncStatus: 'idle',
       wsLatencyMs: null
     });
     const mode = modeOverride ?? get().viewMode;
@@ -907,6 +923,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
               };
             });
           } else if (msg.type === 'table_reaction') {
+            if (msg.replay === true) return;
             const st = get().campaignState;
             if (!st || !msg.branchId || msg.branchId === st.activeBranch.id) {
               const id = generateClientId('react');
@@ -992,7 +1009,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
               set({ campaignState: { ...st, activeBranch: { ...st.activeBranch, headRevisionId: msg.headRevisionId } } });
             }
           } else if (msg.type === 'turn_adjudicated' || msg.type === 'state_sync') {
-            if (msg.type === 'turn_adjudicated' && Array.isArray(msg.events)) {
+            if (msg.type === 'turn_adjudicated' && Array.isArray(msg.events) && msg.replay !== true) {
               get().triggerTableEventsFeedback(msg.events as GameEvent[]);
             }
             if (msg.type === 'state_sync') {
@@ -1011,7 +1028,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
               wsLatencyMs: latencyMs === undefined ? s.wsLatencyMs : latencyMs
             }));
           },
-          onReconnect: () => {
+          onSyncStatusChange: (wsSyncStatus) => {
+            if (mySeq !== wsSessionSeq) return;
+            set({ wsSyncStatus });
+          },
+          onResyncRequired: () => {
             if (mySeq === wsSessionSeq && get().activeCampaignId === campaignId) {
               void get().loadCampaignState(campaignId);
             }
@@ -1149,8 +1170,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const gm = !seatSession && viewMode === 'gm_debug';
     set({ mapBusy: true, errorBanner: null });
     try {
+      const mapActionId = generateActionId();
       await streamPostSse('/api/campaigns/' + id + '/turns', {
-        branchId, expectedRevisionId, commandId: generateClientId('map'),
+        branchId, expectedRevisionId, action_id: mapActionId, commandId: mapActionId,
         directCommand: { actionType, payload, seatRole: gm ? 'gm' : 'player' }
       }, {
         onAdjudicated: ({ state, revision }) => {
@@ -1192,17 +1214,19 @@ export const useAppStore = create<AppStore>((set, get) => ({
       errorBanner: null
     });
 
+    // Single UUID action_id per user action submission so network/conflict retries are strictly idempotent
+    const actionId = generateActionId();
     const executeAttempt = async (expectedRevisionId: string): Promise<{ conflict: boolean }> => {
       let conflict = false;
       hadError = false;
-      const commandId = generateClientId('cmd');
       try {
         await streamPostSse(
           `/api/campaigns/${startCampaignId}/turns`,
           {
             branchId: startBranchId,
             expectedRevisionId,
-            commandId,
+            action_id: actionId,
+            commandId: actionId,
             input,
             beginnerMode: get().beginnerMode,
             directCommand
@@ -1328,6 +1352,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const res = await apiJson<{ branch: { id: string } }>(`/api/campaigns/${st.campaign.id}/fork`, {
       method: 'POST',
       body: JSON.stringify({
+        action_id: generateActionId(),
         sourceBranchId: st.activeBranch.id,
         fromRevisionId,
         name
@@ -1658,7 +1683,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     try {
       await apiJson(`/api/campaigns/${id}/roster/import`, {
         method: 'POST',
-        body: JSON.stringify({ rosterId })
+        body: JSON.stringify({ action_id: generateActionId(), rosterId })
       });
       await get().loadCampaignState(id, get().campaignState?.activeBranch.id);
       return true;
@@ -1821,6 +1846,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       await apiJson(`/api/campaigns/${st.campaign.id}/gm/publish`, {
         method: 'POST',
         body: JSON.stringify({
+          action_id: generateActionId(),
           branchId: st.activeBranch.id,
           expectedRevisionId: st.activeBranch.headRevisionId,
           text: text.trim(),
@@ -1842,6 +1868,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     await apiJson(`/api/campaigns/${st.campaign.id}/ai-npc/act`, {
       method: 'POST',
       body: JSON.stringify({
+        action_id: generateActionId(),
         branchId: st.activeBranch.id,
         expectedRevisionId: st.activeBranch.headRevisionId,
         npcSeatId,
@@ -1993,6 +2020,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const res = await apiJson<{ summary: string }>(`/api/campaigns/${st.campaign.id}/summary`, {
         method: 'POST',
         body: JSON.stringify({
+          action_id: generateActionId(),
           branchId: st.activeBranch.id,
           expectedRevisionId: st.activeBranch.headRevisionId,
           manualText

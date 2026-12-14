@@ -47,6 +47,7 @@ function escapeHtml(raw: string): string {
 export class TurnOrchestrator {
   private readonly lastTelemetryByCampaign = new Map<string, ContextTelemetry>();
   private readonly pendingInitialNarrations = new Map<string, Promise<Narration>>();
+  private readonly pendingCommandCommits = new Map<string, Promise<void>>();
 
   constructor(
     private readonly repo: Repository,
@@ -80,6 +81,7 @@ export class TurnOrchestrator {
       branchId: string;
       expectedRevisionId: string;
       commandId?: string;
+      actionIdUsed?: boolean;
       input?: string;
       callerSeatId?: string;
       isGmAuthorized?: boolean;
@@ -131,25 +133,70 @@ export class TurnOrchestrator {
     let seatId = actingSeat.id;
     let usedPath: 'ai_gm_two_phase' | 'fast_direct' = 'fast_direct';
 
-    const existingCommandRec = params.commandId ? this.repo.getCommandRecord(params.commandId) : null;
-    if (existingCommandRec) {
-      if (
-        existingCommandRec.campaignId !== campaign.id ||
-        existingCommandRec.branchId !== branch.id ||
-        existingCommandRec.expectedRevisionId !== params.expectedRevisionId
-      ) {
-        throw new RevisionConflictError(`commandId ${params.commandId} 与已提交命令上下文不一致`);
+    // Single-flight guard across intent proposal + atomic SQLite commit for identical action_id/commandId
+    const flightKey = params.commandId
+      ? `${campaign.id}:${branch.id}:${actingSeat.id}:${params.commandId}`
+      : null;
+    if (flightKey) {
+      const inFlightCommit = this.pendingCommandCommits.get(flightKey);
+      if (inFlightCommit) {
+        try {
+          await inFlightCommit;
+        } catch {
+          // If the leader failed before committing, fall through and let this retry attempt cleanly
+        }
       }
-      if (
-        callerIsPlayerSeat &&
-        existingCommandRec.seatId !== actingSeat.id
-      ) {
-        throw new ForbiddenError('无权访问其他席位的命令记录');
+    }
+
+    let resolveCommitGate: (() => void) | null = null;
+    let rejectCommitGate: ((err: unknown) => void) | null = null;
+    let ownsCommitGate = false;
+    const ensureCommitGate = () => {
+      if (!flightKey || ownsCommitGate) return;
+      ownsCommitGate = true;
+      const gate = new Promise<void>((res, rej) => {
+        resolveCommitGate = res;
+        rejectCommitGate = rej;
+      });
+      // Prevent unhandled rejection warning if no follower awaits this gate
+      gate.catch(() => {});
+      this.pendingCommandCommits.set(flightKey, gate);
+    };
+    const releaseCommitGate = (err?: unknown) => {
+      if (!ownsCommitGate || !flightKey) return;
+      ownsCommitGate = false;
+      this.pendingCommandCommits.delete(flightKey);
+      if (err !== undefined) {
+        rejectCommitGate?.(err);
+      } else {
+        resolveCommitGate?.();
       }
-      actionType = existingCommandRec.actionType as ActionType;
-      payload = {};
-      seatId = existingCommandRec.seatId;
-    } else if (params.directCommand) {
+      resolveCommitGate = null;
+      rejectCommitGate = null;
+    };
+
+    let commitRes: ReturnType<Repository['commitCommandAtomic']>;
+    try {
+      const existingCommandRec = params.commandId ? this.repo.getCommandRecord(params.commandId) : null;
+      if (existingCommandRec) {
+        if (
+          existingCommandRec.campaignId !== campaign.id ||
+          existingCommandRec.branchId !== branch.id ||
+          (!params.actionIdUsed && existingCommandRec.expectedRevisionId !== params.expectedRevisionId)
+        ) {
+          throw new RevisionConflictError(`commandId ${params.commandId} 与已提交命令上下文不一致`);
+        }
+        if (
+          callerIsPlayerSeat &&
+          existingCommandRec.seatId !== actingSeat.id
+        ) {
+          throw new ForbiddenError('无权访问其他席位的命令记录');
+        }
+        actionType = existingCommandRec.actionType as ActionType;
+        payload = {};
+        seatId = existingCommandRec.seatId;
+      } else if (params.directCommand) {
+        ensureCommitGate();
       actionType = params.directCommand.actionType;
       payload = { ...params.directCommand.payload };
       if (params.directCommand.seatRole === 'gm' || (isMapAction(actionType) && params.isGmAuthorized)) {
@@ -235,6 +282,7 @@ export class TurnOrchestrator {
         payload.targetName = targetSeat.name;
       }
     } else {
+      ensureCommitGate();
       const rawText = (params.input ?? '').trim();
       if (!rawText) throw new ValidationFailedError('行动内容不能为空');
       const parsed = parseSlashCommand(rawText, defaultActorId, campaign.rulesetPackId);
@@ -319,19 +367,24 @@ export class TurnOrchestrator {
       }
     }
 
-    const commandId = params.commandId || `cmd_${randomUUID().slice(0, 12)}`;
-    const cmd: Command = {
-      commandId,
-      campaignId: campaign.id,
-      branchId: branch.id,
-      expectedRevisionId: params.expectedRevisionId,
-      seatId,
-      actionType,
-      payload
-    };
+      const commandId = params.commandId || `cmd_${randomUUID().slice(0, 12)}`;
+      const cmd: Command = {
+        commandId,
+        campaignId: campaign.id,
+        branchId: branch.id,
+        expectedRevisionId: existingCommandRec?.expectedRevisionId ?? params.expectedRevisionId,
+        seatId,
+        actionType,
+        payload
+      };
 
-    // Short atomic SQLite transaction (never holds DB lock across LLM streaming!)
-    const commitRes = this.repo.commitCommandAtomic(cmd, this.rng, effects);
+      // Short atomic SQLite transaction (never holds DB lock across LLM streaming!)
+      commitRes = this.repo.commitCommandAtomic(cmd, this.rng, effects);
+      releaseCommitGate();
+    } catch (err) {
+      releaseCommitGate(err);
+      throw err;
+    }
     const responseAudience = isMapAction(actionType) && params.isGmAuthorized && params.directCommand?.seatRole === 'gm'
       ? 'gm' : 'player';
     const { visible: publicCommittedEvents } = filterEventsByAudience(

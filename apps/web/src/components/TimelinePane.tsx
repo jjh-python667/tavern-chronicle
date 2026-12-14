@@ -905,6 +905,8 @@ export function TimelinePane({
     streamingEvents,
     remoteStreamingText,
     wsStatus,
+    wsSyncStatus,
+    reconnectRealtimeNow,
     turnSpotlight,
     tableReactions,
     setTurnSpotlight,
@@ -1390,13 +1392,34 @@ export function TimelinePane({
       {mapOpen && <TacticalTable key={activeBranch.id} state={campaignState} />}
       <DiceStageOverlay />
 
-      {/* Reconnecting Network Banner */}
-      {wsStatus === 'reconnecting' && (
+      {/* Restrained Non-Blocking Sync & Reconnect Strip */}
+      {(wsStatus === 'reconnecting' || wsSyncStatus !== 'idle') && (
         <div className="mx-auto w-full max-w-[780px] px-3 sm:px-6 pt-2">
-          <div className="rounded-lg border border-[var(--warning)]/55 bg-[var(--warning)]/12 px-3 py-1.5 text-xs text-[var(--warning)] flex items-center gap-2">
-            <WifiOff className="w-3.5 h-3.5 shrink-0 animate-pulse" />
-            <span>联机连接暂时中断，正在自动指数退避重连并同步最新时间线...</span>
-          </div>
+          {wsStatus === 'reconnecting' || wsSyncStatus === 'reconnecting' ? (
+            <div className="rounded-lg border border-[var(--warning)]/55 bg-[var(--warning)]/12 px-3 py-1.5 text-xs text-[var(--warning)] flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <WifiOff className="w-3.5 h-3.5 shrink-0 animate-pulse" />
+                <span className="truncate">连接恢复中…（网络恢复或切回前台后将自动增量补拉）</span>
+              </span>
+              <button
+                type="button"
+                onClick={reconnectRealtimeNow}
+                className="px-2 py-0.5 rounded-md border border-[var(--warning)]/60 bg-[var(--warning)]/15 hover:bg-[var(--warning)]/25 text-[11px] font-semibold shrink-0 cursor-pointer"
+              >
+                立即重连
+              </button>
+            </div>
+          ) : wsSyncStatus === 'syncing' ? (
+            <div className="rounded-lg border border-[var(--info)]/45 bg-[var(--info)]/10 px-3 py-1.5 text-xs text-[var(--info)] flex items-center gap-2">
+              <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />
+              <span>正在同步缺失事件…</span>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-[var(--success)]/45 bg-[var(--success)]/10 px-3 py-1.5 text-xs text-[var(--success)] flex items-center gap-2">
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span>已同步最新桌况</span>
+            </div>
+          )}
         </div>
       )}
 
