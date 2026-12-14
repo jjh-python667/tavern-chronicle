@@ -294,6 +294,8 @@ export interface DeductionDef {
   id: string;
   title: string;
   requiredClueIds: string[];
+  /** Optional public non-spoiler investigation lead shown on the deduction board. */
+  hint?: string;
   summary: string;
   unlockClueId?: string;
   unlockClueTitle?: string;
@@ -357,6 +359,14 @@ export interface WorldState {
   solvedDeductionIds?: string[];
   /** A light source has cleared the environmental darkness penalty. */
   illuminated?: boolean;
+  /** Environmental darkness imposes a penalty die/disadvantage on sight checks until cleared. */
+  sceneDarkness?: boolean;
+  /** Tracks consecutive failed checks to pace omen tension organically. */
+  consecutiveFailures?: number;
+  /** Deterministic count of social attitude promotions per NPC (capped at 2). */
+  npcTrustAdvances?: Record<string, number>;
+  /** Deterministic count of social check successes per NPC toward attitude shift. */
+  npcSocialHits?: Record<string, number>;
   rollingSummary?: string;
   secretNotes: SecretNote[];
   facts: string[];
@@ -403,6 +413,9 @@ export interface LlmPreset {
   gmIntentModel?: string;
 }
 
+export type NarrationLength = 'concise' | 'standard' | 'literary';
+export type NarrationTone = 'noir' | 'lighthearted' | 'epic';
+
 export interface LlmSettings {
   provider: LlmProviderKind;
   baseUrl: string;
@@ -414,6 +427,8 @@ export interface LlmSettings {
   gmIntentModel?: string;
   savedPresets?: LlmPreset[];
   customSystemPrompt?: string;
+  narrationLength?: NarrationLength;
+  narrationTone?: NarrationTone;
   autoSummaryInterval?: number;
   topP?: number;
   frequencyPenalty?: number;

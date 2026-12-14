@@ -31,6 +31,7 @@ export interface DestinyCard {
   luckDelta?: number;
   hpDelta?: number;
   bondDelta?: number;
+  triggersDarkness?: boolean;
   spawnEnemyTemplateId?: string;
   choices?: DestinyChoice[];
 }
@@ -52,6 +53,7 @@ export interface OpenDestiny {
   luckDelta: number;
   hpDelta: number;
   bondDelta: number;
+  triggersDarkness?: boolean;
   actorId: string | null;
   spawnEnemyTemplateId: string | null;
 }
@@ -90,9 +92,10 @@ export const COC_DESTINY_DECK: DestinyCard[] = [
     ruleset: 'coc7e-subset',
     kind: 'twist',
     title: '灯光骤灭',
-    subtitle: '局势突变 · 危机升温',
+    subtitle: '局势突变 · 陷入昏暗',
     description: '头顶的钨丝灯剧烈闪烁两下后彻底熄灭，整片走廊陷入伸手不见五指的死寂。',
-    effectHint: '黑暗笼罩当前场景，建议立刻照明或进行「聆听」防范潜伏威胁。'
+    effectHint: '场景陷入昏暗（视觉类检定受罚），使用手电/打火机等照明道具可立刻驱散并获得团队势头 +1！',
+    triggersDarkness: true
   },
   {
     id: 'coc_dest_whisper',
@@ -517,6 +520,7 @@ export function openFromCard(card: DestinyCard, actorId: string | null, hidden: 
     luckDelta: card.luckDelta ?? 0,
     hpDelta: card.hpDelta ?? 0,
     bondDelta: card.bondDelta ?? 0,
+    ...(card.triggersDarkness ? { triggersDarkness: true } : {}),
     actorId,
     spawnEnemyTemplateId: card.spawnEnemyTemplateId ?? null
   };
@@ -536,6 +540,7 @@ export function cardPayload(card: DestinyCard, actorId: string | null, actorName
     luckDelta: card.luckDelta ?? 0,
     hpDelta: card.hpDelta ?? 0,
     bondDelta: card.bondDelta ?? 0,
+    ...(card.triggersDarkness ? { triggersDarkness: true } : {}),
     spawnEnemyTemplateId: card.spawnEnemyTemplateId ?? null,
     ...(card.choices ? { choices: card.choices } : {}),
     ...extra

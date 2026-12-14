@@ -2693,7 +2693,7 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
         headers: { 'x-seat-token': guest.token }
       });
       expect(htmlLog.statusCode).toBe(200);
-      expect(htmlLog.body).toContain('全场骰神');
+      expect(htmlLog.body).toContain('天选之子');
       expect(htmlLog.body).not.toContain('旧海祭司');
     } finally {
       for (const s of sockets) s.close();

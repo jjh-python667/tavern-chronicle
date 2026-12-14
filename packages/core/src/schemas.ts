@@ -473,6 +473,8 @@ export const LlmSettingsSchema = z.object({
   gmIntentModel: z.string().optional(),
   savedPresets: z.array(LlmPresetSchema).default([]),
   customSystemPrompt: z.string().max(4000).default(''),
+  narrationLength: z.enum(['concise', 'standard', 'literary']).default('standard'),
+  narrationTone: z.enum(['noir', 'lighthearted', 'epic']).default('noir'),
   autoSummaryInterval: z.number().int().min(0).max(100).default(12),
   topP: z.number().min(0.05).max(1).default(0.95),
   frequencyPenalty: z.number().min(-2).max(2).default(0),

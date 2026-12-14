@@ -338,6 +338,7 @@ export function adjudicateScenario(state: WorldState, command: Command, rng?: Di
           momentumDelta: hasChoices ? 0 : open.momentumDelta,
           luckDelta: hasChoices ? 0 : open.luckDelta,
           hpDelta: hasChoices ? 0 : open.hpDelta,
+          ...(open.triggersDarkness ? { triggersDarkness: true } : {}),
           applyNow: !hasChoices && !open.effectsApplied,
           openDestiny: { ...open, hidden: false, revealed: true, effectsApplied: !hasChoices || open.effectsApplied },
           clearOpenDestiny: false
@@ -421,6 +422,10 @@ export function applyScenarioEvent(state: WorldState, event: Pick<GameEvent, 'ev
     const mDelta = Number(p.momentumDelta ?? 0);
     if (mDelta !== 0) {
       next.momentum = Math.max(0, Math.min(3, (next.momentum ?? 0) + mDelta));
+    }
+    if (p.triggersDarkness === true) {
+      next.sceneDarkness = true;
+      next.illuminated = false;
     }
     const actorId = typeof p.actorId === 'string' ? p.actorId : '';
     const inv = actorId ? next.investigators[actorId] : undefined;

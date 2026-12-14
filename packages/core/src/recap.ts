@@ -281,106 +281,112 @@ export function buildSessionRecap(events: GameEvent[], state: WorldState): Sessi
   );
 
   const awards: SessionAward[] = [];
-  const topRoller = [...actors]
-    .filter((a) => a.checks > 0)
-    .sort((a, b) => b.criticals - a.criticals || b.successes - a.successes)[0];
-  if (topRoller && (topRoller.criticals > 0 || topRoller.successes > 0)) {
-    const rate = Math.round((topRoller.successes / Math.max(1, topRoller.checks)) * 100);
-    awards.push({
-      id: 'award_dice_god',
-      title: '全场骰神',
-      badge: '🏆',
-      actorName: topRoller.name,
-      metric: topRoller.criticals > 0 ? `${topRoller.criticals} 次大成功 · 胜率 ${rate}%` : `${topRoller.successes}/${topRoller.checks} 检定成功`,
-      summary: '关键时刻手气拉满，是队伍最可靠的定海神针。'
-    });
-  }
 
-  const topFumble = [...actors]
-    .filter((a) => a.fumbles > 0 || a.checks - a.successes >= 2)
-    .sort((a, b) => b.fumbles - a.fumbles || (b.checks - b.successes) - (a.checks - a.successes))[0];
-  if (topFumble) {
-    awards.push({
-      id: 'award_fumble',
-      title: '非酋喜剧人',
-      badge: '💀',
-      actorName: topFumble.name,
-      metric: topFumble.fumbles > 0 ? `${topFumble.fumbles} 次大失败` : `失败 ${topFumble.checks - topFumble.successes} 次`,
-      summary: '用离谱的骰面制造了全场最多的节目效果与心跳瞬间。'
-    });
-  }
-
-  const topDmg = [...actors].filter((a) => a.damageDealt > 0).sort((a, b) => b.damageDealt - a.damageDealt)[0];
-  if (topDmg) {
-    awards.push({
-      id: 'award_vanguard',
-      title: '战场先锋',
-      badge: '⚔️',
-      actorName: topDmg.name,
-      metric: `累计输出 ${topDmg.damageDealt} 伤害`,
-      summary: '正面接敌毫不退缩，撑起了全队的武力防线。'
-    });
-  }
-
-  const topHealer = [...actors].filter((a) => a.healingDone > 0).sort((a, b) => b.healingDone - a.healingDone)[0];
-  if (topHealer) {
-    awards.push({
-      id: 'award_medic',
-      title: '战地天使',
-      badge: '🩹',
-      actorName: topHealer.name,
-      metric: `急救/治疗贡献 ${topHealer.healingDone}`,
-      summary: '有你在场，队友才敢放手一搏。'
-    });
-  }
-
-  const topSan = [...actors].filter((a) => a.sanLost > 0).sort((a, b) => b.sanLost - a.sanLost)[0];
-  if (topSan) {
-    awards.push({
-      id: 'award_san',
-      title: '直面深渊者',
-      badge: '🧠',
-      actorName: topSan.name,
-      metric: `累计损失 ${topSan.sanLost} SAN`,
-      summary: '凝视不可名状的真相最久，却依然坚持记录着一切。'
-    });
-  }
-
-  const topLuck = [...actors].filter((a) => a.luckBurned > 0).sort((a, b) => b.luckBurned - a.luckBurned)[0];
-  if (topLuck) {
-    awards.push({
-      id: 'award_luck',
-      title: '燃运赌徒',
-      badge: '🔥',
-      actorName: topLuck.name,
-      metric: `消耗 ${topLuck.luckBurned} 点幸运`,
-      summary: '宁可透支命运，也要在关键一掷扭转乾坤。'
-    });
-  }
-
-  const medal = (id: string, title: string, badge: string, scoreOf: (actorId: string) => number, unit: string, summary: string) => {
+  const medal = (
+    id: string,
+    title: string,
+    badge: string,
+    scoreOf: (actorId: string) => number,
+    metricOf: (best: number, winners: SessionActorStat[]) => string,
+    summary: string
+  ) => {
     const ranked = actors
       .map((actor) => ({ actor, score: scoreOf(actor.actorId) }))
       .filter((row) => row.score > 0)
       .sort((a, b) => b.score - a.score || a.actor.name.localeCompare(b.actor.name, 'zh'));
     if (ranked.length === 0) return;
     const best = ranked[0].score;
-    const winners = ranked.filter((row) => row.score === best);
+    const winners = ranked.filter((row) => row.score === best).map((row) => row.actor);
     awards.push({
       id,
       title,
       badge,
-      actorName: winners.map((row) => row.actor.name).join('、'),
-      metric: `${best} ${unit}`,
+      actorName: winners.map((row) => row.name).join('、'),
+      metric: metricOf(best, winners),
       summary
     });
   };
-  medal('medal_chosen', '天选之子', '👑', (id) => chosen.get(id) ?? 0, '次大成功或高难成功', '关键骰面站在这一边的次数最多。');
-  medal('medal_omen', '厄运磁铁', '💀', (id) => omens.get(id) ?? 0, '次大失败或预兆', '灾星围着这个人转，桌上的张力也跟着涨。');
-  medal('medal_rewrite', '逆天改命', '🔥', (id) => rewritten.get(id) ?? 0, '次烧运或改写命运', '不愿意接受第一下结果。');
-  medal('medal_detective', '名侦探', '🔍', (id) => detective.get(id) ?? 0, '条线索或破案', '把散落的记录拼成了能走下去的答案。');
-  medal('medal_partner', '最佳搭档', '🩺', (id) => (partner.get(id) ?? 0) + (actors.find((actor) => actor.actorId === id)?.healingDone ?? 0), '点援护', '把队友从坑里拉出来的次数最高。');
-  medal('medal_abyss', '直面深渊', '👁️', (id) => actors.find((actor) => actor.actorId === id)?.sanLost ?? 0, '点理智', '理智掉得最多，人还留在桌上。');
+
+  // Unified, zero-duplicate 7 core tabletop medals derived strictly from visible events
+  medal(
+    'medal_chosen',
+    '天选之子',
+    '👑',
+    (id) => {
+      const a = actors.find((x) => x.actorId === id);
+      const hi = chosen.get(id) ?? 0;
+      if (hi > 0) return hi * 100 + (a?.successes ?? 0);
+      return a && a.successes > 0 ? a.successes : 0;
+    },
+    (_best, winners) => {
+      const w = winners[0];
+      const hi = chosen.get(w.actorId) ?? 0;
+      const rate = Math.round((w.successes / Math.max(1, w.checks)) * 100);
+      return hi > 0 ? `${hi} 次大成功/高难成功 · 胜率 ${rate}%` : `${w.successes}/${w.checks} 检定成功`;
+    },
+    '关键时刻手气拉满，是全队最可靠的定海神针。'
+  );
+  medal(
+    'medal_omen',
+    '厄运磁铁',
+    '💀',
+    (id) => {
+      const o = omens.get(id) ?? 0;
+      if (o > 0) return o * 10;
+      const a = actors.find((x) => x.actorId === id);
+      const misses = a ? a.checks - a.successes : 0;
+      return misses >= 2 ? misses : 0;
+    },
+    (_best, winners) => {
+      const w = winners[0];
+      const o = omens.get(w.actorId) ?? 0;
+      return o > 0 ? `${o} 次大失败/触发预兆` : `连续失手 ${w.checks - w.successes} 次`;
+    },
+    '灾星围着转却制造了全场最多的节目效果与心跳瞬间。'
+  );
+  medal(
+    'medal_rewrite',
+    '逆天改命',
+    '🔥',
+    (id) => rewritten.get(id) ?? 0,
+    (best, winners) => {
+      const burned = winners.reduce((sum, w) => sum + w.luckBurned, 0);
+      return burned > 0 ? `${best} 次翻盘 · 共燃 ${burned} 幸运` : `${best} 次改写命运`;
+    },
+    '宁可透支命运，也要在关键一掷强行扳回局面。'
+  );
+  medal(
+    'medal_detective',
+    '名侦探',
+    '🔍',
+    (id) => detective.get(id) ?? 0,
+    (best) => `解锁/破译 ${best} 项关键情报`,
+    '把散落的记录与碎片拼成了真正能走下去的真相。'
+  );
+  medal(
+    'medal_vanguard',
+    '战场先锋',
+    '⚔️',
+    (id) => actors.find((x) => x.actorId === id)?.damageDealt ?? 0,
+    (best) => `累计输出 ${best} 点伤害`,
+    '正面接敌毫不退缩，撑起了全队的武力防线。'
+  );
+  medal(
+    'medal_partner',
+    '最佳搭档',
+    '🩺',
+    (id) => (partner.get(id) ?? 0) + (actors.find((x) => x.actorId === id)?.healingDone ?? 0),
+    (best) => `援护与治疗贡献 ${best} 点`,
+    '总在最危险的时候把队友从坑里拉出来。'
+  );
+  medal(
+    'medal_abyss',
+    '直面深渊',
+    '👁️',
+    (id) => actors.find((x) => x.actorId === id)?.sanLost ?? 0,
+    (best) => `累计承受 ${best} 点理智冲击`,
+    '凝视不可名状的真相最久，却依然坚持留在桌上。'
+  );
 
   const weight: Record<SessionHighlight['kind'], number> = {
     critical: 5, fumble: 5, narrow: 4, destiny: 4, deduction: 4, heroic: 3, madness: 3, combat: 2, clue: 1

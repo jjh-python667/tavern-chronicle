@@ -243,7 +243,11 @@ const snapshotSchema = z.object({
   openDestiny: z.object({ cardId: z.string() }).passthrough().nullable().optional(),
   deductions: z.array(z.object({ id: z.string(), title: z.string() }).passthrough()).optional(),
   solvedDeductionIds: z.array(z.string()).optional(),
-  illuminated: z.boolean().optional()
+  illuminated: z.boolean().optional(),
+  sceneDarkness: z.boolean().optional(),
+  consecutiveFailures: z.number().int().min(0).optional(),
+  npcTrustAdvances: z.record(z.string(), z.number().int().min(0)).optional(),
+  npcSocialHits: z.record(z.string(), z.number().int().min(0)).optional()
 });
 
 // Remap structural references only. User-authored prose and actor/skill dictionary keys are local to a campaign.

@@ -6,7 +6,7 @@ import {
   makeGear,
   starterGearFor
 } from './gear-catalog.js';
-import type { Command, DeductionDef, EventDraft, GearEffect, GearItem, InvestigatorState, Seat, WorldState } from './types.js';
+import type { Command, DeductionDef, EventDraft, GearEffect, GearItem, InvestigatorState, NpcAttitude, Seat, WorldState } from './types.js';
 import { SubmitDeductionPayloadSchema, UseItemPayloadSchema } from './schemas.js';
 
 export { GEAR_CATALOG, gearEffectLabel, isMedicalEffect, makeGear, starterGearFor };
@@ -25,11 +25,97 @@ export function isGameplayEvent(eventType: string): boolean {
   return GAMEPLAY_EVENTS.has(eventType);
 }
 
+const ATTITUDE_ORDER: NpcAttitude[] = ['hostile', 'wary', 'neutral', 'friendly', 'trusted'];
+export const ATTITUDE_LABELS_CN: Record<NpcAttitude, string> = {
+  hostile: '敌对',
+  wary: '警惕',
+  neutral: '中立',
+  friendly: '友善',
+  trusted: '信任'
+};
+
+const SIGHT_SKILL_RE = /侦查|察觉|搜索|追踪|调查|射击|瞄准|开锁|读唇/;
+
+export function resolveCheckModifiers(
+  state: WorldState,
+  skillName: string,
+  npcId?: string
+): { npcFavored: boolean; darknessPenalty: boolean } {
+  const npc = npcId ? (state.npcTracks ?? []).find((row) => row.id === npcId) : undefined;
+  const npcFavored = Boolean(npc && (npc.favoredSkills ?? []).includes(skillName));
+  const darknessPenalty = Boolean(state.sceneDarkness === true && state.illuminated !== true && SIGHT_SKILL_RE.test(skillName));
+  return { npcFavored, darknessPenalty };
+}
+
+export function evaluateNpcSocialOutcome(
+  state: WorldState,
+  input: { npcId?: string; skillName: string; success: boolean; tier: string }
+): {
+  npcName?: string;
+  npcAttitudeBefore?: NpcAttitude;
+  npcAttitudeAfter?: NpcAttitude;
+  npcSecretUnlocked?: boolean;
+  npcMemoryLine?: string;
+  npcPromoted?: boolean;
+} {
+  if (!input.npcId || !state.npcTracks) return {};
+  const npc = state.npcTracks.find((row) => row.id === input.npcId);
+  if (!npc) return {};
+
+  const idx = Math.max(0, ATTITUDE_ORDER.indexOf(npc.attitude));
+  const priorAdvances = state.npcTrustAdvances?.[npc.id] ?? 0;
+  const priorHits = state.npcSocialHits?.[npc.id] ?? 0;
+
+  if (input.tier === 'fumble') {
+    const nextAttitude = ATTITUDE_ORDER[Math.max(0, idx - 1)];
+    const shifted = nextAttitude !== npc.attitude;
+    return {
+      npcName: npc.name,
+      npcAttitudeBefore: npc.attitude,
+      npcAttitudeAfter: nextAttitude,
+      npcMemoryLine: shifted
+        ? `「${input.skillName}」弄巧成拙，${npc.name}态度转为${ATTITUDE_LABELS_CN[nextAttitude]}`
+        : `「${input.skillName}」惹恼了${npc.name}`
+    };
+  }
+
+  if (!input.success) return {};
+
+  const strongSuccess = input.tier === 'critical' || input.tier === 'extreme' || input.tier === 'hard';
+  const hitCount = priorHits + 1;
+  const canPromote = priorAdvances < 2 && idx < ATTITUDE_ORDER.length - 1 && (strongSuccess || hitCount >= 2);
+  if (canPromote) {
+    const nextAttitude = ATTITUDE_ORDER[idx + 1];
+    const wasOpen = npc.attitude === 'friendly' || npc.attitude === 'trusted';
+    const nowOpen = nextAttitude === 'friendly' || nextAttitude === 'trusted';
+    const npcSecretUnlocked = Boolean(!wasOpen && nowOpen && npc.secretHint);
+    return {
+      npcName: npc.name,
+      npcAttitudeBefore: npc.attitude,
+      npcAttitudeAfter: nextAttitude,
+      npcSecretUnlocked,
+      npcPromoted: true,
+      npcMemoryLine: `「${input.skillName}」打动了${npc.name}，态度转为${ATTITUDE_LABELS_CN[nextAttitude]}`
+    };
+  }
+
+  return {
+    npcName: npc.name,
+    npcAttitudeBefore: npc.attitude,
+    npcAttitudeAfter: npc.attitude,
+    npcMemoryLine: `「${input.skillName}」得到了${npc.name}的回应`
+  };
+}
+
 export function depthSeed(seed?: Partial<WorldState>): Partial<WorldState> {
   return {
     ...(seed?.deductions !== undefined ? { deductions: structuredClone(seed.deductions) } : {}),
     ...(seed?.solvedDeductionIds !== undefined ? { solvedDeductionIds: [...seed.solvedDeductionIds] } : {}),
-    ...(seed?.illuminated ? { illuminated: true } : {})
+    ...(seed?.illuminated ? { illuminated: true } : {}),
+    ...(seed?.sceneDarkness ? { sceneDarkness: true } : {}),
+    ...(typeof seed?.consecutiveFailures === 'number' ? { consecutiveFailures: seed.consecutiveFailures } : {}),
+    ...(seed?.npcTrustAdvances ? { npcTrustAdvances: { ...seed.npcTrustAdvances } } : {}),
+    ...(seed?.npcSocialHits ? { npcSocialHits: { ...seed.npcSocialHits } } : {})
   };
 }
 
@@ -38,7 +124,13 @@ export function projectDeductions(state: WorldState, isGm: boolean): DeductionDe
   const solved = new Set(state.solvedDeductionIds ?? []);
   return state.deductions.map((row) => {
     if (isGm || solved.has(row.id)) return row;
-    return { id: row.id, title: row.title, requiredClueIds: [], summary: '' };
+    return {
+      id: row.id,
+      title: row.title,
+      requiredClueIds: [],
+      ...(row.hint ? { hint: row.hint } : {}),
+      summary: ''
+    };
   });
 }
 
@@ -76,8 +168,16 @@ export function validateGameplay(state: WorldState, command: Command, seat: Seat
     if (!held && name && !inv.inventory.includes(name)) return { ok: false, error: '背包里没有这件道具' };
     const uses = held ? held.item.uses : catalog?.uses ?? 0;
     if (uses <= 0 || held?.item.exhausted) return { ok: false, error: '这件道具已经用尽' };
+    const effect = held?.item.effect ?? catalog?.effect;
     const targetId = parsed.data.targetActorId ?? parsed.data.actorId;
-    if (!state.investigators[targetId]) return { ok: false, error: '找不到道具的使用对象' };
+    const targetInv = state.investigators[targetId];
+    if (!targetInv) return { ok: false, error: '找不到道具的使用对象' };
+    if (effect && isMedicalEffect(effect) && targetInv.isEnemy) {
+      return { ok: false, error: '治疗或安神道具不能对敌对目标使用' };
+    }
+    if (effect?.type === 'grant_bonus_die' && targetInv.pendingBonusDie) {
+      return { ok: false, error: '当前已经备好 1 枚道具奖励骰，请先完成下一次检定' };
+    }
     return { ok: true };
   }
   if (command.actionType === 'SUBMIT_DEDUCTION') {
@@ -125,6 +225,7 @@ export function adjudicateGameplay(state: WorldState, command: Command, rng: Dic
     const target = state.investigators[targetId];
     const before = held?.item.uses ?? GEAR_CATALOG[name].uses;
     const amount = effect.type === 'heal_hp' ? healAmount(effect, rng) : effect.type === 'restore_san' ? effect.amount ?? 0 : 0;
+    const clearedDarkness = effect.type === 'clear_darkness' && state.sceneDarkness === true;
     return [{
       visibility: 'public',
       eventType: 'ITEM_USED',
@@ -142,7 +243,10 @@ export function adjudicateGameplay(state: WorldState, command: Command, rng: Dic
         targetActorId: target.id,
         targetName: target.name,
         allyAid: target.id !== inv.id && isMedicalEffect(effect),
-        summary: describeItemUse(inv.name, name, target.name, effect.type, amount)
+        ...(clearedDarkness ? { clearedDarkness: true, momentumDelta: 1 } : {}),
+        summary: clearedDarkness
+          ? `${inv.name}点亮「${name}」，瞬间驱散昏暗，全队视野恢复（团队势头 +1）。`
+          : describeItemUse(inv.name, name, target.name, effect.type, amount)
       }
     }];
   }
@@ -151,6 +255,9 @@ export function adjudicateGameplay(state: WorldState, command: Command, rng: Dic
   const inv = state.investigators[parsed.actorId];
   const matched = matchDeduction(state, parsed.clueIds);
   if (!matched || (state.solvedDeductionIds ?? []).includes(matched.id)) {
+    const solvedSet = new Set(state.solvedDeductionIds ?? []);
+    const unsolved = (state.deductions ?? []).filter((d) => !solvedSet.has(d.id));
+    const partialMatch = unsolved.some((d) => parsed.clueIds.some((cid) => d.requiredClueIds.includes(cid)));
     return [{
       visibility: 'public',
       eventType: 'DEDUCTION_MISSED',
@@ -159,7 +266,10 @@ export function adjudicateGameplay(state: WorldState, command: Command, rng: Dic
         actorName: inv.name,
         clueIds: parsed.clueIds,
         guess: parsed.guess ?? '',
-        note: '这几条线索还对不上，先收着，不会因此受罚。'
+        partialMatch,
+        note: partialMatch
+          ? '其中有线索正中要害，但还差关键一环——试着保留最可疑的那条，换另一条线索搭配看看（不会受罚）。'
+          : '这几条线索还对不上，先收着，不会因此受罚。'
       }
     }];
   }
@@ -231,6 +341,10 @@ export function applyGameplayEvent(state: WorldState, event: Pick<{ eventType: s
     if (p.effect === 'grant_momentum') next.momentum = Math.min(3, (next.momentum ?? 0) + 1);
     if (p.effect === 'clear_darkness') {
       next.illuminated = true;
+      next.sceneDarkness = false;
+      if (Number(p.momentumDelta ?? 0) > 0) {
+        next.momentum = Math.min(3, (next.momentum ?? 0) + Number(p.momentumDelta));
+      }
       if (actor) actor.conditions = actor.conditions.filter((row) => row !== '黑暗' && row !== '目盲');
     }
     return next;
@@ -267,9 +381,36 @@ export function noteResolvedCheck(state: WorldState, payload: Record<string, unk
   const actor = state.investigators[String(payload.actorId ?? '')];
   if (actor && payload.consumedBonusDie === true) actor.pendingBonusDie = false;
   const npcId = String(payload.npcId ?? '');
-  if (!npcId || payload.success !== true || !state.npcTracks) return;
+  if (!npcId || !state.npcTracks) return;
   const npc = state.npcTracks.find((row) => row.id === npcId);
   if (!npc) return;
+
+  const explicitAfter = payload.npcAttitudeAfter as NpcAttitude | undefined;
+  const tier = String(payload.tier ?? '');
+  const success = payload.success === true;
+
+  if (explicitAfter && ATTITUDE_ORDER.includes(explicitAfter) && explicitAfter !== npc.attitude) {
+    npc.attitude = explicitAfter;
+    if (payload.npcPromoted === true) {
+      state.npcTrustAdvances = { ...(state.npcTrustAdvances ?? {}), [npc.id]: (state.npcTrustAdvances?.[npc.id] ?? 0) + 1 };
+      state.npcSocialHits = { ...(state.npcSocialHits ?? {}), [npc.id]: 0 };
+    }
+  } else if (success && !explicitAfter) {
+    // Legacy / direct reduce call without pre-evaluated attitude payload
+    state.npcSocialHits = { ...(state.npcSocialHits ?? {}), [npc.id]: (state.npcSocialHits?.[npc.id] ?? 0) + 1 };
+  } else if (success) {
+    state.npcSocialHits = { ...(state.npcSocialHits ?? {}), [npc.id]: (state.npcSocialHits?.[npc.id] ?? 0) + 1 };
+  }
+
+  if (typeof payload.npcMemoryLine === 'string' && payload.npcMemoryLine) {
+    npc.memories = [...(npc.memories ?? []), payload.npcMemoryLine].slice(-5);
+    return;
+  }
+  if (tier === 'fumble') {
+    npc.memories = [...(npc.memories ?? []), `「${String(payload.skillName ?? '交涉')}」惹恼了${npc.name}`].slice(-5);
+    return;
+  }
+  if (!success) return;
   const line = `「${String(payload.skillName ?? '交涉')}」得到了${npc.name}的回应`;
   npc.memories = [...(npc.memories ?? []), line].slice(-5);
 }

@@ -1457,6 +1457,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_midnight_key',
         title: '登记簿和封条是不是同一晚留下的',
         requiredClueIds: ['clue_guard_log', 'clue_tape_warning'],
+        hint: '对照一楼值班登记记录和四楼门封上的字迹线索。',
         summary: '周屿十点拿走备用钥匙，封条上的警告就是他留下的，人往 404 去了。',
         unlockClueId: 'clue_inverse_freq',
         unlockClueTitle: '逆频记录',
@@ -1468,6 +1469,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_midnight_freq',
         title: '逆频和救援信号能不能互相抵消',
         requiredClueIds: ['clue_inverse_freq', 'clue_rescue'],
+        hint: '把声学实验室里的频率参数和求救信号联系起来。',
         summary: '先放逆频，再顺着救援信号把人从共鸣里拉出来。',
         momentumReward: 1,
         bondReward: 1
@@ -1476,6 +1478,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_midnight_path',
         title: '三份记录能不能拼出当晚的路线',
         requiredClueIds: ['clue_guard_log', 'clue_tape_warning', 'clue_inverse_freq'],
+        hint: '将当晚借钥匙、贴警告与记录声频的三条关键物证合在一起。',
         summary: '拿钥匙、留警告、记下逆频，是同一个人在断电前走完的路线。',
         momentumReward: 1,
         bondReward: 1
@@ -1486,6 +1489,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_harbor_pair',
         title: '编组单和怀表是不是在对时',
         requiredClueIds: ['clue_dispatch_log', 'clue_brass_watch'],
+        hint: '把列车发车编组单的异常数字与停摆的黄铜怀表放一起对照。',
         summary: '编组单多出的那节车厢，和停在 23:40 的怀表指的是同一班幽灵车。',
         unlockClueId: 'clue_express_finale',
         unlockClueTitle: '座钟的校准时刻',
@@ -1497,6 +1501,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_harbor_clock',
         title: '怀表和尾厢座钟是不是一对',
         requiredClueIds: ['clue_brass_watch', 'clue_express_finale'],
+        hint: '比对停摆怀表的时间刻度与第七节车厢座钟的校准线索。',
         summary: '怀表卡在 23:40，座钟拨到同一时刻就能把第七节车厢接回来。',
         momentumReward: 1,
         bondReward: 1
@@ -1505,6 +1510,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_harbor_three',
         title: '调度、怀表、座钟是不是同一件事',
         requiredClueIds: ['clue_dispatch_log', 'clue_brass_watch', 'clue_express_finale'],
+        hint: '把调度编组、停摆怀表和尾厢座钟三条时间线拼成完整事故链。',
         summary: '十年前的事故被编进了这班车，把座钟拨正就能结束它。',
         momentumReward: 1,
         bondReward: 1
@@ -1515,6 +1521,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_star_runes',
         title: '两枚符文是不是要按顺序放',
         requiredClueIds: ['clue_mercury_rune', 'clue_amber_rune'],
+        hint: '把学院里找到的两枚不同材质的秘法符文放在一起核对纹路顺序。',
         summary: '先水银后琥珀，星盘才会承认你们是来修它的，不是来砸它的。',
         momentumReward: 1,
         bondReward: 1
@@ -1523,6 +1530,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_star_finale',
         title: '符文顺序和钟楼是不是同一把钥匙',
         requiredClueIds: ['clue_amber_rune', 'clue_starfall_finale'],
+        hint: '把琥珀符文和秘法钟楼核心裂隙的结构记录对照起来。',
         summary: '琥珀符文对准钟楼缺口，裂隙会自己合上。',
         unlockClueId: 'clue_mercury_rune',
         unlockClueTitle: '水银符文的位置',
@@ -1536,6 +1544,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_blackwood_letter',
         title: '密信和酒窖是不是同一条路',
         requiredClueIds: ['clue_cult_letter', 'clue_ghoul_lair'],
+        hint: '对照密信里提及的仪式地点与酒窖深处的异常通道。',
         summary: '献祭名单上的地点就是酒窖后面的墓穴，仪式还没完成。',
         momentumReward: 1,
         bondReward: 1
@@ -1544,6 +1553,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_blackwood_ash',
         title: '门厅的灰是不是从书房带出来的',
         requiredClueIds: ['clue_cult_letter', 'clue_cellar_ash'],
+        hint: '把书房暗格密信与门厅地毯上异常的灰烬残留联系起来。',
         summary: '暗格里的信和地毯上的灰是同一双鞋留下的，酒窖楼梯就是下一站。',
         unlockClueId: 'clue_ghoul_lair',
         unlockClueTitle: '酒窖石墙后的隧道',
@@ -1557,6 +1567,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_grey_trail',
         title: '脚印和符文是不是在指路',
         requiredClueIds: ['clue_goblin_trail', 'clue_rune_order'],
+        hint: '把入口处绕行泥地脚印与矮人太阳石符文排列顺序合起来看。',
         summary: '铁靴脚印绕开了正面，符文顺序才是打开夹层的办法。',
         momentumReward: 1,
         bondReward: 1
@@ -1565,6 +1576,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_grey_vent',
         title: '风口和符文匣是不是连着',
         requiredClueIds: ['clue_rune_order', 'clue_west_vent'],
+        hint: '将矮人符文顺序和朝西的通风裂隙线索组合推理。',
         summary: '按符文顺序从西侧风口取匣，硬砸会把它震进夹层。',
         unlockClueId: 'clue_goblin_trail',
         unlockClueTitle: '绕开正面的脚印',
@@ -1578,6 +1590,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_watch_powder',
         title: '粉末和刮痕是不是同一个人留下的',
         requiredClueIds: ['clue_watch_powder', 'clue_watch_scrape'],
+        hint: '把展柜边的金色星铜粉末和窗台上的新刮痕对照起来。',
         summary: '星铜粉末和窗台刮痕是同一条逃跑线，人还没离开钟表铺。',
         momentumReward: 1,
         bondReward: 1
@@ -1586,6 +1599,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         id: 'ded_watch_box',
         title: '刮痕和木箱后的呼吸能不能对上',
         requiredClueIds: ['clue_watch_scrape', 'clue_watch_breath'],
+        hint: '把窗台刮痕终点与后屋储藏室木箱后的异常呼吸声连起来。',
         summary: '刮痕停在窗台，呼吸在木箱后面，偷表的人被堵在储藏室里。',
         unlockClueId: 'clue_watch_powder',
         unlockClueTitle: '星铜粉末的去向',

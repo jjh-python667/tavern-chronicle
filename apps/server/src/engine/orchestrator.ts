@@ -766,6 +766,8 @@ export class TurnOrchestrator {
       userPersonaName: settings.userPersonaName,
       userPersonaDesc: settings.userPersonaDesc,
       beginnerMode: params.beginnerMode,
+      narrationLength: settings.narrationLength,
+      narrationTone: settings.narrationTone,
       asyncRollingSummary: activeAsyncSummary,
       excludedCrossBranchCount
     });
@@ -914,6 +916,8 @@ export class TurnOrchestrator {
       userPersonaName: settings.userPersonaName,
       userPersonaDesc: settings.userPersonaDesc,
       beginnerMode: params.beginnerMode,
+      narrationLength: settings.narrationLength,
+      narrationTone: settings.narrationTone,
       asyncRollingSummary: activeAsyncSummary,
       excludedCrossBranchCount: Math.max(0, totalCampaignRevs - ancestry.length)
     });
@@ -1006,6 +1010,8 @@ export class TurnOrchestrator {
       purpose: 'narrate',
       tokenLimit: settings.contextWindowTokens,
       maxOutputTokens: settings.maxOutputTokens,
+      narrationLength: settings.narrationLength,
+      narrationTone: settings.narrationTone,
       latestUserInput: `[KP 辅助草稿请求] ${params.instruction.trim() || '请结合当前局势写出下一段给玩家的氛围描写，并建议合适的技能检定（不要直接剧透未触发的秘密）。'}`
     });
 

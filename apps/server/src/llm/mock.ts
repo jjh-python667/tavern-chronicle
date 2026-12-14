@@ -460,11 +460,17 @@ export class MockLlmAdapter implements LlmAdapter {
     } else if (sanMatch) {
       full = flavor.sanCue;
     } else if (itemMatch) {
-      full = `${itemMatch[1].trim()}\n\n道具的效果已经落在账上，接下来怎么走，还是桌上的人说了算。`;
+      const body = itemMatch[1].trim();
+      full = body.includes('驱散昏暗')
+        ? `${body}\n\n明亮的光束瞬间划破了压抑的阴影，墙角与门缝的轮廓重新清晰起来，众人悬着的心也跟着稳了半分。`
+        : `${body}\n\n道具的效果已经落在账上，接下来怎么走，还是桌上的人说了算。`;
     } else if (deductionHit) {
       full = `${deductionHit[1].trim()}\n\n几条原本散开的线索忽然咬合。这一下是你们自己拼出来的，房间里的空气都跟着亮了一度。`;
     } else if (deductionMiss) {
-      full = '这几条线索暂时还对不上。没有人因此受罚，把它们先别在推理板上，等下一条再试。';
+      const body = deductionMiss[1].trim();
+      full = body.includes('正中要害')
+        ? '你盯着桌上的线索反复对照——其中已有关键的一块拼图对上了味儿，只是旁边还少一条真正严丝合缝的佐证。不妨留住最可疑的那条，换个角度再试（不会受罚）。'
+        : '这几条线索暂时还对不上。没有人因此受罚，把它们先别在推理板上，等下一条再试。';
     } else if (checkMatch) {
       const line = checkMatch[1];
       const succeeded = line.includes('结果=成功');
@@ -472,6 +478,12 @@ export class MockLlmAdapter implements LlmAdapter {
       const skillName = line.match(/检定「([^」]+)」/)?.[1] ?? '行动';
       const hook = line.match(/钩子=([^|]+)/)?.[1]?.trim();
       const drama = line.match(/戏剧=([^差钩]+)/)?.[1]?.trim();
+      const npcShiftMatch = line.match(/\[NPC态度变化:([^\]]+)\]/);
+      const npcNote = npcShiftMatch
+        ? npcShiftMatch[1].includes('撬开隐秘情报')
+          ? `\n\n对方原本紧绷的防线终于松动——${npcShiftMatch[1].replace(',撬开隐秘情报', '')}，压低声音道出了一句藏了许久的隐秘实情（已在左侧「剧情」NPC 档案中解锁）。`
+          : `\n\n这番交锋明显改变了气氛（${npcShiftMatch[1]}）。`
+        : '';
       const tail =
         drama?.includes('只差') || drama?.includes('险')
           ? '差的就是这一线，桌上还有幸运、势头，或者换个角度。'
@@ -481,23 +493,23 @@ export class MockLlmAdapter implements LlmAdapter {
               ? '趁这一下还热，决定下一步怎么用。'
               : '失败没有把路封死。换技能、绕开，或请同伴补上。';
       if (hook) {
-        full = `${hook}${drama ? `（${drama}）` : ''}\n\n${tail}`;
+        full = `${hook}${drama ? `（${drama}）` : ''}${npcNote}\n\n${tail}`;
       } else if (tier === 'critical') {
-        full = flavor.critCue;
+        full = `${flavor.critCue}${npcNote}`;
       } else if (tier === 'fumble') {
-        full = flavor.fumbleCue;
+        full = `${flavor.fumbleCue}${npcNote}`;
       } else if (succeeded) {
         const base = flavor.successCue[seed % flavor.successCue.length];
         full =
-          swipe === 0
+          (swipe === 0
             ? base
-            : `凭着扎实的「${skillName}」功底，${base}`;
+            : `凭着扎实的「${skillName}」功底，${base}`) + npcNote;
       } else {
         const base = flavor.failCue[seed % flavor.failCue.length];
         full =
-          swipe === 0
+          (swipe === 0
             ? base
-            : `这一次「${skillName}」没能如愿奏效。${base}`;
+            : `这一次「${skillName}」没能如愿奏效。${base}`) + npcNote;
       }
     } else if (sceneMatch) {
       full = flavor.arrival(sceneMatch[1].trim());

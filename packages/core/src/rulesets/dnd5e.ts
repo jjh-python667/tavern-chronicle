@@ -1,7 +1,7 @@
 import { MAP_ACTIONS } from '../schemas.js';
 import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
 import { SCENARIO_ACTIONS, adjudicateScenario, applyScenarioEvent, isScenarioAction, isScenarioEvent, validateScenario } from '../scenario-state.js';
-import { GAMEPLAY_ACTIONS, adjudicateGameplay, applyGameplayEvent, depthSeed, isGameplayAction, isGameplayEvent, noteResolvedCheck, validateGameplay } from '../gameplay-depth.js';
+import { GAMEPLAY_ACTIONS, adjudicateGameplay, applyGameplayEvent, depthSeed, evaluateNpcSocialOutcome, isGameplayAction, isGameplayEvent, noteResolvedCheck, resolveCheckModifiers, validateGameplay } from '../gameplay-depth.js';
 import { installRollFeel } from '../roll-feel.js';
 import {
   AddInvestigatorPayloadSchema,
@@ -393,20 +393,28 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
         const inv = state.investigators[p.actorId];
         const modifier = inv.skills[p.skillName] ?? inv.attributes?.[p.skillName] ?? 0;
         const bonusFromItem = inv.pendingBonusDie ? 1 : 0;
-        const bonusDice = p.bonusDice + bonusFromItem;
+        const mods = resolveCheckModifiers(state, p.skillName, p.npcId);
+        const bonusDice = p.bonusDice + bonusFromItem + (mods.npcFavored ? 1 : 0);
+        const penaltyDice = p.penaltyDice + (mods.darknessPenalty ? 1 : 0);
         const r1 = rng.roll('1d20').total;
         let chosenRoll = r1;
         let rolls = [r1];
-        if (bonusDice > 0 && p.penaltyDice === 0) {
+        if (bonusDice > 0 && penaltyDice === 0) {
           const r2 = rng.roll('1d20').total;
           rolls = [r1, r2];
           chosenRoll = Math.max(r1, r2);
-        } else if (p.penaltyDice > 0 && bonusDice === 0) {
+        } else if (penaltyDice > 0 && bonusDice === 0) {
           const r2 = rng.roll('1d20').total;
           rolls = [r1, r2];
           chosenRoll = Math.min(r1, r2);
         }
         const evalRes = evaluateDnd5eDc(chosenRoll, modifier, p.difficulty);
+        const npcOutcome = evaluateNpcSocialOutcome(state, {
+          npcId: p.npcId,
+          skillName: p.skillName,
+          success: evalRes.success,
+          tier: evalRes.tier
+        });
         return [
           {
             visibility: 'public',
@@ -424,12 +432,15 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
               rolls,
               total: evalRes.total,
               bonusDice,
-              penaltyDice: p.penaltyDice,
+              penaltyDice,
               tier: evalRes.tier,
               success: evalRes.success,
               reason: p.reason ?? '',
               consumedBonusDie: bonusFromItem > 0,
-              ...(p.npcId ? { npcId: p.npcId } : {})
+              ...(mods.npcFavored ? { npcFavored: true } : {}),
+              ...(mods.darknessPenalty ? { darknessPenalty: true } : {}),
+              ...(p.npcId ? { npcId: p.npcId } : {}),
+              ...npcOutcome
             }
           }
         ];
@@ -1079,18 +1090,24 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
         return next;
       }
       case 'SCENE_CHANGED': {
+        const prevLoc = next.scene.location;
         const nextBackdrop =
           event.payload.backdropDataUrl !== undefined
             ? typeof event.payload.backdropDataUrl === 'string' && event.payload.backdropDataUrl
               ? event.payload.backdropDataUrl
               : null
             : next.scene.backdropDataUrl;
+        const nextLoc = String(event.payload.location ?? next.scene.location);
         next.scene = {
-          location: String(event.payload.location ?? next.scene.location),
+          location: nextLoc,
           time: String(event.payload.time ?? next.scene.time),
           tension: String(event.payload.tension ?? next.scene.tension),
           ...(nextBackdrop !== undefined ? { backdropDataUrl: nextBackdrop } : {})
         };
+        if (nextLoc !== prevLoc) {
+          next.sceneDarkness = false;
+          next.illuminated = false;
+        }
         return next;
       }
       case 'INITIATIVE_UPDATED': {

@@ -1,7 +1,8 @@
 import { buildDestinyDraw } from './destiny-deck.js';
+import { ATTITUDE_LABELS_CN } from './gameplay-depth.js';
 import type { DiceSource } from './dice.js';
 import type { RulesetPack } from './rulesets/interface.js';
-import type { Command, EventDraft, GameEvent, WorldState } from './types.js';
+import type { Command, EventDraft, GameEvent, NpcAttitude, WorldState } from './types.js';
 
 export type RollBand = 'critical' | 'strong' | 'narrow_win' | 'success' | 'narrow_loss' | 'failure' | 'fumble';
 export type RollSituation = 'investigate' | 'sneak' | 'social' | 'combat' | 'san' | 'general';
@@ -228,22 +229,44 @@ function isDangerClock(payload: Record<string, unknown>): boolean {
   return /危险|危机|倒计时|警|巡|潮|火|崩|追杀|警戒|doom|danger|patrol/i.test(blob);
 }
 
-function omenDelta(draft: EventDraft, state: WorldState): number {
+function omenDelta(
+  draft: EventDraft,
+  state: WorldState,
+  consecutiveFailures: number
+): { delta: number; nextFailures: number } {
   const p = draft.payload;
   let delta = 0;
+  let nextFailures = consecutiveFailures;
   if (draft.eventType === 'SKILL_CHECK_RESOLVED' || draft.eventType === 'COC_COMBAT_RESOLVED' || draft.eventType === 'DND_ATTACK_RESOLVED') {
     const tier = String(p.tier ?? p.attackTier ?? '');
     const fumble = tier === 'fumble' || p.fumble === true;
     const success = p.success === true || p.hit === true || p.winner === 'attacker';
     if (fumble) delta += 2;
     if (p.pushed === true && !success && draft.eventType === 'SKILL_CHECK_RESOLVED') delta += 2;
+    if (success) {
+      nextFailures = 0;
+    } else if (delta > 0) {
+      nextFailures = 0;
+    } else {
+      nextFailures += 1;
+      if (nextFailures >= 2) {
+        delta += 1;
+        nextFailures = 0;
+      }
+    }
+  }
+  if (draft.eventType === 'SAN_CHECK_RESOLVED') {
+    if (p.success === false || Number(p.sanLoss ?? 0) > 0) delta += 1;
+  }
+  if (draft.eventType === 'SAVING_THROW_RESOLVED') {
+    if (p.success === false) delta += 1;
   }
   if (draft.eventType === 'SCENE_CHANGED') {
     const nextLoc = String(p.location ?? '');
     if (nextLoc && nextLoc !== state.scene.location) delta += 1;
   }
   if (draft.eventType === 'CLOCK_ADVANCED' && Number(p.delta ?? 0) > 0 && isDangerClock(p)) delta += 1;
-  return delta;
+  return { delta, nextFailures };
 }
 
 function bumpBond(bond: number, momentum: number, delta: number): { bond: number; momentum: number; prompt?: string; resonance: number } {
@@ -296,6 +319,18 @@ function recoveryFor(state: WorldState, payload: Record<string, unknown>, band: 
 
 function consequencesFor(payload: Record<string, unknown>, extras: RollConsequence[]): RollConsequence[] {
   const list = [...extras];
+  if (payload.consumedBonusDie === true) list.push({ id: 'gear_bonus', label: '✨ 道具奖励骰助力' });
+  if (payload.npcFavored === true) list.push({ id: 'npc_favored', label: '🎭 投其所好' });
+  if (payload.darknessPenalty === true) list.push({ id: 'darkness', label: '🌑 昏暗受阻（可用照明道具驱散）' });
+  const before = payload.npcAttitudeBefore as NpcAttitude | undefined;
+  const after = payload.npcAttitudeAfter as NpcAttitude | undefined;
+  if (before && after && before !== after) {
+    const name = String(payload.npcName ?? 'NPC');
+    list.push({ id: 'npc_shift', label: `💬 ${name}态度 → ${ATTITUDE_LABELS_CN[after] ?? after}` });
+  }
+  if (payload.npcSecretUnlocked === true) {
+    list.push({ id: 'npc_secret', label: '🔓 撬开 NPC 隐秘情报！' });
+  }
   const san = Number(payload.sanLoss ?? 0);
   if (san > 0) list.push({ id: 'san', label: `理智 -${san}` });
   const dmg = Number(payload.damage ?? 0);
@@ -310,6 +345,7 @@ function dramaSentence(band: RollBand, margin: number, luckTurned: boolean): str
 
 export function finalizeRollFeel(state: WorldState, command: Command, drafts: EventDraft[], rng: DiceSource): EventDraft[] {
   let omen = state.omenTension ?? 0;
+  let consecutiveFailures = state.consecutiveFailures ?? 0;
   let bond = state.partyBond ?? 0;
   let momentum = state.momentum ?? 0;
   let recent = [...(state.recentDestinyIds ?? [])];
@@ -404,14 +440,24 @@ export function finalizeRollFeel(state: WorldState, command: Command, drafts: Ev
     if (next.eventType === 'DESTINY_REVEALED' && payload.applyNow === true) {
       stampBond(payload, 1);
     }
-    const delta = omenDelta(next, state);
+    const omenStep = omenDelta(next, state, consecutiveFailures);
+    const delta = omenStep.delta;
+    if (omenStep.nextFailures !== consecutiveFailures) {
+      consecutiveFailures = omenStep.nextFailures;
+      payload.consecutiveFailuresAfter = consecutiveFailures;
+    }
     let auto = false;
     if (delta > 0) {
+      if (Array.isArray(payload.consequences)) {
+        (payload.consequences as RollConsequence[]).push({ id: 'omen', label: `🔥 预兆张力 +${delta}` });
+      }
       const summed = omen + delta;
       if (summed >= 6) {
         payload.omenDelta = delta;
         payload.omenTensionAfter = 0;
+        payload.consecutiveFailuresAfter = 0;
         omen = 0;
+        consecutiveFailures = 0;
         auto = true;
       } else {
         omen = summed;
@@ -455,6 +501,9 @@ export function applyTableFeel(state: WorldState, event: Pick<GameEvent, 'eventT
   const next = state;
   if (typeof p.omenTensionAfter === 'number' && Number.isFinite(Number(p.omenTensionAfter))) {
     next.omenTension = Math.max(0, Math.min(6, Math.floor(Number(p.omenTensionAfter))));
+  }
+  if (typeof p.consecutiveFailuresAfter === 'number' && Number.isFinite(Number(p.consecutiveFailuresAfter))) {
+    next.consecutiveFailures = Math.max(0, Math.floor(Number(p.consecutiveFailuresAfter)));
   }
   if (typeof p.bondAfter === 'number' && Number.isFinite(Number(p.bondAfter))) {
     next.partyBond = Math.max(0, Math.min(3, Math.floor(Number(p.bondAfter))));

@@ -1,7 +1,7 @@
 import { MAP_ACTIONS } from '../schemas.js';
 import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
 import { SCENARIO_ACTIONS, adjudicateScenario, applyScenarioEvent, isScenarioAction, isScenarioEvent, validateScenario } from '../scenario-state.js';
-import { GAMEPLAY_ACTIONS, adjudicateGameplay, applyGameplayEvent, depthSeed, isGameplayAction, isGameplayEvent, noteResolvedCheck, validateGameplay } from '../gameplay-depth.js';
+import { GAMEPLAY_ACTIONS, adjudicateGameplay, applyGameplayEvent, depthSeed, evaluateNpcSocialOutcome, isGameplayAction, isGameplayEvent, noteResolvedCheck, resolveCheckModifiers, validateGameplay } from '../gameplay-depth.js';
 import { installRollFeel } from '../roll-feel.js';
 import {
   AddInvestigatorPayloadSchema,
@@ -387,8 +387,17 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         const inv = state.investigators[p.actorId];
         const skillValue = p.skillName === '幸运' ? inv.luck : inv.skills[p.skillName];
         const bonusFromItem = inv.pendingBonusDie ? 1 : 0;
-        const d100 = rng.rollD100WithModifiers(p.bonusDice + bonusFromItem, p.penaltyDice);
+        const mods = resolveCheckModifiers(state, p.skillName, p.npcId);
+        const effBonus = Math.min(2, p.bonusDice + bonusFromItem + (mods.npcFavored ? 1 : 0));
+        const effPenalty = Math.min(2, p.penaltyDice + (mods.darknessPenalty ? 1 : 0));
+        const d100 = rng.rollD100WithModifiers(effBonus, effPenalty);
         const evalRes = evaluateCoc7eTier(d100.total, skillValue, p.difficulty);
+        const npcOutcome = evaluateNpcSocialOutcome(state, {
+          npcId: p.npcId,
+          skillName: p.skillName,
+          success: evalRes.success,
+          tier: evalRes.tier
+        });
         return [
           {
             visibility: 'public',
@@ -411,7 +420,10 @@ export const Coc7eSubsetRuleset: RulesetPack = {
               stakes: p.stakes ?? '',
               reason: p.reason ?? '',
               consumedBonusDie: bonusFromItem > 0,
-              ...(p.npcId ? { npcId: p.npcId } : {})
+              ...(mods.npcFavored ? { npcFavored: true } : {}),
+              ...(mods.darknessPenalty ? { darknessPenalty: true } : {}),
+              ...(p.npcId ? { npcId: p.npcId } : {}),
+              ...npcOutcome
             }
           }
         ];
@@ -1113,18 +1125,24 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         return next;
       }
       case 'SCENE_CHANGED': {
+        const prevLoc = next.scene.location;
         const nextBackdrop =
           event.payload.backdropDataUrl !== undefined
             ? typeof event.payload.backdropDataUrl === 'string' && event.payload.backdropDataUrl
               ? event.payload.backdropDataUrl
               : null
             : next.scene.backdropDataUrl;
+        const nextLoc = String(event.payload.location ?? next.scene.location);
         next.scene = {
-          location: String(event.payload.location ?? next.scene.location),
+          location: nextLoc,
           time: String(event.payload.time ?? next.scene.time),
           tension: String(event.payload.tension ?? next.scene.tension),
           ...(nextBackdrop !== undefined ? { backdropDataUrl: nextBackdrop } : {})
         };
+        if (nextLoc !== prevLoc) {
+          next.sceneDarkness = false;
+          next.illuminated = false;
+        }
         return next;
       }
       case 'INITIATIVE_UPDATED': {

@@ -104,6 +104,7 @@ export const DeductionSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   requiredClueIds: z.array(z.string().min(1)).min(2).max(3),
+  hint: z.string().max(160).optional(),
   summary: z.string().default(''),
   unlockClueId: z.string().optional(),
   unlockClueTitle: z.string().optional(),

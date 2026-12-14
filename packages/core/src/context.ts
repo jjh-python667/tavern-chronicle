@@ -2,6 +2,7 @@ import { isMapEvent } from './tactical-map.js';
 import { moduleDetails } from './modules/schema.js';
 import { getPlayStyleMeta } from './play-modes.js';
 import { filterEventsByAudience, filterLoreByAudience } from './projection.js';
+import { ATTITUDE_LABELS_CN } from './gameplay-depth.js';
 import type {
   AudienceScope,
   Campaign,
@@ -12,6 +13,9 @@ import type {
   EventDraft,
   LoreEntry,
   Narration,
+  NarrationLength,
+  NarrationTone,
+  NpcAttitude,
   Revision,
   WorldState
 } from './types.js';
@@ -144,6 +148,8 @@ export interface AssembleContextInput {
   userPersonaName?: string;
   userPersonaDesc?: string;
   beginnerMode?: boolean;
+  narrationLength?: NarrationLength;
+  narrationTone?: NarrationTone;
   asyncRollingSummary?: string | null;
   excludedCrossBranchCount?: number;
 }
@@ -159,11 +165,25 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
     case 'DIALOGUE_SPOKEN':
       return `[玩家/角色发言] ${String(p.actorName ?? p.actorId ?? '角色')}: ${String(p.text ?? '')}`;
     case 'SKILL_CHECK_RESOLVED': {
+      const npcShift =
+        typeof p.npcAttitudeBefore === 'string' &&
+        typeof p.npcAttitudeAfter === 'string' &&
+        p.npcAttitudeBefore !== p.npcAttitudeAfter
+          ? ` [NPC态度变化:${String(p.npcName ?? p.npcId)}->${ATTITUDE_LABELS_CN[p.npcAttitudeAfter as NpcAttitude] ?? String(p.npcAttitudeAfter)}${p.npcSecretUnlocked ? ',撬开隐秘情报' : ''}]`
+          : '';
+      const modTag = [
+        p.npcFavored ? '投其所好' : '',
+        p.darknessPenalty ? '昏暗受阻' : '',
+        p.consumedBonusDie ? '道具奖励骰' : ''
+      ]
+        .filter(Boolean)
+        .join('/');
+      const modPart = modTag ? ` [${modTag}]` : '';
       if (p.dieType === 'd20') {
         const mod = Number(p.modifier ?? 0);
-        return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(DC ${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d20=${String(p.roll)} (${mod >= 0 ? `+${mod}` : mod}) = ${String(p.total)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}${dramaSuffix(p)}`;
+        return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(DC ${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d20=${String(p.roll)} (${mod >= 0 ? `+${mod}` : mod}) = ${String(p.total)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${modPart}${npcShift}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}${dramaSuffix(p)}`;
       }
-      return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(目标≤${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d100=${String(p.roll)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}${dramaSuffix(p)}`;
+      return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(目标≤${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d100=${String(p.roll)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${modPart}${npcShift}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}${dramaSuffix(p)}`;
     }
     case 'SAN_CHECK_RESOLVED':
       return `[理智检定] ${String(p.actorName)} (${String(p.reason).slice(0, 140)}) 骰出 ${String(p.roll)}/${String(p.currentSan)}, ${p.success ? '成功' : '失败'}, 理智损失 ${String(p.sanLoss)}${p.temporaryInsanityTriggered ? '【触发临时性疯狂】' : ''}`;
@@ -346,6 +366,9 @@ export function formatAuthoritativeStateLedger(
     }
   }
   lines.push(`预兆张力 ${state.omenTension ?? 0}/6 · 队伍羁绊 ${state.partyBond ?? 0}/3`);
+  if (state.sceneDarkness && !state.illuminated) {
+    lines.push('环境光线: 当前场景陷入昏暗，视觉类检定受阻（使用照明道具可驱散黑暗并提振士气）');
+  }
   if (state.lastRollDrama) lines.push(`最近掷骰戏剧: ${state.lastRollDrama}`);
   if (state.openDestiny) {
     const hidden = state.openDestiny.hidden && !state.openDestiny.revealed;
@@ -383,6 +406,16 @@ function buildNarrationSystemPrompt(input: AssembleContextInput): string {
     ...(input.campaign.playStyle && input.campaign.playStyle !== 'classic'
       ? [getPlayStyleMeta(input.campaign.playStyle).promptDirective]
       : []),
+    ...(input.narrationLength === 'concise'
+      ? ['【篇幅偏好 · 简洁快节奏】严格控制在 1~2 短段（100~180 字），直接落地动作结果与核心悬念钩子，零冗余铺垫。']
+      : input.narrationLength === 'literary'
+        ? ['【篇幅偏好 · 文学沉浸】可展开至 3~4 精炼段落（280~420 字），细描光影、材质、微表情与潜台词，但依然保持节奏紧凑。']
+        : []),
+    ...(input.narrationTone === 'lighthearted'
+      ? ['【口吻偏好 · 轻松吐槽】在守住世界观逻辑的前提下，允许适度机智幽默与生动吐槽，让围桌氛围更轻快讨喜。']
+      : input.narrationTone === 'epic'
+        ? ['【口吻偏好 · 热血史诗】强化动作张力、命运厚重感与同伴并肩作战的戏剧爆发力，像电影高潮镜头般推进。']
+        : []),
     ...(input.beginnerMode
       ? [
           '5) 【新手友好模式】保持故事代入感，在结尾用自然简短的一两句顺带点出 2~3 个当下可行的调查/行动方向及大致风险（不剧透暗线）。'

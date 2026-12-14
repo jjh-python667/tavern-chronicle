@@ -1133,7 +1133,13 @@ export function RightInspector({
                                     onChange={(e) => setItemTargets((prev) => ({ ...prev, [gear.id]: e.target.value }))}
                                     className="min-h-9 rounded border border-[var(--border)] bg-[var(--bg-panel)] px-1 text-[var(--text-main)]"
                                   >
-                                    {investigators.map((mate) => <option key={mate.id} value={mate.id}>{mate.id === inv.id ? '自己' : mate.name}</option>)}
+                                    {investigators
+                                      .filter((mate) => !mate.isEnemy)
+                                      .map((mate) => (
+                                        <option key={mate.id} value={mate.id}>
+                                          {mate.id === inv.id ? '自己' : mate.name}
+                                        </option>
+                                      ))}
                                   </select>
                                 )}
                                 {canUse && (
