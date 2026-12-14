@@ -27,3 +27,4 @@ export * from './destiny-deck.js';
 export * from './templates.js';
 export * from './diagnostics.js';
 export * from './gameplay-depth.js';
+export * from './oracle-sparks.js';

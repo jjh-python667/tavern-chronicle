@@ -32,6 +32,7 @@ export const DestinyCardSchema = z.object({
   luckDelta: z.number().int().optional(),
   hpDelta: z.number().int().optional(),
   bondDelta: z.number().int().optional(),
+  triggersDarkness: z.boolean().optional(),
   spawnEnemyTemplateId: z.string().optional(),
   choices: z.array(DestinyChoiceSchema).min(2).max(3).optional()
 });

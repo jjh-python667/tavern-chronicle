@@ -247,9 +247,9 @@ describe('v1.4 usable items, deductions, npc fog and recap medals', () => {
     expect(JSON.stringify(recap)).not.toContain('DO_NOT_PRINT');
   });
 
-  it('keeps all six official scenarios valid, warning-free, and reachable', () => {
+  it('keeps all eight official scenarios valid, warning-free, and reachable', () => {
     const packs = [TUTORIAL_MODULE_PACK, ...BUILTIN_MODULE_PACKS];
-    expect(packs).toHaveLength(6);
+    expect(packs).toHaveLength(8);
     for (const pack of packs) {
       expect(validateModulePack(pack).issues, pack.id).toEqual([]);
       const reach = auditModuleReachability(pack);
