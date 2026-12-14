@@ -1,4 +1,12 @@
-export type SceneArtTheme = 'tutorial' | 'campus' | 'train' | 'dnd_ruins' | 'dnd_academy' | 'manor';
+export type SceneArtTheme =
+  | 'tutorial'
+  | 'campus'
+  | 'train'
+  | 'lighthouse'
+  | 'acorn_bell'
+  | 'dnd_ruins'
+  | 'dnd_academy'
+  | 'manor';
 
 export function detectSceneArtTheme(
   campaignName = '',
@@ -7,6 +15,8 @@ export function detectSceneArtTheme(
 ): SceneArtTheme {
   const corpus = `${campaignName} ${location}`;
   if (/星铜怀表|钟表|新手实训|储藏室/.test(corpus)) return 'tutorial';
+  if (/雾灯守望塔|灰岬|菲涅耳|海蚀洞|驳船屋/.test(corpus)) return 'lighthouse';
+  if (/微光鼠堡|橡果钟|霜叶镇|水车磨坊|发条齿轮阁楼|猫头鹰旧巢|树根集市/.test(corpus)) return 'acorn_bell';
   if (/四〇四|404|实验楼|宿舍|校园|值班室|消防楼梯/.test(corpus)) return 'campus';
   if (/列车|雾港|车厢|蒸汽|餐车|站台/.test(corpus)) return 'train';
   if (/星坠|学院|秘法|钟楼|奥术/.test(corpus)) return 'dnd_academy';
@@ -303,6 +313,66 @@ export function SceneIllustration({
             <circle key={i} cx={cx} cy={cy} r={r} opacity={0.55 + (i % 3) * 0.16} />
           ))}
         </g>
+      </svg>
+    );
+  }
+
+  if (theme === 'lighthouse') {
+    return (
+      <svg
+        viewBox="0 0 800 260"
+        preserveAspectRatio="xMidYMid slice"
+        className={`w-full h-full block ${className}`}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="lhSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#08131d" />
+            <stop offset="65%" stopColor="#122634" />
+            <stop offset="100%" stopColor="#0c1b24" />
+          </linearGradient>
+          <linearGradient id="lhBeam" x1="1" y1="0.2" x2="0" y2="0.6">
+            <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#fbbf24" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <rect width="800" height="260" fill="url(#lhSky)" />
+        <polygon points="620,62 120,160 120,105" fill="url(#lhBeam)" />
+        <rect x="606" y="72" width="28" height="106" fill="#0d1720" />
+        <circle cx="620" cy="62" r="10" fill="#fde68a" opacity="0.9" />
+        <path d="M0 260 L0 198 Q 220 184 440 202 T 800 180 L800 260 Z" fill="#081118" />
+      </svg>
+    );
+  }
+
+  if (theme === 'acorn_bell') {
+    return (
+      <svg
+        viewBox="0 0 800 260"
+        preserveAspectRatio="xMidYMid slice"
+        className={`w-full h-full block ${className}`}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="acornSky" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#14231b" />
+            <stop offset="60%" stopColor="#263826" />
+            <stop offset="100%" stopColor="#1c1912" />
+          </linearGradient>
+          <radialGradient id="acornGlow" cx="62%" cy="46%" r="44%">
+            <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#fbbf24" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="800" height="260" fill="url(#acornSky)" />
+        <rect width="800" height="260" fill="url(#acornGlow)" />
+        <g fill="#fde68a" opacity="0.72">
+          <circle cx="520" cy="88" r="3" />
+          <circle cx="580" cy="120" r="2.2" />
+          <circle cx="660" cy="76" r="2.8" />
+          <circle cx="440" cy="140" r="2" />
+        </g>
+        <path d="M0 260 L0 194 Q 240 165 510 195 T 800 172 L800 260 Z" fill="#121c14" />
       </svg>
     );
   }

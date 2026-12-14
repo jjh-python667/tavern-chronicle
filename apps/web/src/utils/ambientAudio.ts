@@ -23,7 +23,7 @@ export function detectAmbientPreset(location: string, tension: string, campaignN
   if (/战斗|危急|追击|疯狂|崩塌|血|袭|恐怖/.test(corpus)) return 'tense';
   if (/列车|车厢|雾港|铁轨|站台|蒸汽/.test(corpus)) return 'train';
   if (/学院|钟楼|秘法|遗迹|地城|祭坛|星坠|符文/.test(corpus)) return 'arcane';
-  if (/暴雨|雨夜|暴风雪|庄园|门厅|雷|实验楼|宿舍/.test(corpus)) return 'storm';
+  if (/暴雨|雨夜|暴风雪|庄园|门厅|雷|实验楼|宿舍|灯塔|灰岬|海蚀洞|雾号|大潮/.test(corpus)) return 'storm';
   return 'tavern';
 }
 

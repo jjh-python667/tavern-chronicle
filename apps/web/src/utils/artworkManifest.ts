@@ -11,7 +11,7 @@ export interface StaticArtworkAsset {
   alt: string;
   objectPosition?: string;
   fallbackTheme: SceneArtTheme;
-  batch: 1 | 2;
+  batch: 1 | 2 | 3;
 }
 
 function assetUrl(relativePath: string): string {
@@ -82,25 +82,47 @@ export const POSTER_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtwor
   },
   dnd_academy: {
     id: 'poster_starfall',
-    webp: assetUrl('assets/artwork/scene-starfall-academy.webp'),
-    src: assetUrl('assets/artwork/scene-starfall-academy.jpg'),
+    webp: assetUrl('assets/artwork/poster-starfall-academy.webp'),
+    src: assetUrl('assets/artwork/poster-starfall-academy.jpg'),
     width: 1200,
     height: 675,
-    alt: '星坠学院深夜回廊与悬空黄铜星盘秘法钟楼',
-    objectPosition: 'center 44%',
+    alt: '星坠学院浮空秘法钟楼与旋转镀金黄铜星盘',
+    objectPosition: 'center 42%',
     fallbackTheme: 'dnd_academy',
-    batch: 2
+    batch: 3
+  },
+  lighthouse: {
+    id: 'poster_lighthouse',
+    webp: assetUrl('assets/artwork/poster-lighthouse.webp'),
+    src: assetUrl('assets/artwork/poster-lighthouse.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '1928 灰岬海雾石礁灯塔、穿透浓雾的琥珀光柱与摇曳小艇',
+    objectPosition: 'center 46%',
+    fallbackTheme: 'lighthouse',
+    batch: 3
+  },
+  acorn_bell: {
+    id: 'poster_acorn_bell',
+    webp: assetUrl('assets/artwork/poster-acorn-bell.webp'),
+    src: assetUrl('assets/artwork/poster-acorn-bell.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '树根集市暮色萤火、披着秋叶披风的鼠族游侠与橡果钟磨坊',
+    objectPosition: 'center 48%',
+    fallbackTheme: 'acorn_bell',
+    batch: 3
   },
   manor: {
     id: 'poster_manor',
-    webp: assetUrl('assets/artwork/scene-blackwood-manor.webp'),
-    src: assetUrl('assets/artwork/scene-blackwood-manor.jpg'),
+    webp: assetUrl('assets/artwork/poster-blackwood-manor.webp'),
+    src: assetUrl('assets/artwork/poster-blackwood-manor.jpg'),
     width: 1200,
     height: 675,
-    alt: '暴雨雷电夜的布莱克伍德维多利亚古宅门厅与螺旋楼梯',
-    objectPosition: 'center 46%',
+    alt: '暴雨松林山丘上的布莱克伍德维多利亚哥特古宅与暖光书房窗',
+    objectPosition: 'center 44%',
     fallbackTheme: 'manor',
-    batch: 2
+    batch: 3
   }
 };
 
@@ -160,6 +182,28 @@ export const SCENE_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtwork
     fallbackTheme: 'dnd_academy',
     batch: 2
   },
+  lighthouse: {
+    id: 'scene_lighthouse',
+    webp: assetUrl('assets/artwork/scene-lighthouse.webp'),
+    src: assetUrl('assets/artwork/scene-lighthouse.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '1928 灰岬塔顶菲涅耳水晶棱镜灯室、雨夜玻璃窗与海图桌',
+    objectPosition: 'center 46%',
+    fallbackTheme: 'lighthouse',
+    batch: 3
+  },
+  acorn_bell: {
+    id: 'scene_acorn_bell',
+    webp: assetUrl('assets/artwork/scene-acorn-bell.webp'),
+    src: assetUrl('assets/artwork/scene-acorn-bell.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '微缩奇幻苔藓橡木水车磨坊内部、巨大黄铜发条齿轮与萤火提灯',
+    objectPosition: 'center 48%',
+    fallbackTheme: 'acorn_bell',
+    batch: 3
+  },
   manor: {
     id: 'scene_manor',
     webp: assetUrl('assets/artwork/scene-blackwood-manor.webp'),
@@ -203,6 +247,30 @@ export const PORTRAIT_ARTWORK_MANIFEST: Record<string, StaticPortraitAsset> = {
     webp: assetUrl('assets/artwork/portraits/zhaoyang.webp'),
     src: assetUrl('assets/artwork/portraits/zhaoyang.jpg'),
     alt: '赵阳 · 校散打队成员半身立绘'
+  },
+  沈砚: {
+    id: 'portrait_shenyan',
+    webp: assetUrl('assets/artwork/portraits/shenyan.webp'),
+    src: assetUrl('assets/artwork/portraits/shenyan.jpg'),
+    alt: '沈砚 · 1928 海事测绘员半身立绘'
+  },
+  陆知微: {
+    id: 'portrait_luzhiwei',
+    webp: assetUrl('assets/artwork/portraits/luzhiwei.webp'),
+    src: assetUrl('assets/artwork/portraits/luzhiwei.jpg'),
+    alt: '陆知微 · 海洋民俗学者半身立绘'
+  },
+  '榛果·针剑': {
+    id: 'portrait_hazel',
+    webp: assetUrl('assets/artwork/portraits/hazel.webp'),
+    src: assetUrl('assets/artwork/portraits/hazel.jpg'),
+    alt: '榛果·针剑 · 鼠族游侠半身立绘'
+  },
+  '苔丝·灯芯': {
+    id: 'portrait_tess',
+    webp: assetUrl('assets/artwork/portraits/tess.webp'),
+    src: assetUrl('assets/artwork/portraits/tess.jpg'),
+    alt: '苔丝·灯芯 · 萤火秘术师半身立绘'
   }
 };
 

@@ -72,7 +72,7 @@ export function AvatarBadge({
         loading="lazy"
         decoding="async"
         onError={() => setPortraitStage((prev) => (prev === 'webp' ? 'jpg' : 'failed'))}
-        className={`${dims} rounded-full object-cover object-top shrink-0 select-none shadow-xs bg-[var(--bg-elevated)]`}
+        className={`${dims} rounded-full object-cover object-top shrink-0 select-none shadow-sm ring-1 ring-inset ring-white/15 bg-[var(--bg-elevated)] transition-transform duration-300 hover:scale-105`}
         style={{ border: `1.5px solid ${border}` }}
       />
     );

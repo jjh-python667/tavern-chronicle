@@ -76,6 +76,30 @@ const FEATURED_POSTERS: StoryPoster[] = [
     subtitle: '1928 蒸汽列车悬疑',
     meta: 'CoC 7e · 1–4 人 · 强沉浸推理',
     pitch: '浓雾锁死铁轨，午夜特快的第七节车厢离奇空无一人，各怀心事的乘客背后藏着什么真相？'
+  },
+  {
+    id: 'poster_acorn_bell',
+    kind: 'module',
+    moduleId: 'mod_acorn_bell',
+    theme: 'acorn_bell',
+    badge: '微缩童话奇幻 · 新',
+    badgeTone: 'bg-lime-400/95 text-slate-950',
+    title: '《微光鼠堡：失落的橡果钟》',
+    subtitle: 'CC 开源神作灵感 · 绘本冒险',
+    meta: 'D&D 5e · 1–4 人 · 轻松奇幻',
+    pitch: '挥舞绣花针细剑与黄铜纽扣盾！潜入苔藓水车磨坊与发条阁楼，在猫头鹰领主醒来前找回橡果钟。'
+  },
+  {
+    id: 'poster_lighthouse',
+    kind: 'module',
+    moduleId: 'mod_fog_lighthouse',
+    theme: 'lighthouse',
+    badge: '孤岛海雾悬疑 · 新',
+    badgeTone: 'bg-cyan-400/90 text-slate-950',
+    title: '《雾灯守望塔》',
+    subtitle: '1928 孤岛灯塔与七拍雾号',
+    meta: 'CoC 7e · 1–4 人 · 海洋怪谈',
+    pitch: '大潮将至、菲涅耳巨灯骤灭，海蚀洞深处响起不属于灯塔的七拍雾号回声，失踪的守塔人在哪？'
   }
 ];
 
@@ -330,7 +354,7 @@ export function WelcomeHallModal({
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-main)] cursor-pointer"
                 >
                   <BookOpenCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  <span>全部 5 套模组 / 导入剧本</span>
+                  <span>全部 8 套官方剧本 / 导入模组</span>
                 </button>
                 <button
                   type="button"

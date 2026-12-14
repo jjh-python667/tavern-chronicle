@@ -1,4 +1,5 @@
 import { ArtworkBackdrop } from './ArtworkBackdrop';
+import type { SceneArtTheme } from './SceneIllustration';
 import { resolvePosterArtwork } from '../utils/artworkManifest';
 
 import { useEffect, useState } from 'react';
@@ -139,6 +140,30 @@ const OPEN_SOURCE_SCENARIO_CATALOG = [
     desc: '标准 Markdown 格式的地下城与怪物资料集，适合参照分节拆解入库。'
   },
   {
+    name: 'yochaigal/cairn',
+    url: 'https://github.com/yochaigal/cairn',
+    tag: 'CC-BY-SA 4.0 轻规则奇幻',
+    desc: '经典开源轻规则地下城与荒野探索系统（CC-BY-SA 4.0），拥有海量社区免费单页冒险。'
+  },
+  {
+    name: 'Mausritter Library (CC-BY 4.0)',
+    url: 'https://library.mausritter.com',
+    tag: '微缩奇幻 · 500+ 开源模组',
+    desc: '全球创作者共享的微缩鼠族奇幻冒险库，《微光鼠堡：失落的橡果钟》的创作灵感来源之一。'
+  },
+  {
+    name: 'rsek/dataforged (Ironsworn)',
+    url: 'https://github.com/rsek/dataforged',
+    tag: 'CC-BY 4.0 单人神谕灵感表',
+    desc: '单人/协作跑团神作 Ironsworn 的结构化开源神谕表与行动灵感库，已融入右侧骰盘「灵感神谕」。'
+  },
+  {
+    name: 'Trilemma Adventures',
+    url: 'https://trilemma.com',
+    tag: '系统无关免费双页地城',
+    desc: '极高完成度的系统无关短篇奇幻地点与地城设定集，适合改编为 D&D 5e 或 CoC 一晚短团。'
+  },
+  {
     name: '魔都模组站 (cnmods.net)',
     url: 'https://www.cnmods.net',
     tag: '中文跑团社区',
@@ -176,8 +201,15 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(chunks.join(''));
 }
 
-const covers: Record<string, 'campus' | 'dnd_ruins' | 'train'> = {
-  mod_midnight_dorm_404: 'campus', mod_greystone_ruins: 'dnd_ruins', mod_mist_harbor_express: 'train'
+const covers: Record<string, SceneArtTheme> = {
+  mod_midnight_dorm_404: 'campus',
+  mod_mist_harbor_express: 'train',
+  mod_starfall_academy: 'dnd_academy',
+  mod_fog_lighthouse: 'lighthouse',
+  mod_acorn_bell: 'acorn_bell',
+  mod_blackwood_manor: 'manor',
+  mod_greystone_ruins: 'dnd_ruins',
+  mod_tutorial_watch: 'tutorial'
 };
 
 export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
@@ -562,9 +594,17 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                     className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 sm:p-4"
                   >
                     <div className="space-y-2">
-                      {covers[mod.id] && <div className="relative overflow-hidden h-28 rounded-lg">
-                        <ArtworkBackdrop asset={resolvePosterArtwork(covers[mod.id])} fallbackTheme={covers[mod.id]} alt={mod.title} />
-                      </div>}
+                      {covers[mod.id] && (
+                        <div className="group/art relative overflow-hidden h-32 rounded-xl border border-[var(--border)]/80 ring-1 ring-inset ring-white/10 shadow-sm">
+                          <ArtworkBackdrop
+                            asset={resolvePosterArtwork(covers[mod.id])}
+                            fallbackTheme={covers[mod.id]}
+                            alt={mod.title}
+                            className="transition-transform duration-500 ease-out group-hover/art:scale-[1.04]"
+                          />
+                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+                        </div>
+                      )}
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-sm font-bold text-[var(--text-main)]">{mod.title}</div>
