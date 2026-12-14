@@ -1,3 +1,6 @@
+import { useComposerKeys } from './useComposerKeys';
+import { useReadingTools } from './useReadingTools';
+import { includesEvent } from '../utils/reading';
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -51,6 +54,7 @@ import { compressImageFileToDataUrl } from '../utils/imageCompress';
 import { playUiSoftTapSfx } from '../utils/sfx';
 
 export function TimelinePane({
+  shortcutsBlocked = false,
   leftRailOpen = false,
   rightRailOpen = false,
   zenMode = false,
@@ -62,6 +66,7 @@ export function TimelinePane({
   onOpenModules,
   onOpenSettings
 }: {
+  shortcutsBlocked?: boolean;
   leftRailOpen?: boolean;
   rightRailOpen?: boolean;
   zenMode?: boolean;
@@ -144,8 +149,17 @@ export function TimelinePane({
   const readingAnchorRef = useRef<{ revId: string; deltaTop: number } | null>(null);
   const prevBeginnerModeRef = useRef(beginnerMode);
   const typingIdleRef = useRef<number | null>(null);
-  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const reader = useReadingTools(campaignState?.timeline, shortcutsBlocked || Boolean(lightboxHandout),
+    onToggleLeftRail, onToggleRightRail, onToggleZenMode);
+  const { stage: scrollContainerRef, input: textareaRef } = reader;
+  const keys = useComposerKeys(JSON.stringify([activeCampaignKey, campaignState?.activeBranch.id, seatSession?.seat.id, viewMode]),
+    input, setInput, campaignState?.campaign.rulesetPackId === 'dnd5e-subset', Boolean(whisperTargetSeatId));
+  const [unread, setUnread] = useState(false);
+  const lastTurn = campaignState?.timeline.at(-1);
+  const latest = lastTurn?.activeNarration?.id ?? lastTurn?.revision.id;
+  useEffect(() => {
+    if (!nearBottomRef.current && (latest || remoteStreamingText)) setUnread(true);
+  }, [latest, remoteStreamingText]);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const captureReadingAnchor = () => {
@@ -188,14 +202,15 @@ export function TimelinePane({
   const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
     nearBottomRef.current = true;
     setIsNearBottom(true);
-    bottomRef.current?.scrollIntoView({ behavior });
+    setUnread(false);
+    bottomRef.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : behavior });
   };
 
   useEffect(() => {
-    if (nearBottomRef.current) {
-      bottomRef.current?.scrollIntoView({ behavior: isStreaming ? 'auto' : 'smooth' });
+    if (nearBottomRef.current && !reader.open) {
+      scrollToBottom('auto');
     }
-  }, [campaignState?.timeline.length, streamingText, streamingEvents.length, isStreaming]);
+  }, [campaignState?.timeline.length, remoteStreamingText, streamingText, streamingEvents.length, isStreaming]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -252,6 +267,11 @@ export function TimelinePane({
   const whisperCandidates = seats.filter((s) => s.id !== selfSeatId);
   const showHumanGmCopilot = !seatSession && viewMode === 'gm_debug';
 
+  const sendAction = async (text: string) => {
+    const ok = await sendTurn({ input: text });
+    if (ok) keys.remember(text);
+    return ok;
+  };
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const text = input.trim();
@@ -276,8 +296,7 @@ export function TimelinePane({
         return;
       }
     }
-    const ok = await sendTurn({ input: text });
-    if (ok) setInput('');
+    if (await sendAction(text)) setInput('');
   };
 
   const isDnd = campaign.rulesetPackId === 'dnd5e-subset';
@@ -329,7 +348,7 @@ export function TimelinePane({
 
   const useQuickCommand = (chip: typeof quickChips[number]) => {
     if (chip.run) {
-      void sendTurn({ input: chip.run });
+      void sendAction(chip.run);
     } else if (chip.insert) {
       const prefix = chip.insert;
       setInput(prev => prev.startsWith(prefix) ? prev : prefix + prev);
@@ -427,6 +446,7 @@ export function TimelinePane({
                 {!mapOpen && projectedState.tacticalMap && <span className="rounded-full size-1.5 bg-[var(--success)]" />}
               </button>
             </div>
+            {reader.button}
             <AmbientControl
               location={projectedState.scene.location}
               tension={projectedState.scene.tension}
@@ -669,6 +689,8 @@ export function TimelinePane({
         </div>
       )}
 
+      {reader.panel}
+      {reader.progress}
       {/* Timeline Messages */}
       <div
         data-tension={projectedState.scene.tension}
@@ -676,6 +698,8 @@ export function TimelinePane({
         onScroll={(e) => {
           const el = e.currentTarget;
           const near = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+          reader.measure();
+          if (near) setUnread(false);
           nearBottomRef.current = near;
           if (near !== isNearBottom) {
             setIsNearBottom(near);
@@ -738,8 +762,12 @@ export function TimelinePane({
           );
         })()}
 
+        {reader.empty}
         {timeline.map((item, turnIdx) => {
-          const { revision, events, activeNarration, narrations } = item;
+          const { revision, narrations } = item;
+          const activeNarration = reader.filter === '全部' || reader.filter === '仅剧情' ? item.activeNarration : null;
+          const events = reader.filter === '全部' ? item.events : item.events.filter(ev => includesEvent(ev.eventType, reader.filter));
+          if (!activeNarration && !events.length) return null;
           if (!activeNarration && events.length && events.every(e => e.eventType.startsWith('MAP_') || e.eventType === 'TACTICAL_MAP_SET')) return null;
           const activeIdx = activeNarration ? narrations.findIndex((n) => n.id === activeNarration.id) : -1;
           const menuOpen = openTurnMenuId === revision.id;
@@ -1034,11 +1062,11 @@ export function TimelinePane({
         <div className="pointer-events-none w-full max-w-[780px] mx-auto px-3 sm:px-6 flex justify-end -mt-9 mb-2 z-20">
           <button
             type="button"
-            onClick={() => scrollToBottom('smooth')}
+            onClick={() => { reader.close(); requestAnimationFrame(() => scrollToBottom('smooth')); }}
             className="pointer-events-auto inline-flex items-center gap-1 px-3 py-1 rounded-full border border-[var(--accent)]/60 bg-[var(--bg-panel)]/95 text-[var(--accent)] shadow-lg text-xs font-medium cursor-pointer hover:brightness-110"
           >
             <ArrowDown className="w-3.5 h-3.5" />
-            回到最新
+            {unread && <><i className="size-2 rounded-full bg-current motion-safe:animate-pulse" />有新动态 · </>}回到最新
           </button>
         </div>
       )}
@@ -1169,7 +1197,7 @@ export function TimelinePane({
               {/* Disco Elysium / BG3 Style Interactive Story Choice Cards (2x2 Grid, zero horizontal clip) */}
               {choicesExpanded && (
                 <div className="grid grid-cols-2 gap-1.5">
-                  {beginnerOptions.map((opt) => {
+                  {beginnerOptions.map((opt, idx) => {
                     const ChoiceIcon =
                       opt.iconKind === 'search'
                         ? Search
@@ -1204,12 +1232,13 @@ export function TimelinePane({
                           onClick={() => {
                             playUiSoftTapSfx();
                             setSelectedBeginnerOptId(null);
-                            void sendTurn({ input: opt.actionText });
+                            void sendAction(opt.actionText);
                           }}
                           className="flex-1 text-left px-2.5 py-1.5 min-w-0 space-y-0.5 cursor-pointer disabled:opacity-45"
                         >
                           <div className="flex flex-col items-start sm:flex-row sm:items-center justify-between gap-1.5">
                             <span className="max-w-full inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-main)] group-hover:text-[var(--accent)] truncate">
+                              <kbd className="hidden lg:inline opacity-45 text-[10px]">{idx + 1}</kbd>
                               <ChoiceIcon className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                               <span className="whitespace-normal line-clamp-2 sm:truncate sm:block">{opt.label}</span>
                             </span>
@@ -1315,17 +1344,22 @@ export function TimelinePane({
             </div>
           )}
         </div>
-        <form onSubmit={handleSubmit} className="w-full max-w-[780px] mx-auto mt-1.5 shrink-0 flex gap-2 items-end">
+        <form onSubmit={handleSubmit} className="relative w-full max-w-[780px] mx-auto mt-1.5 shrink-0 flex gap-2 items-end">
+          {keys.menu}
           <textarea
             ref={textareaRef}
+            aria-label="行动输入"
+            onFocus={keys.reset}
             rows={1}
             value={input}
             onChange={(e) => {
               setInput(e.target.value);
+              keys.reset();
               notifyTyping(e.target.value);
             }}
             onBlur={() => sendTyping(false)}
             onKeyDown={(e) => {
+              if (keys.handle(e)) return;
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void handleSubmit();
