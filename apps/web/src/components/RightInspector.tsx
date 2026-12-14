@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createEnemyFromTemplate, listBestiaryByRuleset } from '@tavern/core/browser';
+import { GEAR_CATALOG, createEnemyFromTemplate, gearEffectLabel, isMedicalEffect, listBestiaryByRuleset } from '@tavern/core/browser';
 import {
   Activity,
   Archive,
@@ -94,6 +94,7 @@ export function RightInspector({
   const [enemyScore, setEnemyScore] = useState('15');
   const [showBestiary, setShowBestiary] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [itemTargets, setItemTargets] = useState<Record<string, string>>({});
   const [advancedSheetOpen, setAdvancedSheetOpen] = useState(false);
   const [attackPreset, setAttackPreset] = useState<QuickAttackPreset | null>(null);
   const [oocDraft, setOocDraft] = useState('');
@@ -1102,23 +1103,64 @@ export function RightInspector({
                     onClick={() => setInventoryOpen((v) => !v)}
                     className="w-full flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                   >
-                    <span>随身装备与道具 ({inv.inventory.length})</span>
+                    <span>随身装备与道具 ({inv.inventory.length + (inv.gear?.length ?? 0)})</span>
                     <span className="text-[10px] font-normal text-[var(--accent)]">
                       {inventoryOpen ? '收起' : '展开使用'}
                     </span>
                   </button>
                   {(inventoryOpen || inv.inventory.length <= 4) && (
                     <div className="space-y-1.5">
-                      {inv.inventory.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                          {inv.inventory.map((it, idx) => {
-                            const itemAction = canEditInv ? resolveItemAction(it, isDnd) : null;
+                      {(inv.gear?.length || inv.inventory.length > 0) && (
+                        <div className="flex flex-col gap-1.5">
+                          {(inv.gear ?? []).map((gear) => {
+                            const medical = isMedicalEffect(gear.effect);
+                            const targetId = itemTargets[gear.id] ?? inv.id;
+                            const canUse = canEditInv && !dead && !isStreaming && gear.uses > 0 && !gear.exhausted;
+                            return (
+                              <div key={gear.id} className="flex flex-wrap items-center gap-1.5 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px] text-[var(--text-main)]">
+                                <span className="font-medium">{gear.name}</span>
+                                <span className="rounded border border-[var(--border)] px-1 text-[var(--text-muted)]">{gearEffectLabel(gear.effect)} {gear.uses}/{gear.maxUses}</span>
+                                {gear.uses <= 0 || gear.exhausted ? <span className="text-[var(--text-muted)]">已用尽</span> : null}
+                                {medical && canUse && (
+                                  <select
+                                    aria-label={`${gear.name}的使用对象`}
+                                    value={targetId}
+                                    onChange={(e) => setItemTargets((prev) => ({ ...prev, [gear.id]: e.target.value }))}
+                                    className="min-h-9 rounded border border-[var(--border)] bg-[var(--bg-panel)] px-1 text-[var(--text-main)]"
+                                  >
+                                    {investigators.map((mate) => <option key={mate.id} value={mate.id}>{mate.id === inv.id ? '自己' : mate.name}</option>)}
+                                  </select>
+                                )}
+                                {canUse && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void act('USE_ITEM', { itemId: gear.id, itemName: gear.name, targetActorId: medical ? targetId : inv.id })}
+                                    className="min-h-9 px-3 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-semibold cursor-pointer disabled:opacity-40"
+                                  >
+                                    使用
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                          {inv.inventory.map((it, index) => ({ it, index })).filter((row) => !(inv.gear ?? []).some((gear) => gear.name === row.it)).map(({ it, index }) => {
+                            const catalog = GEAR_CATALOG[it];
+                            const itemAction = !catalog && canEditInv ? resolveItemAction(it, isDnd) : null;
                             return (
                               <span
-                                key={`${it}-${idx}`}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[11px]"
+                                key={`${it}-${index}`}
+                                className="inline-flex flex-wrap items-center gap-1 px-2 py-1 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[11px] text-[var(--text-main)]"
                               >
                                 <span>{it}</span>
+                                {catalog && canEditInv && !dead && !isStreaming && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void act('USE_ITEM', { itemName: it, targetActorId: inv.id })}
+                                    className="min-h-9 px-3 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-semibold cursor-pointer"
+                                  >
+                                    使用
+                                  </button>
+                                )}
                                 {itemAction && (
                                   <button
                                     type="button"
@@ -1153,7 +1195,7 @@ export function RightInspector({
                                         if (incomingAssist) consumeAssist(inv.id, incomingAssist.id);
                                       }
                                     }}
-                                    className="px-1 py-0.2 rounded bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-[10px] font-medium cursor-pointer disabled:opacity-40"
+                                    className="min-h-9 px-2 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-medium cursor-pointer disabled:opacity-40"
                                     title={itemAction.hint}
                                   >
                                     {itemAction.buttonLabel}
@@ -1164,7 +1206,7 @@ export function RightInspector({
                                     type="button"
                                     onClick={() =>
                                       void updateInvestigator(inv.id, {
-                                        inventory: inv.inventory.filter((_, i) => i !== idx)
+                                        inventory: inv.inventory.filter((_, i) => i !== index)
                                       })
                                     }
                                     className="text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"

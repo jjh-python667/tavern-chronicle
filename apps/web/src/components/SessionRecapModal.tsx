@@ -1,6 +1,78 @@
 import { useEffect, useMemo } from 'react';
-import { buildSessionRecap } from '@tavern/core/browser';
+import { buildSessionRecap, type SessionRecap } from '@tavern/core/browser';
 import { Award, Download, Sparkles, Trophy, X } from 'lucide-react';
+
+function rulesetBadge(id: string) {
+  if (id.includes('dnd')) return 'D&D 5e';
+  if (id.includes('coc')) return 'CoC 7e';
+  return '自由规则';
+}
+
+export function saveHighlightPoster(input: { name: string; ruleset: string; recap: SessionRecap }) {
+  const width = 1080;
+  const awards = input.recap.awards.slice(0, 8);
+  const highlights = input.recap.highlights.slice(0, 5);
+  const height = 520 + awards.length * 88 + Math.max(highlights.length, 1) * 110;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.fillStyle = '#0b1c2c';
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = '#c4a574';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(36, 36, width - 72, height - 72);
+  ctx.fillStyle = '#f3e6c8';
+  ctx.font = 'bold 52px serif';
+  ctx.fillText(input.name.slice(0, 16), 80, 130);
+  ctx.fillStyle = '#c4a574';
+  ctx.font = '28px sans-serif';
+  ctx.fillText(rulesetBadge(input.ruleset), 80, 180);
+  const totals = input.recap.totals;
+  ctx.fillStyle = '#d5deea';
+  ctx.font = '24px sans-serif';
+  ctx.fillText(`检定 ${totals.checks} 次 · 大成功 ${totals.criticals} · 大失败 ${totals.fumbles} · 线索 ${totals.cluesFound}`, 80, 240);
+  let y = 310;
+  ctx.fillStyle = '#f3e6c8';
+  ctx.font = 'bold 34px serif';
+  ctx.fillText('授勋', 80, y);
+  y += 50;
+  for (const award of awards) {
+    ctx.font = '28px sans-serif';
+    ctx.fillStyle = '#f3e6c8';
+    ctx.fillText(`${award.badge} ${award.title} · ${award.actorName}`.slice(0, 34), 80, y);
+    y += 36;
+    ctx.fillStyle = '#9fb0c3';
+    ctx.font = '22px sans-serif';
+    ctx.fillText(award.metric.slice(0, 40), 104, y);
+    y += 46;
+  }
+  ctx.fillStyle = '#f3e6c8';
+  ctx.font = 'bold 34px serif';
+  ctx.fillText('高光', 80, y);
+  y += 50;
+  const beats = highlights.length > 0 ? highlights : [{ title: '这一局还没掷出高光', detail: '下次把关键检定和线索留在桌上。' }];
+  for (const beat of beats) {
+    ctx.font = '26px sans-serif';
+    ctx.fillStyle = '#f3e6c8';
+    ctx.fillText(beat.title.slice(0, 34), 80, y);
+    y += 34;
+    ctx.fillStyle = '#9fb0c3';
+    ctx.font = '22px sans-serif';
+    ctx.fillText(beat.detail.slice(0, 42), 104, y);
+    y += 58;
+  }
+  canvas.toBlob((blob) => {
+    if (!blob || blob.size < 32) return;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${input.name}-高光海报.png`;
+    link.click();
+    URL.revokeObjectURL(url);
+  });
+}
 import { AvatarBadge } from './AvatarBadge';
 import { useAppStore } from '../store/useAppStore';
 
@@ -40,7 +112,7 @@ export function SessionRecapModal({ onClose }: { onClose: () => void }) {
       >
         <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <Trophy className="w-5 h-5 text-amber-400 shrink-0" />
+            <Trophy className="w-5 h-5 shrink-0" style={{ color: 'var(--warning)' }} />
             <div className="min-w-0">
               <h2 id="session-recap-title" className="text-base font-bold truncate">
                 本场高光与桌游称号 · {campaignState.campaign.name}
@@ -83,7 +155,7 @@ export function SessionRecapModal({ onClose }: { onClose: () => void }) {
           {/* Tabletop Awards */}
           <div className="space-y-2">
             <div className="font-semibold text-[var(--text-main)] inline-flex items-center gap-1.5">
-              <Award className="w-4 h-4 text-amber-400" />
+              <Award className="w-4 h-4" style={{ color: 'var(--warning)' }} />
               本场荣誉称号
             </div>
             {recap.awards.length === 0 ? (
@@ -95,10 +167,10 @@ export function SessionRecapModal({ onClose }: { onClose: () => void }) {
                 {recap.awards.map((award) => (
                   <div
                     key={award.id}
-                    className="rounded-xl border border-amber-400/35 bg-amber-500/8 p-3 space-y-1"
+                    className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-sm text-amber-300">
+                      <span className="font-bold text-sm text-[var(--text-main)]">
                         {award.badge} {award.title}
                       </span>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bg-panel)] border border-[var(--border)] text-[11px] font-semibold">
@@ -187,8 +259,21 @@ export function SessionRecapModal({ onClose }: { onClose: () => void }) {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              data-testid="save-poster"
+              onClick={() => saveHighlightPoster({
+                name: campaignState.campaign.name,
+                ruleset: campaignState.campaign.rulesetPackId,
+                recap
+              })}
+              className="inline-flex min-h-11 items-center gap-1.5 px-3 rounded-lg border border-[var(--border)] text-[var(--text-main)] font-semibold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              保存高光海报 (PNG)
+            </button>
+            <button
+              type="button"
               onClick={() => void exportSessionLog('html')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer"
+              className="inline-flex min-h-11 items-center gap-1.5 px-3 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               导出精美 HTML 纪念战报

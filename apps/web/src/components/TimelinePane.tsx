@@ -105,7 +105,7 @@ function EventBadgeCard({
     return (
       <div className="rule-card space-y-1">
         <div className="font-semibold text-[var(--text-main)]">{String(p.actorName ?? p.skillName ?? '掷骰')}</div>
-        <div className="text-[var(--text-muted)]">faces settling…</div>
+        <div className="text-[var(--text-muted)]">骰面未定</div>
       </div>
     );
   }
@@ -345,7 +345,7 @@ function EventBadgeCard({
                   else if (offer.id === 'ask_ally') void sendTurn({ input: '我转向同伴，请他们帮一把或先给我急救。' });
                   else void sendTurn({ input: '我换个角度：不硬撞，改走另一条路。' });
                 }}
-                className={`px-2 py-1 rounded-md border text-[10px] ${offer.highlight ? 'border-amber-300 bg-amber-400/20 text-amber-100' : 'border-[var(--border)] text-[var(--text-muted)]'}`}
+                className={`min-h-9 px-2 py-1 rounded-md border text-[10px] text-[var(--text-main)] ${offer.highlight ? 'border-[var(--warning)] bg-[var(--bg-elevated)]' : 'border-[var(--border)] text-[var(--text-muted)]'}`}
               >
                 {offer.label}
               </button>
@@ -719,6 +719,28 @@ function EventBadgeCard({
     );
   }
 
+  if (ev.eventType === 'ITEM_USED') {
+    return (
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-xs space-y-1">
+        <div className="font-semibold text-[var(--text-main)]">道具 · {String(p.itemName ?? '')}</div>
+        <div className="text-[var(--text-main)] leading-relaxed">{String(p.summary ?? '')}</div>
+        <div className="text-[var(--text-muted)]">剩余 {String(p.usesAfter ?? 0)} 次{p.allyAid ? ' · 羁绊 +1' : ''}</div>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'DEDUCTION_SOLVED' || ev.eventType === 'DEDUCTION_MISSED') {
+    const solved = ev.eventType === 'DEDUCTION_SOLVED';
+    return (
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-xs space-y-1">
+        <div className="font-semibold" style={{ color: solved ? 'var(--success)' : 'var(--text-main)' }}>
+          {solved ? '推理成立' : '推理未中'}{solved ? ` · ${String(p.title ?? '')}` : ''}
+        </div>
+        <div className="text-[var(--text-main)] leading-relaxed">{solved ? String(p.summary ?? '') : String(p.note ?? '这几条线索还对不上。')}</div>
+      </div>
+    );
+  }
+
   if (ev.eventType === 'CLUE_REVEALED') {
     return (
       <div className="chronicle-beat-in rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/12 via-[var(--bg-panel)] to-[var(--bg-panel)] px-3.5 py-2.5 text-xs space-y-1 shadow-xs">
@@ -915,7 +937,7 @@ function EventBadgeCard({
             <button
               type="button"
               onClick={() => void sendTurn({ directCommand: { actionType: 'INTERVENE_DESTINY', payload: { payWith: 'momentum', actorId: String(p.actorId ?? '') } } })}
-              className="text-left text-[10px] text-amber-200"
+              className="min-h-9 text-left text-[10px] text-[var(--text-main)]"
             >
               改写一次命运（消耗 1 点团队势头，或在 CoC 中消耗 5 点幸运）
             </button>
@@ -928,7 +950,7 @@ function EventBadgeCard({
 
   if (ev.eventType === 'DESTINY_ATMOSPHERE') {
     return (
-      <div className="rounded-xl border border-violet-400/40 bg-violet-500/10 px-3.5 py-2 text-xs text-violet-100">
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-main)]">
         {String(p.line ?? '空气沉了一沉。')}
       </div>
     );
@@ -946,8 +968,8 @@ function EventBadgeCard({
 
   if (ev.eventType === 'MOMENTUM_SPENT') {
     return (
-      <div className="rounded-xl border border-amber-400/55 bg-amber-500/12 px-3.5 py-2 text-xs space-y-1">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-amber-300 font-semibold">
+      <div className="rounded-xl border border-[var(--warning)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[var(--text-main)] font-semibold">
           <span className="inline-flex items-center gap-1.5">
             <Flame className="w-3.5 h-3.5" />
             🔥 {String(p.actorName ?? '调查员')} 燃放了 1 点团队势头

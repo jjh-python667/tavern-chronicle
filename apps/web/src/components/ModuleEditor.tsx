@@ -6,7 +6,7 @@ import type { ModulePack } from '../types/api';
 type Location = ModulePack['locations'][number];
 type Clue = ModulePack['clues'][number];
 type Check = NonNullable<Clue['check']>;
-type Section = 'basic' | 'locations' | 'clues' | 'clocks' | 'npcTracks' | 'loreEntries' | 'destinyEvents';
+type Section = 'basic' | 'locations' | 'clues' | 'clocks' | 'npcTracks' | 'loreEntries' | 'destinyEvents' | 'deductions';
 type Option = { value: string; label: string };
 
 const NPC_ATTITUDES = [
@@ -16,7 +16,7 @@ const NPC_ATTITUDES = [
 ] as const;
 const SECTIONS = [
   ['basic', '基本信息'], ['locations', '地点'], ['clues', '线索'],
-  ['clocks', '时钟'], ['npcTracks', 'NPC'], ['loreEntries', '世界书'], ['destinyEvents', '命运']
+  ['clocks', '时钟'], ['npcTracks', 'NPC'], ['loreEntries', '世界书'], ['destinyEvents', '命运'], ['deductions', '推理']
 ] as const;
 const fieldClass = 'min-w-0 w-full rounded-md border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-2 text-xs text-[var(--text-main)]';
 const fieldGrid = 'grid grid-cols-1 gap-3 sm:grid-cols-2';
@@ -371,6 +371,33 @@ export function ModuleEditor({ draft, onChange }: { draft: ModulePack; onChange:
               choices: choices.map((row) => row.id === choice.id ? { ...row, skill } : row)
             })} />
           </div>)}
+        </Entry>;
+      })}
+    </EditorGroup>}
+
+    {section === 'deductions' && <EditorGroup title="推理组合" itemLabel="推理" onAdd={() => {
+      const clueIds = draft.clues.slice(0, 2).map((clue) => clue.id);
+      onChange({ ...draft, deductions: [...(draft.deductions ?? []), {
+        id: generateClientId('deduction'),
+        title: '新的推理',
+        requiredClueIds: clueIds.length === 2 ? clueIds : ['clue_a', 'clue_b'],
+        summary: '成立之后才能看见的答案。'
+      }] });
+    }}>
+      {(draft.deductions ?? []).map((row) => {
+        const update = (patch: Partial<typeof row>) => onChange({
+          ...draft,
+          deductions: (draft.deductions ?? []).map((item) => item.id === row.id ? { ...item, ...patch } : item)
+        });
+        return <Entry key={row.id} title={row.title || '推理'} onRemove={() => onChange({
+          ...draft,
+          deductions: (draft.deductions ?? []).filter((item) => item.id !== row.id)
+        })}>
+          <TextField label="标题" value={row.title} onChange={(title) => update({ title })} />
+          <TextField label="需要的线索 ID，用逗号分开" value={row.requiredClueIds.join(', ')} onChange={(value) => update({
+            requiredClueIds: value.split(/[,，]/).map((item) => item.trim()).filter(Boolean).slice(0, 3)
+          })} />
+          <TextField label="成立后的答案" multiline value={row.summary} onChange={(summary) => update({ summary })} />
         </Entry>;
       })}
     </EditorGroup>}

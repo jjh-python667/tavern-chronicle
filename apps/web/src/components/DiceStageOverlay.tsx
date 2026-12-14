@@ -331,14 +331,14 @@ export function DiceStageOverlay() {
                 {landed ? stage.badgeText : '命运落定中...'}
               </span>
               <span className="text-[11px] font-mono text-[var(--text-muted)] truncate">
-                {landed ? stage.formula : 'faces settling…'}
+                {landed ? stage.formula : '骰面未定'}
               </span>
             </div>
             {landed && stage.faces?.tens && stage.faces.tens.length > 1 && (
               <div className="flex flex-wrap gap-1 text-[10px] font-mono">
                 {stage.faces.tens.map((tens, i) => {
                   const kept = tens === stage.faces?.chosenTens;
-                  return <span key={`${tens}-${i}`} className={kept ? 'text-amber-200' : 'line-through opacity-50'}>十位 {tens}</span>;
+                  return <span key={`${tens}-${i}`} className={kept ? '' : 'line-through opacity-50'} style={kept ? { color: 'var(--warning)' } : undefined}>十位 {tens}</span>;
                 })}
                 <span>个位 {stage.faces.units}</span>
               </div>
