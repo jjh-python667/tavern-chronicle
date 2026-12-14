@@ -162,21 +162,20 @@ export async function consumeStreamBody(
   onChunk: (chunk: Uint8Array) => void
 ): Promise<void> {
   const reader = body.getReader();
+  const cancel = () => { void reader.cancel(signal?.reason).catch(() => {}); };
+  signal?.addEventListener('abort', cancel, { once: true });
   try {
+    if (signal?.aborted) return cancel();
     while (true) {
-      if (signal?.aborted) {
-        await reader.cancel().catch(() => {});
-        break;
-      }
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done || signal?.aborted) break;
       if (value) onChunk(value);
     }
+  } catch (error) {
+    cancel();
+    throw error;
   } finally {
-    try {
-      reader.releaseLock();
-    } catch {
-      // ignore release errors
-    }
+    signal?.removeEventListener('abort', cancel);
+    reader.releaseLock();
   }
 }
