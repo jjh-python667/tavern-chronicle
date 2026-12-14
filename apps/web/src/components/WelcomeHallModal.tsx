@@ -11,7 +11,7 @@ import {
   X
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
-import { resolvePosterArtwork } from '../utils/artworkManifest';
+import { APP_ICON_URL, resolvePosterArtwork } from '../utils/artworkManifest';
 import { ArtworkBackdrop } from './ArtworkBackdrop';
 import { markOnboardingSeen } from './OnboardingGuideModal';
 import { type SceneArtTheme } from './SceneIllustration';
@@ -160,17 +160,27 @@ export function WelcomeHallModal({
             <X className="w-4 h-4" />
           </button>
 
-          <div className="space-y-2 pr-8">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--accent)]">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>跑团编年史 · TRPG CHRONICLE</span>
+          <div className="flex items-start gap-3 sm:gap-4 pr-8">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl overflow-hidden border border-[var(--accent)]/45 bg-[#0f172a] shadow-md shrink-0 mt-0.5">
+              <img
+                src={APP_ICON_URL}
+                alt="跑团编年史图标"
+                className="w-full h-full object-cover block"
+                draggable={false}
+              />
             </div>
-            <h1 className="font-chronicle text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-wide">
-              欢迎入座，今晚想开启哪一段故事？
-            </h1>
-            <p className="text-xs sm:text-[13px] text-[var(--text-muted)] leading-relaxed max-w-2xl">
-              无需背规则、无需先配 API Key，挑一张故事海报 10 秒直接开演——既可以一个人沉浸探案，也可以随时生成二维码邀请同宿舍或异地同学扫码入桌。
-            </p>
+            <div className="space-y-1.5 min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--accent)]">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>跑团编年史 · TRPG CHRONICLE</span>
+              </div>
+              <h1 className="font-chronicle text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-wide">
+                欢迎入座，今晚想开启哪一段故事？
+              </h1>
+              <p className="text-xs sm:text-[13px] text-[var(--text-muted)] leading-relaxed max-w-2xl">
+                无需背规则、无需先配 API Key，挑一张故事海报 10 秒直接开演——既可以一个人沉浸探案，也可以随时生成二维码邀请同宿舍或异地同学扫码入桌。
+              </p>
+            </div>
           </div>
 
           {/* Beginner vs Veteran Instant Experience Toggle */}

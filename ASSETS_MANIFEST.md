@@ -5,6 +5,19 @@
 
 ---
 
+## 平台应用图标（Platform App Icon · 桌面端 / 浏览器 / 移动端 PWA）
+
+> 延续统一复古黄铜星盘与深海午夜蓝基调：中央为带星芒罗盘纹样的黄铜铆钉 20 面骰（D20）、下方承托翻开的象牙白编年史书卷、外围环绕同心黄铜星盘刻度环，无文字与数字，16px–512px 全尺寸清晰可辨。
+
+| 目标平台 | 路径 | 规格 | 用途 |
+|---|---|---|---|
+| **Tauri 桌面端 (Windows)** | `apps/desktop/src-tauri/icons/icon.ico` | 6 帧多尺寸（16/32/48/64/128/256） | Windows 可执行文件、任务栏、Alt+Tab 与桌面快捷方式图标 |
+| **Tauri 桌面端 (通用 / Retina)** | `apps/desktop/src-tauri/icons/{32x32,128x128,128x128@2x,icon}.png` | 32 / 128 / 256 / 512 px 抗锯齿圆角 RGBA PNG | macOS / Linux / Tauri 打包器应用图标 |
+| **浏览器标签页** | `apps/web/public/favicon.ico` & `favicon-32x32.png` | 16/32/48 多帧 ICO + 32 px PNG | 桌面与移动端浏览器标签页 Favicon |
+| **移动端主屏 / PWA** | `apps/web/public/apple-touch-icon.png`、`app-icon-192.png`、`app-icon.png`、`manifest.webmanifest` | 180 / 192 / 512 px 满画幅 PNG + Web App Manifest | iOS / Android 添加到主屏幕图标、以及顶栏 & 启程大厅品牌徽标 |
+
+---
+
 ## Batch 1 — 已交付静态素材（共 6 张 · 总计 1,119.3 KB）
 
 | 资源 ID | 文件路径（相对 `apps/web/public/`） | 分辨率 | 体积 | 对应场景 / 入口 | 视觉构图摘要 |

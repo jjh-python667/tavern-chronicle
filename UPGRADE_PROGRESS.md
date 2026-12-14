@@ -39,7 +39,7 @@
 | **Phase 2**：AI 三层记忆、双模型降延迟与防出戏提示词 (P1) | `DONE` | `31fa3aa` | 三层上下文记忆管道（防剧透权威状态账本 / 后台非阻塞滚动摘要+安全降级 / 预算内最近原文）与判官上下文瘦身；判官 JSON 轻修复与单模型纯对话快路径；SSE/WS 阶段态实时反馈（`judging` → `narrating`）与超时中止保护；CoC 7e/D&D 5e 分化防出戏提示词；离线演示顶部引导条（一键跳 30 秒接入向导） | `pnpm typecheck` 通过（21.50s）；`pnpm test` 90/90 通过（29.40s，含新增 7 项核心/服务端 AI 管道测试）；`pnpm build` 通过（33.76s） |
 | **Phase 3**：手机竖屏手感、Web Audio 柔化与核心剧本自检 (P2-A) | `DONE` | `41aa3e7` | 375×812 / 390×844 安全区与 `visualViewport` 软键盘适配、44px 触控区、弹窗/抽屉互斥队列、新手/老手切换草稿与阅读锚点保留、2D 战术图「精简站位/距离列表视图」；Web Audio 无缝循环与平滑 ADSR 柔化、总静音+氛围音/交互音效独立双滑杆、移动端首次手势安全解锁；修复新手实训别名与《子夜四〇四》单人软锁，补齐 6 套内置剧本可达性与死锁自动化测试 | `pnpm typecheck` 通过（22.53s）；`pnpm test` 94/94 通过（30.93s，含新增 4 项剧本结构/可达性/单人通关测试）；`pnpm build` 通过（36.57s） |
 | **Phase 4**：静态视觉资源加载层与分批高质量素材升级 (P2-B) | `DONE` | `b83833b` | 集中式静态素材清单 `artworkManifest.ts` + `<ArtworkBackdrop />` 渐进加载/WebP 优先/程序化 SVG 无缝降级；按统一低饱和度复古水彩铜版画风格串行生成并压缩 Batch 1 共 6 张静态插画（4 张欢迎大厅海报 + 2 张核心入门主场景，1200×675，160–221 KB/张，合计 1.12 MB）；新增 `ASSETS_MANIFEST.md` 记录 Batch 1 与 Batch 2 待补项；顺带修复欢迎大厅《雾港末班车》`moduleId` 拼写偏差 | `pnpm typecheck` 通过（20.01s）；`pnpm test` 94/94 通过（28.65s）；`pnpm build` 通过（26.35s，6 张素材均已完整打入 `apps/web/dist/assets/artwork/`） |
-| **Phase 5**：脱敏诊断包、新手引导报错优化、README 与总验收 (P3) | `DONE` | `(本提交)` | 集中式脱敏与报错分类引擎 `diagnostics.ts`（覆盖密钥/Bearer/Cookie/自定义头/席位与 GM 令牌/代理凭据/邮箱/完整隧道域名）；房主专用 `GET /api/diagnostics` + 设置页/帮助页一键导出 TXT/JSON 脱敏诊断包；`POST /api/settings/test` 与 30 秒接入向导可读中文排查指引（新增硅基流动快捷方案）；实用化重写 `README.md`；完成全仓敏感信息、产物追踪与串行总验收 | `pnpm typecheck` 通过（16.09s）；`pnpm test` 97/97 通过（24.09s，含新增 3 项脱敏与向导报错测试）；`pnpm build` 通过（20.01s）；`git diff --check` / 敏感信息扫描 / 产物扫描全 0 告警 |
+| **Phase 5**：脱敏诊断包、新手引导报错优化、README 与总验收 (P3) | `DONE` | `f82ba15` | 集中式脱敏与报错分类引擎 `diagnostics.ts`（覆盖密钥/Bearer/Cookie/自定义头/席位与 GM 令牌/代理凭据/邮箱/完整隧道域名）；房主专用 `GET /api/diagnostics` + 设置页/帮助页一键导出 TXT/JSON 脱敏诊断包；`POST /api/settings/test` 与 30 秒接入向导可读中文排查指引（新增硅基流动快捷方案）；实用化重写 `README.md`；完成全仓敏感信息、产物追踪与串行总验收 | `pnpm typecheck` 通过（16.09s）；`pnpm test` 97/97 通过（24.09s，含新增 3 项脱敏与向导报错测试）；`pnpm build` 通过（20.01s）；`git diff --check` / 敏感信息扫描 / 产物扫描全 0 告警 |
 
 ---
 
@@ -133,6 +133,7 @@ cf d1 insights recommendations
 - **前后端一键导出与接入向导升级**：`apps/server/src/app.ts` 新增房主专用 `GET /api/diagnostics`（访客返回 `403`）并升级 `POST /api/settings/test` 返回结构化 `guidance`；前端新增 `apps/web/src/utils/diagnosticsExport.ts`，在 `Modals.tsx`（模型设置 → 跑团引擎）与 `OnboardingGuideModal.tsx`（多人联机指南）接入 **「一键导出脱敏诊断包（TXT / JSON）」**，同时在模型向导新增 **硅基流动 SiliconFlow** 快捷方案与结构化报错排查卡片。
 - **实用化重写 `README.md`**：精简并聚焦 1+5 官方剧本、确定性事件溯源内核、三层记忆与双模型快路径、手机竖屏与战术图列表视图、局域网/隧道增量同步、30 秒 AI 接入方案表、Node 26 / pnpm 12 本地开发命令及脱敏诊断导出；保留无失效链接的截图/GIF 注释占位，5 个关联文档链接均已校验存在。
 - **新增专项测试**：`packages/core/test/diagnostics-v12.test.ts`（2 项）与 `apps/server/test/ai-pipeline.integration.test.ts` 第 5 项集成测试（验证 `/api/diagnostics` 访客 403、房主全字段脱敏与 `/api/settings/test` 中文引导不泄露密钥）。
+- **全平台应用图标升级（追加提交）**：按统一黄铜星盘 D20 + 编年史书卷视觉生成平台主图标，替换 `apps/desktop/src-tauri/icons/` 原占位文件为 6 帧多尺寸 `icon.ico` 与 32/128/256/512 抗锯齿圆角 PNG（同步更新 `tauri.conf.json`），新增 `apps/web/public/` 全套 Favicon / Apple Touch / PWA Manifest 图标，并接入 `index.html`、`TopBar.tsx` 与 `WelcomeHallModal.tsx` 品牌徽标。
 
 ### v1.2 全周期总验收对比（基线 `main@6c03de4` → `feat/v1.2-polish`）
 
@@ -152,7 +153,7 @@ cf d1 insights recommendations
 ### 外部阻塞与发版前人工确认项
 1. **[外部阻塞 · Cloudflare D1 (`BLOCKED_EXTERNAL`)]** 当前仓库无任何 D1/Workers/Pages/wrangler 配置；请在登录 Cloudflare 的宿主机终端运行上方 `npx wrangler d1 list` 与 `npx wrangler d1 insights`（或 `cf d1 insights`）定位实际产生每日 500 万行读取的另一个项目仓库。
 2. **[版本号元数据统一（合入发布前按需调整）]** 根目录 `package.json`、`apps/desktop/src-tauri/Cargo.toml`、`apps/desktop/src-tauri/tauri.conf.json` 当前仍标为 `1.0.0`，建议在人工决定打 `v1.2.0` Release 标签前统一同步为 `1.2.0`。
-3. **[未执行远端推送]** 全程严守 `ALLOW_GIT_PUSH: false`，`feat/v1.2-polish` 全部 6 个原子提交仅保留在本地，请复核后再自行合入 `main` 与推送。
+3. **[未执行远端推送]** 全程严守 `ALLOW_GIT_PUSH: false`，`feat/v1.2-polish` 全部本地原子提交仅保留在本地，请复核后再自行合入 `main` 与推送。
 
 ### 10 分钟真机人工验收清单
 1. **[2 分钟 · 联机稳态与幂等]** 桌面端 `pnpm host:lan` 开房，手机同 Wi-Fi 或 Quick Tunnel 扫码入座 → 锁屏/切后台 30 秒后切回前台，确认顶部同步状态条自动补拉无漏消息、无重复消息；弱网下快速连点行动/投票/烧幸运确认不双扣资源，且玩家端看不到 KP 暗骰与秘密备注。

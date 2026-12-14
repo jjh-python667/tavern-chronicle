@@ -21,6 +21,8 @@ function assetUrl(relativePath: string): string {
   return `${base}/${clean}`;
 }
 
+export const APP_ICON_URL = assetUrl('app-icon-192.png');
+
 /**
  * Centralized static visual artwork manifest (Batch 1 delivered, Batch 2 reserved).
  * Entries not present here seamlessly fall back to procedural <SceneIllustration /> SVGs

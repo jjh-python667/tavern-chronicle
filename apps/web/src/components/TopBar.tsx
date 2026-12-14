@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { UiViewMode } from '../types/api';
+import { APP_ICON_URL } from '../utils/artworkManifest';
 
 interface TopBarProps {
   onOpenWelcome?: () => void;
@@ -130,8 +131,13 @@ export function TopBar({
           className="hidden sm:flex items-center gap-2 shrink-0 rounded-lg px-1 py-0.5 hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer text-left"
           title="打开故事启程大厅（挑剧本 / 切新手或老手模式）"
         >
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center font-bold text-xs sm:text-sm shadow-sm">
-            骰
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg overflow-hidden border border-[var(--accent)]/40 bg-[#0f172a] shadow-sm shrink-0">
+            <img
+              src={APP_ICON_URL}
+              alt="跑团编年史"
+              className="w-full h-full object-cover block"
+              draggable={false}
+            />
           </div>
           <div className="hidden xl:block leading-tight">
             <div className="text-sm font-bold tracking-tight">跑团编年史</div>
