@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { dirname, join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
@@ -45,6 +45,11 @@ import { resolveAdapters } from './llm/factory.js';
 import { RealtimeHub, type RealtimeHubOptions, type RoomConnection } from './realtime/hub.js';
 import { extractActionId, RoomIdempotencyCache } from './realtime/idempotency.js';
 import { QuickTunnelManager, type TunnelStatus } from './realtime/tunnel.js';
+
+// SQLite command IDs share a global primary key across campaigns and operations.
+function actionCommandId(...scope: string[]): string {
+  return 'action:' + createHash('sha256').update(JSON.stringify(scope)).digest('hex');
+}
 
 export interface RuntimeNetworkState {
   host: string;
@@ -405,7 +410,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         isEnemy: false
       };
       const commitRes = repo.commitCommandAtomic({
-        commandId: actionId ? `roster_${actionId}` : `cmd_roster_${randomUUID().slice(0, 10)}`,
+        commandId: actionId ? actionCommandId('roster', id, actionId) : `cmd_roster_${randomUUID().slice(0, 10)}`,
         campaignId: camp.id,
         branchId: branch.id,
         expectedRevisionId: branch.headRevisionId,
@@ -729,7 +734,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const parsedLastSeq =
       q.last_seen_seq !== undefined && /^\d+$/.test(q.last_seen_seq.trim())
         ? Number.parseInt(q.last_seen_seq.trim(), 10)
-        : undefined;
+        : q.last_seen_seq === undefined ? undefined : NaN;
     const resumeOpts =
       parsedLastSeq !== undefined
         ? {
@@ -767,7 +772,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         if (msg.type === 'typing') hub.typing(connection, msg);
         if (msg.type === 'poll_create') hub.createPoll(connection, msg);
         if (msg.type === 'poll_vote') hub.votePoll(connection, msg);
-        if (msg.type === 'poll_close') hub.closePoll(connection, msg);
+        if (msg.type === 'poll_close') hub.closePoll(connection, msg, caller.isHost || caller.isGmAuthorized);
         if (msg.type === 'offer_assist') hub.offerAssist(connection, msg);
         if (msg.type === 'consume_assist') hub.consumeAssist(connection, msg);
         if (msg.type === 'ooc_chat') hub.sendOocChat(connection, msg);
@@ -787,7 +792,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const Body = z.object({
       branchId: z.string().min(1),
       expectedRevisionId: z.string().min(1),
-      commandId: z.string().optional(),
+      commandId: z.string().refine((id) => !id.startsWith('action:')).optional(),
       action_id: z.string().min(1).max(128).optional(),
       actionId: z.string().min(1).max(128).optional(),
       input: z.string().optional(),
@@ -803,7 +808,9 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const body = Body.parse(req.body);
     const headerActionId = extractActionId(undefined, req.headers['x-action-id']);
     const resolvedActionId = body.action_id ?? body.actionId ?? headerActionId ?? undefined;
-    const effectiveCommandId = resolvedActionId ?? body.commandId;
+    const effectiveCommandId = resolvedActionId
+      ? actionCommandId('turn', id, body.branchId, caller.seatId ?? caller.kind, resolvedActionId)
+      : body.commandId;
     const mapTurn = Boolean(body.directCommand && isMapAction(body.directCommand.actionType));
     const gmAuthorized = caller.isGmAuthorized || (mapTurn && caller.isHost);
     if (body.directCommand?.seatRole === 'gm' && !gmAuthorized) {

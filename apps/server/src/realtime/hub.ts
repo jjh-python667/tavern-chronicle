@@ -426,7 +426,7 @@ export class RealtimeHub {
     if (!actionId) {
       return { deduplicated: false, actionId: null, cacheKey: null };
     }
-    const cacheKey = `ws:${sender.seatId}:${actionType}:${actionId}`;
+    const cacheKey = `ws:${sender.branchId}:${sender.seatId}:${actionType}:${actionId}`;
     const hit = this.wsActionCache.get(sender.campaignId, cacheKey);
     if (hit.hit) {
       this.sendJson(sender, {
@@ -783,7 +783,7 @@ export class RealtimeHub {
     this.commitWsActionAck(sender, 'poll_vote', idem.actionId, idem.cacheKey, entry.room_seq, entry.room_epoch);
   }
 
-  closePoll(sender: RoomConnection, msg?: Record<string, unknown>): void {
+  closePoll(sender: RoomConnection, msg?: Record<string, unknown>, isHostOrGm = false): void {
     const room = this.rooms.get(sender.campaignId);
     if (!room?.has(sender)) return;
     const idem = msg ? this.checkWsActionIdempotency(sender, 'poll_close', msg) : { deduplicated: false, actionId: null, cacheKey: null };
@@ -792,7 +792,7 @@ export class RealtimeHub {
     const key = this.scopeKey(sender.campaignId, sender.branchId);
     const poll = this.polls.get(key);
     if (!poll) return;
-    if (sender.audience !== 'gm' && sender.seatId !== poll.createdBySeatId && sender.playerName !== '房主') {
+    if (!isHostOrGm && sender.seatId !== poll.createdBySeatId) {
       return;
     }
     this.polls.delete(key);

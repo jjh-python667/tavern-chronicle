@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FixedDiceSource, MODULE_MIDNIGHT_DORM_404 } from '@tavern/core';
 import { afterEach, describe, expect, it } from 'vitest';
+import { QuickTunnelManager } from '../src/realtime/tunnel.js';
 import { createServerApp } from '../src/app.js';
 import { MockLlmAdapter } from '../src/llm/mock.js';
 
@@ -100,6 +101,36 @@ describe('Phase 1: Sync Replay Buffer, Action Idempotency, Heartbeat & Fog-of-Wa
     }
   });
 
+  it('settles both coalesced startup requests when a tunnel is stopped immediately', async () => {
+    const tunnel = new QuickTunnelManager(tmpdir());
+    // Local Node exits on the unsupported tunnel flags. Never connect to a tunnel service.
+    Object.defineProperty(tunnel, 'detectBinaryPath', { value: () => process.execPath });
+    const first = tunnel.start(3456);
+    const second = tunnel.start(3456);
+    tunnel.stop();
+    expect((await first).state).toBe('idle');
+    expect((await second).state).toBe('idle');
+  });
+
+  it('isolates identical action IDs across rooms and reserves internal command IDs', async () => {
+    const { app, repo } = await createServerApp({ dbPath: makeTempDb() });
+    try {
+      for (let i = 0; i < 2; i++) {
+        const camp = repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404 });
+        const branchId = camp.activeBranchId;
+        const payload = { branchId, expectedRevisionId: repo.getBranch(branchId)!.headRevisionId, input: '你好' };
+        const url = '/api/campaigns/' + camp.id + '/turns';
+        const res = await app.inject({ method: 'POST', url, payload: { ...payload, action_id: 'same' } });
+        const adj = parseSseFrames(res.body).find(f => f.event === 'adjudicated')!;
+        expect(adj.data.idempotentHit).toBe(false);
+        const commandId = (adj.data.revision as { commandId: string }).commandId;
+        expect((await app.inject({ method: 'POST', url, payload: { ...payload, commandId } })).statusCode).toBe(400);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
   it('replays missed events in strict room_seq order without drops or duplicates, and falls back to snapshot on buffer overflow or epoch mismatch', async () => {
     const { app, repo, hub } = await createServerApp({
       dbPath: makeTempDb(),
@@ -115,7 +146,7 @@ describe('Phase 1: Sync Replay Buffer, Action Idempotency, Heartbeat & Fog-of-Wa
       const camp = repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404 });
       const room = repo.getCampaignRoom(camp.id);
       const seats = repo.getSeats(camp.id).filter((s) => s.role === 'player' && !s.claimedBy);
-      const joinedA = repo.joinRoom({ roomCode: room.roomCode, playerName: '同学A', seatId: seats[0]?.id });
+      const joinedA = repo.joinRoom({ roomCode: room.roomCode, playerName: '房主', seatId: seats[0]?.id });
       const address = await app.listen({ host: '127.0.0.1', port: 0 });
       const wsBase = address.replace(/^http/, 'ws');
 
@@ -130,6 +161,10 @@ describe('Phase 1: Sync Replay Buffer, Action Idempotency, Heartbeat & Fog-of-Wa
       const guestHello = await guestWs1.waitFor((m) => m.type === 'sync_hello');
       const seqBeforeDrop = Number(guestHello.room_seq);
       expect(guestHello.room_epoch).toBe(roomEpoch);
+
+      hub.broadcastNarrationDelta(camp.id, camp.activeBranchId, 'rev', '流片');
+      guestWs1.ws.send(JSON.stringify({ type: 'sync_resume', last_seen_seq: seqBeforeDrop, room_epoch: roomEpoch }));
+      expect((await guestWs1.waitFor(m => m.type === 'sync_caught_up')).replayedCount).toBe(0);
 
       // Disconnect guest A to simulate phone screen-lock / brief network drop
       await guestWs1.close();
@@ -165,6 +200,11 @@ describe('Phase 1: Sync Replay Buffer, Action Idempotency, Heartbeat & Fog-of-Wa
       const replayedSeqs = replayed.map((m) => Number(m.room_seq));
       expect(replayedSeqs).toEqual([seqBeforeDrop + 1, seqBeforeDrop + 2, seqBeforeDrop + 3]);
       expect(new Set(replayedSeqs).size).toBe(3);
+
+      guestWs2.ws.send(JSON.stringify({ type: 'poll_close' }));
+      guestWs2.ws.send(JSON.stringify({ type: 'ping', ts: 99 }));
+      await guestWs2.waitFor(m => m.type === 'pong' && m.ts === 99);
+      expect(hub.getPoll(camp.id, camp.activeBranchId)).toBeTruthy();
 
       const seqAfterCatchup = Number(caughtUp.room_seq);
       await guestWs2.close();

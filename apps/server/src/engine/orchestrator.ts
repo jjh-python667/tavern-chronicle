@@ -339,13 +339,7 @@ export class TurnOrchestrator {
       : null;
     if (flightKey) {
       const inFlightCommit = this.pendingCommandCommits.get(flightKey);
-      if (inFlightCommit) {
-        try {
-          await inFlightCommit;
-        } catch {
-          // If the leader failed before committing, fall through and let this retry attempt cleanly
-        }
-      }
+      if (inFlightCommit) await inFlightCommit;
     }
 
     let resolveCommitGate: (() => void) | null = null;

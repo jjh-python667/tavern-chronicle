@@ -95,6 +95,7 @@ export class QuickTunnelManager {
   private error: string | null = null;
   private readonly managedBinaryPath: string;
   private cachedSystemBinary: string | null | undefined = undefined;
+  private finishStart?: () => void;
   private startingPromise: Promise<TunnelStatus> | null = null;
   private processExitHook: (() => void) | null = null;
 
@@ -227,15 +228,18 @@ export class QuickTunnelManager {
     this.error = null;
 
     const promise = new Promise<TunnelStatus>((resolve) => {
+      let timeout: ReturnType<typeof setTimeout> | undefined;
       let settled = false;
       const finish = () => {
         if (settled) return;
         settled = true;
         clearTimeout(timeout);
+        this.finishStart = undefined;
         this.startingPromise = null;
         resolve(this.getStatus());
       };
 
+      this.finishStart = finish;
       let child: ChildProcess;
       try {
         child = spawn(
@@ -259,7 +263,7 @@ export class QuickTunnelManager {
         if (this.child !== child) return;
         const text = buf.toString('utf8');
         recentErr = (recentErr + text).slice(-800);
-        const match = text.match(TRY_CLOUDFLARE_RE);
+        const match = recentErr.match(TRY_CLOUDFLARE_RE);
         if (match && !this.publicUrl) {
           this.publicUrl = match[0].replace(/\/+$/, '');
           this.state = 'running';
@@ -298,9 +302,11 @@ export class QuickTunnelManager {
         }
       });
 
-      const timeout = setTimeout(() => {
+      timeout = setTimeout(() => {
         if (!settled && this.child === child) {
-          this.stop();
+          this.child = null;
+          terminateChildProcess(child);
+          this.unbindProcessCleanup();
           this.state = 'error';
           this.error = '等待 Cloudflare 分配临时加密域名超时（20 秒），请检查网络连接或稍后重试。';
           finish();
@@ -309,7 +315,7 @@ export class QuickTunnelManager {
       timeout.unref?.();
     });
 
-    this.startingPromise = promise;
+    if (this.finishStart) this.startingPromise = promise;
     return promise;
   }
 
@@ -324,6 +330,7 @@ export class QuickTunnelManager {
     this.state = 'idle';
     this.publicUrl = null;
     this.error = null;
+    this.finishStart?.();
     return this.getStatus();
   }
 }

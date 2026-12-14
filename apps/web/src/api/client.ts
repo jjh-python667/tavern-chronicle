@@ -409,8 +409,8 @@ export async function connectCampaignWebSocket(
         }
       }
       openedOnce = true;
-      sendPing(8000);
       clearHeartbeatTimers();
+      sendPing(8000);
       pingTimer = window.setInterval(() => sendPing(8000), 15_000);
     };
 
