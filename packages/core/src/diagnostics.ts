@@ -161,9 +161,13 @@ function detectProviderLabel(provider: string, baseUrl = ''): string {
   const u = baseUrl.toLowerCase();
   if (provider === 'mock') return '离线演示引擎';
   if (u.includes('11434') || u.includes('ollama')) return 'Ollama 本机模型';
+  if (u.includes('1234') || u.includes('lmstudio')) return 'LM Studio 本机模型';
   if (u.includes('127.0.0.1') || u.includes('localhost')) return '本机离线推理服务';
   if (u.includes('deepseek')) return 'DeepSeek';
   if (u.includes('siliconflow')) return '硅基流动 (SiliconFlow)';
+  if (u.includes('dashscope')) return '阿里云百炼 / 通义千问';
+  if (u.includes('bigmodel')) return '智谱 GLM';
+  if (u.includes('moonshot')) return 'Kimi (Moonshot)';
   if (u.includes('openrouter')) return 'OpenRouter';
   if (provider === 'anthropic' || u.includes('anthropic')) return 'Anthropic Claude';
   if (provider === 'gemini' || u.includes('generativelanguage.googleapis')) return 'Google Gemini';

@@ -20,11 +20,13 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Upload,
   X
 } from 'lucide-react';
 import { copyTextSafe } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 import { downloadSanitizedDiagnostics } from '../utils/diagnosticsExport';
+import { toast } from './Feedback';
 import type { CampaignMode, CampaignPlayStyle, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings, LocalRuntimeDiscovery } from '../types/api';
 
 function ModalShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -155,12 +157,31 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
       model: 'deepseek-ai/DeepSeek-V3'
     },
     {
+      label: '通义千问 (百炼)',
+      provider: 'openai-compat',
+      baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+      model: 'qwen-plus'
+    },
+    {
+      label: '智谱 GLM',
+      provider: 'openai-compat',
+      baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+      model: 'glm-4-plus'
+    },
+    {
+      label: 'Kimi (Moonshot)',
+      provider: 'openai-compat',
+      baseUrl: 'https://api.moonshot.cn/v1',
+      model: 'moonshot-v1-32k'
+    },
+    {
       label: 'OpenRouter / 中转站',
       provider: 'openai-compat',
       baseUrl: 'https://openrouter.ai/api/v1',
       model: 'deepseek/deepseek-chat-v3-0324'
     },
     { label: 'Ollama 本地', provider: 'openai-compat', baseUrl: 'http://127.0.0.1:11434/v1', model: 'qwen2.5:14b', clearKey: true },
+    { label: 'LM Studio 本地', provider: 'openai-compat', baseUrl: 'http://127.0.0.1:1234/v1', model: 'local-model', clearKey: true },
     { label: 'Anthropic Claude', provider: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-20250514' },
     { label: 'Google Gemini', provider: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash' }
   ];
@@ -247,6 +268,79 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
       setDiagNotice(err instanceof Error ? err.message : '导出诊断包失败');
     } finally {
       setDiagBusy(false);
+    }
+  };
+
+  const handleExportSafeProfile = () => {
+    const safeProfile = {
+      schema: 'trpg-chronicle-llm-profile-v1',
+      provider: form.provider,
+      baseUrl: form.baseUrl,
+      model: form.model,
+      contextWindowTokens: form.contextWindowTokens,
+      maxOutputTokens: form.maxOutputTokens,
+      temperature: form.temperature,
+      topP: form.topP,
+      narrationLength: form.narrationLength ?? 'standard',
+      narrationTone: form.narrationTone ?? 'noir',
+      autoSummaryInterval: form.autoSummaryInterval ?? 12,
+      customSystemPrompt: form.customSystemPrompt ?? ''
+    };
+    const blob = new Blob([JSON.stringify(safeProfile, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `trpg-ai-profile-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('已导出无密钥 AI 调参配置（不含任何 API Key）');
+  };
+
+  const handleImportSafeProfile = async (file: File) => {
+    try {
+      const raw = JSON.parse(await file.text()) as Record<string, unknown>;
+      const validProvider = ['mock', 'openai-compat', 'anthropic', 'gemini'].includes(String(raw.provider))
+        ? (raw.provider as LlmProviderKind)
+        : form.provider;
+      const validLength = ['concise', 'standard', 'literary'].includes(String(raw.narrationLength))
+        ? (raw.narrationLength as 'concise' | 'standard' | 'literary')
+        : form.narrationLength;
+      const validTone = ['noir', 'lighthearted', 'epic'].includes(String(raw.narrationTone))
+        ? (raw.narrationTone as 'noir' | 'lighthearted' | 'epic')
+        : form.narrationTone;
+      setForm((prev) => ({
+        ...prev,
+        provider: validProvider,
+        baseUrl: typeof raw.baseUrl === 'string' ? raw.baseUrl : prev.baseUrl,
+        model: typeof raw.model === 'string' ? raw.model : prev.model,
+        contextWindowTokens:
+          typeof raw.contextWindowTokens === 'number' && Number.isFinite(raw.contextWindowTokens)
+            ? Math.max(4096, Math.min(131072, Math.round(raw.contextWindowTokens)))
+            : prev.contextWindowTokens,
+        maxOutputTokens:
+          typeof raw.maxOutputTokens === 'number' && Number.isFinite(raw.maxOutputTokens)
+            ? Math.max(256, Math.min(4096, Math.round(raw.maxOutputTokens)))
+            : prev.maxOutputTokens,
+        temperature:
+          typeof raw.temperature === 'number' && Number.isFinite(raw.temperature)
+            ? Math.max(0, Math.min(1.2, raw.temperature))
+            : prev.temperature,
+        topP:
+          typeof raw.topP === 'number' && Number.isFinite(raw.topP)
+            ? Math.max(0.1, Math.min(1, raw.topP))
+            : prev.topP,
+        narrationLength: validLength,
+        narrationTone: validTone,
+        autoSummaryInterval:
+          typeof raw.autoSummaryInterval === 'number' && Number.isFinite(raw.autoSummaryInterval)
+            ? Math.max(0, Math.min(100, Math.round(raw.autoSummaryInterval)))
+            : prev.autoSummaryInterval,
+        customSystemPrompt:
+          typeof raw.customSystemPrompt === 'string' ? raw.customSystemPrompt.slice(0, 4000) : prev.customSystemPrompt
+      }));
+      toast('已导入无密钥 AI 调参配置（保留当前 API Key）');
+    } catch {
+      toast('配置文件 JSON 格式无效', 'warning');
     }
   };
 
@@ -773,20 +867,25 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {[
-                    { label: '规则严谨', temperature: 0.6, topP: 0.88 },
-                    { label: '均衡沉浸', temperature: 0.8, topP: 0.94 },
-                    { label: '悬疑叙事', temperature: 0.95, topP: 0.96 }
+                    { label: '规则严谨', temperature: 0.6, topP: 0.88, maxOutputTokens: 896, narrationLength: 'standard' as const, autoSummaryInterval: 10 },
+                    { label: '均衡沉浸', temperature: 0.8, topP: 0.94, maxOutputTokens: 1024, narrationLength: 'standard' as const, autoSummaryInterval: 12 },
+                    { label: '省额度快团', temperature: 0.7, topP: 0.9, maxOutputTokens: 512, narrationLength: 'concise' as const, autoSummaryInterval: 8 },
+                    { label: '文学深沉浸', temperature: 0.92, topP: 0.96, maxOutputTokens: 1536, narrationLength: 'literary' as const, autoSummaryInterval: 16 }
                   ].map((sp) => (
                     <button
                       key={sp.label}
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
                         setForm({
                           ...form,
                           temperature: sp.temperature,
-                          topP: sp.topP
-                        })
-                      }
+                          topP: sp.topP,
+                          maxOutputTokens: Math.min(sp.maxOutputTokens, Math.max(256, form.contextWindowTokens - 2048)),
+                          narrationLength: sp.narrationLength,
+                          autoSummaryInterval: sp.autoSummaryInterval
+                        });
+                        toast(`已套用「${sp.label}」引擎参数`);
+                      }}
                       className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors cursor-pointer"
                     >
                       {sp.label}
@@ -1050,6 +1149,35 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                   {diagNotice}
                 </div>
               )}
+              <div className="pt-2 border-t border-[var(--border)]/60 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  分享或备份 AI 主持文风与调参（导出时自动剔除 API Key，导入时保留本机密钥）
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleExportSafeProfile}
+                    className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>导出配置</span>
+                  </button>
+                  <label className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer">
+                    <Upload className="w-3 h-3" />
+                    <span>导入配置</span>
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) void handleImportSafeProfile(f);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
             </div>
           </div>
         )}
