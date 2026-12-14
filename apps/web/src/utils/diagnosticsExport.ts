@@ -1,3 +1,4 @@
+import { toast } from '../components/Feedback';
 import { classifyLlmConnectionError, formatDiagnosticsText, sanitizeDiagnosticsPayload } from '@tavern/core/browser';
 import { apiJson, isTauriDesktop } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
@@ -82,5 +83,6 @@ export async function downloadSanitizedDiagnostics(format: 'json' | 'txt'): Prom
   a.click();
   document.body.removeChild(a);
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('脱敏诊断包已导出');
   return filename;
 }

@@ -1,3 +1,6 @@
+import { ArtworkBackdrop } from './ArtworkBackdrop';
+import { resolvePosterArtwork } from '../utils/artworkManifest';
+
 import { useEffect, useState } from 'react';
 import type { ModuleValidationReport } from '@tavern/core';
 import {
@@ -172,6 +175,10 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   }
   return btoa(chunks.join(''));
 }
+
+const covers: Record<string, 'campus' | 'dnd_ruins' | 'train'> = {
+  mod_midnight_dorm_404: 'campus', mod_greystone_ruins: 'dnd_ruins', mod_mist_harbor_express: 'train'
+};
 
 export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
   const {
@@ -394,7 +401,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-xs sm:p-4">
+    <div className="desk-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-xs sm:p-4">
       <div role="dialog" aria-modal="true" aria-labelledby="module-library-title"
         className="flex max-h-[calc(100dvh-1rem)] w-full min-w-0 max-w-3xl flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl sm:max-h-[90dvh]">
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2.5 sm:px-5">
@@ -502,7 +509,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
               <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/70 p-3 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[var(--text-main)]">
-                    选择本次开团的游玩模式（支持 4 种不同节奏与难度体验）：
+                    游玩模式
                   </span>
                   <span className="text-[10px] text-[var(--accent)] font-medium">
                     当前：{getPlayStyleMeta(launchPlayStyle).badge} {getPlayStyleMeta(launchPlayStyle).name}
@@ -555,6 +562,9 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                     className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 sm:p-4"
                   >
                     <div className="space-y-2">
+                      {covers[mod.id] && <div className="relative overflow-hidden h-28 rounded-lg">
+                        <ArtworkBackdrop asset={resolvePosterArtwork(covers[mod.id])} fallbackTheme={covers[mod.id]} alt={mod.title} />
+                      </div>}
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-sm font-bold text-[var(--text-main)]">{mod.title}</div>
@@ -593,7 +603,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
 
                       {mod.presetInvestigators.length > 0 && (
                         <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2 space-y-1">
-                          <div className="text-[10px] font-semibold text-[var(--text-muted)]">开团即送预设角色阵容（联机可各自认领）</div>
+                          <div className="text-[10px] font-semibold text-[var(--text-muted)]">可认领角色</div>
                           <div className="space-y-1">
                             {mod.presetInvestigators.map((p) => (
                               <div key={p.id} className="text-[10px] leading-snug text-[var(--text-muted)]">
@@ -631,7 +641,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer shrink-0 disabled:opacity-50"
                         >
                           <Play className="w-3.5 h-3.5" />
-                          立即开团
+                          3 秒开团
                         </button>
                       </div>
                       <div className="text-[10px] text-[var(--text-muted)] leading-snug">

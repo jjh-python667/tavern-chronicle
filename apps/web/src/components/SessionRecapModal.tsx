@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { toast } from '../components/Feedback';
+import { useMemo, useState } from 'react';
 import { buildSessionRecap, type SessionRecap } from '@tavern/core/browser';
 import { Award, Download, Eye, EyeOff, Sparkles, Trophy, X } from 'lucide-react';
 import { AvatarBadge } from './AvatarBadge';
@@ -417,6 +418,7 @@ export async function saveHighlightPoster(input: {
     link.download = `${input.name}-高光海报.png`;
     document.body.appendChild(link);
     link.click();
+    toast('高光海报已导出');
     document.body.removeChild(link);
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
@@ -426,14 +428,6 @@ export function SessionRecapModal({ onClose }: { onClose: () => void }) {
   const { campaignState, exportSessionLog } = useAppStore();
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
 
   const recap = useMemo(() => {
     if (!campaignState) return null;
@@ -467,7 +461,7 @@ export function SessionRecapModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+      className="desk-overlay fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
       onClick={onClose}
     >
       <div

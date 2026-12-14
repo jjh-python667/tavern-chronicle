@@ -1,3 +1,4 @@
+import { toast } from '../components/Feedback';
 import { useEffect, useState } from 'react';
 import {
   BookMarked,
@@ -113,8 +114,9 @@ export function LeftSidebar({
     if (activeCampId) {
       try {
         localStorage.setItem(`trpg_clue_notes_${activeCampId}`, JSON.stringify(next));
+        toast('线索备注已保存');
       } catch {
-        // ignore storage limits
+        toast('存储空间不足，备注仅本次可见', 'warning');
       }
     }
     setEditingNoteClueId(null);
@@ -132,11 +134,11 @@ export function LeftSidebar({
   const clocks = projectedState.clocks ?? [];
   const npcTracks = projectedState.npcTracks ?? [];
   const hasPlot = clocks.length > 0 || npcTracks.length > 0;
-  const activeTab = tab === 'plot' && !hasPlot ? 'clues' : tab;
+  const activeTab = tab;
   const referenceTabs: { value: LeftSidebarTab; label: string }[] = [
     { value: 'clues', label: `线索 ${clueCount}` },
     { value: 'lore', label: `设定 ${loreEntries.length}` },
-    ...(hasPlot ? [{ value: 'plot' as const, label: '剧情' }] : []),
+    { value: 'plot', label: '剧情' },
     { value: 'memory', label: '纪要' }
   ];
 
@@ -227,7 +229,7 @@ export function LeftSidebar({
         )}
       </div>
 
-      <nav aria-label="战役资料" className={`grid shrink-0 gap-1 border-b border-[var(--border)] px-2.5 py-2 text-xs ${hasPlot ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <nav aria-label="战役资料" className={`grid shrink-0 gap-1 border-b border-[var(--border)] px-2.5 py-2 text-xs grid-cols-4`}>
         {referenceTabs.map(({ value, label }) => <button key={value} type="button" onClick={() => setTab(value)}
           aria-pressed={activeTab === value}
           className="rounded-md px-1 py-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:font-semibold aria-pressed:text-[var(--accent)]">
@@ -300,7 +302,7 @@ export function LeftSidebar({
 
             {loreEntries.length === 0 ? (
               <div className="rounded-lg border border-dashed border-[var(--border)] p-3 text-xs text-[var(--text-muted)]">
-                当前战役暂无公开世界书条目。
+                档案页还空着。与 NPC 交谈，或请主持人公开设定。
               </div>
             ) : (
               <div className="space-y-1.5">
@@ -411,7 +413,7 @@ export function LeftSidebar({
               })()}
               {projectedState.discoveredClues.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-[var(--border)] p-2.5 text-xs text-[var(--text-muted)]">
-                  暂无已解锁线索。调查、掷骰成功或 KP 披露后将出现在此。
+                  第一条线索还藏在现场。点一张建议行动卡，或试试 /rc 侦查。
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -602,6 +604,7 @@ export function LeftSidebar({
         )}
 
         {activeTab === 'plot' && <div className="space-y-5">
+          {!hasPlot && <p className="text-xs text-[var(--text-muted)]">剧情尚未展开。和场景里的人聊聊，留意新的关系和倒计时。</p>}
           {clocks.length > 0 && <section className="space-y-2">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
               <Timer className="size-3.5 text-[var(--accent)]" />剧情进度时钟
@@ -727,7 +730,7 @@ export function LeftSidebar({
                 )}
               </div>
               <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-[11px] leading-relaxed text-[var(--text-muted)] whitespace-pre-wrap">
-                {projectedState.rollingSummary ?? '尚未生成长期记忆摘要（长团每隔若干回合可自动归纳，或由房主点击刷新）。'}
+                {projectedState.rollingSummary ?? '故事刚刚开始。多走几个回合，或请房主刷新纪要，记下关键转折。'}
               </div>
             </div>
 

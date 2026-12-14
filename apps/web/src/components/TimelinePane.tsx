@@ -365,6 +365,7 @@ export function TimelinePane({
             {onToggleLeftRail && (
               <button
                 type="button"
+                aria-pressed={leftRailOpen}
                 onClick={onToggleLeftRail}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium cursor-pointer shrink-0 ${
                   leftRailOpen
@@ -489,6 +490,7 @@ export function TimelinePane({
             {onToggleRightRail && (
               <button
                 type="button"
+                aria-pressed={rightRailOpen}
                 onClick={onToggleRightRail}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium cursor-pointer shrink-0 ${
                   rightRailOpen

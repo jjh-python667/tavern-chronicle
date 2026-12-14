@@ -573,3 +573,39 @@ form:not(:focus-within) > .command-menu { display: none; }
   .scene-toolbar .scene-controls { gap: 1px; }
   .scene-toolbar .scene-controls button { padding-inline: 3px; }
 }
+
+.notice-layer { position: fixed; z-index: 120; pointer-events: none; inset: 4rem 0 auto; text-align: center; }
+.notice-layer span {
+  display: inline-block; padding: .55rem 1rem; font-size: .82rem; border-radius: 2rem;
+  background: var(--bg-panel); box-shadow: 0 5px 24px #0003; border: 1px solid var(--border);
+}
+.desk-loading { display: grid; grid-template-columns: 1fr; gap: 1rem; padding: 1.5rem; }
+.desk-loading > div:not(:nth-child(2)) { display: none; }
+.desk-loading > div > div { height: 12vh; background: var(--bg-elevated); border-radius: 1rem; margin-bottom: 1rem; }
+.desk-loading > div > div:nth-child(2) { height: 26vh; }
+@media (min-width: 1024px) {
+  .desk-loading { grid-template-columns: 1fr 2.5fr 1fr; }
+  .desk-loading > div:not(:nth-child(2)) { display: block; }
+}
+.desk-overlay { background: rgb(7 10 16 / .62); backdrop-filter: blur(7px); }
+.desk-overlay > div { max-height: min(92dvh, calc(var(--app-vvh,100dvh) - 1.5rem)); }
+.desk-overlay > div > :first-child { position: sticky; top: 0; z-index: 2; flex-shrink: 0; }
+.desk-actions { position: sticky; bottom: -1.25rem; padding-block: .8rem; background: var(--bg-panel); z-index: 2; }
+.desk-overlay .overflow-y-auto { overscroll-behavior: contain; scroll-padding-bottom: 5rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-height: 660px) {
+  .desk-overlay > div { overflow-y: auto; }
+  .desk-overlay > div > :first-child { background-color: var(--bg-panel); }
+  .desk-overlay > div > .overflow-y-auto { flex: none; overflow: visible; }
+}
+@keyframes noticeFade { 0%,100% { opacity: 0; } 9%,88% { opacity: 1; } }
+@keyframes deskGlimmer { to { opacity: .45; } }
+@media (prefers-reduced-motion: no-preference) {
+  .notice-layer span { animation: noticeFade 2.2s both; }
+  .desk-loading > div { animation: deskGlimmer 1.2s ease-in-out infinite alternate; }
+  .desk-overlay > div, .reader-help[open] { animation: chronicleBeatIn .19s ease-out both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice-card-lift, .desk-overlay * { transition: none !important; animation: none !important; }
+  .choice-card-lift:hover { transform: none; }
+}

@@ -1,3 +1,4 @@
+import { toast } from '../components/Feedback';
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { getPlayStyleMeta } from '@tavern/core/browser';
@@ -75,9 +76,11 @@ export function RoomModal({
   const copyText = async (key: string, text: string) => {
     const ok = await copyTextSafe(text);
     if (ok) {
+      toast(key === 'code' ? '邀请码已复制' : '已复制到剪贴板');
       setCopiedKey(key);
       setTimeout(() => setCopiedKey(null), 1800);
     } else {
+      toast('请手动复制', 'warning');
       setErrMsg(`当前浏览器环境无法自动写入剪贴板，请手动复制：${text}`);
     }
   };
@@ -195,8 +198,8 @@ export function RoomModal({
   const readyCount = onlineMembers.filter((m) => m.ready).length;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="desk-overlay fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div role="dialog" aria-modal="true" aria-label="跑团房间" className="w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         <div className="relative shrink-0 px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap gap-3 items-center justify-between">
           <div className="flex items-center gap-2">
             <Wifi className="w-5 h-5 text-[var(--accent)]" />

@@ -139,7 +139,7 @@ export function WelcomeHallModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+      className="desk-overlay fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
       onClick={handleClose}
     >
       <div
@@ -178,7 +178,7 @@ export function WelcomeHallModal({
                 欢迎入座，今晚想开启哪一段故事？
               </h1>
               <p className="text-xs sm:text-[13px] text-[var(--text-muted)] leading-relaxed max-w-2xl">
-                无需背规则、无需先配 API Key，挑一张故事海报 10 秒直接开演——既可以一个人沉浸探案，也可以随时生成二维码邀请同宿舍或异地同学扫码入桌。
+                选一张海报，独自入戏或邀好友同桌。离线也能玩。
               </p>
             </div>
           </div>
@@ -206,7 +206,7 @@ export function WelcomeHallModal({
                   )}
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  界面干净无术语，提供带实时胜率的故事选择卡，边玩边懂规则。
+                  看胜率，点选行动。
                 </div>
               </div>
             </button>
@@ -232,7 +232,7 @@ export function WelcomeHallModal({
                   )}
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  直接展开完整属性、快捷斜杠指令、先攻图鉴、战术迷雾与 KP 幕后台。
+                  完整属性、先攻与 KP 工具。
                 </div>
               </div>
             </button>
@@ -259,7 +259,7 @@ export function WelcomeHallModal({
                   className="choice-card-lift group text-left rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] overflow-hidden flex flex-col cursor-pointer disabled:opacity-60"
                 >
                   {/* Illustrated Poster Cover */}
-                  <div className="relative h-28 sm:h-32 w-full overflow-hidden">
+                  <div className="relative h-32 sm:h-40 w-full overflow-hidden">
                     <ArtworkBackdrop
                       asset={resolvePosterArtwork(poster.theme)}
                       fallbackTheme={poster.theme}
@@ -291,9 +291,9 @@ export function WelcomeHallModal({
                       <span className="text-[11px] text-[var(--text-muted)]">
                         {poster.kind === 'tutorial' ? '最适合第一次接触跑团' : '开箱即玩 · 支持好友联机'}
                       </span>
-                      <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] group-hover:translate-x-0.5 transition-transform">
+                      <span className="inline-flex items-center gap-1 font-semibold rounded-lg px-3 py-2 bg-[var(--accent)] text-[var(--accent-fg)] motion-safe:group-hover:translate-x-0.5 transition-transform">
                         <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>{isLoading ? '正在布置剧场...' : '立刻开演'}</span>
+                        <span>{isLoading ? '正在布置剧场...' : '3 秒开团'}</span>
                       </span>
                     </div>
                   </div>

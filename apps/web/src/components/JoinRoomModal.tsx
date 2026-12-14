@@ -113,7 +113,7 @@ export function JoinRoomModal({
   const archetypes = isDnd ? DND_BEGINNER_ARCHETYPES : COC_BEGINNER_ARCHETYPES;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div className="desk-overlay fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
       <div
         role="dialog"
         aria-modal="true"

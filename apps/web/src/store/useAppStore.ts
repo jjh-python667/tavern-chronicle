@@ -1,3 +1,4 @@
+import { toast } from '../components/Feedback';
 import type { MapAction, TacticalMapState } from '@tavern/core';
 import { create } from 'zustand';
 import {
@@ -601,6 +602,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   setTheme: (theme) => {
     document.documentElement.setAttribute('data-theme', theme);
     set({ theme });
+    toast(theme === 'dark' ? '已切换至暗色剧场' : '已切换至护眼羊皮纸', 'info');
   },
 
   toggleSfx: () => {
@@ -1585,6 +1587,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       });
       await get().refreshCampaignList();
       await get().loadCampaignState(st.campaign.id, st.activeBranch.id);
+      toast('剧情风格已切换', 'info');
       return true;
     } catch (err) {
       set({ errorBanner: err instanceof Error ? err.message : '切换游玩模式失败' });
@@ -1718,7 +1721,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   spendMomentum: async (actorId, purpose) => {
-    return get().sendTurn({
+    const ok = await get().sendTurn({
       directCommand: {
         actionType: 'SPEND_MOMENTUM',
         payload: {
@@ -1727,6 +1730,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
         }
       }
     });
+    if (ok) toast('已消耗势头');
+    return ok;
   },
 
   importModule: async (payload) => {
@@ -1810,6 +1815,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       body: JSON.stringify(payload)
     });
     await get().loadRoster();
+    toast('角色已归档');
     return res.character;
   },
 
@@ -1914,6 +1920,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       `/api/campaigns/${st.campaign.id}/export-log?${qs.toString()}`,
       `${st.campaign.name}-战报.${ext}`
     );
+    toast('战报已导出');
   },
 
   exportCampaignArchive: async () => {
@@ -1923,6 +1930,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       `/api/campaigns/${st.campaign.id}/archive`,
       `${st.campaign.name}.trpgarchive`
     );
+    toast('存档已导出');
   },
 
   importCampaignArchiveFile: async (file) => {
@@ -2107,7 +2115,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   burnLuck: async (payload) => {
-    return get().sendTurn({
+    const ok = await get().sendTurn({
       directCommand: {
         actionType: 'BURN_LUCK',
         payload: {
@@ -2120,6 +2128,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
         }
       }
     });
+    if (ok) toast('已消耗幸运');
+    return ok;
   },
 
   editNarration: async (narrationId, content) => {

@@ -1,3 +1,4 @@
+import { toast } from '../components/Feedback';
 import { useEffect, useState } from 'react';
 import { parseSlashCommand } from '@tavern/core/commands/slash';
 import { Archive, Camera, Dices, Plus, Save, ScrollText, Trash2, UserCheck, X } from 'lucide-react';
@@ -126,6 +127,7 @@ export function CharacterSheetModal({
         avatarDataUrl: draft.avatarDataUrl ?? null
       });
       if (ok) {
+        toast('角色卡已保存');
         onClose();
       }
     } finally {
@@ -164,8 +166,8 @@ export function CharacterSheetModal({
   const skillEntries = Object.entries(draft.skills ?? {});
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-      <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden">
+    <div className="desk-overlay fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+      <div role="dialog" aria-modal="true" aria-label="角色卡" className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <UserCheck className="w-5 h-5 text-[var(--accent)] shrink-0" />
@@ -562,7 +564,7 @@ export function CharacterSheetModal({
             />
           </label>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border)]">
+          <div className="flex justify-end gap-2 desk-actions border-t border-[var(--border)]">
             <button
               type="button"
               onClick={onClose}

@@ -1,3 +1,4 @@
+import { Feedback, DeskSkeleton } from './components/Feedback';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { CinematicCutsceneOverlay } from './components/CinematicCutsceneOverlay';
 import { LeftSidebar } from './components/LeftSidebar';
@@ -173,6 +174,7 @@ export function App() {
 
   return (
     <div className="app-viewport-shell flex flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-main)]">
+      <Feedback />
       <TopBar
         onOpenWelcome={() => openModalSafe('welcome')}
         onOpenSettings={() => openModalSafe('settings')}
@@ -188,9 +190,7 @@ export function App() {
       />
 
       {loading ? (
-        <div className="flex-1 flex items-center justify-center text-sm text-[var(--text-muted)]">
-          正在连接本地引擎与战役时间线...
-        </div>
+        <DeskSkeleton />
       ) : (
         <>
           <div className="flex-1 flex min-h-0 overflow-hidden">
