@@ -220,3 +220,14 @@ cf d1 insights recommendations
 - 修复上游流等待中止和消费异常未取消的问题。两条新增用例先失败再通过。
 - 新增叙事排版、字号偏好、场景顶光、快捷键、行动历史、指令补全、时间线检索与未读提示。统一轻反馈、空状态与弹窗，拆分 KP 副驾驶和先攻追踪。
 - 全仓类型检查通过，143/143 测试通过。主包 340.61 kB，vendor-misc 26.01 kB，零构建告警。500 局模拟零崩溃、软锁、泄密和重复称号。Edge 原两套回归及新增四视口专项通过。
+
+---
+
+## v1.8 开源题材、配置优化、全量原画精修与新手全流程实测（2026-12-15 · `feat/v1.8-open-craft-and-artwork`）
+
+基线 `9b69ebf`，详见 [开源对标报告](./OPEN_SOURCE_BENCHMARK_V18.md)、[v1.8 验收报告](./EVALUATION_REPORT_V18.md) 与 [Grokbot 新手测试提示词](./GROKBOT_BEGINNER_TEST_PROMPT_V18.md)。
+
+- 配置与模型层：新增 `.env.example` 与 `JOIN_RATE_LIMIT_PER_MIN`、CI `pnpm` 缓存与类型检查、Tauri 居中窗口、通义千问（百炼）/ 智谱 GLM / Kimi / LM Studio 预设与诊断识别、「省额度快团」引擎预设及无密钥配置 JSON 导入导出。
+- 开源题材与交互：新增 2 套全新开源灵感官方模组（官方剧本增至 8 套）——CoC 7e《雾灯守望塔：沉雾中的回声》与致敬 CC-BY *Mausritter/Cairn* 的 D&D 5e《微光鼠堡：失落的橡果钟》；新增 *Ironsworn* 懒加载「灵感神谕表 (Oracle)」面板与上下文感知新手跨地点探索/黑暗照明建议卡。
+- 美术全覆与赏画：新增 10 幅手绘典藏原画与立绘（20 个 WebP/JPEG 文件），8 套官方模组 100% 独立封面与场景覆盖，新增「赏画」全屏原画灯箱。
+- 串行验收：`pnpm typecheck` 0 报错；`pnpm test` **146/146 通过**；`pnpm build` 主包 **349.03 kB**（0 告警）；500 局 8 模组模拟 0 崩溃 / 0 软锁 / 0 泄密 / 633 条去重叙事；`check-beginner-journey.mjs`、`check-mobile.mjs`、`check-v14-ui.mjs`、`check-v17-ui.mjs` 四套 Edge Playwright 全绿。

@@ -54,30 +54,6 @@ const FEATURED_POSTERS: StoryPoster[] = [
     pitch: '暴雨停电的周五深夜，封闭五年的 404 声学实验室亮起暗红灯，失踪的室友去哪了？'
   },
   {
-    id: 'poster_greystone',
-    kind: 'module',
-    moduleId: 'mod_greystone_ruins',
-    theme: 'dnd_ruins',
-    badge: '剑与魔法冒险',
-    badgeTone: 'bg-emerald-500/90 text-slate-950',
-    title: '《灰岩哨站：哥布林遗迹》',
-    subtitle: '经典地城探索与战斗',
-    meta: 'D&D 5e · 1–4 人 · 战法牧贼齐全',
-    pitch: '圣武士、法师、游荡者与牧师全员就位！潜入太阳石废墟，挥剑施法夺回镇子失窃的符文匣。'
-  },
-  {
-    id: 'poster_fog_train',
-    kind: 'module',
-    moduleId: 'mod_mist_harbor_express',
-    theme: 'train',
-    badge: '暴风雪密室推理',
-    badgeTone: 'bg-sky-400/90 text-slate-950',
-    title: '《雾港末班车》',
-    subtitle: '1928 蒸汽列车悬疑',
-    meta: 'CoC 7e · 1–4 人 · 强沉浸推理',
-    pitch: '浓雾锁死铁轨，午夜特快的第七节车厢离奇空无一人，各怀心事的乘客背后藏着什么真相？'
-  },
-  {
     id: 'poster_acorn_bell',
     kind: 'module',
     moduleId: 'mod_acorn_bell',
@@ -288,6 +264,7 @@ export function WelcomeHallModal({
                       asset={resolvePosterArtwork(poster.theme)}
                       fallbackTheme={poster.theme}
                       alt={poster.title}
+                      priority
                       className="transition-transform duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/30 to-transparent p-3 flex flex-col justify-between">

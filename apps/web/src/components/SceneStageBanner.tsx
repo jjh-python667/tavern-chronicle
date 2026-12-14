@@ -99,7 +99,7 @@ export function SceneStageBanner({
               <button
                 type="button"
                 onClick={() => setInspectOpen(true)}
-                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 inline-flex items-center gap-1 px-2 py-1 rounded-full border border-white/20 bg-black/50 text-slate-200 hover:border-amber-300/60 hover:text-white text-[10px] backdrop-blur-xs transition-opacity cursor-pointer"
+                className="opacity-75 hover:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 inline-flex items-center gap-1 px-2 py-1 rounded-full border border-white/20 bg-black/45 text-slate-200 hover:border-amber-300/60 hover:text-white text-[10px] backdrop-blur-xs transition-opacity cursor-pointer"
                 title="全屏欣赏当前场景高清插画"
               >
                 <Expand className="w-3 h-3" />
@@ -128,7 +128,7 @@ export function SceneStageBanner({
               <button
                 type="button"
                 onClick={onOpenSceneEditor}
-                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 inline-flex items-center gap-1 px-2 py-1 rounded-full border border-white/20 bg-black/50 text-slate-200 hover:border-amber-300/60 hover:text-white text-[10px] backdrop-blur-xs transition-opacity cursor-pointer"
+                className="opacity-75 hover:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 inline-flex items-center gap-1 px-2 py-1 rounded-full border border-white/20 bg-black/45 text-slate-200 hover:border-amber-300/60 hover:text-white text-[10px] backdrop-blur-xs transition-opacity cursor-pointer"
                 title="更换场景底图或地点描述"
               >
                 <ImageIcon className="w-3 h-3" />
