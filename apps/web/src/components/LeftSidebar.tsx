@@ -382,14 +382,33 @@ export function LeftSidebar({
                 <KeyRound className="w-3.5 h-3.5 text-[var(--accent)]" />
                 可见线索 ({projectedState.discoveredClues.length})
               </div>
-              <button
-                type="button"
-                onClick={() => setBoardOpen(true)}
-                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-left text-xs text-[var(--text-main)]"
-              >
-                <span className="font-semibold">线索推理板</span>
-                <span className="text-[var(--text-muted)]">{projectedState.discoveredClues.length} 条线索 / {(projectedState.solvedDeductionIds ?? []).length} 条已破译</span>
-              </button>
+              {(() => {
+                const totalDeductions = (projectedState.deductions ?? []).length;
+                const solvedCount = (projectedState.solvedDeductionIds ?? []).length;
+                const canTryBoard = projectedState.discoveredClues.length >= 2 && (totalDeductions === 0 || solvedCount < totalDeductions);
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setBoardOpen(true)}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-3 text-left text-xs text-[var(--text-main)] cursor-pointer transition-colors"
+                  >
+                    <span className="font-semibold inline-flex items-center gap-1.5">
+                      线索推理板
+                      {canTryBoard && (
+                        <span
+                          className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse"
+                          title="已收集足够线索，可尝试拼合推理！"
+                        />
+                      )}
+                    </span>
+                    <span className="text-[var(--text-muted)]">
+                      {totalDeductions > 0
+                        ? `已破译 ${solvedCount}/${totalDeductions} 条谜团`
+                        : `${projectedState.discoveredClues.length} 条线索 / ${solvedCount} 条已破译`}
+                    </span>
+                  </button>
+                );
+              })()}
               {projectedState.discoveredClues.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-[var(--border)] p-2.5 text-xs text-[var(--text-muted)]">
                   暂无已解锁线索。调查、掷骰成功或 KP 披露后将出现在此。
@@ -646,9 +665,14 @@ export function LeftSidebar({
               {openNpcId === npc.id && (
                 <div className="space-y-1 rounded border border-[var(--border)] bg-[var(--bg-panel)] p-2">
                   {npc.personality && <p>性格：{npc.personality}</p>}
-                  {npc.favoredSkills && npc.favoredSkills.length > 0 && <p className="text-[var(--text-muted)]">更容易听进去：{npc.favoredSkills.join('、')}</p>}
+                  {npc.favoredSkills && npc.favoredSkills.length > 0 && <p className="text-[var(--text-muted)]">更容易听进去：{npc.favoredSkills.join('、')}（交涉自带优势）</p>}
                   {(npc.memories ?? []).length > 0 && <p className="text-[var(--text-muted)]">记得：{npc.memories?.join('；')}</p>}
-                  {npc.secretHint && <p>暗线：{npc.secretHint}</p>}
+                  {npc.secretHint && (
+                    <div className="rounded-md border border-[var(--accent)]/45 bg-[var(--accent-soft)]/50 px-2 py-1.5 text-[11px] text-[var(--text-main)]">
+                      <span className="font-semibold text-[var(--accent)]">🔓 已撬开的隐秘情报：</span>
+                      {npc.secretHint}
+                    </div>
+                  )}
                   <button
                     type="button"
                     disabled={isStreaming}
@@ -812,6 +836,16 @@ export function LeftSidebar({
               <h3 className="text-sm font-semibold">线索推理板</h3>
               <button type="button" aria-label="关闭推理板" onClick={() => setBoardOpen(false)} className="min-h-9 min-w-9 rounded"><X className="mx-auto size-4" /></button>
             </div>
+            {(() => {
+              const solvedSet = new Set(projectedState.solvedDeductionIds ?? []);
+              const nextHint = (projectedState.deductions ?? []).find((d) => !solvedSet.has(d.id) && d.hint)?.hint;
+              return nextHint ? (
+                <div className="mb-2 rounded-lg border border-[var(--accent)]/35 bg-[var(--accent-soft)]/45 px-2.5 py-1.5 text-[11px] text-[var(--text-main)] leading-relaxed">
+                  <span className="font-semibold text-[var(--accent)]">🔍 当前疑点方向：</span>
+                  {nextHint}
+                </div>
+              ) : null;
+            })()}
             <div className="mb-2 grid grid-cols-3 gap-1 text-center text-[11px]">
               {[0, 1, 2].map((slot) => (
                 <div key={slot} className="min-h-11 rounded border border-dashed border-[var(--border)] px-1 py-2 text-[var(--text-muted)]">

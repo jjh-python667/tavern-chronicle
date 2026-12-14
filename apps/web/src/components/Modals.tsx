@@ -56,7 +56,9 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           frequencyPenalty: settings.frequencyPenalty ?? 0,
           presencePenalty: settings.presencePenalty ?? 0,
           userPersonaName: settings.userPersonaName ?? '旅者',
-          userPersonaDesc: settings.userPersonaDesc ?? ''
+          userPersonaDesc: settings.userPersonaDesc ?? '',
+          narrationLength: settings.narrationLength ?? 'standard',
+          narrationTone: settings.narrationTone ?? 'noir'
         }
       : {
           provider: 'mock',
@@ -73,7 +75,9 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           frequencyPenalty: 0,
           presencePenalty: 0,
           userPersonaName: '旅者',
-          userPersonaDesc: ''
+          userPersonaDesc: '',
+          narrationLength: 'standard',
+          narrationTone: 'noir'
         }
   );
   const savedApiKeyRef = useRef(settings?.apiKey ?? '');
@@ -788,6 +792,55 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                       {sp.label}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="space-y-1">
+                  <div className="text-xs text-[var(--text-muted)]">旁白篇幅节奏</div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {([
+                      { id: 'concise', label: '简洁快节奏' },
+                      { id: 'standard', label: '标准剧场' },
+                      { id: 'literary', label: '文学沉浸' }
+                    ] as const).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setForm({ ...form, narrationLength: opt.id })}
+                        className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
+                          (form.narrationLength ?? 'standard') === opt.id
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                            : 'border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-[var(--text-muted)]">主持叙述口吻</div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {([
+                      { id: 'noir', label: '冷峻悬疑' },
+                      { id: 'lighthearted', label: '轻松吐槽' },
+                      { id: 'epic', label: '热血史诗' }
+                    ] as const).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setForm({ ...form, narrationTone: opt.id })}
+                        className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
+                          (form.narrationTone ?? 'noir') === opt.id
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                            : 'border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 

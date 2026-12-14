@@ -98,6 +98,7 @@ function EventBadgeCard({
   const diceQueue = useAppStore((s) => s.activeDiceStage);
   const sendTurn = useAppStore((s) => s.sendTurn);
   const spendMomentum = useAppStore((s) => s.spendMomentum);
+  const sendTableReaction = useAppStore((s) => s.sendTableReaction);
   const campaignState = useAppStore((s) => s.campaignState);
   const seatSession = useAppStore((s) => s.seatSession);
   const p = ev.payload;
@@ -331,6 +332,31 @@ function EventBadgeCard({
           <div className="flex flex-wrap gap-1">
             {(p.consequences as { id: string; label: string }[]).map((chip) => (
               <span key={chip.id} className="px-1.5 py-0.5 rounded-full border border-[var(--border)] text-[10px] text-[var(--text-muted)]">{chip.label}</span>
+            ))}
+          </div>
+        )}
+        {isLatestTurn && !isStreaming && (p.band === 'critical' || p.band === 'fumble') && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px]">
+            <span className="text-[var(--text-muted)]">全桌起哄：</span>
+            {(p.band === 'critical'
+              ? [
+                  { emoji: '🎉', label: '欧皇附体' },
+                  { emoji: '👏', label: '漂亮！' }
+                ]
+              : [
+                  { emoji: '💀', label: '哈哈哈哈' },
+                  { emoji: '😱', label: '救命啊' }
+                ]
+            ).map((btn) => (
+              <button
+                key={btn.label}
+                type="button"
+                onClick={() => sendTableReaction(btn.emoji, btn.label)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-[var(--text-main)] cursor-pointer transition-colors"
+              >
+                <span>{btn.emoji}</span>
+                <span>{btn.label}</span>
+              </button>
             ))}
           </div>
         )}
@@ -1856,6 +1882,33 @@ export function TimelinePane({
           />
         )}
 
+        {(() => {
+          const activeInv = selfActorId ? projectedState.investigators[selfActorId] : undefined;
+          const isDark = Boolean(projectedState.sceneDarkness && !projectedState.illuminated);
+          const hasGearBonus = Boolean(activeInv?.pendingBonusDie);
+          const omen = projectedState.omenTension ?? 0;
+          if (!isDark && !hasGearBonus && omen < 4) return null;
+          return (
+            <div className="max-w-[780px] mx-auto flex flex-wrap items-center gap-1.5 text-[11px]">
+              {isDark && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--warning)]/55 bg-[var(--warning)]/12 text-[var(--warning)] font-medium">
+                  🌑 场景昏暗 · 视觉类检定受阻（使用右侧照明道具可驱散并提振势头）
+                </span>
+              )}
+              {hasGearBonus && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--accent)]/55 bg-[var(--accent-soft)] text-[var(--accent)] font-medium">
+                  ✨ 已备好 1 枚道具奖励骰 · 下次检定自动生效
+                </span>
+              )}
+              {omen >= 4 && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-violet-400/50 bg-violet-500/12 text-violet-300 font-medium">
+                  🔥 预兆张力 {omen}/6 · {omen >= 5 ? '风暴将至，随时触发命运转折！' : '暗流渐起'}
+                </span>
+              )}
+            </div>
+          );
+        })()}
+
         {showBeginnerStrip && !campaignState.isTutorial && !didFirstAction && (
           <div className="chronicle-beat-in max-w-[780px] mx-auto rounded-xl border border-[var(--accent)]/35 bg-[var(--accent-soft)]/55 px-3.5 py-2 text-xs flex items-center justify-between gap-2">
             <span className="text-[var(--text-main)] inline-flex items-center gap-1.5">
@@ -2134,6 +2187,33 @@ export function TimelinePane({
             </div>
           </div>
         ) : null}
+        {(() => {
+          const totalDed = (projectedState.deductions ?? []).length;
+          const solvedDed = (projectedState.solvedDeductionIds ?? []).length;
+          const allMysteriesSolved = totalDed > 0 && solvedDed >= totalDed;
+          const climaxClock = publicClocks.find((c) => c.current >= c.max);
+          if (timeline.length <= 1 || (!allMysteriesSolved && !climaxClock) || !onOpenRecap) return null;
+          return (
+            <div className="chronicle-beat-in max-w-[780px] mx-auto rounded-2xl border border-[var(--accent)]/60 bg-gradient-to-br from-[var(--accent-soft)]/70 via-[var(--bg-panel)] to-[var(--bg-elevated)] p-4 flex flex-wrap items-center justify-between gap-3 shadow-md">
+              <div className="space-y-1 min-w-0">
+                <div className="text-sm font-bold text-[var(--accent)] inline-flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>{allMysteriesSolved ? '本幕全部谜团已破译 · 谢幕时刻！' : `关键时钟「${climaxClock?.title}」已抵达终点`}</span>
+                </div>
+                <p className="text-xs text-[var(--text-muted)]">
+                  你们已经走到本幕的高潮节点——随时可以查看全队桌游荣誉称号，并保存 1080px 典藏高光海报发群留念！
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenRecap}
+                className="px-4 py-2 min-h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-xs hover:brightness-110 cursor-pointer shrink-0 shadow-xs"
+              >
+                🏆 查看结团称号与海报
+              </button>
+            </div>
+          );
+        })()}
         <div ref={bottomRef} />
       </div>
 

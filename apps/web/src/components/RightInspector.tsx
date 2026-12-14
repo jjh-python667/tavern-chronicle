@@ -634,6 +634,12 @@ export function RightInspector({
                     </p>
                   )}
 
+                  {inv.pendingBonusDie && (
+                    <div className="rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)]/60 px-2 py-1 text-[10px] font-semibold text-[var(--accent)]">
+                      ✨ 已备好 1 枚道具奖励骰 · 下次检定自动生效
+                    </div>
+                  )}
+
                   {/* Compact 2x2 Vitals HUD Grid */}
                   <div className={isDnd ? 'space-y-2' : 'grid grid-cols-2 gap-1.5'}>
                     {(isDnd
