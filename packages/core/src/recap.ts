@@ -25,7 +25,7 @@ export interface SessionAward {
 
 export interface SessionHighlight {
   id: string;
-  kind: 'critical' | 'fumble' | 'madness' | 'combat' | 'clue' | 'heroic';
+  kind: 'critical' | 'fumble' | 'madness' | 'combat' | 'clue' | 'heroic' | 'narrow' | 'deduction' | 'destiny';
   title: string;
   detail: string;
 }
@@ -95,6 +95,15 @@ export function buildSessionRecap(events: GameEvent[], state: WorldState): Sessi
   };
 
   const highlights: SessionHighlight[] = [];
+  const chosen = new Map<string, number>();
+  const omens = new Map<string, number>();
+  const rewritten = new Map<string, number>();
+  const detective = new Map<string, number>();
+  const partner = new Map<string, number>();
+  const bump = (map: Map<string, number>, id: string, enemy: boolean, amount = 1) => {
+    if (!id || enemy) return;
+    map.set(id, (map.get(id) ?? 0) + amount);
+  };
 
   for (const ev of events) {
     if (ev.visibility === 'gm_only') continue;
@@ -120,6 +129,20 @@ export function buildSessionRecap(events: GameEvent[], state: WorldState): Sessi
         if (tier === 'fumble') st.fumbles += 1;
       }
 
+      if (tier === 'critical' || tier === 'extreme' || tier === 'hard') bump(chosen, actorId, isEnemyActor);
+      if (tier === 'fumble') bump(omens, actorId, isEnemyActor, 2);
+      if (Number(p.omenDelta ?? 0) > 0) bump(omens, actorId, isEnemyActor);
+      const margin = p.dieType === 'd20'
+        ? Number(p.total ?? 0) - Number(p.requiredThreshold ?? 0)
+        : Number(p.requiredThreshold ?? 0) - Number(p.roll ?? 0);
+      if (ok && tier !== 'critical' && margin >= 0 && margin <= 3) {
+        highlights.push({
+          id: ev.id + ':narrow',
+          kind: 'narrow',
+          title: `险胜一线 · ${actorName ?? '调查员'} 的「${String(p.skillName ?? '')}」`,
+          detail: `只差 ${margin} 点就翻车，这一下硬是咬住了。`
+        });
+      }
       if (tier === 'critical') {
         highlights.push({
           id: ev.id,
@@ -201,11 +224,32 @@ export function buildSessionRecap(events: GameEvent[], state: WorldState): Sessi
           detail: p.stabilizeOnly ? '在鬼门关前成功稳定伤势。' : `紧急回复 ${amt} 点生命并稳定伤势！`
         });
       }
+    } else if (ev.eventType === 'ITEM_USED') {
+      if (p.allyAid === true || p.effect === 'heal_hp' || p.effect === 'restore_san') {
+        bump(partner, actorId, isEnemyActor, Number(p.amount ?? 1));
+      }
+    } else if (ev.eventType === 'DEDUCTION_SOLVED') {
+      bump(detective, actorId, isEnemyActor, 2);
+      highlights.push({
+        id: ev.id,
+        kind: 'deduction',
+        title: `灵光破案 · ${actorName ?? '调查员'}`,
+        detail: String(p.title ?? '')
+      });
+    } else if (ev.eventType === 'DESTINY_CHOICE_RESOLVED' || ev.eventType === 'DESTINY_INTERVENED') {
+      bump(rewritten, actorId, isEnemyActor);
+      highlights.push({
+        id: ev.id,
+        kind: 'destiny',
+        title: `命运翻盘 · ${actorName ?? '调查员'}`,
+        detail: String(p.title ?? p.choiceLabel ?? '改写了即将落下的结果')
+      });
     } else if (ev.eventType === 'LUCK_BURNED') {
       const amt = Number(p.amount ?? 0);
       totals.luckBurned += amt;
       if (actorId && !isEnemyActor) {
         ensureActor(actorId, actorName).luckBurned += amt;
+        bump(rewritten, actorId, false);
       }
       highlights.push({
         id: ev.id,
@@ -221,6 +265,7 @@ export function buildSessionRecap(events: GameEvent[], state: WorldState): Sessi
         detail: '绝境中以 1 HP 强行站起继续战斗！'
       });
     } else if (ev.eventType === 'CLUE_REVEALED') {
+      bump(detective, actorId, isEnemyActor);
       highlights.push({
         id: ev.id,
         kind: 'clue',
@@ -313,11 +358,42 @@ export function buildSessionRecap(events: GameEvent[], state: WorldState): Sessi
     });
   }
 
+  const medal = (id: string, title: string, badge: string, scoreOf: (actorId: string) => number, unit: string, summary: string) => {
+    const ranked = actors
+      .map((actor) => ({ actor, score: scoreOf(actor.actorId) }))
+      .filter((row) => row.score > 0)
+      .sort((a, b) => b.score - a.score || a.actor.name.localeCompare(b.actor.name, 'zh'));
+    if (ranked.length === 0) return;
+    const best = ranked[0].score;
+    const winners = ranked.filter((row) => row.score === best);
+    awards.push({
+      id,
+      title,
+      badge,
+      actorName: winners.map((row) => row.actor.name).join('、'),
+      metric: `${best} ${unit}`,
+      summary
+    });
+  };
+  medal('medal_chosen', '天选之子', '👑', (id) => chosen.get(id) ?? 0, '次大成功或高难成功', '关键骰面站在这一边的次数最多。');
+  medal('medal_omen', '厄运磁铁', '💀', (id) => omens.get(id) ?? 0, '次大失败或预兆', '灾星围着这个人转，桌上的张力也跟着涨。');
+  medal('medal_rewrite', '逆天改命', '🔥', (id) => rewritten.get(id) ?? 0, '次烧运或改写命运', '不愿意接受第一下结果。');
+  medal('medal_detective', '名侦探', '🔍', (id) => detective.get(id) ?? 0, '条线索或破案', '把散落的记录拼成了能走下去的答案。');
+  medal('medal_partner', '最佳搭档', '🩺', (id) => (partner.get(id) ?? 0) + (actors.find((actor) => actor.actorId === id)?.healingDone ?? 0), '点援护', '把队友从坑里拉出来的次数最高。');
+  medal('medal_abyss', '直面深渊', '👁️', (id) => actors.find((actor) => actor.actorId === id)?.sanLost ?? 0, '点理智', '理智掉得最多，人还留在桌上。');
+
+  const weight: Record<SessionHighlight['kind'], number> = {
+    critical: 5, fumble: 5, narrow: 4, destiny: 4, deduction: 4, heroic: 3, madness: 3, combat: 2, clue: 1
+  };
+  const spotlight = [...highlights]
+    .sort((a, b) => weight[b.kind] - weight[a.kind] || a.id.localeCompare(b.id))
+    .slice(0, 5);
+
   return {
     round: state.round,
     totals,
     actors,
     awards,
-    highlights: highlights.slice(-6).reverse()
+    highlights: spotlight
   };
 }

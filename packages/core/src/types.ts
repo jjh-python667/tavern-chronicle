@@ -95,7 +95,9 @@ export type ActionType =
   | 'RESOLVE_DESTINY_CHOICE'
   | 'INTERVENE_DESTINY'
   | 'REVEAL_DESTINY_EVENT'
-  | 'NUDGE_OMEN';
+  | 'NUDGE_OMEN'
+  | 'USE_ITEM'
+  | 'SUBMIT_DEDUCTION';
 
 export interface Command {
   commandId: string;
@@ -196,6 +198,10 @@ export interface InvestigatorState {
   attributes?: Record<string, number>;
   skills: Record<string, number>;
   inventory: string[];
+  /** Structured uses. Old saves keep a plain string inventory and still resolve known names. */
+  gear?: GearItem[];
+  /** The next skill check gains one bonus die, then this clears. */
+  pendingBonusDie?: boolean;
   conditions: string[];
   notes?: string;
   avatarDataUrl?: string | null;
@@ -264,6 +270,39 @@ export interface ClockState {
   onCompleteNote?: string;
 }
 
+export type GearKind = 'consumable' | 'tool' | 'key_item';
+
+export type GearEffectType = 'heal_hp' | 'restore_san' | 'grant_bonus_die' | 'grant_momentum' | 'clear_darkness';
+
+export interface GearEffect {
+  type: GearEffectType;
+  notation?: string;
+  amount?: number;
+}
+
+export interface GearItem {
+  id: string;
+  name: string;
+  kind: GearKind;
+  uses: number;
+  maxUses: number;
+  effect: GearEffect;
+  exhausted?: boolean;
+}
+
+export interface DeductionDef {
+  id: string;
+  title: string;
+  requiredClueIds: string[];
+  summary: string;
+  unlockClueId?: string;
+  unlockClueTitle?: string;
+  unlockClueSummary?: string;
+  momentumReward?: number;
+  bondReward?: number;
+  clockAdvance?: { clockId: string; delta: number };
+}
+
 export interface NpcTrackState {
   id: string;
   name: string;
@@ -271,6 +310,14 @@ export interface NpcTrackState {
   locationId?: string;
   publicSummary: string;
   gmAgenda?: string;
+  /** Public voice. Safe to show to the table. */
+  personality?: string;
+  /** Public skills this person responds to. */
+  favoredSkills?: string[];
+  /** Public memories of what the party actually did. Capped at 5. */
+  memories?: string[];
+  /** Hidden until the GM view, or until attitude is friendly or trusted. */
+  secretHint?: string;
 }
 
 export interface WorldState {
@@ -305,6 +352,11 @@ export interface WorldState {
   recentFlavorLineIds?: string[];
   /** Short authoritative drama hint for the host and the offline engine. */
   lastRollDrama?: string;
+  /** Authored reasoning chains. Unsolved answers stay off the player projection. */
+  deductions?: DeductionDef[];
+  solvedDeductionIds?: string[];
+  /** A light source has cleared the environmental darkness penalty. */
+  illuminated?: boolean;
   rollingSummary?: string;
   secretNotes: SecretNote[];
   facts: string[];

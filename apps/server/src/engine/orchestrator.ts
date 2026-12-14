@@ -436,7 +436,9 @@ export class TurnOrchestrator {
           'BURN_LUCK',
           'SPEND_MOMENTUM',
           'RESOLVE_DESTINY_CHOICE',
-          'INTERVENE_DESTINY'
+          'INTERVENE_DESTINY',
+          'USE_ITEM',
+          'SUBMIT_DEDUCTION'
         ].includes(actionType)
       ) {
         if (callerIsPlayerSeat || !payload.actorId) {

@@ -211,6 +211,12 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
       return `[死亡豁免] ${String(p.actorName)} 骰出 1d20=${String(p.roll)} (${String(p.outcome)})`;
     case 'HEALING_APPLIED':
       return `[治疗/急救] ${String(p.actorName)} 对 ${String(p.targetName)} 使用 ${String(p.mode)}，回复 ${String(p.amount)} HP`;
+    case 'ITEM_USED':
+      return `[道具使用] ${String(p.summary ?? `${String(p.actorName)}使用了${String(p.itemName)}`)}`;
+    case 'DEDUCTION_SOLVED':
+      return `[推理成立] ${String(p.actorName)}把线索对上了：「${String(p.title)}」。${String(p.summary ?? '')}${p.guess ? ` 玩家的想法：${String(p.guess)}` : ''}`;
+    case 'DEDUCTION_MISSED':
+      return `[推理未中] ${String(p.note ?? '这几条线索还对不上')}。不要透露尚未解锁的答案。`;
     case 'SKILLS_GROWN':
       return `[幕间成长] ${String(p.actorName)} 完成技能成长结算`;
     case 'REST_TAKEN':
@@ -267,6 +273,10 @@ export function formatAuthoritativeStateLedger(
         (inv.conditions.length ? ', 状态 ' + inv.conditions.join(',').slice(0, 64) : '')
     );
     if (inv.inventory.length) details.push(inv.name + ' 携带 ' + inv.inventory.join('、'));
+    if (inv.gear?.length) {
+      details.push(inv.name + ' 可用道具 ' + inv.gear.map((item) => `${item.name}×${item.uses}`).join('、'));
+    }
+    if (inv.pendingBonusDie) details.push(inv.name + ' 的下一次检定有一枚奖励骰');
   }
 
   // Defense-in-depth: strictly filter seat-scoped clues even if caller passed an unprojected WorldState
@@ -313,9 +323,27 @@ export function formatAuthoritativeStateLedger(
     };
     lines.push(
       `关键 NPC 态度: ${state.npcTracks
-        .map((n) => `${n.name}[${attitudeLabel[n.attitude] ?? n.attitude}]${isGm && n.gmAgenda ? `(密:${n.gmAgenda})` : ''}`)
+        .map((n) => {
+          const open = isGm || n.attitude === 'friendly' || n.attitude === 'trusted';
+          const voice = [n.personality, n.favoredSkills?.length ? `吃${n.favoredSkills.join('/')}` : '', n.memories?.length ? `记得:${n.memories.join('；')}` : '']
+            .filter(Boolean)
+            .join(' ');
+          const hidden = open && n.secretHint ? ` 暗线:${n.secretHint}` : '';
+          const agenda = isGm && n.gmAgenda ? `(密:${n.gmAgenda})` : '';
+          return `${n.name}[${attitudeLabel[n.attitude] ?? n.attitude}]${voice ? `{${voice}}` : ''}${hidden}${agenda}`;
+        })
         .join('、')}`
     );
+  }
+  const solvedIds = new Set(state.solvedDeductionIds ?? []);
+  for (const row of state.deductions ?? []) {
+    if (isGm) {
+      lines.push(`推理「${row.title}」${solvedIds.has(row.id) ? '已成立' : '尚未成立'}：${row.summary}`);
+    } else if (solvedIds.has(row.id)) {
+      lines.push(`推理「${row.title}」已成立：${row.summary}`);
+    } else {
+      lines.push(`未解推理：${row.title}`);
+    }
   }
   lines.push(`预兆张力 ${state.omenTension ?? 0}/6 · 队伍羁绊 ${state.partyBond ?? 0}/3`);
   if (state.lastRollDrama) lines.push(`最近掷骰戏剧: ${state.lastRollDrama}`);

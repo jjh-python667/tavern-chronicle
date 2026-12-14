@@ -9,6 +9,7 @@ import {
   BUILTIN_MODULE_PACKS,
   TUTORIAL_MODULE_PACK,
   filterEventsByAudience,
+  projectWorldStateForAudience,
   summarizeEventForPrompt
 } from '../packages/core/dist/index.js';
 
@@ -248,6 +249,39 @@ try {
     if (i % 5 === 0 && isDnd) plans.push(['rest']);
     if (!isDnd && i % 4 === 0) plans.push(['heal']);
 
+    const usable = (actor?.gear ?? []).find((item) => item.uses > 0);
+    if (usable) {
+      safe(seat.id, 'USE_ITEM', { actorId: seat.actorId, itemId: usable.id, targetActorId: seat.actorId });
+    }
+    const deduction = (state.deductions ?? [])[0];
+    if (deduction && gm) {
+      for (const clueId of deduction.requiredClueIds) {
+        const clue = (pack.clues ?? []).find((row) => row.id === clueId);
+        safe(gm.id, 'REVEAL_CLUE', {
+          clueId,
+          title: clue?.title ?? '已公开的记录',
+          summary: clue?.summary ?? '桌上已经能看见的调查记录'
+        });
+      }
+      safe(seat.id, 'SUBMIT_DEDUCTION', {
+        actorId: seat.actorId,
+        clueIds: deduction.requiredClueIds,
+        guess: '这些线索指向同一件事'
+      });
+      try {
+        commit(seat.id, 'SUBMIT_DEDUCTION', { actorId: seat.actorId, clueIds: deduction.requiredClueIds, guess: '再验证一次' });
+        crashes += 1;
+      } catch {
+        // 同一条推理不能再刷势头。
+      }
+    }
+    try {
+      commit(seat.id, 'SUBMIT_DEDUCTION', { actorId: seat.actorId, clueIds: ['not_visible_a', 'not_visible_b'], guess: '还没看到的线索' });
+      crashes += 1;
+    } catch {
+      // 未解锁线索必须被拒绝。
+    }
+
     for (const plan of plans) {
       const before = swingKey(state);
       let res = null;
@@ -376,6 +410,18 @@ try {
           narrationByBand[band].push({ prompt, ruleset: camp.rulesetPackId, themeHint: pack.title });
         }
       }
+    }
+    const playerView = projectWorldStateForAudience(state, 'player', seat.id);
+    const packed = JSON.stringify(playerView);
+    for (const row of state.deductions ?? []) {
+      const solved = (playerView.solvedDeductionIds ?? []).includes(row.id);
+      if (!solved && row.summary && packed.includes(row.summary)) secretLeaks += 1;
+      if (!solved && row.unlockClueSummary && packed.includes(row.unlockClueSummary)) secretLeaks += 1;
+    }
+    for (const npc of state.npcTracks ?? []) {
+      const open = npc.attitude === 'friendly' || npc.attitude === 'trusted';
+      if (!open && npc.secretHint && packed.includes(npc.secretHint)) secretLeaks += 1;
+      if (npc.gmAgenda && packed.includes(npc.gmAgenda)) secretLeaks += 1;
     }
     flatSum += flat;
     if (failedStreak >= 3) softLocks += 1;

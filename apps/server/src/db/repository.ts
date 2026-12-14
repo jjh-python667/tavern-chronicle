@@ -1014,6 +1014,7 @@ export class Repository {
     clocks?: WorldState['clocks'];
     npcTracks?: WorldState['npcTracks'];
     moduleDestinyEvents?: WorldState['moduleDestinyEvents'];
+    deductions?: WorldState['deductions'];
   }): Campaign {
     return withTransaction(this.db, () => {
       const ruleset = getRulesetPack(input.rulesetPackId);
@@ -1113,7 +1114,8 @@ export class Repository {
         ...(input.npcTracks && input.npcTracks.length > 0 ? { npcTracks: input.npcTracks } : {}),
         ...(input.moduleDestinyEvents && input.moduleDestinyEvents.length > 0
           ? { moduleDestinyEvents: input.moduleDestinyEvents }
-          : {})
+          : {}),
+        ...(input.deductions && input.deductions.length > 0 ? { deductions: input.deductions } : {})
       });
       this.db
         .prepare('INSERT INTO snapshots (revision_id, campaign_id, state_json, created_at) VALUES (?, ?, ?, ?)')
@@ -1515,7 +1517,8 @@ export class Repository {
         locations: mod.locations,
         clocks: mod.clocks ?? [],
         npcTracks: mod.npcTracks ?? [],
-        destinyEvents: mod.destinyEvents ?? []
+        destinyEvents: mod.destinyEvents ?? [],
+        deductions: mod.deductions ?? []
       },
       specVersion: 'custom'
     };
@@ -1539,7 +1542,8 @@ export class Repository {
       sceneOverride: mod.scene,
       clocks: mod.clocks,
       npcTracks: mod.npcTracks,
-      moduleDestinyEvents: mod.destinyEvents
+      moduleDestinyEvents: mod.destinyEvents,
+      deductions: mod.deductions
     });
   }
 
@@ -1616,6 +1620,7 @@ export class Repository {
       clocks: state.clocks ?? details.clocks,
       npcTracks: (state.npcTracks ?? details.npcTracks).map((n) => ({ ...n, gmAgenda: n.gmAgenda ?? '' })),
       destinyEvents: details.destinyEvents.length > 0 ? details.destinyEvents : state.moduleDestinyEvents,
+      deductions: state.deductions ?? details.deductions,
       loreEntries: lore.map((l) => ({
         title: l.title,
         keys: l.keys,

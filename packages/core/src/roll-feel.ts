@@ -383,6 +383,12 @@ export function finalizeRollFeel(state: WorldState, command: Command, drafts: Ev
     if (next.eventType === 'LUCK_BURNED') {
       payload.lastRollDrama = '刚消耗幸运，把失败翻了过来';
     }
+    if (next.eventType === 'ITEM_USED' && payload.allyAid === true) {
+      stampBond(payload, 1);
+    }
+    if (next.eventType === 'DEDUCTION_SOLVED') {
+      stampBond(payload, Number(payload.bondReward ?? 1));
+    }
     if (next.eventType === 'HEALING_APPLIED' || next.eventType === 'MOMENTUM_SPENT') {
       stampBond(payload, 1);
       if (next.eventType === 'MOMENTUM_SPENT') momentum = Math.max(0, momentum - 1);

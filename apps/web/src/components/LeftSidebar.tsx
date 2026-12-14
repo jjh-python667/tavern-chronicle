@@ -65,6 +65,10 @@ export function LeftSidebar({
   const [targetSeatByClue, setTargetSeatByClue] = useState<Record<string, string>>({});
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [lightboxHandout, setLightboxHandout] = useState<HandoutRecord | null>(null);
+  const [boardOpen, setBoardOpen] = useState(false);
+  const [pickedClues, setPickedClues] = useState<string[]>([]);
+  const [deductionGuess, setDeductionGuess] = useState('');
+  const [openNpcId, setOpenNpcId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!lightboxHandout) return;
@@ -77,6 +81,18 @@ export function LeftSidebar({
     window.addEventListener('keydown', closeOnEscape, true);
     return () => window.removeEventListener('keydown', closeOnEscape, true);
   }, [lightboxHandout]);
+
+  useEffect(() => {
+    if (!boardOpen) return;
+    const closeBoardOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setBoardOpen(false);
+    };
+    window.addEventListener('keydown', closeBoardOnEscape, true);
+    return () => window.removeEventListener('keydown', closeBoardOnEscape, true);
+  }, [boardOpen]);
 
   const activeCampId = campaignState?.campaign.id ?? '';
   useEffect(() => {
@@ -366,6 +382,14 @@ export function LeftSidebar({
                 <KeyRound className="w-3.5 h-3.5 text-[var(--accent)]" />
                 可见线索 ({projectedState.discoveredClues.length})
               </div>
+              <button
+                type="button"
+                onClick={() => setBoardOpen(true)}
+                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-left text-xs text-[var(--text-main)]"
+              >
+                <span className="font-semibold">线索推理板</span>
+                <span className="text-[var(--text-muted)]">{projectedState.discoveredClues.length} 条线索 / {(projectedState.solvedDeductionIds ?? []).length} 条已破译</span>
+              </button>
               {projectedState.discoveredClues.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-[var(--border)] p-2.5 text-xs text-[var(--text-muted)]">
                   暂无已解锁线索。调查、掷骰成功或 KP 披露后将出现在此。
@@ -385,7 +409,7 @@ export function LeftSidebar({
                         </div>
                         <div className="text-[var(--text-muted)] leading-relaxed">{c.summary}</div>
                         {note && !editing && (
-                          <div className="rounded border border-amber-400/35 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-200 leading-relaxed">
+                          <div className="rounded border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] text-[var(--text-main)] leading-relaxed">
                             <span className="font-semibold">推理便签：</span>
                             {note}
                           </div>
@@ -609,7 +633,7 @@ export function LeftSidebar({
             {npcTracks.map((npc) => <div key={npc.id} className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <AvatarBadge name={npc.name} size="xs" />
-                <span className="min-w-0 flex-1 font-medium">{npc.name}</span>
+                <button type="button" className="min-h-9 min-w-0 flex-1 text-left font-medium" onClick={() => setOpenNpcId((current) => current === npc.id ? null : npc.id)}>{npc.name}</button>
                 {isHostOrGm ? (
                   <select aria-label={`${npc.name}的态度`} value={npc.attitude} disabled={isStreaming} onChange={(e) => void sendTurn({ directCommand: {
                     actionType: 'UPDATE_NPC_ATTITUDE', payload: { npcId: npc.id, attitude: e.target.value }, seatRole: 'gm'
@@ -619,6 +643,29 @@ export function LeftSidebar({
                 ) : <span className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px] text-[var(--text-muted)]">{ATTITUDE_LABELS[npc.attitude]}</span>}
               </div>
               {npc.publicSummary && <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--text-muted)]">{npc.publicSummary}</p>}
+              {openNpcId === npc.id && (
+                <div className="space-y-1 rounded border border-[var(--border)] bg-[var(--bg-panel)] p-2">
+                  {npc.personality && <p>性格：{npc.personality}</p>}
+                  {npc.favoredSkills && npc.favoredSkills.length > 0 && <p className="text-[var(--text-muted)]">更容易听进去：{npc.favoredSkills.join('、')}</p>}
+                  {(npc.memories ?? []).length > 0 && <p className="text-[var(--text-muted)]">记得：{npc.memories?.join('；')}</p>}
+                  {npc.secretHint && <p>暗线：{npc.secretHint}</p>}
+                  <button
+                    type="button"
+                    disabled={isStreaming}
+                    onClick={() => {
+                      const actors = Object.values(projectedState.investigators).filter((row) => !row.isEnemy);
+                      const mine = actors.find((row) => row.id === seatSession?.seat.actorId) ?? actors[0];
+                      const known = Object.keys(mine?.skills ?? {});
+                      const skill = (npc.favoredSkills ?? []).find((name) => known.includes(name)) ?? known[0] ?? '说服';
+                      if (!mine) return;
+                      void sendTurn({ directCommand: { actionType: 'ATTEMPT_CHECK', payload: { actorId: mine.id, skillName: skill, npcId: npc.id, reason: `向${npc.name}交涉` } } });
+                    }}
+                    className="min-h-11 w-full rounded-lg bg-[var(--accent)] px-2 text-xs font-semibold text-[var(--accent-fg)] disabled:opacity-40"
+                  >
+                    向 TA 交涉 / 察言观色
+                  </button>
+                </div>
+              )}
               {isHostOrGm && npc.gmAgenda && <div className="space-y-1 border-l border-[var(--warning)]/50 pl-2">
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--warning)]"><Lock className="size-3" />KP 暗线</span>
                 <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--text-muted)]">{npc.gmAgenda}</p>
@@ -750,6 +797,70 @@ export function LeftSidebar({
                 {lightboxHandout.caption}
               </p>
             )}
+          </div>
+        </div>
+      )}
+      {boardOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center" onClick={() => setBoardOpen(false)}>
+          <div
+            role="dialog"
+            aria-label="线索推理板"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[var(--text-main)] sm:rounded-2xl"
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">线索推理板</h3>
+              <button type="button" aria-label="关闭推理板" onClick={() => setBoardOpen(false)} className="min-h-9 min-w-9 rounded"><X className="mx-auto size-4" /></button>
+            </div>
+            <div className="mb-2 grid grid-cols-3 gap-1 text-center text-[11px]">
+              {[0, 1, 2].map((slot) => (
+                <div key={slot} className="min-h-11 rounded border border-dashed border-[var(--border)] px-1 py-2 text-[var(--text-muted)]">
+                  {pickedClues[slot] ? projectedState.discoveredClues.find((clue) => clue.id === pickedClues[slot])?.title ?? '已选' : '空位'}
+                </div>
+              ))}
+            </div>
+            <div className="space-y-1.5">
+              {projectedState.discoveredClues.map((clue) => {
+                const selected = pickedClues.includes(clue.id);
+                return (
+                  <button
+                    key={clue.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setPickedClues((prev) => selected ? prev.filter((id) => id !== clue.id) : prev.length >= 3 ? prev : [...prev, clue.id])}
+                    className={`min-h-11 w-full rounded-lg border px-2 py-2 text-left text-xs ${selected ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] bg-[var(--bg-elevated)]'}`}
+                  >
+                    <span className="font-semibold">{clue.title}</span>
+                    <span className="mt-0.5 block text-[var(--text-muted)]">{clue.summary}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <label className="mt-2 block text-[11px] text-[var(--text-muted)]">
+              你的推理
+              <textarea value={deductionGuess} onChange={(e) => setDeductionGuess(e.target.value)} maxLength={200} rows={2} className="mt-1 w-full rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-xs text-[var(--text-main)]" placeholder="可选，用一句话写下你的判断" />
+            </label>
+            <button
+              type="button"
+              disabled={isStreaming || pickedClues.length < 2}
+              onClick={() => {
+                void sendTurn({ directCommand: { actionType: 'SUBMIT_DEDUCTION', payload: { clueIds: pickedClues, guess: deductionGuess } } });
+                setBoardOpen(false);
+                setPickedClues([]);
+                setDeductionGuess('');
+              }}
+              className="mt-2 min-h-11 w-full rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-40"
+            >
+              验证这条推理
+            </button>
+            <div className="mt-3 space-y-1.5">
+              {(projectedState.deductions ?? []).filter((row) => (projectedState.solvedDeductionIds ?? []).includes(row.id) && row.summary).map((row) => (
+                <div key={row.id} className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-2 text-xs">
+                  <div className="font-semibold">{row.title}</div>
+                  <p className="mt-1 text-[var(--text-muted)]">{row.summary}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

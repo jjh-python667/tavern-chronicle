@@ -1,4 +1,6 @@
 import { DEMO_COC_CHARACTER, DEMO_COC_INVESTIGATOR, DEMO_COC_LORE } from '../fixtures/blackwood-manor.js';
+import { starterGearFor } from '../gameplay-depth.js';
+import type { DeductionDef } from '../types.js';
 import type { ModulePack } from './schema.js';
 
 export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
@@ -1350,3 +1352,267 @@ export const BUILTIN_MODULE_PACKS: ModulePack[] = [
   MODULE_BLACKWOOD_MANOR,
   MODULE_GREYSTONE_RUINS
 ];
+
+const NPC_DEPTH: Record<string, { personality: string; favoredSkills: string[]; secretHint?: string }> = {
+  npc_suqing: {
+    personality: '先笑一下，句子常停在半截，怕把话说满。',
+    favoredSkills: ['心理学', '说服'],
+    secretHint: '旧录音带压在楼梯间第三级踏板下面。'
+  },
+  npc_edward: {
+    personality: '称呼永远用敬语，回答比问题短半句。',
+    favoredSkills: ['话术', '心理学'],
+    secretHint: '午夜前他不会主动提酒窖，但钥匙就在马甲内袋。'
+  },
+  npc_borin_track: {
+    personality: '说话像敲铁，急的时候会先拍你的肩。',
+    favoredSkills: ['游说', '洞悉'],
+    secretHint: '锻炉风口朝西，从正面硬砸会把匣子震进夹层。'
+  },
+  npc_conductor_track: {
+    personality: '压低声音，反复看走廊两端才肯多说一句。',
+    favoredSkills: ['心理学', '话术'],
+    secretHint: '调度室钥匙挂在他怀表链的内侧。'
+  },
+  npc_passenger_lin: {
+    personality: '把每句话都说成回忆，手指一直摸着怀表。',
+    favoredSkills: ['心理学', '说服'],
+    secretHint: '她的怀表停在 23:40，和尾厢座钟是一对。'
+  },
+  npc_dean_aldrich: {
+    personality: '慈祥，但解释法术时会不自觉掏出粉笔。',
+    favoredSkills: ['洞悉', '游说'],
+    secretHint: '温室魔像听学院花园口令，别先拆它的发条。'
+  },
+  npc_golem_warden: {
+    personality: '只会重复短句，铜剪张开就是警告。',
+    favoredSkills: ['奥秘', '察觉'],
+    secretHint: '口令是「南风修剪月桂」，说完它会自己停住。'
+  },
+  npc_chenbo: {
+    personality: '搓着手说话，越急越把「怀表」两个字说得很轻。',
+    favoredSkills: ['说服', '心理学'],
+    secretHint: '他看见黑影往储藏室去，却不敢自己跟进去。'
+  }
+};
+
+function secretLore(clueId: string, title: string, content: string) {
+  return {
+    title,
+    keys: [title.slice(0, 8)],
+    content,
+    visibility: 'gm_secret' as const,
+    unlockClueId: clueId,
+    priority: 120,
+    enabled: true,
+    constant: false
+  };
+}
+
+function deepenModule(pack: ModulePack): ModulePack {
+  const clues = [...(pack.clues ?? [])];
+  const loreEntries = [...(pack.loreEntries ?? [])];
+  const addClue = (clue: NonNullable<ModulePack['clues']>[number], loreTitle: string, lore: string) => {
+    clues.push(clue);
+    loreEntries.push(secretLore(clue.id, loreTitle, lore));
+  };
+  if (pack.id === 'mod_tutorial_watch') {
+    addClue({
+      id: 'clue_watch_scrape',
+      title: '窗台新刮痕',
+      summary: '储藏室窗台上有一道新鲜的金属刮痕，和展柜缺口的星铜粉末是同一种颜色。',
+      triggerCondition: '在钟表铺前厅检查窗台或脚印',
+      check: { keywords: ['窗台', '刮痕', '脚印'], skills: ['侦查'], difficulty: 'regular', locationId: 'loc_watch_front' }
+    }, '【GM秘密】窗台刮痕', '刮痕来自贼影卫翻窗时磕到的怀表链，人还在储藏室。');
+    addClue({
+      id: 'clue_watch_breath',
+      title: '木箱后的呼吸',
+      summary: '储藏室木箱后面有人压着呼吸，怀里的金属轻轻碰了一下箱板。',
+      triggerCondition: '在储藏室静下来听',
+      check: { keywords: ['木箱', '呼吸', '聆听'], skills: ['聆听'], difficulty: 'regular', locationId: 'loc_watch_storage' }
+    }, '【GM秘密】木箱后的呼吸', '偷表的人就蹲在木箱后面，还没来得及翻出窗户。');
+  }
+  if (pack.id === 'mod_blackwood_manor') {
+    addClue({
+      id: 'clue_cellar_ash',
+      title: '门厅地毯上的灰',
+      summary: '门厅地毯边缘有一串潮灰脚印，方向从书房暗格通向酒窖楼梯。',
+      triggerCondition: '在门厅查看地毯',
+      check: { keywords: ['地毯', '灰尘', '脚印'], skills: ['侦查'], difficulty: 'regular', locationId: 'loc_foyer' }
+    }, '【GM秘密】门厅的灰', '灰是酒窖祭坛带出来的，管家刚才才扫过一遍。');
+  }
+  if (pack.id === 'mod_greystone_ruins') {
+    addClue({
+      id: 'clue_west_vent',
+      title: '朝西的锻炉风口',
+      summary: '门楼石缝里的风是热的，正对着祭坛夹层，硬砸会把符文匣震进去。',
+      triggerCondition: '在废墟门楼感觉风向',
+      check: { keywords: ['风', '风口', '石缝'], skills: ['察觉'], difficulty: 'regular', locationId: 'loc_ruins_gate' }
+    }, '【GM秘密】朝西的风口', '博林知道风口朝西，但他要等你们先问到这一步。');
+  }
+
+  const deductions: DeductionDef[] = {
+    mod_midnight_dorm_404: [
+      {
+        id: 'ded_midnight_key',
+        title: '登记簿和封条是不是同一晚留下的',
+        requiredClueIds: ['clue_guard_log', 'clue_tape_warning'],
+        summary: '周屿十点拿走备用钥匙，封条上的警告就是他留下的，人往 404 去了。',
+        unlockClueId: 'clue_inverse_freq',
+        unlockClueTitle: '逆频记录',
+        unlockClueSummary: '实验室里留下了可以抵消 19Hz 的逆频，还来得及用。',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_midnight_freq',
+        title: '逆频和救援信号能不能互相抵消',
+        requiredClueIds: ['clue_inverse_freq', 'clue_rescue'],
+        summary: '先放逆频，再顺着救援信号把人从共鸣里拉出来。',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_midnight_path',
+        title: '三份记录能不能拼出当晚的路线',
+        requiredClueIds: ['clue_guard_log', 'clue_tape_warning', 'clue_inverse_freq'],
+        summary: '拿钥匙、留警告、记下逆频，是同一个人在断电前走完的路线。',
+        momentumReward: 1,
+        bondReward: 1
+      }
+    ],
+    mod_mist_harbor_express: [
+      {
+        id: 'ded_harbor_pair',
+        title: '编组单和怀表是不是在对时',
+        requiredClueIds: ['clue_dispatch_log', 'clue_brass_watch'],
+        summary: '编组单多出的那节车厢，和停在 23:40 的怀表指的是同一班幽灵车。',
+        unlockClueId: 'clue_express_finale',
+        unlockClueTitle: '座钟的校准时刻',
+        unlockClueSummary: '把第七节车厢的座钟拨到 23:40，异常回响会自己断开。',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_harbor_clock',
+        title: '怀表和尾厢座钟是不是一对',
+        requiredClueIds: ['clue_brass_watch', 'clue_express_finale'],
+        summary: '怀表卡在 23:40，座钟拨到同一时刻就能把第七节车厢接回来。',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_harbor_three',
+        title: '调度、怀表、座钟是不是同一件事',
+        requiredClueIds: ['clue_dispatch_log', 'clue_brass_watch', 'clue_express_finale'],
+        summary: '十年前的事故被编进了这班车，把座钟拨正就能结束它。',
+        momentumReward: 1,
+        bondReward: 1
+      }
+    ],
+    mod_starfall_academy: [
+      {
+        id: 'ded_star_runes',
+        title: '两枚符文是不是要按顺序放',
+        requiredClueIds: ['clue_mercury_rune', 'clue_amber_rune'],
+        summary: '先水银后琥珀，星盘才会承认你们是来修它的，不是来砸它的。',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_star_finale',
+        title: '符文顺序和钟楼是不是同一把钥匙',
+        requiredClueIds: ['clue_amber_rune', 'clue_starfall_finale'],
+        summary: '琥珀符文对准钟楼缺口，裂隙会自己合上。',
+        unlockClueId: 'clue_mercury_rune',
+        unlockClueTitle: '水银符文的位置',
+        unlockClueSummary: '水银符文要放在琥珀之前，顺序反了钟楼会再亮一次。',
+        momentumReward: 1,
+        bondReward: 1
+      }
+    ],
+    mod_blackwood_manor: [
+      {
+        id: 'ded_blackwood_letter',
+        title: '密信和酒窖是不是同一条路',
+        requiredClueIds: ['clue_cult_letter', 'clue_ghoul_lair'],
+        summary: '献祭名单上的地点就是酒窖后面的墓穴，仪式还没完成。',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_blackwood_ash',
+        title: '门厅的灰是不是从书房带出来的',
+        requiredClueIds: ['clue_cult_letter', 'clue_cellar_ash'],
+        summary: '暗格里的信和地毯上的灰是同一双鞋留下的，酒窖楼梯就是下一站。',
+        unlockClueId: 'clue_ghoul_lair',
+        unlockClueTitle: '酒窖石墙后的隧道',
+        unlockClueSummary: '石墙后面连着墓穴，现在进去还来得及拦住仪式。',
+        momentumReward: 1,
+        bondReward: 1
+      }
+    ],
+    mod_greystone_ruins: [
+      {
+        id: 'ded_grey_trail',
+        title: '脚印和符文是不是在指路',
+        requiredClueIds: ['clue_goblin_trail', 'clue_rune_order'],
+        summary: '铁靴脚印绕开了正面，符文顺序才是打开夹层的办法。',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_grey_vent',
+        title: '风口和符文匣是不是连着',
+        requiredClueIds: ['clue_rune_order', 'clue_west_vent'],
+        summary: '按符文顺序从西侧风口取匣，硬砸会把它震进夹层。',
+        unlockClueId: 'clue_goblin_trail',
+        unlockClueTitle: '绕开正面的脚印',
+        unlockClueSummary: '西侧裂隙已经有人走过，正面大门是陷阱。',
+        momentumReward: 1,
+        bondReward: 1
+      }
+    ],
+    mod_tutorial_watch: [
+      {
+        id: 'ded_watch_powder',
+        title: '粉末和刮痕是不是同一个人留下的',
+        requiredClueIds: ['clue_watch_powder', 'clue_watch_scrape'],
+        summary: '星铜粉末和窗台刮痕是同一条逃跑线，人还没离开钟表铺。',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_watch_box',
+        title: '刮痕和木箱后的呼吸能不能对上',
+        requiredClueIds: ['clue_watch_scrape', 'clue_watch_breath'],
+        summary: '刮痕停在窗台，呼吸在木箱后面，偷表的人被堵在储藏室里。',
+        unlockClueId: 'clue_watch_powder',
+        unlockClueTitle: '星铜粉末的去向',
+        unlockClueSummary: '粉末是从展柜一路拖进储藏室的，不是从窗外吹进来的。',
+        momentumReward: 1,
+        bondReward: 1
+      }
+    ]
+  }[pack.id] ?? [];
+
+  return {
+    ...pack,
+    clues,
+    loreEntries,
+    deductions,
+    presetInvestigators: (pack.presetInvestigators ?? []).map((inv) => ({
+      ...inv,
+      gear: inv.gear && inv.gear.length > 0 ? inv.gear : starterGearFor(inv.id, pack.rulesetPackId)
+    })),
+    npcTracks: (pack.npcTracks ?? []).map((npc) => {
+      const extra = NPC_DEPTH[npc.id];
+      if (!extra) return npc;
+      return { ...npc, personality: extra.personality, favoredSkills: extra.favoredSkills, ...(extra.secretHint ? { secretHint: extra.secretHint } : {}) };
+    })
+  };
+}
+
+for (const pack of [TUTORIAL_MODULE_PACK, ...BUILTIN_MODULE_PACKS]) {
+  Object.assign(pack, deepenModule(pack));
+}
