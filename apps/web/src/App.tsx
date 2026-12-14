@@ -147,6 +147,7 @@ export function App() {
               onOpenRightBranchTab={handleOpenRightBranchTab}
               onOpenRecap={() => setModal('recap')}
               onOpenModules={() => setModal('modules')}
+              onOpenSettings={() => setModal('settings')}
             />
             {desktopRightOpen && (
               <RightInspector

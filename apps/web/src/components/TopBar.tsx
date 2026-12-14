@@ -109,7 +109,7 @@ export function TopBar({
 
   const aiBadge =
     !settings || settings.provider === 'mock'
-      ? '内置引擎'
+      ? '离线演示'
       : settings.baseUrl.includes('127.0.0.1') || settings.baseUrl.includes('localhost')
         ? '本机 AI'
         : settings.baseUrl.includes('deepseek')

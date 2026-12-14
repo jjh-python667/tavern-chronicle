@@ -43,6 +43,10 @@ export interface SeatSession {
 
 export type WsConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 export type WsSyncStatus = 'idle' | 'reconnecting' | 'syncing' | 'synced';
+export interface TurnStageStatus {
+  stage: 'idle' | 'judging' | 'narrating';
+  label: string;
+}
 
 export interface OocChatMessage {
   id: string;
@@ -227,6 +231,7 @@ export interface CampaignsListResponse {
 }
 
 export interface SseHandlers {
+  onStage?: (stage: TurnStageStatus) => void;
   onAdjudicated?: (data: {
     revision: Revision;
     events: GameEvent[];

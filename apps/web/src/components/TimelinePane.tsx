@@ -885,7 +885,8 @@ export function TimelinePane({
   onToggleRightRail,
   onOpenRightBranchTab,
   onOpenRecap,
-  onOpenModules
+  onOpenModules,
+  onOpenSettings
 }: {
   leftRailOpen?: boolean;
   rightRailOpen?: boolean;
@@ -894,15 +895,19 @@ export function TimelinePane({
   onOpenRightBranchTab?: () => void;
   onOpenRecap?: () => void;
   onOpenModules?: () => void;
+  onOpenSettings?: () => void;
 } = {}) {
   const {
     campaignState,
     viewMode,
+    settings,
     seatSession,
     onlineMembers,
     isStreaming,
+    turnStage,
     streamingText,
     streamingEvents,
+    remoteTurnStage,
     remoteStreamingText,
     wsStatus,
     wsSyncStatus,
@@ -936,6 +941,7 @@ export function TimelinePane({
   const [mapOpen, setMapOpen] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
   const [pollComposerOpen, setPollComposerOpen] = useState(false);
+  const [offlineDemoDismissed, setOfflineDemoDismissed] = useState(false);
   const [input, setInput] = useState('');
   const [whisperTargetSeatId, setWhisperTargetSeatId] = useState('');
   const [gmHint, setGmHint] = useState('');
@@ -1423,6 +1429,40 @@ export function TimelinePane({
         </div>
       )}
 
+      {/* Offline Built-in Engine Expectation Banner (Host only, dismissible, 1-click 30s AI Wizard) */}
+      {!seatSession && settings?.provider === 'mock' && !offlineDemoDismissed && (
+        <div className="mx-auto w-full max-w-[780px] px-3 sm:px-6 pt-2">
+          <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 px-3 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[var(--text-main)] min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+              <span className="font-semibold text-[var(--accent)] shrink-0">离线演示体验模式</span>
+              <span className="text-[var(--text-muted)] truncate">
+                （内置剧本演绎引擎，接入模型解锁高自由度即兴剧情与长记忆）
+              </span>
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="px-2.5 py-0.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)] text-[11px] font-semibold hover:brightness-110 cursor-pointer"
+                >
+                  30 秒接入模型
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOfflineDemoDismissed(true)}
+                aria-label="收起离线演示提示"
+                className="p-0.5 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Error Banner */}
       {errorBanner && (
         <div className="mx-auto w-full max-w-[780px] px-3 sm:px-6 pt-3">
@@ -1697,33 +1737,54 @@ export function TimelinePane({
             ))}
             <div className="rounded-2xl border border-[var(--accent)]/60 bg-[var(--bg-panel)] px-4 sm:px-6 py-4 space-y-2 shadow-sm">
               <div className="text-xs text-[var(--accent)] font-medium flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse" />
-                  ✦ {campaign.rulesetPackId === 'dnd5e-subset' ? '地下城主' : '守密人'}正在执笔描绘现场…
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse shrink-0" />
+                  <span className="truncate">
+                    ✦{' '}
+                    {turnStage.label ||
+                      (campaign.rulesetPackId === 'dnd5e-subset'
+                        ? '地下城主组织语言中…'
+                        : '守密人组织语言中…')}
+                  </span>
                 </span>
                 <button
                   type="button"
                   onClick={abortActiveStream}
-                  className="px-2.5 py-1 rounded-md border border-[var(--danger)]/50 bg-[var(--danger)]/15 text-[var(--danger)] hover:bg-[var(--danger)]/25 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 rounded-md border border-[var(--danger)]/50 bg-[var(--danger)]/15 text-[var(--danger)] hover:bg-[var(--danger)]/25 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <Square className="w-3 h-3 fill-current" />
                   停止生成
                 </button>
               </div>
               <ChronicleProse
-                content={streamingText || '命运的丝线正在编织…'}
+                content={
+                  streamingText ||
+                  (turnStage.stage === 'judging'
+                    ? '正在比对角色技能、线索前置与规则检定条件…'
+                    : '命运的丝线正在编织…')
+                }
                 isStreaming={true}
               />
             </div>
           </div>
-        ) : remoteStreamingText ? (
+        ) : remoteStreamingText || remoteTurnStage.stage !== 'idle' ? (
           <div className="max-w-[780px] mx-auto">
             <div className="rounded-2xl border border-[var(--info)]/55 bg-[var(--bg-panel)] px-4 sm:px-5 py-3.5 space-y-2">
               <div className="text-xs text-[var(--info)] font-medium flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-[var(--info)] animate-pulse" />
-                <span>AI 主持人正在为全桌实时流式叙事...</span>
+                <span>
+                  {remoteTurnStage.label || 'AI 主持人正在为全桌实时流式叙事…'}
+                </span>
               </div>
-              <ChronicleProse content={remoteStreamingText} isStreaming={true} />
+              <ChronicleProse
+                content={
+                  remoteStreamingText ||
+                  (remoteTurnStage.stage === 'judging'
+                    ? '正在判定本轮行动与规则检定条件…'
+                    : '等待主持人首字输出…')
+                }
+                isStreaming={true}
+              />
             </div>
           </div>
         ) : null}

@@ -1,6 +1,5 @@
-import { IntentProposalSchema } from '@tavern/core';
 import type { ChatMessage, LlmSettings } from '@tavern/core';
-import { extractJsonObject, type IntentProposal, type LlmAdapter, type ProposeIntentInput, type StreamNarrationInput } from './adapter.js';
+import { parseIntentProposal, type IntentProposal, type LlmAdapter, type ProposeIntentInput, type StreamNarrationInput } from './adapter.js';
 
 export class GeminiAdapter implements LlmAdapter {
   readonly modelId: string;
@@ -45,7 +44,7 @@ export class GeminiAdapter implements LlmAdapter {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ...body,
-        generationConfig: { temperature: Math.min(0.4, input.temperature), maxOutputTokens: Math.min(512, input.maxTokens) }
+        generationConfig: { temperature: Math.min(0.2, input.temperature), maxOutputTokens: Math.min(256, input.maxTokens) }
       })
     });
     if (!res.ok) throw new Error(`Gemini 错误 (${res.status}): ${await res.text()}`);
@@ -53,7 +52,7 @@ export class GeminiAdapter implements LlmAdapter {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
-    return IntentProposalSchema.parse(extractJsonObject(text));
+    return parseIntentProposal(text);
   }
 
   async streamNarration(input: StreamNarrationInput, onDelta: (chunk: string) => void): Promise<string> {

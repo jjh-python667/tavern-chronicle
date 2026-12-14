@@ -146,6 +146,15 @@ export function initSchema(db: DatabaseSync): void {
       PRIMARY KEY (branch_id, record_id)
     );
 
+    CREATE TABLE IF NOT EXISTS branch_memory_summaries (
+      branch_id TEXT PRIMARY KEY REFERENCES branches(id) ON DELETE CASCADE,
+      campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+      anchor_revision_id TEXT NOT NULL,
+      anchor_seq_no INTEGER NOT NULL DEFAULT 0,
+      summary_text TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS snapshots (
       revision_id TEXT PRIMARY KEY REFERENCES revisions(id) ON DELETE CASCADE,
       campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,

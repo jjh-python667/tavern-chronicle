@@ -232,7 +232,13 @@ export async function streamPostSse(
     }
     if (!dataLine) return;
     const data = JSON.parse(dataLine) as Record<string, unknown>;
-    if (eventName === 'adjudicated') {
+    if (eventName === 'stage') {
+      const stage =
+        data.stage === 'judging' || data.stage === 'narrating' || data.stage === 'idle'
+          ? data.stage
+          : 'narrating';
+      handlers.onStage?.({ stage, label: String(data.label ?? '') });
+    } else if (eventName === 'adjudicated') {
       handlers.onAdjudicated?.(data as Parameters<NonNullable<SseHandlers['onAdjudicated']>>[0]);
     } else if (eventName === 'narration_delta') {
       handlers.onDelta?.(String(data.delta ?? ''));

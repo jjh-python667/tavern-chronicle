@@ -40,6 +40,7 @@ import type {
   TableReaction,
   TunnelStatus,
   TurnSpotlight,
+  TurnStageStatus,
   UiViewMode,
   VfxBurst,
   WsConnectionStatus,
@@ -274,8 +275,10 @@ interface AppStore {
   theme: 'dark' | 'light';
   settings: LlmSettings | null;
   isStreaming: boolean;
+  turnStage: TurnStageStatus;
   streamingText: string;
   streamingEvents: GameEvent[];
+  remoteTurnStage: TurnStageStatus;
   remoteStreamingText: string;
   remoteStreamingRevisionId: string | null;
   errorBanner: string | null;
@@ -495,8 +498,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
   theme: 'dark',
   settings: null,
   isStreaming: false,
+  turnStage: { stage: 'idle', label: '' },
   streamingText: '',
   streamingEvents: [],
+  remoteTurnStage: { stage: 'idle', label: '' },
   remoteStreamingText: '',
   remoteStreamingRevisionId: null,
   errorBanner: null,
@@ -955,6 +960,19 @@ export const useAppStore = create<AppStore>((set, get) => ({
             }
           } else if (msg.type === 'ready_reset') {
             set({ selfReady: false });
+          } else if (msg.type === 'turn_stage') {
+            const st = get().campaignState;
+            if (!get().isStreaming && (!st || !msg.branchId || msg.branchId === st.activeBranch.id)) {
+              const stage =
+                msg.stage === 'judging' || msg.stage === 'narrating' || msg.stage === 'idle'
+                  ? msg.stage
+                  : 'idle';
+              const label = typeof msg.label === 'string' ? msg.label : '';
+              set({
+                remoteTurnStage: { stage, label },
+                ...(stage === 'idle' ? { remoteStreamingText: '', remoteStreamingRevisionId: null } : {})
+              });
+            }
           } else if (msg.type === 'narration_delta' && typeof msg.delta === 'string') {
             const st = get().campaignState;
             if (!get().isStreaming && (!st || !msg.branchId || msg.branchId === st.activeBranch.id)) {
@@ -1013,7 +1031,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
               get().triggerTableEventsFeedback(msg.events as GameEvent[]);
             }
             if (msg.type === 'state_sync') {
-              set({ remoteStreamingText: '', remoteStreamingRevisionId: null });
+              set({
+                remoteTurnStage: { stage: 'idle', label: '' },
+                remoteStreamingText: '',
+                remoteStreamingRevisionId: null
+              });
             }
             if (!get().isStreaming) {
               void get().loadCampaignState(campaignId);
@@ -1205,10 +1227,17 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const controller = new AbortController();
     activeStreamController = controller;
     get().sendTyping(false);
+    const initialStageLabel = directCommand
+      ? st.campaign.rulesetPackId === 'dnd5e-subset'
+        ? '地下城主结算中…'
+        : '守密人结算中…'
+      : '判定规则与检定条件中…';
     set({
       isStreaming: true,
+      turnStage: { stage: directCommand ? 'narrating' : 'judging', label: initialStageLabel },
       streamingText: '',
       streamingEvents: [],
+      remoteTurnStage: { stage: 'idle', label: '' },
       remoteStreamingText: '',
       remoteStreamingRevisionId: null,
       errorBanner: null
@@ -1232,6 +1261,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
             directCommand
           },
           {
+            onStage: (stageInfo) => {
+              if (get().activeCampaignId === startCampaignId) {
+                set({ turnStage: stageInfo });
+              }
+            },
             onAdjudicated: (data) => {
               adjudicated = true;
               if (get().activeCampaignId === startCampaignId) {
@@ -1288,7 +1322,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       if (activeStreamController === controller) {
         activeStreamController = null;
       }
-      set({ isStreaming: false, streamingText: '', streamingEvents: [] });
+      set({ isStreaming: false, turnStage: { stage: 'idle', label: '' }, streamingText: '', streamingEvents: [] });
       if (get().activeCampaignId === startCampaignId) {
         await get().loadCampaignState(startCampaignId).catch(() => set({ errorBanner: '回合同步失败，请检查连接后刷新时间线。' }));
       }
@@ -1302,13 +1336,26 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const startBranchId = st.activeBranch.id;
     const controller = new AbortController();
     activeStreamController = controller;
-    set({ isStreaming: true, streamingText: '', errorBanner: null });
+    set({
+      isStreaming: true,
+      turnStage: {
+        stage: 'narrating',
+        label: st.campaign.rulesetPackId === 'dnd5e-subset' ? '地下城主重写旁白中…' : '守密人重写旁白中…'
+      },
+      streamingText: '',
+      errorBanner: null
+    });
 
     try {
       await streamPostSse(
         `/api/campaigns/${startCampaignId}/revisions/${revisionId}/swipe`,
         { branchId: startBranchId, beginnerMode: get().beginnerMode },
         {
+          onStage: (stageInfo) => {
+            if (get().activeCampaignId === startCampaignId) {
+              set({ turnStage: stageInfo });
+            }
+          },
           onDelta: (delta) => {
             if (get().activeCampaignId === startCampaignId) {
               set((s) => ({ streamingText: s.streamingText + delta }));
@@ -1326,7 +1373,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       if (activeStreamController === controller) {
         activeStreamController = null;
       }
-      set({ isStreaming: false, streamingText: '' });
+      set({ isStreaming: false, turnStage: { stage: 'idle', label: '' }, streamingText: '' });
       if (get().activeCampaignId === startCampaignId) {
         await get().loadCampaignState(startCampaignId).catch(() => set({ errorBanner: '回合同步失败，请检查连接后刷新时间线。' }));
       }

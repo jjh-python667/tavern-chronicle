@@ -1,6 +1,5 @@
-import { IntentProposalSchema } from '@tavern/core';
 import type { ChatMessage, LlmSettings } from '@tavern/core';
-import { extractJsonObject, type IntentProposal, type LlmAdapter, type ProposeIntentInput, type StreamNarrationInput } from './adapter.js';
+import { parseIntentProposal, type IntentProposal, type LlmAdapter, type ProposeIntentInput, type StreamNarrationInput } from './adapter.js';
 
 export class AnthropicAdapter implements LlmAdapter {
   readonly modelId: string;
@@ -43,8 +42,8 @@ export class AnthropicAdapter implements LlmAdapter {
       },
       body: JSON.stringify({
         model: this.modelId,
-        max_tokens: Math.min(512, input.maxTokens),
-        temperature: Math.min(0.4, input.temperature),
+        max_tokens: Math.min(256, input.maxTokens),
+        temperature: Math.min(0.2, input.temperature),
         system,
         messages: rest
       })
@@ -52,7 +51,7 @@ export class AnthropicAdapter implements LlmAdapter {
     if (!res.ok) throw new Error(`Anthropic 接口错误 (${res.status}): ${await res.text()}`);
     const json = (await res.json()) as { content?: Array<{ text?: string }> };
     const text = json.content?.map((c) => c.text ?? '').join('') ?? '';
-    return IntentProposalSchema.parse(extractJsonObject(text));
+    return parseIntentProposal(text);
   }
 
   async streamNarration(input: StreamNarrationInput, onDelta: (chunk: string) => void): Promise<string> {

@@ -1,6 +1,5 @@
-import { IntentProposalSchema } from '@tavern/core';
 import type { LlmSettings } from '@tavern/core';
-import { extractJsonObject, type IntentProposal, type LlmAdapter, type ProposeIntentInput, type StreamNarrationInput } from './adapter.js';
+import { parseIntentProposal, type IntentProposal, type LlmAdapter, type ProposeIntentInput, type StreamNarrationInput } from './adapter.js';
 
 export class OpenAiCompatAdapter implements LlmAdapter {
   readonly modelId: string;
@@ -30,8 +29,8 @@ export class OpenAiCompatAdapter implements LlmAdapter {
       headers: this.headers(),
       body: JSON.stringify({
         model: this.modelId,
-        temperature: Math.min(0.4, input.temperature),
-        max_tokens: Math.min(512, input.maxTokens),
+        temperature: Math.min(0.2, input.temperature),
+        max_tokens: Math.min(256, input.maxTokens),
         messages: input.messages
       })
     });
@@ -41,7 +40,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
     }
     const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
     const text = json.choices?.[0]?.message?.content ?? '';
-    return IntentProposalSchema.parse(extractJsonObject(text));
+    return parseIntentProposal(text);
   }
 
   async streamNarration(input: StreamNarrationInput, onDelta: (chunk: string) => void): Promise<string> {

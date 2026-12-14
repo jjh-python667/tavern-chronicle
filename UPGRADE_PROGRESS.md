@@ -35,8 +35,8 @@
 | 阶段 | 状态 | Commit SHA | 核心改动 | 验证结果 |
 |---|---|---|---|---|
 | **Phase 0**：仓库测绘、基线锁定、D1 排查与 CI 巡检 | `DONE` | `49512a3` | 切出 `feat/v1.2-polish`；完成全仓测绘、D1 归属核查、CI/Release 静态巡检并建立 `UPGRADE_PROGRESS.md` | `pnpm typecheck` 通过（21.54s）；`pnpm test` 79/79 通过（27.33s）；`ci.yml` / `release.yml` 近期云端全绿 |
-| **Phase 1**：联机稳态、增量补拉、动作幂等与防剧透加固 (P0) | `DONE` | `(本提交)` | `room_seq` / `room_epoch` 200 条环形缓冲增量补拉与溢出自动回退；HTTP/WS 全写接口 `action_id` 幂等与并发单飞；双端心跳+切后台主动探活+顶部克制同步状态条；`cloudflared` 进程防孤儿与错误透出；重放/快照全路径防剧透隔离 | `pnpm typecheck` 通过（20.41s）；`pnpm test` 83/83 通过（28.90s，含新增 4 项同步/幂等/防剧透/心跳集成测试）；`pnpm build` 通过（31.33s） |
-| **Phase 2**：AI 三层记忆、双模型降延迟与防出戏提示词 (P1) | `PENDING` | - | 待执行：权威状态账本/异步滚动摘要/原文三层组装、判官 JSON 容错与阶段态流式反馈、防出戏加固 | - |
+| **Phase 1**：联机稳态、增量补拉、动作幂等与防剧透加固 (P0) | `DONE` | `e7d13a0` | `room_seq` / `room_epoch` 200 条环形缓冲增量补拉与溢出自动回退；HTTP/WS 全写接口 `action_id` 幂等与并发单飞；双端心跳+切后台主动探活+顶部克制同步状态条；`cloudflared` 进程防孤儿与错误透出；重放/快照全路径防剧透隔离 | `pnpm typecheck` 通过（20.41s）；`pnpm test` 83/83 通过（28.90s，含新增 4 项同步/幂等/防剧透/心跳集成测试）；`pnpm build` 通过（31.33s） |
+| **Phase 2**：AI 三层记忆、双模型降延迟与防出戏提示词 (P1) | `DONE` | `(本提交)` | 三层上下文记忆管道（防剧透权威状态账本 / 后台非阻塞滚动摘要+安全降级 / 预算内最近原文）与判官上下文瘦身；判官 JSON 轻修复与单模型纯对话快路径；SSE/WS 阶段态实时反馈（`judging` → `narrating`）与超时中止保护；CoC 7e/D&D 5e 分化防出戏提示词；离线演示顶部引导条（一键跳 30 秒接入向导） | `pnpm typecheck` 通过（21.50s）；`pnpm test` 90/90 通过（29.40s，含新增 7 项核心/服务端 AI 管道测试）；`pnpm build` 通过（33.76s） |
 | **Phase 3**：手机竖屏手感、Web Audio 柔化与核心剧本自检 (P2-A) | `PENDING` | - | 待执行：375×812 / 390×844 适配与战术图列表视图、Web Audio 柔化与独立音量、入门剧本死锁/schema 自检 | - |
 | **Phase 4**：静态视觉资源加载层与分批高质量素材升级 (P2-B) | `PENDING` | - | 待执行：集中式 WebP/PNG 资产清单 + SVG 兜底、Batch 1（≤6 张）素材生成压缩与 `ASSETS_MANIFEST.md` | - |
 | **Phase 5**：脱敏诊断包、新手引导报错优化、README 与总验收 (P3) | `PENDING` | - | 待执行：一键脱敏诊断导出、30 秒向导报错可读化、实用 `README.md` 重写、敏感信息扫描与总验收 | - |
@@ -87,6 +87,17 @@ cf d1 insights recommendations
 - **全链路 `action_id` 幂等与单飞**：新增 `apps/server/src/realtime/idempotency.ts`；回合编排 `apps/server/src/engine/orchestrator.ts` 对并发重复 `action_id` 加单飞锁（防止重复调用 `proposeIntent` 与双扣幸运/资源），对带显式 `action_id` 的断网重放允许跨 head 安全命中幂等；HTTP JSON 写接口（`/gm/publish`、`/ai-npc/act`、`/summary`、`/fork`、`/roster/import`）与 WS 写操作（投票、桌外聊天、反应、聚光灯、协助、准备）统一按 `action_id` 去重。
 - **心跳探活、切后台恢复与 `cloudflared` 健壮性**：服务端 20s 心跳巡检 + 50s 静默死连接剔除；前端 `apps/web/src/api/client.ts` / `useAppStore.ts` / `TimelinePane.tsx` 增加 8s `pong` 超时重连、带抖动指数退避（上限 15s）、`visibilitychange`/`online` 3s 快速探活与顶部克制非阻塞同步状态条（含「立即重连」按钮）；`apps/server/src/realtime/tunnel.ts` 增加并发启动合并、主进程退出子进程清理与中文断连诊断透出。
 - **新增回归测试**：`apps/server/test/sync-hardening.integration.test.ts` 4 项端到端集成测试全部通过（有序补拉 + 溢出/纪元回退、HTTP/WS 并发与跨 head 幂等去重、增量重放 + 快照回退双路径防剧透隔离、原始半开 TCP 静默死连接心跳剔除）。
+
+---
+
+## Phase 2 AI 三层记忆、双模型降延迟与防出戏加固记录
+
+- **三层上下文记忆管道**：重构 `packages/core/src/context.ts` 与 `packages/core/src/types.ts`，将上下文显式拆分为 **第一层·权威状态账本**（`formatAuthoritativeStateLedger`，纵深隔离 `secretNotes`、`gm_only` 时钟、`gmAgenda` 与他人席位线索/物证）、**第二层·滚动剧情摘要**（优先采用后台异步摘要 `asyncRollingSummary`、缺省无缝回退 `state.rollingSummary`，尾部裁剪保留最新节点）、**第三层·最近原文**；同时在 `purpose === 'intent'` 下跳过角色扮演人设示例并将最近对话上限压至 6 条，大幅缩减判官输入 Token 与延迟。
+- **后台非阻塞异步滚动摘要**：在 `apps/server/src/db/schema.ts` 与 `repository.ts` 新增 `branch_memory_summaries` 表；`orchestrator.ts` 在 `emit('done')` 之后触发后台单飞压缩，绝不阻塞首字输出、绝不改动 `headRevisionId` 制造 409 冲突、仅喂入 `public_narrator` 公开视图，失败或超时自动安全回退确定性 `rollingDigest`，并在分叉回溯时校验 `anchor_revision_id` 防止跨支/未来记忆串味。
+- **判官 JSON 轻修复与单模型快路径**：升级 `apps/server/src/llm/adapter.ts` 的 `extractJsonObject` / `parseIntentProposal` / `parseIntentProposalSafe`，容错修复 `<think>` 残留、Markdown 围栏、`//` 注释、尾逗号、中文弯引号、字符串内裸换行、大小写与错位顶层字段，无法修复时安全回落 `SPEAK`；同步更新 `openai-compat.ts` / `anthropic.ts` / `gemini.ts`（并收紧判官 `max_tokens: 256`、`temperature: 0.2`）。在 `intent.ts` 增加 `canSkipRedundantJudgeCall`，单模型预设下的短纯对话跳过冗余串行判官往返。
+- **流式阶段态反馈与超时中止**：`orchestrator.ts` / `client.ts` / `useAppStore.ts` / `TimelinePane.tsx` 打通 SSE `event: stage` 与 WS `turn_stage`（`判定规则与检定条件中…` → `守密人/地下城主组织语言中…`），为判官（25s）与叙事（90s）增加超时保护及宿主机 `AbortController` 干净中止，超时不丢已落库骰点且可一键「重写旁白」重试。
+- **防出戏提示词与离线演示引导**：`context.ts` 区分 CoC 7e（冷峻悬疑）与 D&D 5e（动作史诗）守密人/地下城主基调，严禁越权替玩家行动、篡改数值、剧透【GM秘密】、机械播报与复读；`TimelinePane.tsx` 与 `TopBar.tsx` 增加可收起的「离线演示体验模式（接入模型解锁自由演绎）」提示条与一键跳转 30 秒接入向导，且新手 2×2 选择卡绝不隐藏自由输入框。
+- **新增专项测试**：`packages/core/test/context-v12.test.ts`（3 项）与 `apps/server/test/ai-pipeline.integration.test.ts`（4 项）全部通过，全仓测试由 83/83 增长至 90/90。
 
 ---
 

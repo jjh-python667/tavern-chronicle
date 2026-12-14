@@ -368,7 +368,11 @@ export interface ContextTelemetry {
   tokenLimit: number;
   maxOutputTokens: number;
   reservedTokens: number;
+  stateLedgerTokens?: number;
+  rollingSummaryTokens?: number;
   recentTurnsTokens: number;
+  recentTurnsCount?: number;
+  summarySource?: 'async_llm' | 'state_digest' | 'none';
   loreTokens: number;
   personaTokens: number;
   totalPromptTokens: number;

@@ -35,7 +35,7 @@ import { openSqlite } from './db/connection.js';
 import { NotFoundError, Repository, RevisionConflictError, ValidationFailedError, ForbiddenError } from './db/repository.js';
 import { initSchema } from './db/schema.js';
 import { ARCHIVE_MAX_COMPRESSED_BYTES, exportCampaignArchive, importCampaignArchive } from './db/archive.js';
-import { TurnOrchestrator, type SsePacket } from './engine/orchestrator.js';
+import { TurnOrchestrator, type SsePacket, type TurnOrchestratorOptions } from './engine/orchestrator.js';
 import { matchesImage } from './image-asset.js';
 import type { LlmAdapter } from './llm/adapter.js';
 import { resolveAdapters } from './llm/factory.js';
@@ -56,6 +56,7 @@ export interface CreateAppOptions {
   adapterOverride?: { narrator: LlmAdapter; gmIntent: LlmAdapter };
   tunnelOverride?: Pick<QuickTunnelManager, 'getStatus' | 'installBinary' | 'start' | 'stop'>;
   hubOptions?: RealtimeHubOptions;
+  orchestratorOptions?: TurnOrchestratorOptions;
   gmToken?: string;
   runtimeInfo?: RuntimeNetworkState;
 }
@@ -184,7 +185,13 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   const httpIdempotency = new RoomIdempotencyCache<unknown>();
   const tunnelDataDir = options.dbPath === ':memory:' ? process.cwd() : dirname(options.dbPath);
   const tunnel = options.tunnelOverride ?? new QuickTunnelManager(tunnelDataDir);
-  const orchestrator = new TurnOrchestrator(repo, options.rng, options.adapterOverride, hub);
+  const orchestrator = new TurnOrchestrator(
+    repo,
+    options.rng,
+    options.adapterOverride,
+    hub,
+    options.orchestratorOptions
+  );
   const app = Fastify({ logger: false, bodyLimit: 12 * 1024 * 1024 });
 
   const staticUiReady = Boolean(options.staticDir && existsSync(join(options.staticDir, 'index.html')));
@@ -1629,6 +1636,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   }
 
   app.addHook('onClose', async () => {
+    orchestrator.close();
     hub.close();
     tunnel.stop();
     db.close();

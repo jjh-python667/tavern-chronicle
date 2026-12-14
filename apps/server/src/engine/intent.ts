@@ -9,6 +9,29 @@ export type Consequence = {
 
 const difficultyOrder: CheckDifficulty[] = ['regular', 'hard', 'extreme'];
 
+const RISKY_OR_ACTION_PATTERN =
+  /(查看|仔细看|看一眼|偷看|检查|搜索|搜查|翻找|翻看|倾听|聆听|偷听|寻找|找找|撬|推开|拉开|砸|破坏|攻击|打击|出手|射击|逃跑|逃走|躲藏|潜行|偷窃|抢夺|说服|威胁|恐吓|欺骗|魅惑|交涉|套话|审问|打听|施法|治疗|急救|医学|解开|破解|调整|调试|检定|掷骰|暗格|机关|钥匙|撬锁|开锁|攀爬|跳跃|格斗|闪避|尸体|血迹|怪物|黑影|异常|咒语|符文|密信|日志|笔记|观察|侦查|察觉|调查|理智|SAN|疯狂|示波器|怀表)/i;
+
+/**
+ * In single-model presets (where judge & narrator share the exact same model endpoint),
+ * pure short conversational remarks with no candidate clues, destination movement, or risky action verbs
+ * can safely bypass the serial judge round-trip to cut first-token latency in half.
+ */
+export function canSkipRedundantJudgeCall(params: {
+  isSingleModel: boolean;
+  hasAdapterOverride: boolean;
+  hasLockedClues: boolean;
+  hasDestination: boolean;
+  userInput: string;
+}): boolean {
+  if (params.hasAdapterOverride || !params.isSingleModel) return false;
+  if (params.hasLockedClues || params.hasDestination) return false;
+  const trimmed = params.userInput.trim();
+  if (!trimmed || trimmed.length > 120) return false;
+  if (RISKY_OR_ACTION_PATTERN.test(trimmed)) return false;
+  return true;
+}
+
 // Only IDs survive a proposal. All display text and restrictions come from the campaign.
 export function prepareIntent(
   card: CharacterCard | null, lore: LoreEntry[], state: WorldState,

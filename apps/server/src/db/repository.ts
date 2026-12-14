@@ -1715,6 +1715,55 @@ export class Repository {
     this.db.prepare('DELETE FROM roster_characters WHERE id = ?').run(rosterId);
   }
 
+  getBranchMemorySummary(
+    branchId: string
+  ): { anchorRevisionId: string; anchorSeqNo: number; summaryText: string; updatedAt: string } | null {
+    const row = this.db
+      .prepare(
+        'SELECT anchor_revision_id, anchor_seq_no, summary_text, updated_at FROM branch_memory_summaries WHERE branch_id = ?'
+      )
+      .get(branchId) as
+      | {
+          anchor_revision_id: string;
+          anchor_seq_no: number;
+          summary_text: string;
+          updated_at: string;
+        }
+      | undefined;
+    if (!row) return null;
+    return {
+      anchorRevisionId: row.anchor_revision_id,
+      anchorSeqNo: row.anchor_seq_no,
+      summaryText: row.summary_text,
+      updatedAt: row.updated_at
+    };
+  }
+
+  upsertBranchMemorySummary(params: {
+    branchId: string;
+    campaignId: string;
+    anchorRevisionId: string;
+    anchorSeqNo: number;
+    summaryText: string;
+  }): void {
+    const clean = params.summaryText.trim();
+    if (!clean) return;
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO branch_memory_summaries
+         (branch_id, campaign_id, anchor_revision_id, anchor_seq_no, summary_text, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        params.branchId,
+        params.campaignId,
+        params.anchorRevisionId,
+        params.anchorSeqNo,
+        clean.slice(0, 2000),
+        new Date().toISOString()
+      );
+  }
+
   ensureDemoSeed(): void {
     const existing = this.listCampaigns();
     if (existing.length > 0) {
