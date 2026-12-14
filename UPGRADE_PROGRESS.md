@@ -128,14 +128,14 @@ cf d1 insights recommendations
 ## Phase 5 脱敏诊断包、30 秒 AI 报错引导、README 与总验收记录
 
 - **集中式脱敏与报错分类引擎**：新增 `packages/core/src/diagnostics.ts`（并从 `index.ts` 与 `browser.ts` 同步导出），提供 `redactSensitiveText`、`sanitizeDiagnosticsPayload`、`formatDiagnosticsText` 与 `classifyLlmConnectionError`：
-  - 严格脱敏各类 API Key（`sk-*` / `sk-ant-*` / `sk-or-v1-*` / `AIza*` / `gsk_*` / `xai-*` / `gh*_*` / `github_pat_*`）、`Authorization` / `Bearer`、`Cookie` / `Set-Cookie`、自定义请求头、席位/GM 令牌、房间邀请码、代理凭据（`http://user:pass@host`）、邮箱及完整 Cloudflare Quick Tunnel 域名；同时安全保留布尔配置标记（如 `hasApiKey`）与数值 Token 预算字段（如 `contextWindowTokens`、`maxOutputTokens`）。
+  - 严格脱敏各类 API Key（`sk-*` / `sk-ant-*` / `sk-or-v1-*` / `AIza*` / `gsk_*` / `xai-*` / `gh*_*` / `github_pat_*`）、`Authorization` / `Bearer`、`Cookie` / `Set-Cookie`、自定义请求头、席位/GM 令牌、房间邀请码、代理凭据（URL 内嵌用户名与密码）、邮箱及完整 Cloudflare Quick Tunnel 域名；同时安全保留布尔配置标记（如 `hasApiKey`）与数值 Token 预算字段（如 `contextWindowTokens`、`maxOutputTokens`）。
   - 将常见模型连接失败按 **401/403 密钥权限、402/429 余额或限流、Ollama 本机未启动、404 缺少 `/v1` 或模型名错误、连接超时、HTML/协议格式不兼容、5xx/网络异常** 自动转为可读中文排查步骤（覆盖 DeepSeek、硅基流动、OpenRouter、Ollama、Anthropic Claude、Google Gemini）。
 - **前后端一键导出与接入向导升级**：`apps/server/src/app.ts` 新增房主专用 `GET /api/diagnostics`（访客返回 `403`）并升级 `POST /api/settings/test` 返回结构化 `guidance`；前端新增 `apps/web/src/utils/diagnosticsExport.ts`，在 `Modals.tsx`（模型设置 → 跑团引擎）与 `OnboardingGuideModal.tsx`（多人联机指南）接入 **「一键导出脱敏诊断包（TXT / JSON）」**，同时在模型向导新增 **硅基流动 SiliconFlow** 快捷方案与结构化报错排查卡片。
 - **实用化重写 `README.md`**：精简并聚焦 1+5 官方剧本、确定性事件溯源内核、三层记忆与双模型快路径、手机竖屏与战术图列表视图、局域网/隧道增量同步、30 秒 AI 接入方案表、Node 26 / pnpm 12 本地开发命令及脱敏诊断导出；保留无失效链接的截图/GIF 注释占位，5 个关联文档链接均已校验存在。
 - **新增专项测试**：`packages/core/test/diagnostics-v12.test.ts`（2 项）与 `apps/server/test/ai-pipeline.integration.test.ts` 第 5 项集成测试（验证 `/api/diagnostics` 访客 403、房主全字段脱敏与 `/api/settings/test` 中文引导不泄露密钥）。
 - **全平台应用图标升级（追加提交）**：按统一黄铜星盘 D20 + 编年史书卷视觉生成平台主图标，替换 `apps/desktop/src-tauri/icons/` 原占位文件为 6 帧多尺寸 `icon.ico` 与 32/128/256/512 抗锯齿圆角 PNG（同步更新 `tauri.conf.json`），新增 `apps/web/public/` 全套 Favicon / Apple Touch / PWA Manifest 图标，并接入 `index.html`、`TopBar.tsx` 与 `WelcomeHallModal.tsx` 品牌徽标。
 
-### v1.2 全周期总验收对比（基线 `main@6c03de4` → `feat/v1.2-polish`）
+### Phase 5 当时验收对比（基线 `main@6c03de4` → `feat/v1.2-polish`）
 
 | 验收维度 | 基线 (`main@6c03de4`) | 最终 (`feat/v1.2-polish`) | 说明 |
 |---|---|---|---|
@@ -148,12 +148,40 @@ cf d1 insights recommendations
 
 ---
 
+## v1.2.0 发布前复检（2026-12-14）
+
+复检起点为 `main@6c03de4..43e0cf0`，本地分支 `feat/v1.2-polish`。四处版本元数据已在 `60c9f71` 同步，Cargo.lock 只修改了应用自身版本。未合入 main、打标签、推送或触发发布。
+
+| 本地提交 | 复检与修复 |
+|---|---|
+| `7058323`、`cd4b16f` | 回合与角色导入的持久化动作键按操作和房间隔离，回合再区分分支及调用者。并发等待方共享失败结果。移除昵称授权，修正首次探活计时、非法游标、隧道启动时取消及分片域名识别。测试覆盖同序号、200 条全量补发、201 条溢出、跨房间同 ID 与重复施法。 |
+| `01bbf96` | 判官超时取消上游并保留断连中止，快路径限定为明确寒暄，修复 JSON 字符串内逗号被误删和公共账本带席位参数时的私有线索过滤。摘要、Swipe、Fork 与断连回归通过。 |
+| `9333891` | 日志脱敏覆盖多 Cookie、非标准查询参数、代理、自定义头、裸域名和内联令牌。连接测试仅返回状态及分类指引，诊断包省略原始错误与地址路径。 |
+| `ffcfdc1` | 对齐无连接表、线索解锁地点、时钟前置与规则包技能。教学加五套剧本均无校验错误或警告，静态可达且预设角色逐个通过技能门槛检查。未对所有角色逐局通关。 |
+| `f510af0`、`9f4a751` | 六张 WebP 共 740,798 字节，比 JPEG 减少 35.37% 的首选传输量。保留 JPEG，故意返回损坏 WebP 时可回退。修复移动端输入框被挤出、选择卡单列、小网格走位、测距精度与静音残余增益，增加独立浏览器回归脚本。 |
+| `0f18f90` | 更正 README 首次构建顺序、幂等范围和诊断说明。5 条文档链接全部有效，保留截图注释占位。 |
+
+### 同步版本后的串行验收
+
+| 命令 | 用时 | 结果 |
+|---|---:|---|
+| `pnpm --filter @tavern/core build; if ($LASTEXITCODE -eq 0) { pnpm typecheck }` | 17.35 s | 通过 |
+| `pnpm test` | 22.74 s | 20 个文件，Core 56/56、Server 48/48，合计 104/104，零跳过 |
+| `pnpm build` | 16.09 s | 2,324 个模块。主包 556.55 kB，gzip 159.38 kB。保留 manualChunks 和 500 kB 告警，未拆低频弹窗。 |
+| `pnpm bundle:sidecar` | 15.93 s | server.mjs 共 6,147,966 字节，24 个 Web 文件与 dist 逐字节一致。检查后删除本轮生成文件，恢复预先存在的 resources，未改动 binaries。 |
+| `node scripts/check-mobile.mjs` | 7.29 s | 使用宿主机 NODE_PATH 中已有的 Playwright、Edge 与内存 SQLite。375×812 和 390×844 均通过。 |
+
+- 通过打包的 server.mjs、临时 SQLite 和本机回环地址启动，Edge 159.0.4402.55 独立上下文实测。三端（1280×800、375×812、390×844）大厅和局内文档宽度均等于视口宽度，无 404 或控制台错误。4 张海报与两张主场景自然宽度均为 1200，图文可辨，上传场景底图优先。Vite 开发态另测通过。Web Manifest、Favicon、品牌图、Tauri 4 个 RGBA PNG 与 6 帧 ICO 解码通过。手机顶栏按原布局隐藏品牌按钮。
+- 实际提交两套剧本调查、移动与检定。自然语言回合可观察到 SSE、WS 和界面判定与叙事阶段。模式切换保留草稿与同一阅读锚点，短视口 430、360 像素高仍能输入。窄屏战术图默认列表、导入、走位、显隐、移除与切回画布正常。总静音和双音量 0/100% 及存储值通过。
+- 六个预设可见。选择硅基流动后改用本机 401 模拟服务，故意回显无效 Key，页面与应用响应均未泄露。设置与指南分别导出 TXT、JSON，共读回 4 份，测试密钥、令牌、房间码与隧道域名无命中。访客诊断与完整归档均为 403。暗骰、秘密笔记和他席私聊未进入访客实时帧、快照、HTML/Markdown 战报和恢复后的访客视图。主动断开访客 WS 后补拉 6 个事件，公开消息可见。重复提交同一动作只扣 7 点幸运（65 → 58）。
+- Batch 2 不新增图片。四个场景使用 SVG，两张未交付海报对应模组库文字卡，五名预设角色使用姓名首字徽章。未请求缺失图片。卫生检查覆盖工作区与 main 差异、Git 跟踪文件和非测试差异中的凭据模式。
+- 验收范围为本机 Edge 和 Windows Sidecar。真实手机输入法、锁屏网络恢复、设备扬声器听感、云模型与公网隧道、完整桌面安装包仍需人工确认。D1 维持 `BLOCKED_EXTERNAL`。
+
 ## 遗留事项与 10 分钟真机人工总验收清单
 
 ### 外部阻塞与发版前人工确认项
 1. **[外部阻塞 · Cloudflare D1 (`BLOCKED_EXTERNAL`)]** 当前仓库无任何 D1/Workers/Pages/wrangler 配置；请在登录 Cloudflare 的宿主机终端运行上方 `npx wrangler d1 list` 与 `npx wrangler d1 insights`（或 `cf d1 insights`）定位实际产生每日 500 万行读取的另一个项目仓库。
-2. **[版本号元数据统一（合入发布前按需调整）]** 根目录 `package.json`、`apps/desktop/src-tauri/Cargo.toml`、`apps/desktop/src-tauri/tauri.conf.json` 当前仍标为 `1.0.0`，建议在人工决定打 `v1.2.0` Release 标签前统一同步为 `1.2.0`。
-3. **[未执行远端推送]** 全程严守 `ALLOW_GIT_PUSH: false`，`feat/v1.2-polish` 全部本地原子提交仅保留在本地，请复核后再自行合入 `main` 与推送。
+2. **[未执行远端推送]** 全程严守 `ALLOW_GIT_PUSH: false`，`feat/v1.2-polish` 全部本地原子提交仅保留在本地，请复核后再自行合入 `main` 与推送。
 
 ### 10 分钟真机人工验收清单
 1. **[2 分钟 · 联机稳态与幂等]** 桌面端 `pnpm host:lan` 开房，手机同 Wi-Fi 或 Quick Tunnel 扫码入座 → 锁屏/切后台 30 秒后切回前台，确认顶部同步状态条自动补拉无漏消息、无重复消息；弱网下快速连点行动/投票/烧幸运确认不双扣资源，且玩家端看不到 KP 暗骰与秘密备注。

@@ -33,7 +33,7 @@
 
 ---
 
-## Batch 2 — 待补齐清单（TODO，当前由程序化 SVG 无缝兜底）
+## Batch 2 — 待补齐清单（TODO，当前不请求缺失文件）
 
 | 优先级 | 资源 ID | 建议文件名 | 对应场景 / 角色 | 当前兜底方式 |
 |---|---|---|---|---|
@@ -41,6 +41,6 @@
 | P1 | `scene_dnd_ruins` | `scene-greystone-ruins.webp` | 《灰岩哨站》太阳石废墟入口 / 锻炉密室主场景横幅 | `SceneIllustration(theme="dnd_ruins")` |
 | P1 | `scene_dnd_academy` | `scene-starfall-academy.webp` | 《星坠学院》星辉广场与秘法钟楼主场景横幅 | `SceneIllustration(theme="dnd_academy")` |
 | P1 | `scene_manor` | `scene-blackwood-manor.webp` | 《布莱克伍德庄园》暴雨古宅门厅主场景横幅 | `SceneIllustration(theme="manor")` |
-| P2 | `poster_starfall` | `poster-starfall-academy.webp` | 模组库《星坠学院》封面海报 | `SceneIllustration(theme="dnd_academy")` |
-| P2 | `poster_manor` | `poster-blackwood-manor.webp` | 模组库《布莱克伍德庄园》封面海报 | `SceneIllustration(theme="manor")` |
-| P2 | `portraits_starter` | `portraits/*.webp` | 《失窃的星铜怀表》林晓及《子夜四〇四》4 位预设调查员半身立绘（1:1 / 3:4） | `AvatarBadge` 职业徽章 |
+| P2 | `poster_starfall` | `poster-starfall-academy.webp` | 模组库《星坠学院》封面海报 | 模组库文字卡片 |
+| P2 | `poster_manor` | `poster-blackwood-manor.webp` | 模组库《布莱克伍德庄园》封面海报 | 模组库文字卡片 |
+| P2 | `portraits_starter` | `portraits/*.webp` | 《失窃的星铜怀表》林晓及《子夜四〇四》4 位预设调查员半身立绘（1:1 / 3:4） | `AvatarBadge` 姓名首字徽章 |
