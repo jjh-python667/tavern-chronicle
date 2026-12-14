@@ -1,4 +1,4 @@
-export { GEAR_CATALOG, gearEffectLabel, isMedicalEffect } from './gameplay-depth.js';
+export { GEAR_CATALOG, gearEffectLabel, isMedicalEffect } from './gear-catalog.js';
 export * from './bestiary.js';
 export * from './recap.js';
 export * from './play-modes.js';

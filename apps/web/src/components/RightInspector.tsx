@@ -1103,7 +1103,12 @@ export function RightInspector({
                     onClick={() => setInventoryOpen((v) => !v)}
                     className="w-full flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                   >
-                    <span>随身装备与道具 ({inv.inventory.length + (inv.gear?.length ?? 0)})</span>
+                    <span>
+                      随身装备与道具 (
+                      {(inv.gear?.length ?? 0) +
+                        inv.inventory.filter((it) => !(inv.gear ?? []).some((g) => g.name === it)).length}
+                      )
+                    </span>
                     <span className="text-[10px] font-normal text-[var(--accent)]">
                       {inventoryOpen ? '收起' : '展开使用'}
                     </span>

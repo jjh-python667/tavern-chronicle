@@ -59,6 +59,7 @@ import type { GameEvent, InvestigatorState } from '../types/api';
 
 function EventBadgeCard({
   ev,
+  isLatestTurn,
   canEdit,
   isStreaming,
   beginnerMode,
@@ -71,6 +72,7 @@ function EventBadgeCard({
   onPreviewHandout
 }: {
   ev: GameEvent;
+  isLatestTurn: boolean;
   canEdit: boolean;
   isStreaming: boolean;
   beginnerMode: boolean;
@@ -96,6 +98,8 @@ function EventBadgeCard({
   const diceQueue = useAppStore((s) => s.activeDiceStage);
   const sendTurn = useAppStore((s) => s.sendTurn);
   const spendMomentum = useAppStore((s) => s.spendMomentum);
+  const campaignState = useAppStore((s) => s.campaignState);
+  const seatSession = useAppStore((s) => s.seatSession);
   const p = ev.payload;
   const settling = diceQueue.some((roll) => roll.id === ev.id || roll.pairKey === ev.id) && !settledDiceIds.includes(ev.id);
   if (
@@ -105,7 +109,7 @@ function EventBadgeCard({
     return (
       <div className="rule-card space-y-1">
         <div className="font-semibold text-[var(--text-main)]">{String(p.actorName ?? p.skillName ?? '掷骰')}</div>
-        <div className="text-[var(--text-muted)]">骰面未定</div>
+        <div className="text-[var(--text-muted)]">骰面落定中…</div>
       </div>
     );
   }
@@ -330,67 +334,125 @@ function EventBadgeCard({
             ))}
           </div>
         )}
-        {Array.isArray(p.recoveryOffers) && (
-          <div className="flex flex-wrap gap-1.5">
-            {(p.recoveryOffers as { id: string; label: string; highlight?: boolean; shortfall?: number }[]).map((offer) => (
-              <button
-                key={offer.id}
-                type="button"
-                onClick={() => {
-                  const actorId = String(p.actorId ?? '');
-                  if (offer.id === 'burn_luck' && offer.shortfall) {
-                    onBurnLuck({ actorId, amount: offer.shortfall, skillName: String(p.skillName ?? ''), previousRoll: Number(p.roll), requiredThreshold: Number(p.requiredThreshold) });
-                  } else if (offer.id === 'push') onPushRoll(String(p.skillName ?? ''));
-                  else if (offer.id === 'spend_momentum') void spendMomentum(actorId, '下一次检定获得奖励骰或优势');
-                  else if (offer.id === 'ask_ally') void sendTurn({ input: '我转向同伴，请他们帮一把或先给我急救。' });
-                  else void sendTurn({ input: '我换个角度：不硬撞，改走另一条路。' });
-                }}
-                className={`min-h-9 px-2 py-1 rounded-md border text-[10px] text-[var(--text-main)] ${offer.highlight ? 'border-[var(--warning)] bg-[var(--bg-elevated)]' : 'border-[var(--border)] text-[var(--text-muted)]'}`}
-              >
-                {offer.label}
-              </button>
-            ))}
-          </div>
-        )}
-        {(showBurnLuck || showPushRoll) && (
-          <div className="space-y-1.5 pt-1 border-t border-[var(--border)]/50">
-            <div className="flex flex-wrap items-center gap-2">
-              {showBurnLuck && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onBurnLuck({
-                      actorId,
-                      amount: luckDiff,
-                      skillName,
-                      previousRoll: rollNum,
-                      requiredThreshold: thresholdNum
-                    })
+        {(() => {
+          const rawOffers = Array.isArray(p.recoveryOffers)
+            ? (p.recoveryOffers as { id: string; label: string; highlight?: boolean; shortfall?: number }[])
+            : [];
+          const liveMomentum = campaignState?.projectedState.momentum ?? 0;
+          const liveOffers =
+            isLatestTurn && canAct
+              ? rawOffers.filter((offer) => {
+                  if (offer.id === 'burn_luck') {
+                    return Boolean(showBurnLuck && offer.shortfall && actorInv && actorInv.luck >= offer.shortfall);
                   }
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--warning)]/60 bg-[var(--warning)]/15 text-[var(--warning)] hover:bg-[var(--warning)]/25 font-medium cursor-pointer"
-                >
-                  <Flame className="w-3.5 h-3.5" />
-                  烧幸运挽回 (-{luckDiff} 幸运)
-                </button>
-              )}
-              {showPushRoll && (
-                <button
-                  type="button"
-                  onClick={() => onPushRoll(skillName)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--danger)]/60 bg-[var(--danger)]/15 text-[var(--danger)] hover:bg-[var(--danger)]/25 font-medium cursor-pointer"
-                >
-                  <Zap className="w-3.5 h-3.5" />
-                  孤注一掷重投
-                </button>
-              )}
-            </div>
-            {beginnerMode && (
-              <div className="text-[10px] text-[var(--text-muted)]">
-                烧幸运：直接改判成功，但永久减少幸运值 ｜ 孤注一掷：免费重投一次，但若再次失败会招致更严重后果
+                  if (offer.id === 'push') return Boolean(showPushRoll);
+                  if (offer.id === 'spend_momentum') return liveMomentum >= 1;
+                  return true;
+                })
+              : [];
+
+          if (liveOffers.length > 0) {
+            const hasLuckOrPush = liveOffers.some((o) => o.id === 'burn_luck' || o.id === 'push');
+            return (
+              <div className="space-y-1.5 pt-1.5 border-t border-[var(--border)]/50">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {liveOffers.map((offer) => {
+                    const isBurn = offer.id === 'burn_luck';
+                    const isPush = offer.id === 'push';
+                    const isMom = offer.id === 'spend_momentum';
+                    const toneClass = offer.highlight || isBurn
+                      ? 'border-[var(--warning)]/65 bg-[var(--warning)]/15 text-[var(--warning)] hover:bg-[var(--warning)]/25 font-semibold'
+                      : isPush
+                        ? 'border-[var(--danger)]/60 bg-[var(--danger)]/12 text-[var(--danger)] hover:bg-[var(--danger)]/22 font-medium'
+                        : isMom
+                          ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 font-medium'
+                          : 'border-[var(--border)] bg-[var(--bg-elevated)]/80 text-[var(--text-main)] hover:border-[var(--accent)]';
+                    return (
+                      <button
+                        key={offer.id}
+                        type="button"
+                        disabled={isStreaming}
+                        onClick={() => {
+                          if (isBurn && offer.shortfall) {
+                            onBurnLuck({
+                              actorId,
+                              amount: offer.shortfall,
+                              skillName,
+                              previousRoll: rollNum,
+                              requiredThreshold: thresholdNum
+                            });
+                          } else if (isPush) {
+                            onPushRoll(skillName);
+                          } else if (isMom) {
+                            void spendMomentum(actorId, '下一次检定获得奖励骰或优势');
+                          } else if (offer.id === 'ask_ally') {
+                            void sendTurn({ input: '我转向同伴，请他们帮一把或先给我急救。' });
+                          } else {
+                            void sendTurn({ input: '我换个角度：不硬撞，改走另一条路。' });
+                          }
+                        }}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 min-h-9 rounded-md border text-[11px] transition-colors cursor-pointer disabled:opacity-45 ${toneClass}`}
+                      >
+                        {isBurn && <Flame className="w-3.5 h-3.5 shrink-0" />}
+                        {isPush && <Zap className="w-3.5 h-3.5 shrink-0" />}
+                        <span>{offer.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {beginnerMode && hasLuckOrPush && (
+                  <div className="text-[10px] text-[var(--text-muted)]">
+                    烧幸运：直接改判成功，但永久减少幸运值 ｜ 孤注一掷：免费重投一次，但若再次失败会招致更严重后果
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        )}
+            );
+          }
+
+          if (rawOffers.length === 0 && isLatestTurn && (showBurnLuck || showPushRoll)) {
+            return (
+              <div className="space-y-1.5 pt-1 border-t border-[var(--border)]/50">
+                <div className="flex flex-wrap items-center gap-2">
+                  {showBurnLuck && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onBurnLuck({
+                          actorId,
+                          amount: luckDiff,
+                          skillName,
+                          previousRoll: rollNum,
+                          requiredThreshold: thresholdNum
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-9 rounded-md border border-[var(--warning)]/60 bg-[var(--warning)]/15 text-[var(--warning)] hover:bg-[var(--warning)]/25 font-medium cursor-pointer"
+                    >
+                      <Flame className="w-3.5 h-3.5" />
+                      烧幸运挽回 (-{luckDiff} 幸运)
+                    </button>
+                  )}
+                  {showPushRoll && (
+                    <button
+                      type="button"
+                      onClick={() => onPushRoll(skillName)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-9 rounded-md border border-[var(--danger)]/60 bg-[var(--danger)]/15 text-[var(--danger)] hover:bg-[var(--danger)]/25 font-medium cursor-pointer"
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      孤注一掷重投
+                    </button>
+                  )}
+                </div>
+                {beginnerMode && (
+                  <div className="text-[10px] text-[var(--text-muted)]">
+                    烧幸运：直接改判成功，但永久减少幸运值 ｜ 孤注一掷：免费重投一次，但若再次失败会招致更严重后果
+                  </div>
+                )}
+              </div>
+            );
+          }
+
+          return null;
+        })()}
         {renderBeginnerNote()}
       </div>
     );
@@ -894,24 +956,31 @@ function EventBadgeCard({
     );
   }
 
-  if (ev.eventType === 'DESTINY_CARD_DRAWN') {
-    const tone = String(p.tone ?? 'twist');
+  if (ev.eventType === 'DESTINY_CARD_DRAWN' || ev.eventType === 'DESTINY_REVEALED') {
+    const isRevealedEvent = ev.eventType === 'DESTINY_REVEALED';
+    const tone = String(p.kind ?? p.tone ?? 'twist');
     const toneClass =
       tone === 'boon'
-        ? 'border-emerald-400/55 bg-emerald-500/10 text-emerald-300'
-        : tone === 'hazard'
-          ? 'border-rose-400/55 bg-rose-500/10 text-rose-300'
-          : 'border-violet-400/55 bg-violet-500/10 text-violet-300';
+        ? 'border-emerald-500/50 bg-emerald-500/10'
+        : tone === 'hazard' || tone === 'encounter'
+          ? 'border-rose-500/50 bg-rose-500/10'
+          : 'border-violet-500/50 bg-violet-500/10';
+    const headingClass =
+      tone === 'boon'
+        ? 'text-[var(--success)]'
+        : tone === 'hazard' || tone === 'encounter'
+          ? 'text-[var(--danger)]'
+          : 'text-[var(--accent)]';
     return (
-      <div className={`rounded-xl border px-3.5 py-2.5 text-xs space-y-1 shadow-sm ${toneClass}`}>
+      <div className={`destiny-arrive rounded-xl border px-3.5 py-2.5 text-xs space-y-1.5 shadow-sm text-[var(--text-main)] ${toneClass}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-bold inline-flex items-center gap-1.5">
+          <span className={`font-bold inline-flex items-center gap-1.5 ${headingClass}`}>
             <Sparkles className="w-3.5 h-3.5" />
-            🃏 命运事件卡 · {String(p.title ?? '命运转折')}
+            {isRevealedEvent ? '🔓 命运揭晓' : '🃏 命运事件卡'} · {String(p.title ?? '命运转折')}
           </span>
-          {Boolean(p.effectSummary) && (
-            <span className="px-2 py-0.5 rounded-full bg-black/25 font-mono text-[10px]">
-              {String(p.effectSummary)}
+          {Boolean(p.effectSummary ?? p.subtitle) && (
+            <span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border)]/70 font-mono text-[10px] text-[var(--text-muted)]">
+              {String(p.effectSummary ?? p.subtitle)}
             </span>
           )}
         </div>
@@ -921,28 +990,137 @@ function EventBadgeCard({
         {Boolean(p.description) && (
           <div className="text-[var(--text-main)] leading-relaxed">{String(p.description)}</div>
         )}
-        {Array.isArray(p.choices) && (
-          <div className="flex flex-col gap-1">
-            {(p.choices as { id: string; label: string; skill: string; odds: string; cost: string; payoff: string }[]).map((choice) => (
-              <button
-                key={choice.id}
-                type="button"
-                onClick={() => void sendTurn({ directCommand: { actionType: 'RESOLVE_DESTINY_CHOICE', payload: { choiceId: choice.id, actorId: String(p.actorId ?? '') } } })}
-                className="text-left rounded-md border border-[var(--border)] px-2 py-1 hover:border-[var(--accent)]"
-              >
-                <span className="font-semibold">{choice.label}</span>
-                <span className="block text-[10px] text-[var(--text-muted)]">{choice.skill} · {choice.odds} · 代价 {choice.cost} · {choice.payoff}</span>
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => void sendTurn({ directCommand: { actionType: 'INTERVENE_DESTINY', payload: { payWith: 'momentum', actorId: String(p.actorId ?? '') } } })}
-              className="min-h-9 text-left text-[10px] text-[var(--text-main)]"
-            >
-              改写一次命运（消耗 1 点团队势头，或在 CoC 中消耗 5 点幸运）
-            </button>
-          </div>
-        )}
+        {(() => {
+          const openDestiny = campaignState?.projectedState.openDestiny ?? null;
+          const cardId = String(p.cardId ?? '');
+          const isOpenCard = Boolean(openDestiny && cardId && openDestiny.cardId === cardId);
+          const isHiddenUnrevealed = isOpenCard && Boolean(openDestiny?.hidden && !openDestiny?.revealed);
+          const isGmHost = !seatSession;
+          const fallbackActorId =
+            seatSession?.seat.actorId ??
+            Object.values(campaignState?.projectedState.investigators ?? {}).find((i) => !i.isEnemy)?.id ??
+            '';
+          const targetActorId = String(p.actorId ?? '') || fallbackActorId;
+          const targetInv = targetActorId ? getActorInv(targetActorId) : undefined;
+          const canActDestiny = !isStreaming && (isGmHost || !targetActorId || canActForActor(targetActorId));
+          const liveMomentum = campaignState?.projectedState.momentum ?? 0;
+          const isCoc = campaignState?.campaign.rulesetPackId !== 'dnd5e-subset';
+          const canSpendMomentum = liveMomentum >= 1;
+          const canSpendLuck = isCoc && Boolean(targetInv && targetInv.luck >= 5);
+          const choices = Array.isArray(p.choices)
+            ? (p.choices as { id: string; label: string; skill: string; odds: string; cost: string; payoff: string }[])
+            : [];
+
+          if (isHiddenUnrevealed && isGmHost) {
+            return (
+              <div className="pt-1.5 border-t border-[var(--border)]/50 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  🔒 暗伏命运（玩家端仅见氛围低语，尚未揭晓）
+                </span>
+                <button
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() =>
+                    void sendTurn({
+                      directCommand: { actionType: 'REVEAL_DESTINY_EVENT', payload: {} }
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-3 py-1.5 min-h-9 rounded-lg border border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-xs font-semibold cursor-pointer disabled:opacity-45"
+                >
+                  公开揭晓暗命运
+                </button>
+              </div>
+            );
+          }
+
+          if (!isRevealedEvent && isOpenCard && openDestiny?.revealed) {
+            return (
+              <div className="pt-1 text-[11px] text-[var(--text-muted)]">
+                该暗命运已在下方公开揭晓。
+              </div>
+            );
+          }
+
+          if (choices.length === 0) return null;
+
+          if (!isOpenCard) {
+            return (
+              <div className="pt-1 text-[11px] text-[var(--text-muted)]">
+                该命运事件已结案或已被改写。
+              </div>
+            );
+          }
+
+          return (
+            <div className="space-y-2 pt-1.5 border-t border-[var(--border)]/50">
+              <div className="flex flex-col gap-1.5">
+                {choices.map((choice) => (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    disabled={!canActDestiny}
+                    onClick={() =>
+                      void sendTurn({
+                        directCommand: {
+                          actionType: 'RESOLVE_DESTINY_CHOICE',
+                          payload: { choiceId: choice.id, ...(targetActorId ? { actorId: targetActorId } : {}) }
+                        }
+                      })
+                    }
+                    className="text-left rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)]/85 px-3 py-2 min-h-11 hover:border-[var(--accent)] transition-colors cursor-pointer disabled:opacity-45"
+                  >
+                    <span className="font-semibold text-[var(--text-main)]">{choice.label}</span>
+                    <span className="block text-[11px] text-[var(--text-muted)] mt-0.5">
+                      {choice.skill} · {choice.odds} · 代价：{choice.cost} · 收益：{choice.payoff}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {openDestiny?.intervened ? (
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  本张命运卡已改写过一次，请从上方抉择分支中选择应对方式。
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    disabled={!canActDestiny || !canSpendMomentum}
+                    onClick={() =>
+                      void sendTurn({
+                        directCommand: {
+                          actionType: 'INTERVENE_DESTINY',
+                          payload: { payWith: 'momentum', ...(targetActorId ? { actorId: targetActorId } : {}) }
+                        }
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-9 rounded-md border border-[var(--accent)]/55 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-[11px] font-medium cursor-pointer disabled:opacity-40"
+                    title={canSpendMomentum ? '消耗 1 点团队势头重抽一张命运卡' : '团队势头不足（需 ≥ 1）'}
+                  >
+                    消耗 1 点势头改写命运
+                  </button>
+                  {isCoc && (
+                    <button
+                      type="button"
+                      disabled={!canActDestiny || !canSpendLuck}
+                      onClick={() =>
+                        void sendTurn({
+                          directCommand: {
+                            actionType: 'INTERVENE_DESTINY',
+                            payload: { payWith: 'luck', ...(targetActorId ? { actorId: targetActorId } : {}) }
+                          }
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-9 rounded-md border border-[var(--warning)]/60 bg-[var(--warning)]/15 text-[var(--warning)] hover:bg-[var(--warning)]/25 text-[11px] font-medium cursor-pointer disabled:opacity-40"
+                      title={canSpendLuck ? '消耗 5 点个人幸运重抽一张命运卡' : '个人幸运不足 5 点'}
+                    >
+                      消耗 5 点幸运改写命运
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
         {renderBeginnerNote()}
       </div>
     );
@@ -951,15 +1129,18 @@ function EventBadgeCard({
   if (ev.eventType === 'DESTINY_ATMOSPHERE') {
     return (
       <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-main)]">
+        <span className="font-semibold text-[var(--accent)] mr-1.5">命运低语</span>
         {String(p.line ?? '空气沉了一沉。')}
       </div>
     );
   }
 
-  if (ev.eventType === 'DESTINY_REVEALED' || ev.eventType === 'DESTINY_CHOICE_RESOLVED') {
+  if (ev.eventType === 'DESTINY_CHOICE_RESOLVED') {
     return (
-      <div className="destiny-arrive rounded-xl border border-amber-300/50 px-3.5 py-2 text-xs space-y-1">
-        <div className="font-semibold">{ev.eventType === 'DESTINY_REVEALED' ? '命运揭晓' : '命运已决'} · {String(p.title ?? '')}</div>
+      <div className="destiny-arrive rounded-xl border border-[var(--accent)]/55 bg-[var(--accent-soft)]/35 px-3.5 py-2.5 text-xs text-[var(--text-main)] space-y-1">
+        <div className="font-semibold text-[var(--accent)]">
+          命运已决 · {String(p.title ?? '')}
+        </div>
         <div>{String(p.description ?? p.choiceLabel ?? '')}</div>
         {typeof p.flavorLine === 'string' && <div className="text-[var(--text-muted)]">{p.flavorLine}</div>}
       </div>
@@ -1692,11 +1873,12 @@ export function TimelinePane({
           </div>
         )}
 
-        {timeline.map((item) => {
+        {timeline.map((item, turnIdx) => {
           const { revision, events, activeNarration, narrations } = item;
           if (!activeNarration && events.length && events.every(e => e.eventType.startsWith('MAP_') || e.eventType === 'TACTICAL_MAP_SET')) return null;
           const activeIdx = activeNarration ? narrations.findIndex((n) => n.id === activeNarration.id) : -1;
           const menuOpen = openTurnMenuId === revision.id;
+          const isLatestTurn = turnIdx === timeline.length - 1;
 
           return (
             <div key={revision.id} data-rev-id={revision.id} className="space-y-2.5 max-w-[780px] mx-auto">
@@ -1705,6 +1887,7 @@ export function TimelinePane({
                 <EventBadgeCard
                   key={ev.id}
                   ev={ev}
+                  isLatestTurn={isLatestTurn}
                   canEdit={!seatSession}
                   isStreaming={isStreaming}
                   beginnerMode={beginnerMode}
@@ -1885,6 +2068,7 @@ export function TimelinePane({
               <EventBadgeCard
                 key={ev.id}
                 ev={ev}
+                isLatestTurn={true}
                 canEdit={false}
                 isStreaming={isStreaming}
                 beginnerMode={beginnerMode}

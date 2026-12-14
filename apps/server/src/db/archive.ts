@@ -240,7 +240,10 @@ const snapshotSchema = z.object({
   recentFlavorLineIds: z.array(z.string()).optional(),
   lastRollDrama: z.string().optional(),
   moduleDestinyEvents: z.array(z.object({ id: z.string() }).passthrough()).optional(),
-  openDestiny: z.object({ cardId: z.string() }).passthrough().nullable().optional()
+  openDestiny: z.object({ cardId: z.string() }).passthrough().nullable().optional(),
+  deductions: z.array(z.object({ id: z.string(), title: z.string() }).passthrough()).optional(),
+  solvedDeductionIds: z.array(z.string()).optional(),
+  illuminated: z.boolean().optional()
 });
 
 // Remap structural references only. User-authored prose and actor/skill dictionary keys are local to a campaign.

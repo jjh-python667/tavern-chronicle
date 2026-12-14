@@ -1,6 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import { buildSessionRecap, type SessionRecap } from '@tavern/core/browser';
 import { Award, Download, Sparkles, Trophy, X } from 'lucide-react';
+import { AvatarBadge } from './AvatarBadge';
+import { useAppStore } from '../store/useAppStore';
 
 function rulesetBadge(id: string) {
   if (id.includes('dnd')) return 'D&D 5e';
@@ -69,12 +71,12 @@ export function saveHighlightPoster(input: { name: string; ruleset: string; reca
     const link = document.createElement('a');
     link.href = url;
     link.download = `${input.name}-高光海报.png`;
+    document.body.appendChild(link);
     link.click();
-    URL.revokeObjectURL(url);
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 }
-import { AvatarBadge } from './AvatarBadge';
-import { useAppStore } from '../store/useAppStore';
 
 export function SessionRecapModal({ onClose }: { onClose: () => void }) {
   const { campaignState, exportSessionLog } = useAppStore();

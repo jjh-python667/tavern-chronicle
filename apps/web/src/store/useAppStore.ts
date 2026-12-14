@@ -710,10 +710,26 @@ export const useAppStore = create<AppStore>((set, get) => ({
   }),
 
   commitDiceSettle: (stage) => {
-    set((s) => ({ settledDiceIds: [...s.settledDiceIds, stage.id].slice(-80) }));
-    if (!get().sfxEnabled) return;
-    const band = stage.band ?? (stage.outcome === 'critical' ? 'critical' : stage.outcome === 'fumble' ? 'fumble' : stage.outcome === 'san_shock' ? 'san_shock' : stage.outcome === 'success' ? 'success' : 'failure');
-    playBandSting(band);
+    set((s) => ({
+      settledDiceIds: s.settledDiceIds.includes(stage.id)
+        ? s.settledDiceIds
+        : [...s.settledDiceIds, stage.id].slice(-80)
+    }));
+    const band =
+      stage.band ??
+      (stage.outcome === 'critical'
+        ? 'critical'
+        : stage.outcome === 'fumble'
+          ? 'fumble'
+          : stage.outcome === 'san_shock'
+            ? 'san_shock'
+            : stage.outcome === 'success'
+              ? 'success'
+              : 'failure');
+    if (get().sfxEnabled) {
+      playBandSting(band);
+    }
+    if (!get().vfxEnabled) return;
     if (band === 'fumble') {
       document.documentElement.classList.add('table-shake');
       window.setTimeout(() => document.documentElement.classList.remove('table-shake'), 320);
@@ -737,7 +753,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (incoming.length > 0) {
       if (get().diceAnimEnabled) {
         set((s) => ({ activeDiceStage: [...s.activeDiceStage, ...incoming].slice(-8) }));
-      } else if (get().sfxEnabled) {
+      } else {
         for (const stage of incoming) get().commitDiceSettle(stage);
       }
     }

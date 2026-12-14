@@ -82,6 +82,18 @@ export function LeftSidebar({
     return () => window.removeEventListener('keydown', closeOnEscape, true);
   }, [lightboxHandout]);
 
+  useEffect(() => {
+    if (!boardOpen) return;
+    const closeBoardOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setBoardOpen(false);
+    };
+    window.addEventListener('keydown', closeBoardOnEscape, true);
+    return () => window.removeEventListener('keydown', closeBoardOnEscape, true);
+  }, [boardOpen]);
+
   const activeCampId = campaignState?.campaign.id ?? '';
   useEffect(() => {
     if (!activeCampId) return;

@@ -331,14 +331,14 @@ export function DiceStageOverlay() {
                 {landed ? stage.badgeText : '命运落定中...'}
               </span>
               <span className="text-[11px] font-mono text-[var(--text-muted)] truncate">
-                {landed ? stage.formula : '骰面未定'}
+                {landed ? stage.formula : '骰面落定中…'}
               </span>
             </div>
             {landed && stage.faces?.tens && stage.faces.tens.length > 1 && (
               <div className="flex flex-wrap gap-1 text-[10px] font-mono">
                 {stage.faces.tens.map((tens, i) => {
                   const kept = tens === stage.faces?.chosenTens;
-                  return <span key={`${tens}-${i}`} className={kept ? '' : 'line-through opacity-50'} style={kept ? { color: 'var(--warning)' } : undefined}>十位 {tens}</span>;
+                  return <span key={`${tens}-${i}`} className={kept ? 'text-[var(--accent)] font-semibold' : 'line-through opacity-50'}>十位 {tens}</span>;
                 })}
                 <span>个位 {stage.faces.units}</span>
               </div>
@@ -347,12 +347,14 @@ export function DiceStageOverlay() {
               <div className="flex flex-wrap gap-1 text-[10px] font-mono">
                 {stage.faces.d20s.map((face, i) => {
                   const kept = face === stage.faces?.kept;
-                  return <span key={`${face}-${i}`} className={kept ? 'text-amber-200' : 'line-through opacity-50'}>d20 {face}</span>;
+                  return <span key={`${face}-${i}`} className={kept ? 'text-[var(--accent)] font-semibold' : 'line-through opacity-50'}>d20 {face}</span>;
                 })}
               </div>
             )}
 
-            <div className="text-[11px] text-[var(--text-main)]/85 truncate">{palette.moodLine}</div>
+            <div className="text-[11px] text-[var(--text-main)]/85 truncate">
+              {landed && stage.flavorLine ? stage.flavorLine : palette.moodLine}
+            </div>
             {stage.subtitle && (
               <div className="text-[10px] text-[var(--text-muted)] truncate">{stage.subtitle}</div>
             )}
