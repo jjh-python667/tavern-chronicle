@@ -462,7 +462,8 @@ export function projectMetaForAudience(
     };
   }
   if (meta.blindZone) {
-    projected.blindZone = structuredClone(meta.blindZone);
+    // Location visibility is known only when building the exploration graph.
+    projected.blindZone = { ...meta.blindZone, sensorOfflineByLocation: {} };
   }
   if (meta.contradictionBoard && meta.contradictionBoard.enabled) {
     const hardcoreHidden = deductionDifficulty === 'abyss_hardcore';

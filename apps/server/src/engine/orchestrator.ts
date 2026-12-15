@@ -1636,6 +1636,12 @@ export class TurnOrchestrator {
     const rawLocations = moduleDetails(character).locations;
     const explorationLocations: PublicLocationNode[] = rawLocations.map((loc) => {
       const locked = Boolean(loc.lockedByClueId && !revealedIds.has(loc.lockedByClueId));
+      const current = projectedState.scene.location === loc.name;
+      const visible = audience === 'gm' || !locked || current;
+      const override = state.meta?.blindZone?.sensorOfflineByLocation[loc.id];
+      if (visible && audience !== 'gm' && projectedState.meta?.blindZone && override !== undefined) {
+        projectedState.meta.blindZone.sensorOfflineByLocation[loc.id] = override;
+      }
       return {
         id: loc.id,
         name: loc.name,
@@ -1644,8 +1650,8 @@ export class TurnOrchestrator {
         connectedTo: [...(loc.connectedTo ?? [])],
         locked,
         visited: visitedLocNames.has(loc.name),
-        current: projectedState.scene.location === loc.name,
-        ...(loc.sensorOffline ? { sensorOffline: true } : {})
+        current,
+        ...(visible && (override ?? loc.sensorOffline) ? { sensorOffline: true } : {})
       };
     });
 

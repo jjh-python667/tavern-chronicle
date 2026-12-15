@@ -141,6 +141,13 @@ describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
       const gmSeat = repo.getSeats(camp.id).find((s) => s.role === 'gm')!;
       const branch = () => repo.getBranch(camp.activeBranchId)!;
 
+      const breaker = orchestrator.getCampaignView(camp.id, branch().id, 'player')
+        .explorationLocations.find(l => l.id === 'loc_orp_breaker_3f')!;
+      expect(breaker.locked).toBe(true);
+      expect.soft(breaker.sensorOffline).toBeUndefined();
+      expect.soft(orchestrator.getCampaignView(camp.id, branch().id, 'player').projectedState.meta
+        ?.blindZone?.sensorOfflineByLocation[breaker.id]).toBeUndefined();
+
       // 1. Solo mode starts with loop_N_plus_1 walkie-talkie partner NPC active
       const initialView = orchestrator.getCampaignView(camp.id, camp.activeBranchId, 'player');
       expect(initialView.projectedState.meta?.loopSlice?.enabled).toBe(true);

@@ -65,8 +65,9 @@ export function ExplorationMap({ onClose, onOpenTacticalMap, onInvestigateLocati
   const isGm = !seatSession && viewMode === 'gm_debug';
   const visitedCount = locations.filter((l) => l.visited || l.current).length;
   const blindZone = campaignState.projectedState.meta?.blindZone;
-  const isSensorOffline = (locId: string) =>
-    Boolean(blindZone?.enabled && (blindZone.globalSensorOffline || blindZone.sensorOfflineByLocation?.[locId]));
+  const isSensorOffline = (loc: PublicLocationNode) =>
+    Boolean(blindZone?.enabled && (isGm || !loc.locked || loc.current) &&
+      (blindZone.globalSensorOffline || (blindZone.sensorOfflineByLocation[loc.id] ?? loc.sensorOffline)));
 
   // Deduplicate undirected edges
   const edges: Array<{ key: string; from: { x: number; y: number }; to: { x: number; y: number }; locked: boolean; active: boolean }> = [];
@@ -219,7 +220,7 @@ export function ExplorationMap({ onClose, onOpenTacticalMap, onInvestigateLocati
                       </text>
                     </g>
                   )}
-                  {isSensorOffline(loc.id) && (
+                  {isSensorOffline(loc) && (
                     <g transform="translate(-50, -18)">
                       <title>该区域监控传感器离线 · 盲区频道可用</title>
                       <circle r="7.5" fill="#0f766e" stroke="#5eead4" strokeWidth="1" />
@@ -266,7 +267,7 @@ export function ExplorationMap({ onClose, onOpenTacticalMap, onInvestigateLocati
                     当前所在
                   </span>
                 )}
-                {isSensorOffline(selected.id) && (
+                {isSensorOffline(selected) && (
                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-teal-500/15 border border-teal-400/40 text-teal-300 text-[10px]">
                     <ShieldOff className="w-2.5 h-2.5" />
                     信号盲区
