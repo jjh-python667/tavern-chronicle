@@ -1,0 +1,666 @@
+{
+  "id": "mod_comm_alpine_sanatorium",
+  "version": "1.0.0",
+  "title": "雪山疗养院：七号病房的钟摆",
+  "subtitle": "CoC 7e 暴风雪山庄心理悬疑 · 封山、断电与一只不肯停的钟",
+  "recommendedPlayers": "3-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["CoC 7e", "暴风雪山庄", "心理悬疑", "封闭空间", "社区模组"],
+  "rulesetPackId": "coc7e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "1928年冬夜，白崖疗养院被暴风雪从山路上切下来。七号病房反锁，走廊里却有一只不停的钟。医生、记者、护工与登山向导困在同一座主楼里，要在封山之前查出这只钟为什么还在走。",
+  "openingNarration": "雪把山路埋到了路牌的第二道漆。白崖疗养院的主楼门还开着，门厅壁炉却只剩一层将熄的炭。值班台的电灯全灭了，一盏煤油灯被留在登记簿旁边，最后一行的离院时间空着。玻璃回廊那头，有一扇铁门按着一个不属于暴风的节拍轻轻响。院长裴衡站在楼梯口，声音很稳：「主电断了。请留在大厅。七号病房今夜不接待探视。」",
+  "scene": {
+    "location": "主楼大厅",
+    "time": "1928年冬夜 · 21:40",
+    "tension": "暴风封山 · 心理悬疑"
+  },
+  "characterCard": {
+    "id": "char_alpine_kp",
+    "name": "守密人 · 雪山疗养院",
+    "description": "一座被暴风雪封在阿尔卑斯山脊上的白崖疗养院。主楼还温着，玻璃回廊被雪拍打，地下锅炉房已经断电，七号病房的铁门从里面锁着。",
+    "personality": "冷、干净、把声音写清楚。先写人还能做什么，再写房子在隐瞒什么。不替玩家把线索串完。",
+    "scenario": "1928年冬夜，四名调查员被困在白崖疗养院。七号病房反锁，钟却还在走。山路正在消失。",
+    "firstMes": "雪把山路埋到了路牌的第二道漆。白崖疗养院的主楼门还开着，门厅壁炉却只剩一层将熄的炭。值班台的电灯全灭了，一盏煤油灯被留在登记簿旁边，最后一行的离院时间空着。玻璃回廊那头，有一扇铁门按着一个不属于暴风的节拍轻轻响。院长裴衡站在楼梯口，声音很稳：「主电断了。请留在大厅。七号病房今夜不接待探视。」",
+    "mesExample": "",
+    "narrativeGuidance": "轮流把医生、记者、护工和向导各自能做的事还给他们：读病历、问人、听走廊、修锅炉。锁着的门就写锁着，停电的锅炉房就写黑，照明道具可以驱散昏暗。每次叙述留下两到三个能走、能问或能查的对象。未解锁的世界书不要提前说破，让玩家的选择决定这一夜如何收束。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_as_gu",
+      "name": "顾承川",
+      "occupation": "精神科医师",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 70,
+      "maxSan": 70,
+      "mp": 14,
+      "maxMp": 14,
+      "luck": 55,
+      "attributes": {
+        "力量": 40,
+        "体质": 50,
+        "体型": 55,
+        "敏捷": 50,
+        "外貌": 60,
+        "智力": 80,
+        "意志": 70,
+        "教育": 85
+      },
+      "skills": {
+        "精神分析": 75,
+        "医学": 70,
+        "心理学": 65,
+        "图书馆使用": 60,
+        "急救": 55,
+        "侦查": 50,
+        "聆听": 50,
+        "话术": 45,
+        "闪避": 40,
+        "信用": 55
+      },
+      "inventory": ["防风煤油灯", "外科医药箱", "镇静嗅盐", "听诊器", "处方笺"],
+      "gear": [
+        {
+          "id": "gear_as_gu_lamp",
+          "name": "防风煤油灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "gear_as_gu_kit",
+          "name": "外科医药箱",
+          "kind": "consumable",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "heal_hp", "notation": "1d3" }
+        },
+        {
+          "id": "gear_as_gu_salts",
+          "name": "镇静嗅盐",
+          "kind": "consumable",
+          "uses": 1,
+          "maxUses": 1,
+          "effect": { "type": "restore_san", "amount": 1 }
+        }
+      ],
+      "conditions": [],
+      "notes": "42岁。移动力 7，伤害加值 0，体格 0。【查房与安神】精神分析、医学与心理学最高，负责读病历、判断体征，并用嗅盐帮同伴稳住理智。煤油灯可在停电处照明。体格偏弱，遇险时交给向导。"
+    },
+    {
+      "id": "inv_as_shen",
+      "name": "沈昭",
+      "occupation": "山城晚报调查记者",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 60,
+      "maxSan": 60,
+      "mp": 12,
+      "maxMp": 12,
+      "luck": 70,
+      "attributes": {
+        "力量": 45,
+        "体质": 55,
+        "体型": 50,
+        "敏捷": 60,
+        "外貌": 65,
+        "智力": 75,
+        "意志": 60,
+        "教育": 80
+      },
+      "skills": {
+        "话术": 75,
+        "侦查": 70,
+        "图书馆使用": 70,
+        "心理学": 60,
+        "说服": 60,
+        "聆听": 55,
+        "潜行": 45,
+        "闪避": 45,
+        "信用": 40
+      },
+      "inventory": ["防风煤油灯", "采访本", "安神香囊", "记者证", "折叠相机"],
+      "gear": [
+        {
+          "id": "gear_as_shen_lamp",
+          "name": "防风煤油灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "gear_as_shen_notes",
+          "name": "采访本",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_bonus_die" }
+        },
+        {
+          "id": "gear_as_shen_sachet",
+          "name": "安神香囊",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "restore_san", "amount": 2 }
+        }
+      ],
+      "conditions": [],
+      "notes": "29岁。移动力 8，伤害加值 0，体格 0。【问话与搜证】话术、侦查与图书馆使用最高，适合套院长和护士的话、核对登记簿与旧报纸。幸运高，关键失败可以考虑烧幸运。采访本能为下一次检定准备一枚奖励骰。"
+    },
+    {
+      "id": "inv_as_liang",
+      "name": "梁小满",
+      "occupation": "夜班护工",
+      "hp": 11,
+      "maxHp": 11,
+      "san": 65,
+      "maxSan": 65,
+      "mp": 13,
+      "maxMp": 13,
+      "luck": 60,
+      "attributes": {
+        "力量": 50,
+        "体质": 60,
+        "体型": 55,
+        "敏捷": 65,
+        "外貌": 55,
+        "智力": 60,
+        "意志": 65,
+        "教育": 55
+      },
+      "skills": {
+        "急救": 70,
+        "聆听": 65,
+        "心理学": 60,
+        "潜行": 60,
+        "侦查": 55,
+        "医学": 50,
+        "话术": 45,
+        "闪避": 50,
+        "信用": 20
+      },
+      "inventory": ["夜班提灯", "急救绷带", "安神香囊", "热水袋", "夜班围裙"],
+      "gear": [
+        {
+          "id": "gear_as_liang_lamp",
+          "name": "夜班提灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "gear_as_liang_bandage",
+          "name": "急救绷带",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "heal_hp", "notation": "1d3" }
+        },
+        {
+          "id": "gear_as_liang_sachet",
+          "name": "安神香囊",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "restore_san", "amount": 2 }
+        }
+      ],
+      "conditions": [],
+      "notes": "24岁。移动力 8，伤害加值 0，体格 0。【值夜与急救】急救和聆听最高，熟悉病区的脚步声，能在黑暗里听出哪扇门后有呼吸，也能立刻给受伤的同伴包扎。提灯可驱散锅炉房的昏暗。"
+    },
+    {
+      "id": "inv_as_huo",
+      "name": "霍岩",
+      "occupation": "雪山登山向导",
+      "hp": 14,
+      "maxHp": 14,
+      "san": 55,
+      "maxSan": 55,
+      "mp": 11,
+      "maxMp": 11,
+      "luck": 50,
+      "attributes": {
+        "力量": 70,
+        "体质": 75,
+        "体型": 65,
+        "敏捷": 60,
+        "外貌": 45,
+        "智力": 55,
+        "意志": 55,
+        "教育": 50
+      },
+      "skills": {
+        "攀爬": 70,
+        "导航": 65,
+        "机械维修": 65,
+        "电气维修": 55,
+        "聆听": 60,
+        "闪避": 55,
+        "格斗": 55,
+        "生存": 60,
+        "侦查": 50,
+        "心理学": 40,
+        "说服": 45,
+        "潜行": 40,
+        "信用": 30
+      },
+      "inventory": ["强光手电", "登山哨", "急救包", "冰镐", "防风斗篷"],
+      "gear": [
+        {
+          "id": "gear_as_huo_torch",
+          "name": "强光手电",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "gear_as_huo_whistle",
+          "name": "登山哨",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_momentum" }
+        },
+        {
+          "id": "gear_as_huo_kit",
+          "name": "急救包",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "heal_hp", "notation": "1d3" }
+        }
+      ],
+      "conditions": [],
+      "notes": "38岁。移动力 8，伤害加值 +1d4，体格 1。【开路与机械】生命最高，机械维修、电气维修、攀爬和格斗都在手里。负责锅炉房、结冰的回廊，以及把同伴从门口拉回来。手电专为断电的地下室准备。理智偏低，看见不该醒着的东西时要有人扶一把。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_as_xing",
+      "name": "守夜人阿杏",
+      "roleHint": "在主楼柜台后打盹的年轻守夜人，记得哪扇门今晚反锁，但不敢一个人下锅炉房。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_as_hall",
+      "name": "主楼大厅",
+      "aliases": ["大厅", "门厅", "主楼", "值班台"],
+      "connectedTo": ["loc_as_corridor", "loc_as_archive", "loc_as_boiler"],
+      "publicDescription": "壁炉只剩一层红炭。值班台上摊着访客登记簿和一张主电已断的告示，楼梯口站着院长。左侧走廊通向档案室，正门玻璃门外是被雪封住的回廊，地板上一道煤灰脚印通向地下室。",
+      "gmNotes": "GM：红笔笔迹与院长口袋里的钢笔一致。玩家未对照笔迹前不要点破是谁写下的封存。"
+    },
+    {
+      "id": "loc_as_corridor",
+      "name": "暴雪回廊",
+      "aliases": ["回廊", "玻璃回廊", "走廊"],
+      "connectedTo": ["loc_as_hall", "loc_as_ward7"],
+      "tensionHint": "风雪敲玻璃 · 铁门后有节拍",
+      "publicDescription": "玻璃回廊三面都是暴雪，应急灯只剩尽头一盏在闪。铁门上挂着七号病房的铜牌，门把冰凉，从这一侧怎么拧都不动。雪声很乱，门后却有一下一下的响。",
+      "gmNotes": "GM：铁门从内侧用链条扣死，门外钥匙孔是装饰。节拍来自落地钟，不是管道。"
+    },
+    {
+      "id": "loc_as_archive",
+      "name": "病历档案室",
+      "aliases": ["档案室", "病历室", "铁柜"],
+      "connectedTo": ["loc_as_hall"],
+      "publicDescription": "没有窗。铁柜按病房号排到七，第三层的抽屉没有锁死，里面的病历缺了一角。护士周晚宁坐在灯油味里，手指压着那本缺页的册子，不肯先开口。",
+      "gmNotes": "GM：第三层夹层另有三张更早的暴风雪事故条。玩家不深挖档案，不要主动摊开那些姓名。"
+    },
+    {
+      "id": "loc_as_boiler",
+      "name": "地下锅炉房",
+      "aliases": ["锅炉房", "地下室", "锅炉", "配电间"],
+      "connectedTo": ["loc_as_hall"],
+      "tensionHint": "断电昏暗",
+      "publicDescription": "主闸拉下之后，这里几乎没有光。炉膛只余一点余温，煤堆占了半面墙，配电盘上单独亮着一根红线。老奎蹲在闸边，煤油灯是这间屋子里唯一可靠的光源。视觉会失灵，直到有人把自己的灯点起来。",
+      "gmNotes": "GM：此地是断电昏暗节点。主闸扳手在煤堆铁匣，红线只喂落地钟。进入后视觉类检定受罚，直到玩家点亮煤油灯、提灯或手电。"
+    },
+    {
+      "id": "loc_as_ward7",
+      "name": "锁死的七号钟摆病房",
+      "aliases": ["七号病房", "钟摆病房", "七号", "病房"],
+      "connectedTo": ["loc_as_corridor"],
+      "lockedByClueId": "clue_as_bypass",
+      "tensionHint": "钟摆不停",
+      "publicDescription": "厚重的铁门可以从这一侧看清门链。房间中央的落地钟仍在摆动，谱架上压着一叠手稿，床帐后有一个人躺着，胸口微微起伏。",
+      "gmNotes": "GM：沈晚棠仍有呼吸，意识被诱导卡在摆锤上。蜡筒里的陈述在玩家选择收束之前不要播放。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_as_register",
+      "title": "未离院的登记与封存告示",
+      "summary": "访客登记最后一行没有填写离院时间。沈晚棠的名字旁边用红笔注明七号病房今夜封存，告示板上只写着主电已断、请留在主楼。",
+      "triggerCondition": "在主楼大厅检查登记簿、告示或值班台",
+      "check": {
+        "keywords": ["登记簿", "告示", "访客", "大厅", "封存", "值班台"],
+        "skills": ["侦查", "图书馆使用"],
+        "difficulty": "regular",
+        "locationId": "loc_as_hall",
+        "clockDelta": { "clockId": "clk_as_blizzard", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_as_chart",
+      "title": "缺了出院页的七号病历",
+      "summary": "七号病历缺少出院页。最后一行停在二十二点十分，脉搏七十二，意识栏仍写着可应答，医嘱被整段撕去，页边留着一个护士的缩写。",
+      "triggerCondition": "在病历档案室查阅铁柜中的七号病历",
+      "check": {
+        "keywords": ["病历", "档案", "缺页", "铁柜", "七号"],
+        "skills": ["图书馆使用", "医学", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_as_archive",
+        "requires": "clue_as_register"
+      }
+    },
+    {
+      "id": "clue_as_metronome",
+      "title": "不是风声的七十二拍",
+      "summary": "暴雪打在玻璃上回声很乱。贴着回廊尽头的铁门，能听见稳定的七十二下，与病历上的脉搏同一个数，声音来自锁住的那一侧。",
+      "triggerCondition": "在暴雪回廊聆听铁门后的节拍",
+      "check": {
+        "keywords": ["回廊", "节拍", "钟摆", "铁门", "风声"],
+        "skills": ["聆听", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_as_corridor",
+        "requires": "clue_as_register"
+      }
+    },
+    {
+      "id": "clue_as_bypass",
+      "title": "只通向病房的旁路电线",
+      "summary": "锅炉房的主闸处于拉开状态。一根红线绕过已经断电的主电路，单独通向七号病房的落地钟。主闸没有合上之前，这根线说明那一侧并不是完全死了。",
+      "triggerCondition": "在地下锅炉房检查主闸、红线或配电盘",
+      "check": {
+        "keywords": ["锅炉", "电线", "发电机", "主闸", "旁路", "配电", "红线"],
+        "skills": ["机械维修", "电气维修", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_as_boiler",
+        "requiresAny": ["clue_as_chart", "clue_as_metronome"],
+        "revealsLocationId": "loc_as_ward7"
+      }
+    },
+    {
+      "id": "clue_as_score",
+      "title": "谱架上被圈出的第七拍",
+      "summary": "谱架上的手稿把第七拍画了圈，圈旁写着停在这里、不要砸。床上的人眼睛睁着，呼吸却跟着摆锤，墙板后面有轻微的机械转动。",
+      "triggerCondition": "在七号钟摆病房查看谱架、病床或墙板",
+      "check": {
+        "keywords": ["谱架", "乐谱", "第七拍", "摆锤", "病床", "手稿"],
+        "skills": ["心理学", "聆听", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_as_ward7",
+        "requires": "clue_as_bypass",
+        "clockDelta": { "clockId": "clk_as_pendulum", "delta": 1 },
+        "sanFailureLoss": "1d4"
+      }
+    },
+    {
+      "id": "clue_as_ending_seventh",
+      "title": "尾声 · 钟摆停在第七拍",
+      "summary": "摆锤停在谱上圈出的第七拍，旁路仍供着落地钟。沈晚棠说出了自己的名字，墙内的机器接着放出她还清醒时留下的陈述。走廊里终于有了人声。",
+      "triggerCondition": "在七号病房维持旁路，并把摆锤停在第七拍",
+      "check": {
+        "keywords": ["第七拍", "停摆", "陈述", "名字", "校准"],
+        "verbs": ["停", "拨", "救", "校准", "唤醒"],
+        "skills": ["机械维修", "心理学", "精神分析"],
+        "difficulty": "regular",
+        "locationId": "loc_as_ward7",
+        "requiresAll": ["clue_as_chart", "clue_as_score", "clue_as_bypass"],
+        "sanFailureLoss": "1d3"
+      }
+    },
+    {
+      "id": "clue_as_ending_whiteout",
+      "title": "尾声 · 风雪盖住的名字",
+      "summary": "摆锤被砸停，红线也熄了。床上的人醒了过来，却叫不出自己的名字，墙后的机器再也不转。外面的暴风雪足够把这一夜写成事故。",
+      "triggerCondition": "在七号病房砸停摆锤或扯断红线",
+      "check": {
+        "keywords": ["砸", "拉闸", "烧毁", "切断", "摆锤"],
+        "verbs": ["砸", "拉", "烧", "切断", "毁"],
+        "skills": ["机械维修", "格斗"],
+        "difficulty": "regular",
+        "locationId": "loc_as_ward7",
+        "requiresAll": ["clue_as_bypass", "clue_as_metronome"],
+        "sanFailureLoss": "1d3"
+      }
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_as_blizzard",
+      "title": "暴风封山倒计时",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "山路彻底封死。若账册还在院长手里，他会在炉膛里毁掉记录，七号病房被写成暴风雪事故。这是第三种收束：封山焚证。"
+    },
+    {
+      "id": "clk_as_pendulum",
+      "title": "七号钟摆余振（仅KP）",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "余振走满后诱导不可逆，第七拍的醒法关闭，这一夜只剩遗忘或封山焚证。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_as_pei",
+      "name": "院长裴衡",
+      "attitude": "wary",
+      "locationId": "loc_as_hall",
+      "publicSummary": "声音平稳的中年院长，反复请所有人留在有壁炉的大厅，谈到七号病房时会把话题拨回暴风雪。",
+      "gmAgenda": "赶在封山倒计时走完之前把三本静默出院账册推进炉膛，并维持钟摆直到沈晚棠无法再报出自己的名字。",
+      "personality": "礼貌，句子很短，微笑比回答先到。",
+      "favoredSkills": ["心理学", "话术"],
+      "memories": ["反复强调主楼是安全的"],
+      "secretHint": "追问二十二点之后的医嘱时，他的目光会停在档案室铁柜第三层的夹缝。"
+    },
+    {
+      "id": "npc_as_zhou",
+      "name": "护士周晚宁",
+      "attitude": "neutral",
+      "locationId": "loc_as_archive",
+      "publicSummary": "值夜的护士，坐在档案室里看管那本缺页的病历。她不反驳院长，但也不肯把册子合上。",
+      "gmAgenda": "她把镇静剂量加到了睁眼却叫不出名字的临界，撕页是为了保住那一行尚未被改写成死亡的体征。",
+      "personality": "声音很轻，问到病人名字时会先看你的手，再看你的眼睛。",
+      "favoredSkills": ["心理学", "医学"],
+      "memories": ["今晚避开了七号那一侧的回廊"],
+      "secretHint": "一枚打不开铁门的备用小钥匙缠在她左腕绷带内侧，她在等别人先把缺页的事说出口。"
+    },
+    {
+      "id": "npc_as_kui",
+      "name": "锅炉工老奎",
+      "attitude": "wary",
+      "locationId": "loc_as_boiler",
+      "publicSummary": "满手煤灰的老锅炉工，守着拉开的主闸，不肯解释那根还亮着的红线。",
+      "gmAgenda": "他奉命只留红线旁路，并把主闸扳手藏进煤堆铁匣，主楼恢复照明就会让墙内留声机开始转。",
+      "personality": "话少，煤铲碰地的声音比句子多。被当成内行时会多给半句。",
+      "favoredSkills": ["机械维修", "说服"],
+      "memories": ["亲手把主闸拉了下来"],
+      "secretHint": "煤堆底下那只铁匣里躺着主闸扳手，红线从匣边单独绕向病房里的落地钟。"
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_as_same_night",
+      "title": "封存告示和缺页病历是不是同一夜留下的",
+      "requiredClueIds": ["clue_as_register", "clue_as_chart"],
+      "hint": "把大厅登记簿的封存时间和档案室病历最后一行对照。",
+      "summary": "登记簿的封存时刻和缺页病历的最后一行是同一夜留下的，七号病人在主电断开时仍然有脉搏。",
+      "unlockClueId": "clue_as_metronome",
+      "unlockClueTitle": "回廊节拍与封存之夜重合",
+      "unlockClueSummary": "回廊铁门后的敲击是稳定的七十二下，和封存之夜写下的脉搏是同一个数。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_as_blizzard", "delta": 1 }
+    },
+    {
+      "id": "ded_as_seventh_beat",
+      "title": "旁路红线和谱上的圈是不是在维持同一个人",
+      "requiredClueIds": ["clue_as_bypass", "clue_as_score"],
+      "hint": "把锅炉房那根红线和谱架上被圈出的拍子放在一起看。",
+      "summary": "红线只为让落地钟继续走，谱上被圈出的那一拍才是把人从循环里叫回来的位置；砸停摆锤会把这段清醒一起毁掉。",
+      "unlockClueId": "clue_as_ending_seventh",
+      "unlockClueTitle": "停在第七拍的醒法",
+      "unlockClueSummary": "维持旁路，把摆锤停在被圈出的第七拍上，床上的人就能重新说出自己的名字。",
+      "momentumReward": 1,
+      "bondReward": 1
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "雪山疗养院公开背景",
+      "keys": ["疗养院", "白崖", "暴雪", "主楼", "大厅", "钟摆", "七号"],
+      "content": "白崖疗养院坐落在阿尔卑斯山脊，1928年以静养和神经科闻名。冬季暴风雪会切断山路，主楼靠壁炉和地下锅炉取暖。探视者应留在主楼，不要独自走进停电的区域。本局是封闭空间里的心理悬疑：普通交谈不扣血，只有冒险探查或直面异常时才由引擎掷骰。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 100,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】登记簿没有离院章",
+      "keys": ["登记簿", "告示", "封存", "沈晚棠"],
+      "content": "SECRET_ALPINE_REGISTER：沈晚棠是作曲家，三天前以失眠入院。她发现前几名病人的事故日期挤在同一夜之后，裴衡封存了七号。玩家目前只知道她没有离院，主电告示是真的，但断电是人为的。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_register",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】二十二点十分她还在应答",
+      "keys": ["病历", "缺页", "二十二", "医嘱"],
+      "content": "SECRET_ALPINE_CHART：被撕掉的医嘱原文是停止钟摆诱导、立即转出。周晚宁撕页，是为了不让院长当夜把这一行改成死亡。铁柜第三层夹层还有三张更早的暴风雪事故条，玩家不追问就不要摊开姓名。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_chart",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】七十二拍来自落地钟",
+      "keys": ["节拍", "铁门", "回廊", "钟摆"],
+      "content": "SECRET_ALPINE_METRONOME：节拍不是鬼魂。落地钟被改成节拍器，病人的呼吸被训练成跟着它。铁门从病房内侧用链条扣死，外面的钥匙孔是假的，护士那枚小钥匙也打不开。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_metronome",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】红线旁路与昏暗锅炉房",
+      "keys": ["锅炉", "红线", "主闸", "旁路"],
+      "content": "SECRET_ALPINE_BYPASS：老奎只留了红线。煤堆下铁匣里的扳手可以合上主闸，但合闸会让墙内机器开始播放。这根旁路就是打开七号病房的条件。锅炉房是断电昏暗节点，视觉检定受罚，直到点亮煤油灯、提灯或手电。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_bypass",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】第七拍与墙内机器",
+      "keys": ["谱架", "第七拍", "摆锤", "病床"],
+      "content": "SECRET_ALPINE_SCORE：沈晚棠仍活着，意识卡在诱导里。谱上的圈是她自己画的。墙内蜡筒是她清醒时留下的陈述，指控钟摆疗法被用来掩盖死亡。看见睁眼却随摆锤呼吸的人，理智失败失去1d4。在玩家选择收束之前，不要念出陈述原文。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_score",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局甲 · 钟摆停在第七拍",
+      "keys": ["第七拍", "停摆", "名字", "陈述"],
+      "content": "SECRET_ALPINE_END_SEVENTH：正确收束是旁路不断，摆锤停在第七拍，再让墙内机器走完。沈晚棠报出自己的名字，陈述成立，裴衡无法再把她写成暴风雪事故。这是清醒结局，不要在此追加怪物。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_ending_seventh",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局乙 · 风雪盖住的名字",
+      "keys": ["砸", "切断", "遗忘", "事故"],
+      "content": "SECRET_ALPINE_END_WHITEOUT：若玩家砸钟、扯断红线或毁掉墙内机器，她会醒来，但失去名字与陈述。这是有效结局，不是操作失败。风雪会替疗养院把这一夜盖上。不要在这个结局里补播陈述。封山倒计时走满且账册仍在院长手里，则是第三种收束：焚证灭口，七号被写成暴风雪事故。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_ending_whiteout",
+      "priority": 168,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "coc_alpine_blackout",
+      "ruleset": "coc7e-subset",
+      "kind": "hazard",
+      "title": "锅炉房最后一盏应急灯熄灭",
+      "subtitle": "雪山疗养院 · 断电昏暗",
+      "description": "暴雪压断了外线。地下锅炉房那粒红点跳了两下，连同回廊尽头的应急灯一起灭了。只剩下七号病房方向一下一下的响，黑暗里什么都看不清。",
+      "effectHint": "场景陷入断电昏暗，视觉类检定受罚。点亮煤油灯、夜班提灯或强光手电可驱散黑暗。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "alpine_listen_dark",
+          "label": "贴墙听红点原来的方向",
+          "skill": "聆听",
+          "odds": "聆听 ≤ 技能",
+          "cost": "暂时看不见路",
+          "payoff": "听清节拍来自铁门后，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "alpine_light_lamp",
+          "label": "先点亮随身的灯",
+          "skill": "侦查",
+          "odds": "侦查 ≤ 技能",
+          "cost": "停下半拍",
+          "payoff": "看清配电盘上的红线，幸运 +2",
+          "successLuck": 2,
+          "failureLuck": -1
+        }
+      ]
+    },
+    {
+      "id": "coc_alpine_pendulum",
+      "ruleset": "coc7e-subset",
+      "kind": "twist",
+      "title": "钟摆忽然把第七下拖长了",
+      "subtitle": "雪山疗养院 · 分支",
+      "description": "那个不属于暴风的节拍忽然慢了半拍。门后有气声说别停，更远的地方又有人说停在第七下。同伴看着你，这一下决定你们把它记下来，还是现在就按住。",
+      "effectHint": "记下拍子，或按住摆锤。两种选择都会把这一夜带向不同的收束。",
+      "choices": [
+        {
+          "id": "alpine_mark_beat",
+          "label": "把拖长的那一拍记下来",
+          "skill": "心理学",
+          "odds": "心理学 ≤ 技能",
+          "cost": "在门前多留一刻",
+          "payoff": "对上谱上被圈出的位置，势头 +1",
+          "successMomentum": 1,
+          "failureLuck": -1
+        },
+        {
+          "id": "alpine_hold_pendulum",
+          "label": "现在就按住摆锤",
+          "skill": "机械维修",
+          "odds": "机械维修 ≤ 技能",
+          "cost": "可能弄断正在走的机关",
+          "payoff": "钟停了，同伴确认你还在，羁绊 +1",
+          "successBond": 1,
+          "failureHp": -1
+        }
+      ]
+    }
+  ]
+}
