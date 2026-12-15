@@ -34,6 +34,7 @@ export interface EpicBgSettings {
   reducedMotion: boolean;
   userOverrideReduced: boolean;
   mood: EpicBgMood;
+  rawMood: string;
   intensity: EpicBgIntensity;
 }
 
@@ -119,12 +120,20 @@ export function getEpicBgIntensity(): EpicBgIntensity {
 
 export function getEpicBgSettings(): EpicBgSettings {
   const motionQuality = getMotionQuality();
+  const raw = safeLocalGet(MOOD_KEY);
+  const rawMood =
+    !raw || raw === 'auto'
+      ? 'auto'
+      : isAtmospherePresetId(raw) || raw in LEGACY_MOOD_MAP
+        ? raw
+        : 'auto';
   return {
     enabled: motionQuality !== 'static',
     motionQuality,
     reducedMotion: prefersReducedMotion(),
     userOverrideReduced: isReducedMotionOverridden(),
     mood: getEpicBgMood(),
+    rawMood,
     intensity: getEpicBgIntensity()
   };
 }
@@ -150,8 +159,8 @@ export function setEpicBgEnabled(enabled: boolean): void {
   }
 }
 
-export function setEpicBgMood(mood: EpicBgMood): void {
-  if (mood !== 'auto' && !ATMOSPHERE_PRESET_IDS.includes(mood)) return;
+export function setEpicBgMood(mood: EpicBgMood | string): void {
+  if (mood !== 'auto' && !ATMOSPHERE_PRESET_IDS.includes(mood as AtmospherePresetId) && !(mood in LEGACY_MOOD_MAP)) return;
   safeLocalSet(MOOD_KEY, mood);
   notifyAll();
 }

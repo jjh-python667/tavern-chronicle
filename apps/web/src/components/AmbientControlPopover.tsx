@@ -34,6 +34,19 @@ const EPIC_BG_MOOD_LABELS: Record<EpicBgMood, string> = {
   sky_wind_gold: ATMOSPHERE_PRESET_META.sky_wind_gold.label
 };
 
+const LEGACY_BG_MOOD_OPTIONS: ReadonlyArray<readonly [string, string]> = [
+  ['arcane', '秘法星轨 · 符文奥能'],
+  ['embers', '炉火余烬 · 遗迹篝火'],
+  ['fireflies', '林间萤火 · 翡翠夏夜'],
+  ['sky_wind', '云海晚风 · 流金暮霞'],
+  ['rain_storm', '暴雨古宅 · 雷鸣微光'],
+  ['rain_crimson', '诡夜红灯 · 细雨校园'],
+  ['rain_celadon', '江南烟雨 · 青瓷灯笼'],
+  ['lighthouse_rain', '灯塔狂澜 · 探照光束'],
+  ['snow', '暴风飞雪 · 寒夜霜星'],
+  ['stardust', '星尘剧场 · 鎏金微尘']
+];
+
 interface AmbientControlPopoverProps {
   size: string;
   setSize: (next: string) => void;
@@ -288,8 +301,8 @@ export default function AmbientControlPopover({
         )}
         <select
           aria-label="动态背景氛围"
-          value={epicBg.mood}
-          onChange={(e) => setEpicBgMood(e.target.value as EpicBgMood)}
+          value={epicBg.rawMood ?? epicBg.mood}
+          onChange={(e) => setEpicBgMood(e.target.value)}
           className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1.5 text-[11px] text-[var(--text-main)]"
         >
           {(Object.keys(EPIC_BG_MOOD_LABELS) as EpicBgMood[]).map((k) => (
@@ -297,6 +310,13 @@ export default function AmbientControlPopover({
               {EPIC_BG_MOOD_LABELS[k]}
             </option>
           ))}
+          <optgroup label="经典预设别名">
+            {LEGACY_BG_MOOD_OPTIONS.map(([val, label]) => (
+              <option key={val} value={val}>
+                {label}
+              </option>
+            ))}
+          </optgroup>
         </select>
         <div className="grid grid-cols-3 gap-1" role="group" aria-label="氛围粒子浓度">
           {(['soft', 'standard', 'vivid'] as EpicBgIntensity[]).map((lvl) => (
