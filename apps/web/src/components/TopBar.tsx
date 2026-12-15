@@ -8,6 +8,7 @@ import {
   Cpu,
   Download,
   Edit3,
+  Film,
   GraduationCap,
   HelpCircle,
   Image as ImageIcon,
@@ -37,6 +38,7 @@ interface TopBarProps {
   onOpenRoster: () => void;
   onOpenRecap: () => void;
   onOpenGallery?: () => void;
+  onReplayIntro?: () => void;
   onOpenGuide: () => void;
 }
 
@@ -49,6 +51,7 @@ export function TopBar({
   onOpenRoster,
   onOpenRecap,
   onOpenGallery,
+  onReplayIntro,
   onOpenGuide
 }: TopBarProps) {
   const {
@@ -619,6 +622,19 @@ export function TopBar({
                     >
                       <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
                       插画与立绘图鉴 (34)
+                    </button>
+                  )}
+                  {onReplayIntro && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        onReplayIntro();
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                    >
+                      <Film className="w-3.5 h-3.5 text-[var(--accent)]" />
+                      重播开场动画
                     </button>
                   )}
                   <button

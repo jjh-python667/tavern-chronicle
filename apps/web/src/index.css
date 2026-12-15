@@ -606,7 +606,8 @@ form:not(:focus-within) > .command-menu { display: none; }
   .desk-overlay > div, .reader-help[open] { animation: chronicleBeatIn .19s ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .choice-card-lift, .desk-overlay *, .epic-bg-ken-burns, .epic-banner-ken-burns, .epic-aurora-drift, .epic-lighthouse-beam, .epic-light-sweep { transition: none !important; animation: none !important; }
+  .choice-card-lift, .desk-overlay *, .epic-bg-ken-burns, .epic-banner-ken-burns, .epic-aurora-drift, .epic-lighthouse-beam, .epic-light-sweep,
+  .intro-ring-cw, .intro-ring-ccw, .intro-halo-bloom, .intro-shockwave, .intro-emblem-pop, .intro-eyebrow-in, .intro-rule-expand, .intro-title-reveal, .intro-motto-in, .intro-badges-in, .intro-progress-fill, .intro-light-sweep { transition: none !important; animation: none !important; }
   .choice-card-lift:hover { transform: none; }
 }
 
@@ -658,5 +659,99 @@ form:not(:focus-within) > .command-menu { display: none; }
 .epic-light-sweep {
   background: linear-gradient(90deg, transparent, rgba(255, 244, 214, 0.34), transparent);
   animation: epicLightSweep 11s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Theatrical Startup Opening Intro Sequence (GPU transform/opacity only) */
+@keyframes introRingCw {
+  0% { transform: rotate(-28deg) scale(0.84); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: rotate(42deg) scale(1); opacity: 1; }
+}
+@keyframes introRingCcw {
+  0% { transform: rotate(34deg) scale(0.76); opacity: 0; }
+  22% { opacity: 1; }
+  100% { transform: rotate(-48deg) scale(1); opacity: 1; }
+}
+@keyframes introHaloBloom {
+  0% { opacity: 0; transform: scale(0.58); }
+  40% { opacity: 0.92; transform: scale(1.06); }
+  100% { opacity: 0.72; transform: scale(1); }
+}
+@keyframes introShockwave {
+  0% { opacity: 0; transform: scale(0.72); }
+  28% { opacity: 0.82; }
+  100% { opacity: 0; transform: scale(2.45); }
+}
+@keyframes introEmblemPop {
+  0% { opacity: 0; transform: scale(0.68) translateY(10px); }
+  62% { opacity: 1; transform: scale(1.04) translateY(-1px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes introFadeRise {
+  0% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes introRuleExpand {
+  0% { opacity: 0; transform: scaleX(0); }
+  100% { opacity: 1; transform: scaleX(1); }
+}
+@keyframes introTitleReveal {
+  0% { opacity: 0; transform: translateY(14px) scale(0.95); letter-spacing: 0.32em; }
+  100% { opacity: 1; transform: translateY(0) scale(1); letter-spacing: 0.14em; }
+}
+@keyframes introProgressFill {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+@keyframes introLightSweep {
+  0% { transform: translateX(-140%) skewX(-20deg); opacity: 0; }
+  30% { opacity: 0.22; }
+  65% { transform: translateX(340%) skewX(-20deg); opacity: 0; }
+  100% { transform: translateX(340%) skewX(-20deg); opacity: 0; }
+}
+.intro-ring-cw {
+  animation: introRingCw 6.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+.intro-ring-ccw {
+  animation: introRingCcw 6.5s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+  will-change: transform, opacity;
+}
+.intro-halo-bloom {
+  animation: introHaloBloom 1.9s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+  will-change: transform, opacity;
+}
+.intro-shockwave {
+  animation: introShockwave 1.55s cubic-bezier(0.16, 1, 0.3, 1) 0.85s both;
+  will-change: transform, opacity;
+}
+.intro-emblem-pop {
+  animation: introEmblemPop 0.92s cubic-bezier(0.22, 1, 0.36, 1) 0.62s both;
+  will-change: transform, opacity;
+}
+.intro-eyebrow-in {
+  animation: introFadeRise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1.18s both;
+}
+.intro-rule-expand {
+  animation: introRuleExpand 0.72s cubic-bezier(0.22, 1, 0.36, 1) 1.38s both;
+}
+.intro-title-reveal {
+  animation: introTitleReveal 0.96s cubic-bezier(0.22, 1, 0.36, 1) 1.52s both;
+  will-change: transform, opacity;
+}
+.intro-motto-in {
+  animation: introFadeRise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 2.02s both;
+}
+.intro-badges-in {
+  animation: introFadeRise 0.68s cubic-bezier(0.22, 1, 0.36, 1) 2.38s both;
+}
+.intro-progress-fill {
+  animation: introProgressFill 4.05s linear forwards;
+  will-change: transform;
+}
+.intro-light-sweep {
+  background: linear-gradient(90deg, transparent, rgba(255, 240, 200, 0.28), transparent);
+  animation: introLightSweep 3.2s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both;
   will-change: transform, opacity;
 }
