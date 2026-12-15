@@ -163,6 +163,7 @@ export function MapCanvas({
   const anchor = origin ?? board.tokens.find(t => t.id === selected) ?? board.tokens.find(t => actorId && t.actorId === actorId) ?? board.tokens.find(t => t.kind === 'pc');
   const [activeDoorNotice, setActiveDoorNotice] = useState<string | null>(null);
   const pointers = useRef(new Map<number, MapPoint>());
+  const suppressTap = useRef(false);
   const pinch = useRef<{ center: MapPoint; span: number; camera: Camera } | null>(null);
   const { mapCommand, pingMap, mapPing, isStreaming, mapBusy } = useAppStore();
   const [pulse, setPulse] = useState<ExternalMapPing | null>(null);
@@ -253,6 +254,7 @@ export function MapCanvas({
     const el = svg.current;
     let frame = 0;
     setFlash(true);
+    el.scrollIntoView({ block: 'nearest' });
     const timer = window.setTimeout(() => setFlash(false), 2300);
     frame = requestAnimationFrame(() => {
       const { width, height } = el.getBoundingClientRect();
@@ -269,7 +271,7 @@ export function MapCanvas({
       frame = requestAnimationFrame(step);
     });
     return () => { clearTimeout(timer); cancelAnimationFrame(frame); };
-  }, [focusZone]);
+  }, [focusZone, branchId]);
 
   useEffect(() => {
     setPresetFallback(false);
@@ -358,7 +360,7 @@ export function MapCanvas({
     if (readOnly || mapBusy || isStreaming || !onToggleDoor) return;
     setActiveHotspotId(null);
     setDoorId(door.id);
-    if (gm && (door.secret || door.locked)) return;
+    if (gm && (door.secret || door.locked)) { setActiveDoorNotice(null); return; }
     if (!gm && door.locked) {
       playDoorSfx('locked');
       setActiveDoorNotice(`「${door.label ?? '门扇'}」已上锁，需先寻找钥匙/撬锁或由房主解锁`);
@@ -372,6 +374,7 @@ export function MapCanvas({
 
   function down(e: PointerEvent<SVGSVGElement>) {
     if (e.button !== 0 && e.button !== 1) return;
+    if (!pointers.current.size) suppressTap.current = false;
     const marker = !readOnly && (e.target as Element).closest('[data-door],[data-hotspot],[data-switch]');
     if (marker && e.pointerType !== 'touch') return;
     const el = e.currentTarget;
@@ -380,6 +383,7 @@ export function MapCanvas({
     const tokenId = (e.target as Element).closest('[data-token]')?.getAttribute('data-token');
     pointers.current.set(e.pointerId, pos);
     if (pointers.current.size > 1) {
+      suppressTap.current = true;
       // A second contact turns a pending marker tap into a canvas gesture.
       for (const id of pointers.current.keys()) el.setPointerCapture(id);
       const [a, b] = pointers.current.values();
@@ -572,6 +576,12 @@ export function MapCanvas({
         style={{
           cursor:
             readOnly || tool === 'move' ? (gesture ? 'grabbing' : 'grab') : tool === 'select' ? 'default' : 'crosshair'
+        }}
+        onClickCapture={e => {
+          if (suppressTap.current && e.detail > 0) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
         }}
         onPointerDown={down}
         onPointerMove={move}
@@ -1104,7 +1114,7 @@ export function MapCanvas({
                 }}
                 className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-semibold hover:brightness-105 cursor-pointer"
               >
-                🔍 立即勘察
+                ⚡ 立即调查
               </button>
             )}
             {onFillHotspotDraft && (

@@ -359,7 +359,7 @@ describe('v2.2 ArcaneMap-inspired tabletop integration: public display, tactical
       });
       const unknown = await switchLight('missing');
       expect(unknown.statusCode).toBe(403);
-      for (const id of ['l_secret', 'l_lock']) {
+      for (const id of ['l_secret', 'l_lock', 'invalid.id']) {
         const res = await switchLight(id);
         expect([res.statusCode, res.body]).toEqual([403, unknown.body]);
       }

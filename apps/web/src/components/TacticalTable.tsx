@@ -163,7 +163,7 @@ export function TacticalTable({
   const [shape, setShape] = useState<Shape>('直线测距');
   const [fromToken, setFromToken] = useState(false);
   const [showZones, setShowZones] = useState(Boolean(roomId));
-  const [focusId, setFocusId] = useState(roomId);
+  const [focusId, setFocusId] = useState<string | undefined>(roomId);
   const [strip, setStrip] = useState('');
   const [tool, setTool] = useState<Tool>('move');
   const [fullscreen, setFullscreen] = useState(false);
@@ -882,6 +882,7 @@ export function TacticalTable({
                   onClick={() => {
                     if (lockedOutForPlayer) {
                       playDoorSfx('locked');
+                      onFillHotspotDraft?.('我检查' + (d.label ?? '门扇') + '的门锁并尝试撬锁。');
                       toast(`「${d.label ?? '门扇'}」已上锁，需在剧情中解锁或由房主打开`);
                       return;
                     }
@@ -890,7 +891,7 @@ export function TacticalTable({
                   }}
                   className="px-1.5 py-0.2 rounded bg-[var(--accent-soft)] text-[var(--accent)] font-semibold hover:brightness-110 cursor-pointer disabled:opacity-50"
                 >
-                  {d.open ? '关门' : lockedOutForPlayer ? '锁住' : '开门'}
+                  {d.open ? '关门' : lockedOutForPlayer ? '检查门锁' : '开门'}
                 </button>
                 {gm && (
                   <>

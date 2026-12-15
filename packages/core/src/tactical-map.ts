@@ -74,7 +74,12 @@ export function validateMap(state: WorldState, command: Command, seat: Seat): Va
   if (!isMapAction(action) || seat.id !== command.seatId || seat.campaignId !== command.campaignId) return denied;
   if (seat.role !== 'gm' && action !== 'MOVE_MAP_TOKEN' && action !== 'TOGGLE_MAP_DOOR' && action !== 'TOGGLE_MAP_LIGHT') return denied;
   const parsed = payloads[action].safeParse(command.payload);
-  if (!parsed.success) return { ok: false, error: '无效的地图参数' };
+  if (!parsed.success) {
+    if (action === 'TOGGLE_MAP_LIGHT' && seat.role !== 'gm') {
+      return { ok: false, error: '仅 GM 或已入座玩家可操作公开且未锁定的光源' };
+    }
+    return { ok: false, error: '无效的地图参数' };
+  }
   const p = parsed.data;
   if (action === 'SET_TACTICAL_MAP') {
     const board = p as ReturnType<typeof SetTacticalMapPayloadSchema.parse>;
