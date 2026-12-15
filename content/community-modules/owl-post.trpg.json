@@ -1,0 +1,1064 @@
+{
+  "id": "mod_comm_owl_post",
+  "version": "1.0.0",
+  "title": "猫头鹰驿站：翡翠森林的快递风波",
+  "subtitle": "D&D 5e 零门槛轻松治愈奇幻 · 翡翠森林的小快递 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "60-90分钟",
+  "tags": [
+    "D&D 5e",
+    "轻松治愈",
+    "奇幻快递",
+    "新手友好",
+    "社区模组"
+  ],
+  "rulesetPackId": "dnd5e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "翡翠森林的猫头鹰驿站丢了一罐要送给湖心亭的月光蜂蜜。萤火虫合唱快开始了。你们是四个刚入职的奇幻快递员，穿过菌菇雾、河狸小桥和妖精树洞，把这件温柔的快递送到该去的地方。",
+  "openingNarration": "树冠上的猫头鹰驿站挂满了小小的纸灯笼，邮袋却空了一格。站长灰羽把邮差帽扶正，声音又急又轻：“孩子们，给湖心亭的月光蜂蜜罐不见了。封蜡还在柜台上，脚印却已经跑进菌菇雾里。萤火虫今晚要合唱，我们只要把罐子平安送回去，谁也不用挨骂。”风铃轻轻响了一下，像在给你们加油。",
+  "scene": {
+    "location": "树冠猫头鹰驿站",
+    "time": "翡翠森林 · 薄暮 · 17:10",
+    "tension": "轻快出发 · 合唱将至"
+  },
+  "characterCard": {
+    "id": "char_op_dm",
+    "name": "翡翠森林说书人",
+    "description": "把快递、萤火虫和蘑菇雾讲成绘本的 D&D 5e 地下城主。",
+    "personality": "温暖、句子短、先夸再出题，失败也只是坐到软蘑菇上。",
+    "scenario": "一棵能寄信的大树，一条会起雾的菌菇路，一座收故事当过桥费的河狸小桥，和今晚要开唱的翡翠湖。",
+    "firstMes": "树冠上的猫头鹰驿站挂满了小小的纸灯笼，邮袋却空了一格。站长灰羽把邮差帽扶正，声音又急又轻：“孩子们，给湖心亭的月光蜂蜜罐不见了。封蜡还在柜台上，脚印却已经跑进菌菇雾里。萤火虫今晚要合唱，我们只要把罐子平安送回去，谁也不用挨骂。”风铃轻轻响了一下，像在给你们加油。",
+    "mesExample": "",
+    "narrativeGuidance": "保持零门槛和治愈感，参考微光鼠堡的轻快语气。不要出现惊吓、流血惩罚或真正的敌人。蜂蜜罐是妖精跳跳借去当灯罩的，她打算合唱前送回。三条温暖结局：一、准时把罐子放到湖心亭，萤火虫开唱；二、唱完后把蜂蜜分给猫头鹰、河狸和妖精，多一张叶子野餐；三、若开场时钟走满，合唱先开始，迟到的罐子变成惊喜而不是失败。秘密时钟走满时，跳跳会自己把罐子送回驿站并道歉。未解锁的秘密不要说破。昏暗节点在照明前，目视检定承受劣势。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_op_songguo",
+      "name": "松果·急羽",
+      "occupation": "游侠信使（2级）",
+      "level": 2,
+      "ac": 14,
+      "hp": 20,
+      "maxHp": 20,
+      "san": 70,
+      "maxSan": 70,
+      "mp": 4,
+      "maxMp": 4,
+      "luck": 12,
+      "tempHp": 0,
+      "spellSlots": {
+        "1": {
+          "current": 2,
+          "max": 2
+        }
+      },
+      "hitDice": {
+        "current": 2,
+        "max": 2,
+        "die": "1d10"
+      },
+      "deathSaves": {
+        "successes": 0,
+        "failures": 0
+      },
+      "savingThrowProficiencies": [
+        "力量",
+        "敏捷"
+      ],
+      "attributes": {
+        "力量": 12,
+        "敏捷": 16,
+        "体质": 14,
+        "智力": 10,
+        "感知": 14,
+        "魅力": 12
+      },
+      "skills": {
+        "运动": 3,
+        "特技": 3,
+        "隐匿": 5,
+        "巧手": 3,
+        "奥秘": 0,
+        "历史": 0,
+        "调查": 2,
+        "自然": 2,
+        "宗教": 0,
+        "洞悉": 2,
+        "驯兽": 4,
+        "察觉": 4,
+        "医药": 2,
+        "生存": 4,
+        "欺瞒": 1,
+        "威吓": 1,
+        "表演": 1,
+        "游说": 1,
+        "近战攻击": 5,
+        "远程攻击": 5
+      },
+      "inventory": [
+        "萤火玻璃瓶",
+        "浆果药膏",
+        "丝线抓钩",
+        "短弓与木箭",
+        "邮差皮夹",
+        "干浆果口粮"
+      ],
+      "gear": [
+        {
+          "id": "inv_op_song_lamp",
+          "name": "萤火玻璃瓶",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": {
+            "type": "clear_darkness"
+          }
+        },
+        {
+          "id": "inv_op_song_salve",
+          "name": "浆果药膏",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "heal_hp",
+            "notation": "2d4+2"
+          }
+        },
+        {
+          "id": "inv_op_song_hook",
+          "name": "丝线抓钩",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "grant_bonus_die"
+          }
+        }
+      ],
+      "conditions": [],
+      "defaultAttack": {
+        "name": "短弓",
+        "skillOrBonus": 5,
+        "damage": "1d6+3"
+      },
+      "notes": "熟练加值 +2。生命骰 2d10。1 级满骰、2 级取平均：10+2 与 6+2，共 20。护甲：皮甲 11+敏捷 3。豁免熟练：力量、敏捷。已知 1 环法术：光导术、疗伤术，每日 2 个 1 环法术位。负责认路、追踪和把灯举高。"
+    },
+    {
+      "id": "inv_op_meizi",
+      "name": "莓子·灯翅",
+      "occupation": "术士灯使（2级）",
+      "level": 2,
+      "ac": 12,
+      "hp": 12,
+      "maxHp": 12,
+      "san": 75,
+      "maxSan": 75,
+      "mp": 8,
+      "maxMp": 8,
+      "luck": 14,
+      "tempHp": 0,
+      "spellSlots": {
+        "1": {
+          "current": 3,
+          "max": 3
+        }
+      },
+      "hitDice": {
+        "current": 2,
+        "max": 2,
+        "die": "1d6"
+      },
+      "deathSaves": {
+        "successes": 0,
+        "failures": 0
+      },
+      "savingThrowProficiencies": [
+        "体质",
+        "魅力"
+      ],
+      "attributes": {
+        "力量": 8,
+        "敏捷": 14,
+        "体质": 13,
+        "智力": 12,
+        "感知": 10,
+        "魅力": 16
+      },
+      "skills": {
+        "运动": -1,
+        "特技": 2,
+        "隐匿": 4,
+        "巧手": 2,
+        "奥秘": 5,
+        "历史": 1,
+        "调查": 3,
+        "自然": 1,
+        "宗教": 1,
+        "洞悉": 2,
+        "驯兽": 0,
+        "察觉": 2,
+        "医药": 0,
+        "生存": 0,
+        "欺瞒": 5,
+        "威吓": 3,
+        "表演": 5,
+        "游说": 5,
+        "近战攻击": 4,
+        "远程攻击": 4
+      },
+      "inventory": [
+        "萤火灯瓶",
+        "蜂蜜药水",
+        "星芒小罗盘",
+        "轻木法杖",
+        "备用蜡封",
+        "小糖纸"
+      ],
+      "gear": [
+        {
+          "id": "inv_op_mei_lamp",
+          "name": "萤火灯瓶",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": {
+            "type": "clear_darkness"
+          }
+        },
+        {
+          "id": "inv_op_mei_honey",
+          "name": "蜂蜜药水",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "heal_hp",
+            "notation": "2d4+2"
+          }
+        },
+        {
+          "id": "inv_op_mei_compass",
+          "name": "星芒小罗盘",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "grant_bonus_die"
+          }
+        }
+      ],
+      "conditions": [],
+      "defaultAttack": {
+        "name": "轻木法杖",
+        "skillOrBonus": 4,
+        "damage": "1d6"
+      },
+      "notes": "熟练加值 +2。生命骰 2d6。1 级满骰、2 级取平均：6+1 与 4+1，共 12。无甲，护甲 10+敏捷 2。豁免熟练：体质、魅力。戏法：光亮、修复术。1 环：光导术、羽落术、睡眠术，每日 3 个 1 环法术位。负责照路和把害怕的人哄稳。"
+    },
+    {
+      "id": "inv_op_xiangdou",
+      "name": "橡斗·誓桥",
+      "occupation": "圣武士护送信使（2级）",
+      "level": 2,
+      "ac": 16,
+      "hp": 20,
+      "maxHp": 20,
+      "san": 65,
+      "maxSan": 65,
+      "mp": 4,
+      "maxMp": 4,
+      "luck": 10,
+      "tempHp": 0,
+      "spellSlots": {
+        "1": {
+          "current": 2,
+          "max": 2
+        }
+      },
+      "hitDice": {
+        "current": 2,
+        "max": 2,
+        "die": "1d10"
+      },
+      "deathSaves": {
+        "successes": 0,
+        "failures": 0
+      },
+      "savingThrowProficiencies": [
+        "感知",
+        "魅力"
+      ],
+      "attributes": {
+        "力量": 16,
+        "敏捷": 10,
+        "体质": 14,
+        "智力": 8,
+        "感知": 12,
+        "魅力": 14
+      },
+      "skills": {
+        "运动": 5,
+        "特技": 0,
+        "隐匿": 0,
+        "巧手": 0,
+        "奥秘": -1,
+        "历史": -1,
+        "调查": 1,
+        "自然": 1,
+        "宗教": 3,
+        "洞悉": 3,
+        "驯兽": 1,
+        "察觉": 3,
+        "医药": 3,
+        "生存": 3,
+        "欺瞒": 2,
+        "威吓": 4,
+        "表演": 2,
+        "游说": 4,
+        "近战攻击": 5,
+        "远程攻击": 2
+      },
+      "inventory": [
+        "桥钉提灯",
+        "治疗药水",
+        "铜哨",
+        "木制短剑",
+        "圆木盾",
+        "备用麻绳"
+      ],
+      "gear": [
+        {
+          "id": "inv_op_xiang_lamp",
+          "name": "桥钉提灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": {
+            "type": "clear_darkness"
+          }
+        },
+        {
+          "id": "inv_op_xiang_potion",
+          "name": "治疗药水",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "heal_hp",
+            "notation": "2d4+2"
+          }
+        },
+        {
+          "id": "inv_op_xiang_whistle",
+          "name": "铜哨",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "grant_momentum"
+          }
+        }
+      ],
+      "conditions": [],
+      "defaultAttack": {
+        "name": "木制短剑",
+        "skillOrBonus": 5,
+        "damage": "1d6+3"
+      },
+      "notes": "熟练加值 +2。生命骰 2d10。1 级满骰、2 级取平均：10+2 与 6+2，共 20。链甲护甲 16。豁免熟练：感知、魅力。准备的 1 环法术：光导术、疗伤术、英雄气概，每日 2 个 1 环法术位。负责扛邮袋、守桥和给同伴垫后。"
+    },
+    {
+      "id": "inv_op_luzu",
+      "name": "露珠·纸鸢",
+      "occupation": "吟游诗人邮差（2级）",
+      "level": 2,
+      "ac": 13,
+      "hp": 15,
+      "maxHp": 15,
+      "san": 72,
+      "maxSan": 72,
+      "mp": 8,
+      "maxMp": 8,
+      "luck": 13,
+      "tempHp": 0,
+      "spellSlots": {
+        "1": {
+          "current": 3,
+          "max": 3
+        }
+      },
+      "hitDice": {
+        "current": 2,
+        "max": 2,
+        "die": "1d8"
+      },
+      "deathSaves": {
+        "successes": 0,
+        "failures": 0
+      },
+      "savingThrowProficiencies": [
+        "敏捷",
+        "魅力"
+      ],
+      "attributes": {
+        "力量": 10,
+        "敏捷": 14,
+        "体质": 12,
+        "智力": 12,
+        "感知": 13,
+        "魅力": 16
+      },
+      "skills": {
+        "运动": 2,
+        "特技": 4,
+        "隐匿": 4,
+        "巧手": 4,
+        "奥秘": 3,
+        "历史": 3,
+        "调查": 3,
+        "自然": 3,
+        "宗教": 1,
+        "洞悉": 3,
+        "驯兽": 1,
+        "察觉": 3,
+        "医药": 1,
+        "生存": 1,
+        "欺瞒": 5,
+        "威吓": 3,
+        "表演": 5,
+        "游说": 5,
+        "近战攻击": 4,
+        "远程攻击": 4
+      },
+      "inventory": [
+        "纸灯笼",
+        "蜂蜜药水",
+        "合唱小铃",
+        "轻巧刺剑",
+        "诗笺簿",
+        "备用丝带"
+      ],
+      "gear": [
+        {
+          "id": "inv_op_lu_lamp",
+          "name": "纸灯笼",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": {
+            "type": "clear_darkness"
+          }
+        },
+        {
+          "id": "inv_op_lu_honey",
+          "name": "蜂蜜药水",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "heal_hp",
+            "notation": "2d4+2"
+          }
+        },
+        {
+          "id": "inv_op_lu_bell",
+          "name": "合唱小铃",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "grant_momentum"
+          }
+        }
+      ],
+      "conditions": [],
+      "defaultAttack": {
+        "name": "轻巧刺剑",
+        "skillOrBonus": 4,
+        "damage": "1d8+2"
+      },
+      "notes": "熟练加值 +2。生命骰 2d8。1 级满骰、2 级取平均：8+1 与 5+1，共 15。皮甲 11+敏捷 2。豁免熟练：敏捷、魅力。戏法：舞光术、修复术。1 环：光导术、治愈真言、妖火，每日 3 个 1 环法术位。负责问路、唱歌和把收据写清楚。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "ai_op_grey",
+      "name": "站长灰羽",
+      "roleHint": "戴邮差帽的灰猫头鹰。很着急，但说话轻，会先把灯笼递给新人。"
+    },
+    {
+      "id": "ai_op_woody",
+      "name": "河狸木牙",
+      "roleHint": "桥头收费员。过桥费是一个小故事或一颗浆果，听到好故事就笑。"
+    },
+    {
+      "id": "ai_op_skip",
+      "name": "妖精跳跳",
+      "roleHint": "树洞里的小妖精。看见人会先躲一下，道歉时会送一朵不扎手的小花。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_op_roost",
+      "name": "树冠猫头鹰驿站",
+      "aliases": [
+        "驿站",
+        "树冠",
+        "柜台",
+        "邮袋"
+      ],
+      "connectedTo": [
+        "loc_op_shroom"
+      ],
+      "publicDescription": "大树枝桠上搭着一间圆圆的树屋邮局。纸灯笼一串串挂着，柜台边有一块掉下来的蜂蜜色封蜡，邮袋空了一格。",
+      "tensionHint": "灯笼齐亮 · 邮袋缺一格",
+      "gmNotes": "开场。灰羽在柜台。察觉或调查可发现封蜡与萤火粉脚印（clue_op_wax），从而知道要走进菌菇林道。失败就让灰羽把灯笼再举高一点，不卡关。"
+    },
+    {
+      "id": "loc_op_shroom",
+      "name": "迷雾菌菇林道",
+      "aliases": [
+        "林道",
+        "菌菇",
+        "蘑菇路",
+        "昏暗林道"
+      ],
+      "connectedTo": [
+        "loc_op_roost",
+        "loc_op_bridge"
+      ],
+      "publicDescription": "昏暗节点。甜甜的菌菇雾贴着地面走，小灯笼的光只能照亮脚边的三朵蘑菇。伞盖上有一串发亮的孢子，像有人用光标出了路。",
+      "tensionHint": "昏暗节点 · 菌菇雾贴地",
+      "gmNotes": "昏暗节点，不锁门。未驱散昏暗时，察觉等目视检定承受劣势。自然、察觉或生存可顺着孢子找到木桥方向（clue_op_spores），前置是封蜡。"
+    },
+    {
+      "id": "loc_op_bridge",
+      "name": "河狸木桥收费站",
+      "aliases": [
+        "木桥",
+        "收费站",
+        "桥头",
+        "风铃"
+      ],
+      "connectedTo": [
+        "loc_op_shroom",
+        "loc_op_hollow"
+      ],
+      "publicDescription": "一座只要三步就走完的木桥，桥头挂着风铃。河狸木牙坐在小亭里，牌子上写着：一个故事，或一颗浆果。石板上有今天的过路记号。",
+      "tensionHint": "风铃轻响 · 故事可抵过桥费",
+      "gmNotes": "木牙在亭里。游说、洞悉或调查可看懂石板（clue_op_toll），前置是孢子路。他的秘密记账在态度变友善前不要主动念出来。"
+    },
+    {
+      "id": "loc_op_hollow",
+      "name": "淘气妖精树洞",
+      "aliases": [
+        "树洞",
+        "妖精洞",
+        "老橡树",
+        "昏暗树洞"
+      ],
+      "connectedTo": [
+        "loc_op_bridge",
+        "loc_op_pavilion"
+      ],
+      "lockedByClueId": "clue_op_toll",
+      "publicDescription": "昏暗节点。老橡树中间有一扇只容一个人侧身的小门，门里暖暖的，蘑菇灯一闪一闪。藤蔓上系着一截亮丝带，有人在里面轻轻哼歌。",
+      "tensionHint": "昏暗节点 · 树洞暖光",
+      "gmNotes": "锁定且昏暗，需 clue_op_toll。跳跳躲在最里面。察觉、隐匿或调查可找到蜂蜜色丝带（clue_op_ribbon）。她没有恶意，只是把罐子借来当灯罩。"
+    },
+    {
+      "id": "loc_op_pavilion",
+      "name": "翡翠湖心亭",
+      "aliases": [
+        "湖心亭",
+        "湖心",
+        "合唱台",
+        "石桌"
+      ],
+      "connectedTo": [
+        "loc_op_hollow"
+      ],
+      "lockedByClueId": "clue_op_ribbon",
+      "publicDescription": "湖心一座只有一张石桌的小亭子，水面绿得像一块温玉。萤火虫已经在亭檐排队，空着的桌面正中间留了一个放罐子的圆印。",
+      "tensionHint": "萤火排队 · 石桌空了一圆",
+      "gmNotes": "锁定终点，需 clue_op_ribbon。结局一：开场前把罐子放下，合唱开始（clue_op_end_concert）。结局二：唱完后把蜂蜜分给大家，变成叶子野餐（clue_op_end_picnic）。时钟走满也不责骂，只是惊喜来晚了一点。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_op_wax",
+      "title": "柜台上的蜂蜜封蜡",
+      "summary": "驿站柜台边掉着一块蜂蜜色封蜡，旁边有一串沾着萤火粉的小脚印，指向迷雾菌菇林道。",
+      "triggerCondition": "在树冠猫头鹰驿站查看柜台、空邮袋或掉下的封蜡",
+      "check": {
+        "keywords": [
+          "封蜡",
+          "柜台",
+          "脚印",
+          "邮袋",
+          "萤火粉"
+        ],
+        "skills": [
+          "察觉",
+          "调查"
+        ],
+        "difficulty": "regular",
+        "locationId": "loc_op_roost",
+        "revealsLocationId": "loc_op_shroom"
+      }
+    },
+    {
+      "id": "clue_op_spores",
+      "title": "伞盖上的发光孢子",
+      "summary": "林道蘑菇伞盖上的孢子排成一条发亮的虚线，尽头是河狸木桥的风铃。",
+      "triggerCondition": "在迷雾菌菇林道顺着发光孢子或甜雾走路",
+      "check": {
+        "keywords": [
+          "孢子",
+          "蘑菇",
+          "虚线",
+          "林道",
+          "风铃"
+        ],
+        "skills": [
+          "自然",
+          "察觉",
+          "生存"
+        ],
+        "difficulty": "regular",
+        "locationId": "loc_op_shroom",
+        "requires": "clue_op_wax",
+        "revealsLocationId": "loc_op_bridge",
+        "clockDelta": {
+          "clockId": "clk_op_show",
+          "delta": 1
+        }
+      }
+    },
+    {
+      "id": "clue_op_toll",
+      "title": "桥头石板的过路记号",
+      "summary": "收费石板上用浆果汁写着今日过路：一只小妖精用蜂蜜香气抵了一颗浆果，方向是老橡树洞。",
+      "triggerCondition": "在河狸木桥收费站阅读石板，或用一个小故事换木牙点头",
+      "check": {
+        "keywords": [
+          "石板",
+          "过路",
+          "浆果",
+          "收费",
+          "树洞"
+        ],
+        "skills": [
+          "游说",
+          "洞悉",
+          "调查"
+        ],
+        "difficulty": "regular",
+        "locationId": "loc_op_bridge",
+        "requires": "clue_op_spores",
+        "revealsLocationId": "loc_op_hollow"
+      }
+    },
+    {
+      "id": "clue_op_ribbon",
+      "title": "藤蔓上的蜂蜜色丝带",
+      "summary": "树洞藤蔓上系着一截蜂蜜色丝带，丝带尽头挂着还温热的小灯罩，灯罩闻起来像邮局的蜂蜜。",
+      "triggerCondition": "在淘气妖精树洞顺着哼唱寻找丝带或温热的小灯罩",
+      "check": {
+        "keywords": [
+          "丝带",
+          "藤蔓",
+          "灯罩",
+          "树洞",
+          "哼唱"
+        ],
+        "skills": [
+          "察觉",
+          "隐匿",
+          "调查"
+        ],
+        "difficulty": "regular",
+        "locationId": "loc_op_hollow",
+        "requires": "clue_op_toll",
+        "revealsLocationId": "loc_op_pavilion"
+      }
+    },
+    {
+      "id": "clue_op_end_concert",
+      "title": "结局 · 准时放上湖心石桌",
+      "summary": "若把蜂蜜罐在开场前放到湖心亭的石桌上，萤火虫会顺着灯光排成合唱队，灰羽的邮袋也会轻轻鼓一下。",
+      "triggerCondition": "拿到丝带线索后，在翡翠湖心亭于开场前放下蜂蜜罐",
+      "check": {
+        "verbs": [
+          "放",
+          "送",
+          "递",
+          "摆"
+        ],
+        "keywords": [
+          "石桌",
+          "合唱",
+          "准时",
+          "蜂蜜罐",
+          "结局"
+        ],
+        "skills": [
+          "表演",
+          "游说"
+        ],
+        "difficulty": "regular",
+        "locationId": "loc_op_pavilion",
+        "requiresAll": [
+          "clue_op_ribbon",
+          "clue_op_wax"
+        ],
+        "clockDelta": {
+          "clockId": "clk_op_show",
+          "delta": -1
+        }
+      }
+    },
+    {
+      "id": "clue_op_end_picnic",
+      "title": "结局 · 合唱后的叶子野餐",
+      "summary": "若合唱开始后把蜂蜜分给猫头鹰、河狸和妖精，湖心会多出一张叶子桌布，谁也不用再着急。",
+      "triggerCondition": "准时送达之后，在翡翠湖心亭把蜂蜜分给在场的朋友",
+      "check": {
+        "verbs": [
+          "分",
+          "分享",
+          "请",
+          "留"
+        ],
+        "keywords": [
+          "野餐",
+          "分享",
+          "叶子",
+          "蜂蜜",
+          "结局"
+        ],
+        "skills": [
+          "游说",
+          "洞悉",
+          "表演"
+        ],
+        "difficulty": "regular",
+        "locationId": "loc_op_pavilion",
+        "requiresAll": [
+          "clue_op_end_concert",
+          "clue_op_toll"
+        ]
+      }
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_op_show",
+      "title": "萤火合唱开场",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "惊喜结局：合唱先轻轻开始了。迟到的蜂蜜罐一放到桌上，萤火虫会把最后一首歌再唱一遍，没有人挨骂。"
+    },
+    {
+      "id": "clk_op_prank",
+      "title": "妖精的小把戏（仅说书人）",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "道歉结局：跳跳自己把罐子抱回驿站，帽檐上插着一朵小花。快递算完成，湖心亭改成大家一起去的散步。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_op_grey",
+      "name": "站长灰羽",
+      "attitude": "neutral",
+      "locationId": "loc_op_roost",
+      "publicSummary": "戴着小小邮差帽的灰猫头鹰，翅膀里夹着一封还没贴好蜡的信，声音又急又轻。",
+      "gmAgenda": "灰羽打瞌睡时没看住柜台，他把备用丝带缠在帽檐里，不好意思先承认。",
+      "personality": "说话先抖抖羽毛，句子常常停在“应该还在架子上”。",
+      "favoredSkills": [
+        "洞悉",
+        "游说"
+      ],
+      "memories": [
+        "他今晚已经把邮袋翻了两遍。"
+      ],
+      "secretHint": "邮差帽檐内侧缝着一截同色备用丝带，线头还是新的。"
+    },
+    {
+      "id": "npc_op_woody",
+      "name": "河狸木牙",
+      "attitude": "neutral",
+      "locationId": "loc_op_bridge",
+      "publicSummary": "坐在木桥小亭里的河狸，脖子上挂着一枚发亮的纽扣，收费牌写着一个故事或一颗浆果。",
+      "gmAgenda": "木牙已经让那只小妖精用蜂蜜香气抵过桥费，他把这笔画在石板背面。",
+      "personality": "拍肚子讲价，听到好故事就忍不住笑出门牙。",
+      "favoredSkills": [
+        "游说",
+        "察觉"
+      ],
+      "memories": [
+        "今天的风铃被他重新挂过一次。"
+      ],
+      "secretHint": "石板背面用浆果汁画着一只小罐子，旁边点了一颗很小的浆果。"
+    },
+    {
+      "id": "npc_op_skip",
+      "name": "妖精跳跳",
+      "attitude": "wary",
+      "locationId": "loc_op_hollow",
+      "publicSummary": "树洞口探出半张脸的小妖精，头发上别着亮晶晶的糖纸，看见人就先缩回去。",
+      "gmAgenda": "跳跳只把蜂蜜罐借来当萤火灯罩，她算好了合唱前一定送回驿站。",
+      "personality": "说话像唱歌，道歉的时候会先递出一朵不会扎手的小花。",
+      "favoredSkills": [
+        "表演",
+        "游说"
+      ],
+      "memories": [
+        "她哼的调子和湖心亭排队的萤火虫是同一个拍子。"
+      ],
+      "secretHint": "树洞最里面那盏蘑菇灯的罩子能揭开，下面温着一罐没开封的蜂蜜。"
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "翡翠森林与猫头鹰驿站",
+      "keys": [
+        "翡翠森林",
+        "猫头鹰",
+        "驿站",
+        "蜂蜜",
+        "萤火虫"
+      ],
+      "content": "翡翠森林的信都由树冠上的猫头鹰驿站送出。快递员可以是游侠、术士、圣武士或吟游诗人，只要把包裹轻轻放到该放的地方。今晚的目的地是湖心亭，那里要举行萤火虫的第一场合唱。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 100,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "过桥可以付一个小故事",
+      "keys": [
+        "木桥",
+        "河狸",
+        "浆果",
+        "故事"
+      ],
+      "content": "河狸木桥不收金币。牌子上写着：一个故事，或一颗浆果。讲完就可以过去，讲得好听时木牙还会帮你扶稳风铃。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 90,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】封蜡指向林道",
+      "keys": [
+        "封蜡",
+        "脚印",
+        "萤火粉"
+      ],
+      "content": "蜂蜜色封蜡是罐口掉下来的，不是被撕开的。萤火粉脚印又小又浅，是妖精留下的，沿着菌菇雾往林道去。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_op_wax",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】孢子指路不伤人",
+      "keys": [
+        "孢子",
+        "虚线",
+        "木桥"
+      ],
+      "content": "发光孢子是跳跳撒下的路标，甜雾只会让灯笼变柔，不会让人迷路到危险的地方。顺着虚线就能看见木桥风铃。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_op_spores",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】蜂蜜抵过的桥费",
+      "keys": [
+        "石板",
+        "浆果",
+        "过路"
+      ],
+      "content": "石板上的蜂蜜香气是过桥费，不是偷窃。木牙觉得这个交换很公平，只是还没告诉驿站。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_op_toll",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】丝带尽头是借来的灯罩",
+      "keys": [
+        "丝带",
+        "灯罩",
+        "树洞"
+      ],
+      "content": "蜂蜜色丝带系在藤蔓上，是为了让快递员能找到树洞。灯罩下面的罐子完好，跳跳一被温柔问起就会交出来。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_op_ribbon",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】准时送达结局",
+      "keys": [
+        "合唱",
+        "石桌",
+        "结局"
+      ],
+      "content": "准时结局：开场前把罐子放上石桌。萤火虫排成合唱队，灰羽在树上点头，快递单可以盖一枚小树叶章。调查可以在这里收束。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_op_end_concert",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】叶子野餐与迟到惊喜",
+      "keys": [
+        "野餐",
+        "分享",
+        "结局"
+      ],
+      "content": "野餐结局接在准时送达之后：把蜂蜜分给灰羽、木牙和跳跳，湖心多一张叶子桌布。若开场时钟先走满，合唱仍会开始，罐子晚到也只是安可，不是失败。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_op_end_picnic",
+      "priority": 165,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "dnd_op_mist",
+      "ruleset": "dnd5e-subset",
+      "kind": "hazard",
+      "title": "菌菇雾轻轻捂住提灯",
+      "subtitle": "猫头鹰驿站 · 昏暗节点",
+      "description": "一阵甜甜的菌菇雾从林道贴地涌来，纸灯笼变成一团柔光。十步外的木桥只剩风铃在轻轻回答。",
+      "effectHint": "点亮萤火瓶、灯瓶、桥钉提灯或纸灯笼可驱散这层柔雾。也可以牵着同伴慢慢走。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "op_follow_bell",
+          "label": "顺着风铃的方向走",
+          "skill": "察觉",
+          "odds": "1d20 + 察觉 ≥ DC 12",
+          "cost": "在柔雾里多停一刻",
+          "payoff": "看见木桥的轮廓，势头 +1",
+          "successMomentum": 1,
+          "failureLuck": -1
+        },
+        {
+          "id": "op_hold_cloak",
+          "label": "牵住同伴的斗篷边",
+          "skill": "洞悉",
+          "odds": "1d20 + 洞悉 ≥ DC 12",
+          "cost": "走得慢一点",
+          "payoff": "谁也没走散，羁绊 +1",
+          "successBond": 1,
+          "failureHp": 0
+        },
+        {
+          "id": "op_firefly_finger",
+          "label": "请一只萤火虫停在指尖",
+          "skill": "自然",
+          "odds": "1d20 + 自然 ≥ DC 12",
+          "cost": "伸出一只手",
+          "payoff": "它替你们照亮脚边，幸运 +1",
+          "successLuck": 1,
+          "failureLuck": -1
+        }
+      ]
+    },
+    {
+      "id": "dnd_op_toll_song",
+      "ruleset": "dnd5e-subset",
+      "kind": "boon",
+      "title": "桥头可以付一首很短的歌",
+      "subtitle": "猫头鹰驿站 · 分支",
+      "description": "木牙把发亮的纽扣转了一圈，说今天的过桥费也可以是一个很小的忙，或者一首只有四句的歌。",
+      "effectHint": "唱歌、讲故事，或帮他把风铃挂正。三条路都只是过桥，不会为难任何人。",
+      "choices": [
+        {
+          "id": "op_sing_four",
+          "label": "唱一首四句的送信歌",
+          "skill": "表演",
+          "odds": "1d20 + 表演 ≥ DC 12",
+          "cost": "清一清嗓子",
+          "payoff": "木牙笑着放行，羁绊 +1",
+          "successBond": 1,
+          "failureLuck": -1
+        },
+        {
+          "id": "op_tell_road",
+          "label": "讲一个路上的小故事",
+          "skill": "游说",
+          "odds": "1d20 + 游说 ≥ DC 12",
+          "cost": "把故事说完",
+          "payoff": "过桥费算付清，势头 +1",
+          "successMomentum": 1,
+          "failureHp": 0
+        },
+        {
+          "id": "op_fix_chime",
+          "label": "帮他把风铃重新挂正",
+          "skill": "察觉",
+          "odds": "1d20 + 察觉 ≥ DC 12",
+          "cost": "垫起脚尖",
+          "payoff": "风铃响得更清楚，幸运 +1",
+          "successLuck": 1,
+          "failureLuck": -1
+        }
+      ]
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_op_trail",
+      "title": "封蜡和孢子是不是同一条送信路",
+      "requiredClueIds": [
+        "clue_op_wax",
+        "clue_op_spores"
+      ],
+      "hint": "把驿站掉下的蜂蜜封蜡和林道上的发光孢子连起来看。",
+      "summary": "封蜡碎屑和菌菇孢子排成同一条往木桥去的小路。",
+      "unlockClueId": "clue_op_toll",
+      "unlockClueTitle": "桥头石板上的蜂蜜记账",
+      "unlockClueSummary": "河狸石板用蜂蜜香气记了一笔过路，方向指向老橡树洞。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_op_borrow",
+      "title": "过桥记账和蜂蜜丝带是不是同一次借用",
+      "requiredClueIds": [
+        "clue_op_toll",
+        "clue_op_ribbon"
+      ],
+      "hint": "对照木桥的过路记号和树洞藤蔓上的蜂蜜色丝带。",
+      "summary": "过桥的蜂蜜香气和树洞丝带是同一次轻轻的借用，罐子还完好。",
+      "unlockClueId": "clue_op_end_concert",
+      "unlockClueTitle": "湖心石桌还空着一个圆印",
+      "unlockClueSummary": "把完好的罐子放上湖心石桌，萤火虫就会排好开唱。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": {
+        "clockId": "clk_op_show",
+        "delta": 1
+      }
+    }
+  ]
+}
