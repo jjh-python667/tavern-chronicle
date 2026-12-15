@@ -22,7 +22,14 @@ export const GEAR_CATALOG: Record<string, GearTemplate> = {
   盗贼工具组: { kind: 'tool', uses: 3, effect: { type: 'grant_bonus_die' } },
   治疗药水: { kind: 'consumable', uses: 1, effect: { type: 'heal_hp', notation: '2d4+2' } },
   圣水: { kind: 'consumable', uses: 1, effect: { type: 'restore_san', amount: 2 } },
-  烟雾弹: { kind: 'consumable', uses: 1, effect: { type: 'grant_bonus_die' } }
+  烟雾弹: { kind: 'consumable', uses: 1, effect: { type: 'grant_bonus_die' } },
+  防风煤油灯: { kind: 'tool', uses: 3, effect: { type: 'clear_darkness' } },
+  安神香囊: { kind: 'consumable', uses: 2, effect: { type: 'restore_san', amount: 2 } },
+  朱砂符纸: { kind: 'consumable', uses: 2, effect: { type: 'grant_bonus_die' } },
+  魔导照明晶: { kind: 'tool', uses: 3, effect: { type: 'clear_darkness' } },
+  风语药剂: { kind: 'consumable', uses: 2, effect: { type: 'heal_hp', notation: '2d4+2' } },
+  星尘罗盘: { kind: 'tool', uses: 2, effect: { type: 'grant_bonus_die' } },
+  铜哨信号: { kind: 'tool', uses: 2, effect: { type: 'grant_momentum' } }
 };
 
 export function gearEffectLabel(effect: GearEffect): string {

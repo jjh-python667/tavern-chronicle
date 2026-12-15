@@ -253,6 +253,32 @@ export const COC_DESTINY_DECK: DestinyCard[] = [
       { id: 'go_around', label: '贴墙绕过去', skill: '潜行', odds: '潜行 ≤ 技能', cost: '放弃正中的线索', payoff: '安全通过', successLuck: 1, failureHp: -1 },
       { id: 'pry', label: '撬开夹层', skill: '机械维修', odds: '机械维修 ≤ 技能', cost: '它会先出手', payoff: '先看见它', successMomentum: 1, failureHp: -2 }
     ]
+  },
+  {
+    id: 'coc_dest_old_photo',
+    ruleset: 'coc7e-subset',
+    kind: 'twist',
+    title: '夹在相框里的旧合影',
+    subtitle: '悬疑转折 · 抉择',
+    description: '墙角跌落的旧玻璃相框背面滑出一张泛黄合照，背景里某个熟悉的身影竟出现在十年前的现场。',
+    effectHint: '细看日期、收起来追问当事人，或照原样放回暗中观察。',
+    choices: [
+      { id: 'inspect_date', label: '借光辨认背面小字', skill: '图书馆使用', odds: '图书馆使用 ≤ 技能', cost: '耽搁片刻', payoff: '发现关键年份线索，势头 +1', successMomentum: 1, failureLuck: -1 },
+      { id: 'pocket_photo', label: '收进内袋留作对质', skill: '心理学', odds: '心理学 ≤ 技能', cost: '可能引起失主警觉', payoff: '掌握谈判筹码，幸运 +3', successLuck: 3, failureLuck: -2 }
+    ]
+  },
+  {
+    id: 'coc_dest_rain_clock',
+    ruleset: 'coc7e-subset',
+    kind: 'interlude',
+    title: '屋檐下的半杯热茶',
+    subtitle: '雨夜插曲 · 羁绊',
+    description: '雨点砸在瓦檐上连成一片白噪。你们暂避廊下，分掉最后一壶温茶，趁机把零碎线索重新摆在桌上。',
+    effectHint: '互相打气，或趁安静复盘时间线。',
+    choices: [
+      { id: 'review_clues', label: '一起梳理时间线', skill: '侦查', odds: '侦查 ≤ 技能', cost: '停下休整片刻', payoff: '思路豁然开朗，势头 +1', successMomentum: 1, failureLuck: 0 },
+      { id: 'steady_nerves', label: '轻声安抚彼此', skill: '说服', odds: '说服 ≤ 技能', cost: '分享心底顾虑', payoff: '士气回稳，羁绊 +1、HP +1', successHp: 1, successBond: 1 }
+    ]
   }
 ];
 
@@ -445,6 +471,32 @@ export const DND_DESTINY_DECK: DestinyCard[] = [
       { id: 'hold', label: '憋气快步通过', skill: '运动', odds: '运动 DC 12', cost: '失败会吸入一口', payoff: '穿过去', difficulty: 'regular', failureHp: -2 },
       { id: 'high', label: '爬上壁架', skill: '特技', odds: '特技 DC 15', cost: '慢，而且会发出声音', payoff: '从上面绕开，势头 +1', difficulty: 'hard', successMomentum: 1, failureHp: -2 },
       { id: 'burn', label: '用火把压出一条廊', skill: '奥秘', odds: '奥秘 DC 12', cost: '火把短一截', payoff: '雾退开数尺', difficulty: 'regular', successMomentum: 1 }
+    ]
+  },
+  {
+    id: 'dnd_dest_wind_chime',
+    ruleset: 'dnd5e-subset',
+    kind: 'boon',
+    title: '随风苏醒的古代星铃',
+    subtitle: '奇幻奇遇 · 抉择',
+    description: '高处廊檐挂着一串刻满星辰符文的青铜风铃，一阵暖风掠过，清越的铃音似乎在呼应你们的脚步。',
+    effectHint: '解读星纹奥秘，或趁清音稳住队伍呼吸。',
+    choices: [
+      { id: 'read_chime', label: '共鸣星辰符文', skill: '奥秘', odds: '奥秘 DC 12', cost: '消耗片刻专注', payoff: '魔网顺畅，势头 +1', difficulty: 'regular', successMomentum: 1 },
+      { id: 'rest_chime', label: '伴铃声调整战备', skill: '察觉', odds: '察觉 DC 12', cost: '放慢推进半步', payoff: '全队精神一振，HP +2、羁绊 +1', difficulty: 'regular', successHp: 2, successBond: 1 }
+    ]
+  },
+  {
+    id: 'dnd_dest_sky_omen',
+    ruleset: 'dnd5e-subset',
+    kind: 'twist',
+    title: '掠过天际的信鸽与暗号',
+    subtitle: '旅途转折 · 抉择',
+    description: '一只脚系彩带的信鸽盘旋着落在石栏上，竹筒里卷着半张标注着隐藏岔路与风向的速写地图。',
+    effectHint: '破译速写记号，或喂食它看看它会飞向哪方。',
+    choices: [
+      { id: 'decode_sketch', label: '对照地形破译速写', skill: '调查', odds: '调查 DC 12', cost: '在亮处摊开地图', payoff: '锁定捷径，势头 +1', difficulty: 'regular', successMomentum: 1 },
+      { id: 'follow_bird', label: '喂食并追踪它飞去的塔楼', skill: '察觉', odds: '察觉 DC 12', cost: '消耗一点口粮', payoff: '提前洞察前方埋伏，势头 +1', difficulty: 'regular', successMomentum: 1 }
     ]
   }
 ];

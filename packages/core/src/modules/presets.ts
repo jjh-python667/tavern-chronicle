@@ -1939,12 +1939,657 @@ export const MODULE_ACORN_BELL: ModulePack = {
   ]
 };
 
+export const MODULE_CELADON_PAWNSHOP: ModulePack = {
+  id: 'mod_celadon_pawnshop',
+  version: '1.0.0',
+  title: '青瓷雨夜：古镇当铺的第七口箱',
+  subtitle: 'CoC 7e 1933 民国江南水乡民俗悬疑 · 烟雨古镇与死当秘辛 · 1-4人',
+  recommendedPlayers: '1-4人',
+  estimatedDuration: '60-120分钟',
+  tags: ['CoC 7e', '民国民俗', '江南水乡', '中式悬疑'],
+  rulesetPackId: 'coc7e-subset',
+  defaultMode: 'ai_gm',
+  synopsis:
+    '1933 年深秋，江南水乡「青溪镇」连降三日冷雨。百年老当铺「永安典」库房里那七口从未开封的死当樟木箱，在雨水倒流之夜传出咿呀戏腔与算盘拨珠声。老朝奉神色慌张请你们入巷查明真相，抢在子夜潮满前平息古镇异象！',
+  openingNarration:
+    '冷雨敲打着乌篷船顶，青石巷两旁的红油纸灯笼在积水里摇晃出细碎长影。百年当铺「永安典」的高木门槛前，白发老朝奉程砚秋提着一盏防风煤油灯，声音压得极低：“各位先生小姐，实在瞒不住了——库房最里头那七口光绪年间留下来的死当樟木箱，今夜戌时起竟自己响起了水磨调戏腔，柜台上的黄铜算盘也在没人碰的情况下啪啪落珠！求各位帮老朽走这一趟，千万别让后院戏台的旧事闹出人命……”',
+  scene: {
+    location: '青石烟雨码头',
+    time: '民国廿二年秋雨夜 · 21:15',
+    tension: '细雨微凉 · 戏腔隐约'
+  },
+  characterCard: {
+    id: 'char_celadon_kp',
+    name: '青溪守密人',
+    description: '精通民国江南风物、评弹戏曲、古物典当与含蓄中式志怪氛围的 CoC 7e 守密人。',
+    personality: '温润克制、善用青砖黛瓦、油纸灯笼、算盘珠响与水磨调戏腔烘托悬疑感',
+    scenario: '1933 年深秋的江南水乡古镇，连日冷雨令河水倒灌青石巷，百年当铺尘封的旧事正悄然浮出水面。',
+    firstMes:
+      '冷雨敲打着乌篷船顶，青石巷两旁的红油纸灯笼在积水里摇晃出细碎长影。百年当铺「永安典」的高木门槛前，白发老朝奉程砚秋提着一盏防风煤油灯，声音压得极低：“各位先生小姐，实在瞒不住了——库房最里头那七口光绪年间留下来的死当樟木箱，今夜戌时起竟自己响起了水磨调戏腔，柜台上的黄铜算盘也在没人碰的情况下啪啪落珠！求各位帮老朽走这一趟，千万别让后院戏台的旧事闹出人命……”',
+    mesExample: '',
+    narrativeGuidance: '保持民国中式悬疑的雅致笔触，多描写青瓷冰裂纹、檀香潮气、灯笼水影与老戏台木香；绝不提前剧透地库第七口箱的真相。'
+  },
+  presetInvestigators: [
+    {
+      id: 'inv_cp_guchangfeng',
+      name: '顾长风',
+      occupation: '报社民俗记者',
+      hp: 11,
+      maxHp: 11,
+      san: 65,
+      maxSan: 65,
+      mp: 13,
+      maxMp: 13,
+      luck: 65,
+      attributes: { STR: 50, CON: 55, SIZ: 55, DEX: 60, APP: 65, INT: 75, POW: 65, EDU: 75 },
+      skills: { 侦查: 70, 图书馆使用: 70, 心理学: 65, 说服: 65, 聆听: 60, 机械维修: 50, 潜行: 50, 急救: 45, 格斗: 40, 闪避: 40 },
+      inventory: ['防风煤油灯', '安神香囊', '朱砂符纸', '民国折叠相机', '速记采风本'],
+      gear: [
+        { id: 'inv_cp_gu_lamp', name: '防风煤油灯', kind: 'tool', uses: 3, maxUses: 3, effect: { type: 'clear_darkness' } },
+        { id: 'inv_cp_gu_sachet', name: '安神香囊', kind: 'consumable', uses: 2, maxUses: 2, effect: { type: 'restore_san', amount: 2 } },
+        { id: 'inv_cp_gu_talisman', name: '朱砂符纸', kind: 'consumable', uses: 2, maxUses: 2, effect: { type: 'grant_bonus_die' } }
+      ],
+      conditions: [],
+      notes: '【查档与交涉核心】常年走访江南古镇与老戏班，擅长从残旧当票、族谱和当事人神色中抽丝剥茧。'
+    },
+    {
+      id: 'inv_cp_shenqingwu',
+      name: '沈青梧',
+      occupation: '古物青瓷修复师',
+      hp: 10,
+      maxHp: 10,
+      san: 70,
+      maxSan: 70,
+      mp: 14,
+      maxMp: 14,
+      luck: 60,
+      attributes: { STR: 45, CON: 55, SIZ: 50, DEX: 70, APP: 60, INT: 80, POW: 70, EDU: 80 },
+      skills: { 侦查: 70, 机械维修: 65, 图书馆使用: 65, 聆听: 60, 心理学: 55, 说服: 55, 急救: 50, 潜行: 45, 格斗: 35, 闪避: 45 },
+      inventory: ['防风煤油灯', '朱砂符纸', '急救绷带', '金缮铜錾', '十倍鉴瓷放大镜'],
+      gear: [
+        { id: 'inv_cp_shen_lamp', name: '防风煤油灯', kind: 'tool', uses: 3, maxUses: 3, effect: { type: 'clear_darkness' } },
+        { id: 'inv_cp_shen_talisman', name: '朱砂符纸', kind: 'consumable', uses: 2, maxUses: 2, effect: { type: 'grant_bonus_die' } },
+        { id: 'inv_cp_shen_band', name: '急救绷带', kind: 'consumable', uses: 2, maxUses: 2, effect: { type: 'heal_hp', notation: '1d3' } }
+      ],
+      conditions: [],
+      notes: '【古器鉴真与机关好手】指尖能辨宋元青瓷釉色与老式暗锁机关，高理智且遇怪异仍能冷静观察。'
+    },
+    {
+      id: 'inv_cp_xuanlan',
+      name: '许安澜',
+      occupation: '巡捕房见习法医',
+      hp: 12,
+      maxHp: 12,
+      san: 65,
+      maxSan: 65,
+      mp: 12,
+      maxMp: 12,
+      luck: 60,
+      attributes: { STR: 60, CON: 65, SIZ: 55, DEX: 65, APP: 55, INT: 70, POW: 65, EDU: 70 },
+      skills: { 急救: 70, 侦查: 65, 聆听: 60, 格斗: 60, 图书馆使用: 55, 机械维修: 50, 心理学: 55, 说服: 50, 潜行: 55, 闪避: 55 },
+      inventory: ['外科医药箱', '防风煤油灯', '安神香囊', '巡捕房黄铜哨'],
+      gear: [
+        { id: 'inv_cp_xu_med', name: '外科医药箱', kind: 'consumable', uses: 3, maxUses: 3, effect: { type: 'heal_hp', notation: '1d3' } },
+        { id: 'inv_cp_xu_lamp', name: '防风煤油灯', kind: 'tool', uses: 3, maxUses: 3, effect: { type: 'clear_darkness' } },
+        { id: 'inv_cp_xu_sachet', name: '安神香囊', kind: 'consumable', uses: 2, maxUses: 2, effect: { type: 'restore_san', amount: 2 } }
+      ],
+      conditions: [],
+      notes: '【护卫与急救支柱】随身携带外科医药箱，既能冷静勘验痕检，也能在突发纸傀袭击时护住文职队友。'
+    }
+  ],
+  aiNpcs: [
+    { id: 'npc_cp_alley_watch', name: '更夫老宋', roleHint: '提着铜锣巡巷的本地老人，熟悉古镇水道与百年戏班旧事。' }
+  ],
+  locations: [
+    {
+      id: 'loc_cp_pier',
+      aliases: ['码头', '青石码头', '水巷', '巷口'],
+      name: '青石烟雨码头',
+      connectedTo: ['loc_cp_hall'],
+      publicDescription: '石拱桥下河水漫过半级青石阶，一艘空乌篷船系在铁环上随浪轻晃，两盏红油纸灯笼映出百年「永安典」斑驳黑漆招牌。',
+      gmNotes: '摇橹哑伯在码头廊下躲雨；向前推开高木门槛即可进入永安当铺大堂。'
+    },
+    {
+      id: 'loc_cp_hall',
+      aliases: ['大堂', '当铺', '永安典', '柜台'],
+      name: '永安当铺大堂',
+      connectedTo: ['loc_cp_pier', 'loc_cp_stage', 'loc_cp_vault'],
+      tensionHint: '算盘余响 · 青瓷映灯',
+      publicDescription: '两米高的紫檀高柜台后整齐码着青瓷瓶罐与成摞泛黄当票，柜台正中的黄铜大算盘停在奇异的数字「七·三·九」，门廊尽头通往雨打天井与后院戏台。',
+      gmNotes: '检查柜台旧当票与算盘可获得 clue_cp_tally；大堂西侧铜锁木门通往樟木地库暗室，需水渍暗账铜牌解锁。'
+    },
+    {
+      id: 'loc_cp_stage',
+      aliases: ['戏台', '后院', '回廊', '天井'],
+      name: '后院戏台回廊',
+      connectedTo: ['loc_cp_hall'],
+      tensionHint: '雨打芭蕉 · 戏腔回荡',
+      publicDescription: '青瓦回廊环绕着一座早已停演的雕花旧戏台，台柱挂着褪色水袖，残破戏折压在青瓷香炉下；评弹娘子白疏影正撑着油纸伞静立廊边。',
+      gmNotes: '勘查戏台残谱与香炉可发现 clue_cp_opera；与白疏影交涉可得知第七口箱原本供奉着镇水青瓷匣。'
+    },
+    {
+      id: 'loc_cp_vault',
+      aliases: ['地库', '暗室', '樟木库房', '第七口箱'],
+      name: '樟木地库暗室',
+      connectedTo: ['loc_cp_hall'],
+      lockedByClueId: 'clue_cp_tally',
+      tensionHint: '潮气逼人 · 七箱齐鸣',
+      publicDescription: '潮湿青砖地库内一字排开七口铜包角樟木箱，前六口均贴着完好封条，唯有第七口箱盖微启一线，露出一只泛着天青冷光的镇水青瓷莲花匣与浸水账册。',
+      gmNotes: '在此查明水渍暗账并按残谱真言归位青瓷镇水匣，即可平息整座古镇的倒流雨潮与异响！'
+    }
+  ],
+  clocks: [
+    {
+      id: 'clk_cp_flood',
+      title: '青溪河水倒灌水位',
+      current: 1,
+      max: 6,
+      visibility: 'public',
+      onCompleteNote: '河水彻底漫过当铺门槛，地库积水齐膝，必须尽快归位镇水青瓷匣。'
+    },
+    {
+      id: 'clk_cp_seven_boxes',
+      title: '七口樟木箱共鸣（仅KP）',
+      current: 0,
+      max: 4,
+      visibility: 'gm_only',
+      onCompleteNote: '第七口箱中积郁的旧戏班执念苏醒，纸傀沿天井回廊开始游走。'
+    }
+  ],
+  npcTracks: [
+    {
+      id: 'npc_pawn_master',
+      name: '老朝奉程砚秋',
+      attitude: 'neutral',
+      locationId: 'loc_cp_hall',
+      publicSummary: '在永安典守柜四十年的白发老朝奉，手中攥着黄铜钥匙串，眼神里满是愧疚与不安。',
+      gmAgenda: '年轻时曾听东家嘱托永不开封第七口死当箱，因近日修缮地库不慎移位了箱内青瓷镇水匣。'
+    },
+    {
+      id: 'npc_opera_singer',
+      name: '评弹娘子白疏影',
+      attitude: 'wary',
+      locationId: 'loc_cp_stage',
+      publicSummary: '手抱三弦琴匣、在戏台回廊避雨的青衣女子，自称只是路过寻亲，却对旧戏班曲目了如指掌。',
+      gmAgenda: '她是当年戏班班主后人，怀疑当铺私吞了镇水青瓷匣；若调查员以礼相待，会吐露安抚戏腔的尾句唱词。'
+    },
+    {
+      id: 'npc_silent_boatman',
+      name: '摇橹哑伯',
+      attitude: 'neutral',
+      locationId: 'loc_cp_pier',
+      publicSummary: '披着棕榈蓑衣的老船夫，虽不能言语，但指节指向河道水位与当铺铜牌时眼神格外清亮。',
+      gmAgenda: '记得三十年前大水夜当铺借青瓷匣镇水的旧事，能用手势指出暗室防潮机括的方向。'
+    }
+  ],
+  clues: [
+    {
+      id: 'clue_cp_tally',
+      check: {
+        keywords: ['当票', '算盘', '柜台', '账本', '铜牌', '大堂', '暗记'],
+        skills: ['侦查', '图书馆使用', '聆听'],
+        difficulty: 'regular',
+        locationId: 'loc_cp_hall'
+      },
+      title: '泛黄当票暗记与地库铜牌',
+      summary: '高柜暗格里夹着一张光绪廿九年「活当转死当」的青纸票据，注明“七箱镇水，铜牌七三九启地库”，并附带打开西侧地库木门的铜牌挂钩位置。',
+      triggerCondition: '在永安当铺大堂勘查高柜当票或黄铜算盘'
+    },
+    {
+      id: 'clue_cp_opera',
+      check: {
+        keywords: ['戏台', '残谱', '水袖', '香炉', '胭脂', '唱词', '戏腔'],
+        skills: ['侦查', '聆听', '心理学'],
+        difficulty: 'regular',
+        locationId: 'loc_cp_stage'
+      },
+      title: '戏台残谱与青瓷归位唱词',
+      summary: '青瓷香炉下压着一页朱笔圈注的戏班水磨调残谱，末尾记着“青瓷覆莲归北位，三叩檀木雨自收”，正是当年借戏祝祷镇水的口诀。',
+      triggerCondition: '在后院戏台回廊检视残破戏折、水袖或香炉'
+    },
+    {
+      id: 'clue_cp_ledger',
+      check: {
+        keywords: ['暗账', '樟木箱', '第七口', '青瓷匣', '地库', '水渍', '机括'],
+        skills: ['侦查', '机械维修', '图书馆使用'],
+        difficulty: 'regular',
+        locationId: 'loc_cp_vault'
+      },
+      title: '水渍暗账与错位的莲花机括',
+      summary: '第七口箱旁的浸水账本揭露：箱中并非邪物，而是戏班寄存在当铺的「青瓷镇水莲花匣」；上周修缮地库时匠人误把底座旋错半格，令暗渠共鸣才生出诡异戏腔与倒灌潮水。',
+      triggerCondition: '在樟木地库暗室查验第七口箱与水渍暗账'
+    },
+    {
+      id: 'clue_cp_seal',
+      check: {
+        keywords: ['归位', '镇水', '青瓷', '校准', '平息', '莲花', '封箱'],
+        verbs: ['归位', '旋', '修', '校准', '合上', '安抚', '封'],
+        skills: ['机械维修', '侦查', '图书馆使用'],
+        difficulty: 'regular',
+        locationId: 'loc_cp_vault',
+        requiresAll: ['clue_cp_tally', 'clue_cp_opera']
+      },
+      title: '尾声 · 雨歇青溪与七箱复宁',
+      summary: '随着莲花青瓷匣顺着北位机括咔哒归槽，地库暗渠的低频水鸣戛然而止，外头瓢泼冷雨渐化轻雾。老朝奉与白疏影相视释怀，百年旧约终得圆满。',
+      triggerCondition: '掌握当票暗记与残谱唱词后，在樟木地库暗室将青瓷镇水匣旋正归位'
+    }
+  ],
+  loreEntries: [
+    {
+      title: '青溪古镇与永安典公开背景',
+      keys: ['青溪', '永安典', '当铺', '樟木箱', '青瓷'],
+      content: '永安典始建于清末，背靠青溪内河暗渠，以公道保管名家书画与戏班行头闻名十里水乡。',
+      visibility: 'public',
+      unlockClueId: null,
+      priority: 120,
+      enabled: true,
+      constant: true
+    },
+    {
+      title: '【GM秘密】地库铜牌与七三九暗记',
+      keys: ['当票', '七三九', '铜牌', '地库'],
+      content: 'SECRET_CP_TALLY: 算盘停在七三九并非鬼怪恶作剧，而是老朝奉暗中留给调查员的开锁提示。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_cp_tally',
+      priority: 145,
+      enabled: true,
+      constant: false
+    },
+    {
+      title: '【GM秘密】旧戏班镇水戏曲真意',
+      keys: ['戏腔', '残谱', '水磨调', '镇水'],
+      content: 'SECRET_CP_OPERA: 戏腔实为暗渠水流穿过莲花青瓷匣气孔产生的声学谐振，配合戏班执念放大。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_cp_opera',
+      priority: 150,
+      enabled: true,
+      constant: false
+    },
+    {
+      title: '【GM秘密】错位机括与暗渠真相',
+      keys: ['机括', '莲花匣', '暗账'],
+      content: 'SECRET_CP_LEDGER: 顺时针校准青瓷底座半格并叩响三声檀木即可闭合暗渠气孔，无需暴力毁箱。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_cp_ledger',
+      priority: 155,
+      enabled: true,
+      constant: false
+    },
+    {
+      title: '【GM秘密】青瓷雨夜圆满结局',
+      keys: ['雨歇', '归位', '尾声'],
+      content: 'SECRET_CP_END: 倒灌潮水退去，戏班后人白疏影取回先辈信物并向当铺致谢，青溪镇恢复宁静。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_cp_seal',
+      priority: 160,
+      enabled: true,
+      constant: false
+    }
+  ],
+  destinyEvents: [
+    {
+      id: 'coc_cp_lantern_out',
+      ruleset: 'coc7e-subset',
+      kind: 'hazard',
+      title: '穿堂冷风吹灭廊下油纸灯',
+      subtitle: '青瓷雨夜 · 昏暗骤降',
+      description: '天井骤然卷起一阵夹着河腥气的冷风，廊下三盏红油纸灯笼同时熄灭，青砖高墙瞬间没入浓黑雨影！',
+      effectHint: '场景立刻陷入昏暗（点亮随身防风煤油灯可驱暗并获得势头 +1），或趁暗稳住阵脚。',
+      triggersDarkness: true,
+      choices: [
+        { id: 'listen_opera', label: '循暗中戏腔辨明方向', skill: '聆听', odds: '聆听 ≤ 技能', cost: '暂陷黑暗', payoff: '精准听清暗渠声源，势头 +1', successMomentum: 1, failureHp: -1 },
+        { id: 'guard_counter', label: '背靠紫檀柜台护住同伴', skill: '侦查', odds: '侦查 ≤ 技能', cost: '暂停推进', payoff: '察觉墙角湿印方位，幸运 +3', successLuck: 3, failureLuck: -1 }
+      ]
+    },
+    {
+      id: 'coc_cp_opera_echo',
+      ruleset: 'coc7e-subset',
+      kind: 'interlude',
+      title: '天井檐下的一壶碧螺春',
+      subtitle: '青瓷雨夜 · 江南插曲',
+      description: '雨幕暂歇片刻，老朝奉从炭炉上端来一壶滚烫碧螺春，青瓷盏热气氤氲，将方才的寒意冲散几分。',
+      effectHint: '借热茶定神梳理线索，或向身旁同伴分享各自的发现。',
+      choices: [
+        { id: 'sip_tea', label: '同饮热茶互相定神', skill: '说服', odds: '说服 ≤ 技能', cost: '小憩半刻', payoff: '全队士气稳固，HP +1、羁绊 +1', successHp: 1, successBond: 1 },
+        { id: 'check_porcelain', label: '端详青瓷杯底暗款', skill: '图书馆使用', odds: '图书馆使用 ≤ 技能', cost: '凝神细看', payoff: '发现同款窑口线索，势头 +1', successMomentum: 1, failureLuck: -1 }
+      ]
+    }
+  ]
+};
+
+export const MODULE_SKY_ARK: ModulePack = {
+  id: 'mod_sky_ark',
+  version: '1.0.0',
+  title: '云海方舟：风蚀浮空城遗迹',
+  subtitle: 'D&D 5e 蒸汽魔导飞艇 × 古代云端遗迹史诗轻冒险 · 1-4人',
+  recommendedPlayers: '1-4人',
+  estimatedDuration: '60-120分钟',
+  tags: ['D&D 5e', '飞艇空岛', '蒸汽魔导', '热血轻冒险'],
+  rulesetPackId: 'dnd5e-subset',
+  defaultMode: 'ai_gm',
+  synopsis:
+    '百年一遇的古代浮空风车城「苍穹遗庭」在晚霞云海中现身！你们搭乘黄铜螺旋桨飞艇「信风号」靠泊悬桥栈道，必须在高空雷暴与贪婪云盗之前解开发条星象仪、寻回失落的「星帆罗盘」，带领整座浮空城重归航道！',
+  openingNarration:
+    '晚霞把无边云海染成流动的金铜色，飞艇「信风号」的黄铜螺旋桨在气流中发出雄浑轰鸣。随着铁锚精准扣上浮空城残破的风车栈桥，白胡子老船长巴纳比按住被高空疾风吹歪的皮帽大喊：“小伙子们，看那座悬在云端的日晷天文台！传说里的「星帆罗盘」就在风暴锚室里——但远方云层里已经有红隼云盗的滑翔翼影子，抓紧时间登岛！”',
+  scene: {
+    location: '「信风号」甲板栈桥',
+    time: '赤霞高空 · 17:40',
+    tension: '风起云涌 · 登临空岛'
+  },
+  characterCard: {
+    id: 'char_skyark_dm',
+    name: '云海领航地下城主',
+    description: '充满天空之城浪漫史诗感与明快冒险张力的 D&D 5e 地下城主。',
+    personality: '豪迈明朗、画面感极强、善用黄铜风车、浮空石桥、滑翔气流与发条奇观点燃冒险热情',
+    scenario: '悬浮于万里云海之上的古代风车浮空遗迹，金色晚霞与远处雷暴云墙并存，云盗与古代发条守卫交错其间。',
+    firstMes:
+      '晚霞把无边云海染成流动的金铜色，飞艇「信风号」的黄铜螺旋桨在气流中发出雄浑轰鸣。随着铁锚精准扣上浮空城残破的风车栈桥，白胡子老船长巴纳比按住被高空疾风吹歪的皮帽大喊：“小伙子们，看那座悬在云端的日晷天文台！传说里的「星帆罗盘」就在风暴锚室里——但远方云层里已经有红隼云盗的滑翔翼影子，抓紧时间登岛！”',
+    mesExample: '',
+    narrativeGuidance: '多描绘呼啸高空风声、青苔古风车叶片、黄铜星盘折射的晚霞光柱与轻快热血的团队配合，保持爽快探索节奏。'
+  },
+  presetInvestigators: [
+    {
+      id: 'inv_sa_lanfeng',
+      name: '岚风·空刃',
+      occupation: '飞艇剑舞领航员',
+      level: 2,
+      ac: 15,
+      hp: 18,
+      maxHp: 18,
+      san: 75,
+      maxSan: 75,
+      mp: 6,
+      maxMp: 6,
+      luck: 65,
+      attributes: { STR: 14, DEX: 16, CON: 14, INT: 12, WIS: 14, CHA: 13 },
+      skills: { 运动: 5, 察觉: 5, 隐匿: 5, 调查: 4, 奥秘: 3, 游说: 4, 洞悉: 4 },
+      inventory: ['流风弯刀 (1d8+3)', '风语药剂', '星尘罗盘', '飞艇抓钩绳'],
+      gear: [
+        { id: 'inv_sa_lan_potion', name: '风语药剂', kind: 'consumable', uses: 2, maxUses: 2, effect: { type: 'heal_hp', notation: '2d4+2' } },
+        { id: 'inv_sa_lan_compass', name: '星尘罗盘', kind: 'tool', uses: 2, maxUses: 2, effect: { type: 'grant_bonus_die' } },
+        { id: 'inv_sa_lan_whistle', name: '铜哨信号', kind: 'tool', uses: 2, maxUses: 2, effect: { type: 'grant_momentum' } }
+      ],
+      conditions: [],
+      notes: '【高空突进与领航剑士】擅长荡绳跃过浮空断桥、抢占先手迎击云盗，并借助星尘罗盘校准航道。'
+    },
+    {
+      id: 'inv_sa_liuli',
+      name: '琉璃·星械',
+      occupation: '魔导发条机关师',
+      level: 2,
+      ac: 14,
+      hp: 15,
+      maxHp: 15,
+      san: 75,
+      maxSan: 75,
+      mp: 12,
+      maxMp: 12,
+      luck: 65,
+      spellSlots: { 1: { current: 3, max: 3 } },
+      attributes: { STR: 10, DEX: 14, CON: 14, INT: 17, WIS: 14, CHA: 11 },
+      skills: { 奥秘: 6, 调查: 6, 察觉: 4, 运动: 3, 隐匿: 3, 洞悉: 4, 游说: 3 },
+      inventory: ['魔导脉冲扳手', '魔导照明晶', '风语药剂', '黄铜测星镜'],
+      gear: [
+        { id: 'inv_sa_liu_crystal', name: '魔导照明晶', kind: 'tool', uses: 3, maxUses: 3, effect: { type: 'clear_darkness' } },
+        { id: 'inv_sa_liu_potion', name: '风语药剂', kind: 'consumable', uses: 2, maxUses: 2, effect: { type: 'heal_hp', notation: '2d4+2' } },
+        { id: 'inv_sa_liu_compass', name: '星尘罗盘', kind: 'tool', uses: 2, maxUses: 2, effect: { type: 'grant_bonus_die' } }
+      ],
+      conditions: [],
+      notes: '【机关破解与光辉施法】掌握 1 环魔导法术与极高奥秘/调查，能直接与古代发条守望偶对话并重修星象仪。'
+    },
+    {
+      id: 'inv_sa_chiyu',
+      name: '赤羽·云歌',
+      occupation: '翼族天空吟游诗人',
+      level: 2,
+      ac: 13,
+      hp: 15,
+      maxHp: 15,
+      san: 75,
+      maxSan: 75,
+      mp: 12,
+      maxMp: 12,
+      luck: 70,
+      spellSlots: { 1: { current: 3, max: 3 } },
+      attributes: { STR: 10, DEX: 15, CON: 12, INT: 13, WIS: 14, CHA: 17 },
+      skills: { 游说: 6, 察觉: 5, 洞悉: 5, 隐匿: 4, 奥秘: 4, 调查: 4, 运动: 3 },
+      inventory: ['红羽鲁特琴', '铜哨信号', '风语药剂', '风铃斗篷'],
+      gear: [
+        { id: 'inv_sa_chi_whistle', name: '铜哨信号', kind: 'tool', uses: 2, maxUses: 2, effect: { type: 'grant_momentum' } },
+        { id: 'inv_sa_chi_potion', name: '风语药剂', kind: 'consumable', uses: 2, maxUses: 2, effect: { type: 'heal_hp', notation: '2d4+2' } },
+        { id: 'inv_sa_chi_crystal', name: '魔导照明晶', kind: 'tool', uses: 3, maxUses: 3, effect: { type: 'clear_darkness' } }
+      ],
+      conditions: [],
+      notes: '【交涉与团队激励核心】凭优雅歌喉与铜哨信号提振士气，既能说服云盗暂时休战，也能唤醒古代声纹门扉。'
+    }
+  ],
+  aiNpcs: [
+    { id: 'npc_sa_lookout', name: '瞭望手小豆', roleHint: '蹲在信风号桅杆顶端的机灵水手，随时用旗语播报雷暴云墙动向。' }
+  ],
+  locations: [
+    {
+      id: 'loc_sa_deck',
+      aliases: ['甲板', '信风号', '栈桥', '飞艇'],
+      name: '「信风号」甲板栈桥',
+      connectedTo: ['loc_sa_bridge'],
+      publicDescription: '黄铜铆钉飞艇稳稳停靠在长满青苔的浮空石栈道边，古老青铜风标在夕阳风里微微旋转，前方是挂满残破彩旗的风车悬桥集市。',
+      gmNotes: '老船长巴纳比守在甲板，检查石栈道风标可发现安全穿过侧风区的古代航道记号。'
+    },
+    {
+      id: 'loc_sa_bridge',
+      aliases: ['悬桥', '风车集市', '集市', '风车桥'],
+      name: '风车悬桥集市',
+      connectedTo: ['loc_sa_deck', 'loc_sa_observatory'],
+      tensionHint: '风帆猎猎 · 云影掠过',
+      publicDescription: '三座巨型青铜风车缓缓转动，昔日的云端贸易摊位覆满蒲公英光尘；一尊半埋在藤蔓里的发条守望偶·七号正对着断桥发出柔和蓝光。',
+      gmNotes: '检视发条守望偶核心铭文可发现 clue_sa_gear，解锁通往核心锚室的天文台暗门密钥。'
+    },
+    {
+      id: 'loc_sa_observatory',
+      aliases: ['天文台', '日晷', '星象台', '星象仪'],
+      name: '日晷星象天文台',
+      connectedTo: ['loc_sa_bridge', 'loc_sa_core'],
+      tensionHint: '晚霞折光 · 星盘待启',
+      publicDescription: '露天的汉白玉穹顶下矗立着三层旋转黄铜星盘，金红夕阳透过水晶棱镜在地面投射出闪烁星图，中央石阶向下通往封闭的风暴核心锚室。',
+      gmNotes: '解读水晶折光校准法可得 clue_sa_prism；云盗首领红隼也在附近觊觎星帆罗盘。'
+    },
+    {
+      id: 'loc_sa_core',
+      aliases: ['锚室', '核心锚室', '风暴锚室', '星帆罗盘'],
+      name: '风暴核心锚室',
+      connectedTo: ['loc_sa_observatory'],
+      lockedByClueId: 'clue_sa_gear',
+      tensionHint: '风眼轰鸣 · 星帆闪耀',
+      publicDescription: '悬浮蓝晶柱托起整座遗迹的重力核心，晶柱正中的黄铜托架上，散发着温柔星辉的「星帆罗盘」正随雷暴频率剧烈震颤！',
+      gmNotes: '结合航道风标与折光校准法稳住星帆罗盘，即可平息雷暴并驾驭浮空城重回晴朗航线！'
+    }
+  ],
+  clocks: [
+    {
+      id: 'clk_sa_storm',
+      title: '高空雷暴云墙逼近',
+      current: 1,
+      max: 6,
+      visibility: 'public',
+      onCompleteNote: '雷暴吞没悬桥外沿，甲板气流颠簸，需立刻稳住核心锚室的星帆罗盘。'
+    },
+    {
+      id: 'clk_sa_pirates',
+      title: '红隼云盗抢滩倒计时（仅KP）',
+      current: 0,
+      max: 4,
+      visibility: 'gm_only',
+      onCompleteNote: '红隼率领云盗滑翔斥候切入天文台，准备强夺星帆罗盘。'
+    }
+  ],
+  npcTracks: [
+    {
+      id: 'npc_cap_barnaby',
+      name: '老船长巴纳比',
+      attitude: 'friendly',
+      locationId: 'loc_sa_deck',
+      publicSummary: '留着蓬松白胡须的传奇飞艇船长，手里紧握黄铜罗盘与烟斗，对队员充满信任。',
+      gmAgenda: '熟悉高空风眼规律，若与他进一步商议，会分享三十年前父亲记下的星帆止风口令。'
+    },
+    {
+      id: 'npc_automaton_seven',
+      name: '发条守望偶·七号',
+      attitude: 'neutral',
+      locationId: 'loc_sa_bridge',
+      publicSummary: '胸口镶嵌淡蓝星晶的古代黄铜人偶，说话带着清脆齿轮轻响，固执地礼貌询问来客身份。',
+      gmAgenda: '若冒险者展现修补善意或答出奥秘问候，会把进入核心锚室的护卫通道设为安全通行。'
+    },
+    {
+      id: 'npc_kestrel_pirate',
+      name: '云盗首领红隼',
+      attitude: 'wary',
+      locationId: 'loc_sa_observatory',
+      publicSummary: '披着深红飞行围巾的敏捷空贼首领，嘴角挂着自信坏笑，却并不想和发条守卫硬拼。',
+      gmAgenda: '其实只想借星帆罗盘寻找失散的商船队；若游说成功，竟能化敌为友协力对抗风暴！'
+    }
+  ],
+  clues: [
+    {
+      id: 'clue_sa_log',
+      check: {
+        keywords: ['风标', '航道', '栈桥', '浮空', '航线', '铭牌', '风向'],
+        skills: ['察觉', '调查', '奥秘'],
+        difficulty: 'regular',
+        locationId: 'loc_sa_deck'
+      },
+      title: '古代航道风标与风眼刻度',
+      summary: '石栈道青铜风标刻着三组风眼倾角「东三·仰七·归北」，标明了绕开乱流直抵悬桥风车与稳定核心磁场的基准坐标。',
+      triggerCondition: '在「信风号」甲板栈桥观察古代风标或航道铭牌'
+    },
+    {
+      id: 'clue_sa_gear',
+      check: {
+        keywords: ['守望偶', '铭文', '齿轮', '发条', '风车', '核心', '密钥'],
+        skills: ['奥秘', '调查', '察觉'],
+        difficulty: 'regular',
+        locationId: 'loc_sa_bridge'
+      },
+      title: '发条守望偶核心铭文与锚室通行令',
+      summary: '发条守望偶·七号胸口铭文记录着开启风暴核心锚室的声纹口令「顺风启帆，归星定锚」，念出后石门将无损敞开且守卫不再攻击。',
+      triggerCondition: '在风车悬桥集市检视发条守望偶或风车齿轮铭文'
+    },
+    {
+      id: 'clue_sa_prism',
+      check: {
+        keywords: ['星盘', '棱镜', '日晷', '折光', '星图', '校准', '天文台'],
+        skills: ['奥秘', '调查', '察觉'],
+        difficulty: 'regular',
+        locationId: 'loc_sa_observatory'
+      },
+      title: '折光星盘校准法',
+      summary: '将天文台三层黄铜星盘对准晚霞金线，便能借光束稳定下方核心锚室的浮空蓝晶，令星帆罗盘安全脱扣而不引爆气流。',
+      triggerCondition: '在日晷星象天文台研究旋转黄铜星盘与水晶棱镜'
+    },
+    {
+      id: 'clue_sa_compass',
+      check: {
+        keywords: ['罗盘', '星帆', '止风', '蓝晶', '锚室', '启动', '稳住'],
+        verbs: ['校准', '取下', '启动', '稳住', '安放', '夺回'],
+        skills: ['奥秘', '运动', '游说', '察觉'],
+        difficulty: 'regular',
+        locationId: 'loc_sa_core',
+        requiresAll: ['clue_sa_log', 'clue_sa_gear']
+      },
+      title: '尾声 · 晴空星帆与云海凯旋',
+      summary: '你们精准对准风眼刻度并念出古代归星口令，星帆罗盘迸发温暖金光劈开雷暴云墙！浮空风车城缓缓升入璀璨星海，信风号鸣笛凯旋！',
+      triggerCondition: '掌握风标刻度与守望偶口令后，在风暴核心锚室稳住并激活星帆罗盘'
+    }
+  ],
+  loreEntries: [
+    {
+      title: '苍穹遗庭与信风号公开背景',
+      keys: ['苍穹遗庭', '浮空城', '信风号', '星帆罗盘', '云海'],
+      content: '苍穹遗庭是古魔导纪元遗留的空中航标城，每百年随高空信风重现云海，城中藏有能劈开风暴的星帆罗盘。',
+      visibility: 'public',
+      unlockClueId: null,
+      priority: 120,
+      enabled: true,
+      constant: true
+    },
+    {
+      title: '【GM秘密】风眼刻度真实用途',
+      keys: ['风标', '风眼', '倾角'],
+      content: 'SECRET_SA_LOG: 东三仰七归北既是航道坐标，也是最后稳住星帆罗盘不触发雷暴反噬的关键倾角。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_sa_log',
+      priority: 145,
+      enabled: true,
+      constant: false
+    },
+    {
+      title: '【GM秘密】发条守望偶护航权限',
+      keys: ['守望偶', '口令', '锚室'],
+      content: 'SECRET_SA_GEAR: 念出「顺风启帆，归星定锚」后，七号不仅开门，还会协助驱离来犯云盗。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_sa_gear',
+      priority: 150,
+      enabled: true,
+      constant: false
+    },
+    {
+      title: '【GM秘密】折光星盘共振护盾',
+      keys: ['星盘', '折光', '蓝晶'],
+      content: 'SECRET_SA_PRISM: 校准星盘折光可替整支小队抵消核心锚室的风压冲击并额外恢复团队势头。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_sa_prism',
+      priority: 155,
+      enabled: true,
+      constant: false
+    },
+    {
+      title: '【GM秘密】云海方舟圆满结局',
+      keys: ['凯旋', '晴空', '尾声'],
+      content: 'SECRET_SA_END: 雷暴退散，星帆罗盘重新点亮万里云海航线，连红隼也向信风号举杯致敬。',
+      visibility: 'gm_secret',
+      unlockClueId: 'clue_sa_compass',
+      priority: 160,
+      enabled: true,
+      constant: false
+    }
+  ],
+  destinyEvents: [
+    {
+      id: 'dnd_sa_updraft',
+      ruleset: 'dnd5e-subset',
+      kind: 'boon',
+      title: '金色晚霞里的上升暖气流',
+      subtitle: '云海方舟 · 天空奇遇',
+      description: '一道裹挟着蒲公英光尘的暖金色上升气流拂过悬桥，吹得披风猎猎作响，连沉重的石阶都仿佛轻盈了几分！',
+      effectHint: '借风一跃抄近路，或顺光尘辨认隐藏星标。',
+      choices: [
+        { id: 'ride_wind', label: '借气流凌空腾跃', skill: '运动', odds: '1d20 + 运动 ≥ DC 12', cost: '脚尖离地数尺', payoff: '帅气抢占高处视野，势头 +1', successMomentum: 1, failureHp: -1 },
+        { id: 'read_dust', label: '循光尘轨迹定位星标', skill: '察觉', odds: '1d20 + 察觉 ≥ DC 12', cost: '迎风眯眼细看', payoff: '全队精神振奋，HP +2、羁绊 +1', successHp: 2, successBond: 1 }
+      ]
+    },
+    {
+      id: 'dnd_sa_cloud_pirate',
+      ruleset: 'dnd5e-subset',
+      kind: 'twist',
+      title: '云盗滑翔翼低空掠过',
+      subtitle: '云海方舟 · 高空惊险',
+      description: '两具深红帆布滑翔翼突然破云俯冲，绳钩擦着青铜风车叶片火花四溅，一声响亮口哨回荡在悬桥上空！',
+      effectHint: '挥剑格开钩索、高声喊话周旋，或闪入风车塔阴影。',
+      choices: [
+        { id: 'parley_pirate', label: '高声喊话提议共抗风暴', skill: '游说', odds: '1d20 + 游说 ≥ DC 12', cost: '暴露行踪', payoff: '云盗暂缓抢攻，势头 +1', successMomentum: 1, failureHp: 0 },
+        { id: 'dodge_wing', label: '闪身翻滚避开绳钩', skill: '隐匿', odds: '1d20 + 隐匿 ≥ DC 12', cost: '扬起满身尘土', payoff: '反抢先机，势头 +1', successMomentum: 1, failureHp: -1 }
+      ]
+    }
+  ]
+};
+
 export const BUILTIN_MODULE_PACKS: ModulePack[] = [
   MODULE_MIDNIGHT_DORM_404,
+  MODULE_CELADON_PAWNSHOP,
+  MODULE_SKY_ARK,
+  MODULE_ACORN_BELL,
+  MODULE_FOG_LIGHTHOUSE,
   MODULE_MIST_HARBOR_EXPRESS,
   MODULE_STARFALL_ACADEMY,
-  MODULE_FOG_LIGHTHOUSE,
-  MODULE_ACORN_BELL,
   MODULE_BLACKWOOD_MANOR,
   MODULE_GREYSTONE_RUINS
 ];
@@ -2009,6 +2654,36 @@ const NPC_DEPTH: Record<string, { personality: string; favoredSkills: string[]; 
     personality: '话少脾气倔，但听见内行夸他齿轮准头就会立刻眉开眼笑。',
     favoredSkills: ['奥秘', '游说'],
     secretHint: '他工具盒最底层备着三颗蜂蜡消音塞，专治爱乱响的小铜钟。'
+  },
+  npc_pawn_master: {
+    personality: '拱手行礼一丝不苟，谈到第七口死当箱时手指会悄悄攥紧茶杯。',
+    favoredSkills: ['说服', '心理学'],
+    secretHint: '地库西侧铜锁对应的算盘暗码是「七三九」，挂钩就在紫檀柜内侧。'
+  },
+  npc_opera_singer: {
+    personality: '语调轻柔似念白，最敬重懂得体恤旧戏班风骨的明白人。',
+    favoredSkills: ['心理学', '聆听'],
+    secretHint: '戏台残谱尾句写着「青瓷覆莲归北位，三叩檀木雨自收」。'
+  },
+  npc_silent_boatman: {
+    personality: '虽不能言语，但只需你耐心看懂他划水的手势便会倾囊相助。',
+    favoredSkills: ['侦查', '心理学'],
+    secretHint: '暗渠水流每半刻钟退潮一次，正是进地库校准青瓷匣的最佳空窗。'
+  },
+  npc_cap_barnaby: {
+    personality: '嗓门爽朗如船钟，说到高空风眼时眼睛亮得像年轻人。',
+    favoredSkills: ['游说', '察觉'],
+    secretHint: '信风号舵轮旁刻着老船长记下的风眼基准：东三、仰七、归北。'
+  },
+  npc_automaton_seven: {
+    personality: '每次开口先咔哒敬礼，只要你语气温和并懂几分机械便会格外热心。',
+    favoredSkills: ['奥秘', '游说'],
+    secretHint: '核心锚室的安全通行口令是「顺风启帆，归星定锚」。'
+  },
+  npc_kestrel_pirate: {
+    personality: '嘴上不饶人却极重江湖信用，看重有胆识且讲道理的对手。',
+    favoredSkills: ['游说', '洞悉'],
+    secretHint: '她手里有半幅星盘折光角度图，若提议共抗风暴就会慷慨相借。'
   }
 };
 
@@ -2243,6 +2918,52 @@ function deepenModule(pack: ModulePack): ModulePack {
         requiredClueIds: ['clue_mb_feather', 'clue_mb_chime'],
         hint: '将通往鸟巢的窗棂暗梯与防止钟舌鸣响的蜂蜡诀窍拼成完整行动方案。',
         summary: '顺窗棂暗梯潜入旧巢，先塞蜂蜡再抱钟滑降，完全不惊动沉睡的猫头鹰领主！',
+        momentumReward: 1,
+        bondReward: 1
+      }
+    ],
+    mod_celadon_pawnshop: [
+      {
+        id: 'ded_cp_box_origin',
+        title: '七三九当票暗记和戏台残谱指向的究竟是什么',
+        requiredClueIds: ['clue_cp_tally', 'clue_cp_opera'],
+        hint: '把高柜当票里的死当七箱记录，与戏台香炉下压着的镇水唱词放在一起对照。',
+        summary: '第七口箱藏着旧戏班寄托镇水的莲花青瓷匣，戏腔并非鬼祟，而是暗渠水流共鸣！',
+        unlockClueId: 'clue_cp_ledger',
+        unlockClueTitle: '错位莲花机括的归位法',
+        unlockClueSummary: '修缮匠人把青瓷底座旋错半格才引发倒灌共鸣，顺时针旋正半格即可平息雨潮。',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_cp_calm_tide',
+        title: '青瓷归位唱词和错位机括能不能无损平息雨潮',
+        requiredClueIds: ['clue_cp_opera', 'clue_cp_ledger'],
+        hint: '结合戏台残谱的北位口诀与地库暗账里的机括错位真相。',
+        summary: '按北位旋正莲花匣并三叩檀木箱盖，暗渠气孔立合，整座古镇的冷雨与戏腔瞬间平息！',
+        momentumReward: 1,
+        bondReward: 1
+      }
+    ],
+    mod_sky_ark: [
+      {
+        id: 'ded_sa_wind_path',
+        title: '古代风标刻度和发条守望偶铭文怎么开启锚室',
+        requiredClueIds: ['clue_sa_log', 'clue_sa_gear'],
+        hint: '把栈桥风标的风眼坐标与发条守望偶·七号胸前的声纹口令拼在一起。',
+        summary: '用声纹口令安全敞开锚室，再按东三仰七归北稳住风眼，星盘就能同步为蓝晶降压！',
+        unlockClueId: 'clue_sa_prism',
+        unlockClueTitle: '晚霞折光星盘共振法',
+        unlockClueSummary: '将天文台三层黄铜星盘对准晚霞金线，即可替核心锚室抵消狂风冲击。',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_sa_calm_storm',
+        title: '归星口令和折光星盘能不能一举劈开雷暴云墙',
+        requiredClueIds: ['clue_sa_gear', 'clue_sa_prism'],
+        hint: '将核心锚室通行口令与天文台星盘折光校准法连成完整操作步骤。',
+        summary: '折光稳晶、口令定锚，星帆罗盘焕发金光劈开雷暴，浮空城与信风号并肩凯旋！',
         momentumReward: 1,
         bondReward: 1
       }

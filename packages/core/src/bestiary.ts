@@ -72,6 +72,32 @@ export const COC_BESTIARY: BestiaryTemplate[] = [
     attributes: { 力量: 45, 体质: 60, 敏捷: 75, 意志: 80 },
     skills: { 格斗: 60, 闪避: 50, 聆听: 70 },
     defaultAttack: { name: '格斗', skillOrBonus: 60, damage: '1d6+1' }
+  },
+  {
+    id: 'coc_opera_shade',
+    rulesetPackId: 'coc7e-subset',
+    name: '戏腔纸傀',
+    category: '民俗诡物',
+    threat: '中危',
+    summary: '被湿气与旧执念驱动的戏班扎纸人偶，步履无声、衣袖暗藏铁丝，常伴随咿呀戏腔现身。',
+    hp: 10,
+    sanLossHint: '0/1d4',
+    attributes: { 力量: 50, 体质: 55, 敏捷: 70, 意志: 70 },
+    skills: { 格斗: 50, 闪避: 45, 潜行: 65, 侦查: 50 },
+    defaultAttack: { name: '铁丝水袖', skillOrBonus: 50, damage: '1d6+1' }
+  },
+  {
+    id: 'coc_tidal_shadow',
+    rulesetPackId: 'coc7e-subset',
+    name: '潮影渡客',
+    category: '水乡异灵',
+    threat: '高危',
+    summary: '在暴雨倒灌水巷中撑槁现身的漆黑蓑衣客，所过之处灯火骤暗，木桨重击力道惊人。',
+    hp: 15,
+    sanLossHint: '1/1d6',
+    attributes: { 力量: 75, 体质: 70, 敏捷: 60, 意志: 75 },
+    skills: { 格斗: 55, 闪避: 35, 聆听: 60, 潜行: 55 },
+    defaultAttack: { name: '沉木船桨', skillOrBonus: 55, damage: '1d8+2' }
   }
 ];
 
@@ -131,6 +157,34 @@ export const DND_BESTIARY: BestiaryTemplate[] = [
     attributes: { 力量: 16, 敏捷: 10, 体质: 16, 智力: 6, 感知: 10, 魅力: 5 },
     skills: { 近战攻击: 5, 运动: 5, 察觉: 2 },
     defaultAttack: { name: '黄铜重击', skillOrBonus: 5, damage: '1d8+3' }
+  },
+  {
+    id: 'dnd_cloud_raider',
+    rulesetPackId: 'dnd5e-subset',
+    name: '云盗滑翔斥候',
+    category: '空贼类人',
+    threat: '低危',
+    summary: '背负帆布滑翔翼的敏捷空贼，惯用绳钩与轻弩在悬桥和甲板间高速掠袭。',
+    hp: 11,
+    ac: 14,
+    level: 1,
+    attributes: { 力量: 10, 敏捷: 16, 体质: 11, 智力: 11, 感知: 12, 魅力: 12 },
+    skills: { 隐匿: 5, 察觉: 3, 远程攻击: 5, 近战攻击: 4 },
+    defaultAttack: { name: '钩索轻弩', skillOrBonus: 5, damage: '1d6+3' }
+  },
+  {
+    id: 'dnd_clockwork_sentinel',
+    rulesetPackId: 'dnd5e-subset',
+    name: '古城发条守望偶',
+    category: '古代构装体',
+    threat: '中危',
+    summary: '守卫浮空城天文台与核心锚室的青铜风车人偶，身披星纹护板，按古代口令行事。',
+    hp: 19,
+    ac: 15,
+    level: 2,
+    attributes: { 力量: 15, 敏捷: 12, 体质: 16, 智力: 8, 感知: 12, 魅力: 6 },
+    skills: { 近战攻击: 5, 察觉: 4, 运动: 4 },
+    defaultAttack: { name: '风翼战戟', skillOrBonus: 5, damage: '1d8+2' }
   }
 ];
 

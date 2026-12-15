@@ -3,7 +3,7 @@
  * Pure browser-safe module with zero external dependencies.
  */
 
-export type OracleSparkCategory = 'action_theme' | 'npc_quirk' | 'scene_twist' | 'rumor';
+export type OracleSparkCategory = 'action_theme' | 'npc_quirk' | 'scene_twist' | 'rumor' | 'folk_omen' | 'wonder_loot';
 
 export type OracleOdds = 'almost_certain' | 'likely' | 'fifty_fifty' | 'unlikely' | 'small_chance';
 
@@ -76,11 +76,39 @@ const RUMORS = [
   '最近总有小物件不翼而飞，痕迹全都指向高处的钟楼或阁楼'
 ];
 
+const FOLK_OMENS = [
+  '屋檐滴水骤然慢了一拍，青石板上的水纹竟逆着巷口往里倒流',
+  '无人拨动的黄铜算盘珠“啪”地清脆滑落三颗，恰好拼出失踪日期',
+  '雨幕深处传来半句咿呀水磨调戏腔，唱到转折处戛然而止',
+  '旧灯笼的油纸内侧映出一道额外人影，掀开帘子却空无一人',
+  '供桌香炉里的三炷清香一高两低，青烟笔直指着角落某口旧箱',
+  '井水倒影里月亮的缺口与抬头所见完全相反，水面泛起细碎铜锈香',
+  '墙根老猫弓背盯着紧闭的雕花木窗，直到远处更鼓敲响才缓缓退开',
+  '一张泛黄旧当票被穿堂风卷落脚边，背面的红印日期竟是明晚子时',
+  '巷尾摇橹声由远及近，探头望去河面只有一只缓缓旋转的红纸船',
+  '青瓷碗沿渗出冰冷细露，指尖轻叩竟发出类似古钟余韵的低鸣'
+];
+
+const WONDER_LOOTS = [
+  '一枚会指向最近密门或风眼的微型黄铜星帆指北针',
+  '半瓶封存着晨露微光的萤火玻璃瓶，摇晃后可照亮整间暗室',
+  '刻有古代风车纹样的银质口哨，吹响后能让发条守卫停顿一回合',
+  '一本夹着干压银杏叶的旧航行手记，末页画着被划掉的捷径草图',
+  '三颗浸过松脂与蜂蜜的暖身润喉糖，分给队友后立刻提振士气',
+  '一串系着红绳的民国老铜钱，关键时刻或许能换来江湖人的方便',
+  '一块轻如羽毛的浮空蓝晶碎片，在强风或高空坠落时微微发亮托举',
+  '一支雕着猫头鹰羽纹的象牙袖珍望远镜，能看清百米外暗处记号',
+  '一卷用蜡纸封好的古旧乐谱，哼出副歌能让焦躁的灵体暂时平静',
+  '一只装着星砂的黄铜怀表壳，虽已停摆却在接近真相时微微发烫'
+];
+
 export const ORACLE_SPARK_CATEGORIES: Array<{ id: OracleSparkCategory; label: string; hint: string }> = [
   { id: 'action_theme', label: '行动×主题', hint: 'Ironsworn 经典双词灵感，激发即兴剧情方向' },
   { id: 'npc_quirk', label: 'NPC 怪癖', hint: '一秒赋予路人或关键人物立体记忆点' },
   { id: 'scene_twist', label: '场景突变', hint: '冷场或转场时立刻抛出一个扣人心弦的小变数' },
-  { id: 'rumor', label: '酒馆传闻', hint: '随时塞给玩家的半真半假线索钩子' }
+  { id: 'rumor', label: '酒馆传闻', hint: '随时塞给玩家的半真半假线索钩子' },
+  { id: 'folk_omen', label: '民俗异象', hint: '中式志怪与悬疑氛围专用诡谲兆头' },
+  { id: 'wonder_loot', label: '奇观小物', hint: '随手奖励玩家的奇幻道具、信物与探索惊喜' }
 ];
 
 export const ORACLE_ODDS_OPTIONS: Array<{ id: OracleOdds; label: string; threshold: number }> = [
@@ -113,7 +141,11 @@ export function rollOracleSpark(category: OracleSparkCategory, randomFn: () => n
       ? { label: 'NPC 怪癖', items: NPC_QUIRKS }
       : category === 'scene_twist'
         ? { label: '场景突变', items: SCENE_TWISTS }
-        : { label: '酒馆传闻', items: RUMORS };
+        : category === 'folk_omen'
+          ? { label: '民俗异象', items: FOLK_OMENS }
+          : category === 'wonder_loot'
+            ? { label: '奇观小物', items: WONDER_LOOTS }
+            : { label: '酒馆传闻', items: RUMORS };
   const idx = randomInt(table.items.length, randomFn);
   return {
     category,

@@ -12,7 +12,7 @@ describe('Phase 3: Starter & Built-in Module Structure, Reachability & Solo-Play
   const allOfficialPacks = [TUTORIAL_MODULE_PACK, ...BUILTIN_MODULE_PACKS];
 
   it('passes strict schema validation with zero errors and zero warnings across tutorial + all 7 built-in modules', () => {
-    expect(allOfficialPacks).toHaveLength(8);
+    expect(allOfficialPacks).toHaveLength(10);
     for (const pack of allOfficialPacks) {
       expect(() => ModulePackSchema.parse(pack)).not.toThrow();
       const report = validateModulePack(pack);

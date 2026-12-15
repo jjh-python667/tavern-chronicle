@@ -249,7 +249,7 @@ describe('v1.4 usable items, deductions, npc fog and recap medals', () => {
 
   it('keeps all eight official scenarios valid, warning-free, and reachable', () => {
     const packs = [TUTORIAL_MODULE_PACK, ...BUILTIN_MODULE_PACKS];
-    expect(packs).toHaveLength(8);
+    expect(packs).toHaveLength(10);
     for (const pack of packs) {
       expect(validateModulePack(pack).issues, pack.id).toEqual([]);
       const reach = auditModuleReachability(pack);

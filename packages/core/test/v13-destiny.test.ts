@@ -262,7 +262,7 @@ describe('v1.3 destiny tension, choices, intervene, and roll bands', () => {
 
   it('keeps all eight official scenarios valid, warning-free, and reachable', () => {
     const packs = [TUTORIAL_MODULE_PACK, ...BUILTIN_MODULE_PACKS];
-    expect(packs).toHaveLength(8);
+    expect(packs).toHaveLength(10);
     for (const pack of packs) {
       const report = validateModulePack(pack);
       expect(report.issues, pack.id).toEqual([]);
