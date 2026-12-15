@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { createEnemyFromTemplate } from '../packages/core/dist/bestiary.js';
 import { createServerApp } from '../apps/server/dist/app.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const { app } = await createServerApp({
+const { app, repo } = await createServerApp({
   dbPath: ':memory:',
   staticDir: resolve(import.meta.dirname, '../apps/web/dist')
 });
@@ -144,6 +145,18 @@ try {
 
   assert.equal(investigations, 1);
 
+  const { campaign } = await (await launchWait).json();
+  const branchId = campaign.activeBranchId;
+  const enemy = createEnemyFromTemplate('coc_cultist');
+  const gm = async (actionType, payload) => {
+    const res = await page.request.post(baseUrl + '/api/campaigns/' + campaign.id + '/turns', {
+      data: { branchId, expectedRevisionId: repo.getBranch(branchId).headRevisionId,
+        directCommand: { actionType, seatRole: 'gm', payload } }
+    });
+    assert.equal(res.status(), 200);
+    assert.doesNotMatch(await res.text(), /event: error/);
+  };
+  await gm('ADD_INVESTIGATOR', { investigator: enemy });
   // Switch to Veteran desktop -> KP 幕后, open ExplorationMap, verify bridge -> jump to 2D Tactical Table -> 1-Click Auto-Setup
   await page.locator('button[title*="当前为"]').first().click();
   await page.getByRole('button', { name: 'KP 幕后' }).click();
@@ -164,6 +177,8 @@ try {
     return Boolean(img?.href?.baseVal?.includes('map_orpheus_liner') && tokens.length >= 2 && doors.length >= 4);
   });
 
+  const enemyTokens = await page.locator('g[data-token] title').filter({ hasText: enemy.name }).count();
+  assert.equal(enemyTokens, 0);
   // Toggle closed bulkhead door directly on SVG canvas -> turns dynamic vision raycast live
   const targetDoor = page.locator('svg[aria-label="战术画布"] g[data-door="orp_d_salon_inf"]');
   assert.equal(await targetDoor.getAttribute('data-door-open'), '0');

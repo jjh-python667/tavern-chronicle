@@ -169,7 +169,8 @@ export function TacticalTable({
 
   const token = board?.tokens.find((t) => t.id === selected);
   const busy = uploading || mapBusy || isStreaming;
-  const missing = Object.values(investigators).filter((a) => !board?.tokens.some((t) => t.actorId === a.id && t.kind === 'pc'));
+  const pcs = Object.values(investigators).filter(actor => !actor.isEnemy);
+  const missing = pcs.filter((a) => !board?.tokens.some((t) => t.actorId === a.id && t.kind === 'pc'));
   const currentTheme = detectSceneArtTheme(state.campaign.name, scene.location, rulesetPackId);
   const recommendedPreset = recommendBattlemapForTheme(currentTheme);
   const sortedPresets = sortBattlemapPresetsForTheme(currentTheme);
@@ -230,8 +231,8 @@ export function TacticalTable({
       reset: true
     });
     if (!ok) return;
-    const pcs = Object.values(investigators).slice(0, 8);
-    if (pcs.length > 0) {
+    const party = pcs.slice(0, 8);
+    if (party.length > 0) {
       const skeletonBoard: TacticalMapState = {
         assetId: null,
         presetId: targetPreset.id,
@@ -245,7 +246,7 @@ export function TacticalTable({
         tokens: [],
         fog: { enabled: false, shapes: [] }
       };
-      const rawTokens: MapToken[] = pcs.map((actor, i) => {
+      const rawTokens: MapToken[] = party.map((actor, i) => {
         const sp = targetPreset.spawnPoints[i % Math.max(1, targetPreset.spawnPoints.length)];
         return {
           id: generateClientId('pc'),
@@ -261,7 +262,7 @@ export function TacticalTable({
         };
       });
       const placedTokens =
-        targetPreset.spawnPoints.length >= pcs.length ? rawTokens : place(skeletonBoard, rawTokens);
+        targetPreset.spawnPoints.length >= party.length ? rawTokens : place(skeletonBoard, rawTokens);
       if (!await mapCommand('UPSERT_MAP_TOKEN', { tokens: placedTokens })) return;
     }
     switchTool('move');
