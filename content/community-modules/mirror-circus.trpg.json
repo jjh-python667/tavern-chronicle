@@ -1,0 +1,531 @@
+{
+  "id": "mod_comm_mirror_circus",
+  "version": "1.0.0",
+  "title": "镜面迷宫：偷走影子的戏法马戏团",
+  "subtitle": "D&D 5e 奇幻嘉年华悬疑解谜 · 月光、银框与失影 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["D&D 5e", "奇幻嘉年华", "悬疑解谜", "镜面迷宫", "社区模组"],
+  "rulesetPackId": "dnd5e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "月圆之夜，戏法马戏团在镇外空地支起银框帐篷。海报上的团长没有影子，进场的人也会少掉自己的那一块。午夜谢幕前，你们可以让银框把影子还回来，也可以用占卜牌上的真名送走整座马戏团。",
+  "openingNarration": "月光把镇外的空地照成一块白银。戏法马戏团的帐篷刚支好，风一过，旗子上的人影却少了一块。月光马戏广场中央的海报被撕开一角，占卜帐篷的铃还在响，机械木偶后台透出齿轮的光。更里面的路现在还走不通。团长莫尔站在灯下鞠躬，他的靴子旁边干干净净，什么都没有。",
+  "scene": {
+    "location": "月光马戏广场",
+    "time": "月圆夜 · 酉时三刻",
+    "tension": "嘉年华开幕 · 解谜开始"
+  },
+  "characterCard": {
+    "id": "char_circus_dm",
+    "name": "地下城主 · 戏法马戏团",
+    "description": "一座只在月圆夜停留的戏法马戏团。银框、木偶和占卜牌都在，缺的是人的影子。",
+    "personality": "画面清楚，节奏像一场还没谢幕的戏。未解锁的秘密留在世界书里，不提前说破。",
+    "scenario": "在午夜谢幕前查清影子被带走的路径，并在归还影子与送走戏团两条结局里走完一条。",
+    "firstMes": "月光把镇外的空地照成一块白银。戏法马戏团刚支好帐篷，海报上的人影却少了一块。广场、占卜帐篷和木偶后台还亮着，更里面的路现在走不通。团长莫尔鞠躬时，靴子旁边什么都没有。",
+    "mesExample": "",
+    "narrativeGuidance": "把探路、读牌、拆机关和施法分给不同冒险者。银框镜面迷宫和无影团长密阁在对应线索公开前保持锁住。镜廊熄灯时提醒照明道具可用。两条结局都成立：转正银框还回影子，或说出真名让戏团在黎明前离场。未解锁世界书不得进入玩家可见文本。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "hero_circus_yinyong",
+      "name": "镜咏",
+      "occupation": "半精灵幻术诗人 (Lv.2)",
+      "level": 2,
+      "ac": 13,
+      "hp": 16,
+      "maxHp": 16,
+      "san": 70,
+      "maxSan": 70,
+      "mp": 12,
+      "maxMp": 12,
+      "luck": 64,
+      "tempHp": 0,
+      "hitDice": { "current": 2, "max": 2, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["敏捷", "魅力"],
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "力量": 10, "敏捷": 14, "体质": 14, "智力": 12, "感知": 13, "魅力": 16 },
+      "skills": { "游说": 6, "察觉": 5, "洞悉": 5, "奥秘": 4, "表演": 6, "隐匿": 4, "调查": 3 },
+      "inventory": ["月光提灯", "治疗药水", "魅惑短笛", "诗集"],
+      "gear": [
+        { "id": "gear_yinyong_lamp", "name": "月光提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_yinyong_potion", "name": "治疗药水", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "gear_yinyong_flute", "name": "魅惑短笛", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } }
+      ],
+      "conditions": [],
+      "notes": "【交涉与照明】魅力最高，1 环法术位 3 个，适合和银纱、莫尔说话。月光提灯可驱散昏暗，短笛能推高团队势头。"
+    },
+    {
+      "id": "hero_circus_zhezhi",
+      "name": "折纸",
+      "occupation": "人类幻术法师 (Lv.2)",
+      "level": 2,
+      "ac": 12,
+      "hp": 12,
+      "maxHp": 12,
+      "san": 74,
+      "maxSan": 74,
+      "mp": 14,
+      "maxMp": 14,
+      "luck": 58,
+      "tempHp": 0,
+      "hitDice": { "current": 2, "max": 2, "die": "1d6" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["智力", "感知"],
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "力量": 8, "敏捷": 14, "体质": 13, "智力": 17, "感知": 14, "魅力": 11 },
+      "skills": { "奥秘": 6, "调查": 6, "察觉": 5, "洞悉": 4, "历史": 4, "隐匿": 3 },
+      "inventory": ["镜片照明晶", "鉴定透镜", "治疗药水", "法术书"],
+      "gear": [
+        { "id": "gear_zhezhi_crystal", "name": "镜片照明晶", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_zhezhi_lens", "name": "鉴定透镜", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_zhezhi_potion", "name": "治疗药水", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "heal_hp", "notation": "2d4+2" } }
+      ],
+      "conditions": [],
+      "notes": "【读框与鉴定】智力与奥秘、调查最高，1 环法术位 3 个。照明晶驱散镜廊黑暗，透镜给下一次检定奖励骰。生命值偏低，适合站在后排。"
+    },
+    {
+      "id": "hero_circus_sunmao",
+      "name": "榫卯",
+      "occupation": "岩石侏儒机关巧匠 (Lv.2)",
+      "level": 2,
+      "ac": 14,
+      "hp": 18,
+      "maxHp": 18,
+      "san": 68,
+      "maxSan": 68,
+      "mp": 10,
+      "maxMp": 10,
+      "luck": 60,
+      "tempHp": 0,
+      "hitDice": { "current": 2, "max": 2, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["体质", "智力"],
+      "spellSlots": { "1": { "current": 2, "max": 2 } },
+      "attributes": { "力量": 12, "敏捷": 14, "体质": 14, "智力": 16, "感知": 12, "魅力": 10 },
+      "skills": { "调查": 5, "察觉": 5, "奥秘": 4, "运动": 4, "巧匠": 5, "隐匿": 3 },
+      "inventory": ["黄铜头灯", "机关扳手", "修理药膏", "齿轮盒"],
+      "gear": [
+        { "id": "gear_sunmao_lamp", "name": "黄铜头灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_sunmao_wrench", "name": "机关扳手", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_sunmao_salve", "name": "修理药膏", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "1d8+2" } }
+      ],
+      "conditions": [],
+      "notes": "【机关与开路】巧匠和调查突出，1 环法术位 2 个，能拆木偶提线、转银框。头灯可驱暗，扳手提供奖励骰。"
+    },
+    {
+      "id": "hero_circus_yebu",
+      "name": "夜步",
+      "occupation": "提夫林影武者 (Lv.2)",
+      "level": 2,
+      "ac": 15,
+      "hp": 20,
+      "maxHp": 20,
+      "san": 66,
+      "maxSan": 66,
+      "mp": 8,
+      "maxMp": 8,
+      "luck": 62,
+      "tempHp": 0,
+      "hitDice": { "current": 2, "max": 2, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["力量", "敏捷"],
+      "spellSlots": { "1": { "current": 1, "max": 1 } },
+      "attributes": { "力量": 10, "敏捷": 17, "体质": 14, "智力": 12, "感知": 14, "魅力": 12 },
+      "skills": { "隐匿": 7, "察觉": 5, "运动": 5, "洞悉": 4, "游说": 3, "调查": 4, "杂技": 5 },
+      "inventory": ["烟幕灯", "烟雾弹", "治疗药水", "软底靴"],
+      "gear": [
+        { "id": "gear_yebu_lamp", "name": "烟幕灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_yebu_smoke", "name": "烟雾弹", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_yebu_potion", "name": "治疗药水", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "heal_hp", "notation": "2d4+2" } }
+      ],
+      "conditions": [],
+      "notes": "【潜行与前排】敏捷和隐匿最高，护甲 15，生命最厚。1 环法术位 1 个，用来补一次影步。烟幕灯能驱散镜廊的昏暗。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_ai_ke",
+      "name": "机关师老柯",
+      "roleHint": "守在木偶后台的老师傅，会把扳手递过来，但不会主动说第三具木偶的空靴。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_plaza",
+      "name": "月光马戏广场",
+      "aliases": ["广场", "马戏广场", "入口"],
+      "connectedTo": ["loc_tent", "loc_backstage", "loc_maze"],
+      "publicDescription": "白沙地上画着一圈银粉。中央木架挂着被撕开一角的演出海报，左边是响铃的占卜帐篷，右边是透出齿轮光的木偶后台。",
+      "tensionHint": "开幕月光 · 人潮未散",
+      "gmNotes": "海报缺角在木架下。莫尔不会在这里提起密阁。"
+    },
+    {
+      "id": "loc_tent",
+      "name": "占卜帐篷",
+      "aliases": ["帐篷", "占卜", "牌桌"],
+      "connectedTo": ["loc_plaza", "loc_backstage"],
+      "publicDescription": "紫绒帘子挡住一半月光。圆桌上一副牌还没合拢，银纱坐在对面，烛火把她的影子拉得很长，长得有点过分。",
+      "tensionHint": "烛火摇晃 · 牌未合拢",
+      "gmNotes": "空白牌在牌阵正中。真名不写在桌面上。"
+    },
+    {
+      "id": "loc_backstage",
+      "name": "机械木偶后台",
+      "aliases": ["后台", "木偶间", "齿轮间"],
+      "connectedTo": ["loc_plaza", "loc_tent", "loc_maze"],
+      "publicDescription": "一排木偶靠墙站着，关节是黄铜的。工作灯只照到腰，上面的脸藏在自己的帽檐里。地上的提线缠成一束，伸向后面一扇还关着的窄门。",
+      "tensionHint": "齿轮轻响 · 灯只照到腰",
+      "gmNotes": "提线连接镜廊。窄门在线索公开前从这边推不开。"
+    },
+    {
+      "id": "loc_maze",
+      "name": "银框镜面迷宫",
+      "aliases": ["镜面迷宫", "镜廊", "银框"],
+      "connectedTo": ["loc_plaza", "loc_backstage", "loc_sanctum"],
+      "lockedByClueId": "clue_strings",
+      "publicDescription": "走廊两边都是齐人高的银框。框里的人会慢半步，灯只剩入口那一盏，再往里走就是昏暗。地上有几双没有主人的靴印。",
+      "tensionHint": "银框镜廊 · 昏暗节点",
+      "gmNotes": "锁定且昏暗。未公开提线前不能进。进入后可抽命运卡「镜廊的灯一起灭了」。"
+    },
+    {
+      "id": "loc_sanctum",
+      "name": "无影团长密阁",
+      "aliases": ["密阁", "团长室", "幕后"],
+      "connectedTo": ["loc_maze"],
+      "lockedByClueId": "clue_seal",
+      "publicDescription": "一间没有窗的小阁。地板上画着圈，圈里空着。最里面还有一面没转正的银框，框前的灯是灭的，只有门缝里漏进一线月光。",
+      "tensionHint": "无影密阁 · 封门昏暗",
+      "gmNotes": "锁定且昏暗。两条结局都在这间阁里收束：转框，或说真名。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_playbill",
+      "title": "缺了影子的海报",
+      "summary": "广场海报上，团长的脚边没有影子，撕口对着占卜帐篷的方向。",
+      "triggerCondition": "在月光马戏广场检查海报、戏单或告示",
+      "check": {
+        "keywords": ["海报", "戏单", "影子", "广场", "告示"],
+        "skills": ["察觉", "调查", "洞悉"],
+        "difficulty": "regular",
+        "locationId": "loc_plaza"
+      }
+    },
+    {
+      "id": "clue_spread",
+      "title": "正中的空白牌",
+      "summary": "银纱的牌阵正中是一面空白牌，牌背画着一条通往木偶后台的线。",
+      "triggerCondition": "在占卜帐篷看牌阵、塔罗或请银纱摊牌",
+      "check": {
+        "keywords": ["牌阵", "塔罗", "占卜", "银纱", "摊开"],
+        "skills": ["洞悉", "奥秘", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_tent"
+      }
+    },
+    {
+      "id": "clue_strings",
+      "title": "系到银框上的提线",
+      "summary": "后台木偶的提线尽头系在一扇银框上，框后就是镜面迷宫的入口。",
+      "triggerCondition": "在机械木偶后台检查提线、木偶关节或线轴",
+      "check": {
+        "keywords": ["提线", "木偶", "后台", "线轴", "关节"],
+        "skills": ["调查", "察觉", "奥秘"],
+        "difficulty": "regular",
+        "locationId": "loc_backstage",
+        "requiresAny": ["clue_playbill", "clue_spread"]
+      }
+    },
+    {
+      "id": "clue_frame",
+      "title": "三面银框的转动顺序",
+      "summary": "迷宫里的银框要按月光、木偶、空靴的顺序转正，影子才会停在原地。",
+      "triggerCondition": "在银框镜面迷宫观察镜面、倒影或框的顺序",
+      "check": {
+        "keywords": ["银框", "镜面", "倒影", "顺序", "迷宫"],
+        "skills": ["奥秘", "调查", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_maze",
+        "requires": "clue_strings",
+        "clockDelta": { "clockId": "clk_lost_shadows", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_seal",
+      "title": "框沿内侧的开印",
+      "summary": "第三面银框内侧刻着密阁的开印：无影者不得先进门。",
+      "triggerCondition": "在镜面迷宫查看框沿、印记或密语",
+      "check": {
+        "keywords": ["印记", "密语", "团长", "钥匙", "框沿"],
+        "skills": ["调查", "洞悉", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_maze",
+        "requires": "clue_frame"
+      }
+    },
+    {
+      "id": "clue_end_restore",
+      "title": "结局 · 影子沿着月光回家",
+      "summary": "银框转正后，被收走的影子沿着月光走回主人脚边，马戏团的灯重新亮起。",
+      "triggerCondition": "在无影团长密阁按顺序转正银框，把影子放回去",
+      "check": {
+        "keywords": ["归还", "影子", "银框", "月光"],
+        "verbs": ["转", "归还", "对准", "修复", "放回"],
+        "skills": ["奥秘", "察觉", "运动"],
+        "difficulty": "regular",
+        "locationId": "loc_sanctum",
+        "requiresAll": ["clue_frame", "clue_seal"],
+        "clockDelta": { "clockId": "clk_curtain", "delta": -1 }
+      }
+    },
+    {
+      "id": "clue_end_dawn",
+      "title": "结局 · 戏团在黎明前离场",
+      "summary": "说出戏团的真名后，帐篷在黎明前收起。影子回来了，镇上的人明天不会记得这场演出。",
+      "triggerCondition": "在无影团长密阁说出真名，换走整座马戏团",
+      "check": {
+        "keywords": ["真名", "黎明", "交易", "离场"],
+        "verbs": ["说出", "交换", "送走", "签订"],
+        "skills": ["游说", "洞悉", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_sanctum",
+        "requiresAll": ["clue_spread", "clue_seal"]
+      }
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_curtain",
+      "title": "午夜谢幕倒计时",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "谢幕铃响满。还没转正的银框会自己合上，没走完的那条出路会更难。"
+    },
+    {
+      "id": "clk_lost_shadows",
+      "title": "失影计数（仅DM）",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "广场上再有四个人走进未转正的银框，密阁里的空圈就会自己补上一只新的影子。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_yinsha",
+      "name": "占卜师银纱",
+      "attitude": "wary",
+      "locationId": "loc_tent",
+      "publicSummary": "守着一副还没合拢的牌。她说话很慢，只肯告诉你们哪一张牌是空的。",
+      "gmAgenda": "她想在黎明前把真名交出去，但她怕团长先听见牌桌这边的话。",
+      "personality": "先笑一下，句子停在牌背上，不肯把袖口抬起来。",
+      "favoredSkills": ["洞悉", "游说"],
+      "memories": ["记得你看过那张空白牌"],
+      "secretHint": "空白牌的真名写在她袖里的第二张牌上，字是反过来的。"
+    },
+    {
+      "id": "npc_ke",
+      "name": "机关师老柯",
+      "attitude": "neutral",
+      "locationId": "loc_backstage",
+      "publicSummary": "给木偶上油的老师傅。他坚持这些机关只是会鞠躬，不会自己走路。",
+      "gmAgenda": "他以为提线只连着关节，不知道线的另一头已经接到镜廊里。",
+      "personality": "扳手不离手，被问到第三具木偶时会先去擦同一颗螺丝。",
+      "favoredSkills": ["调查", "察觉"],
+      "memories": ["记得你问过木偶会不会走路"],
+      "secretHint": "他给第三具木偶装过一只空靴，靴底刻着迷宫第三岔。"
+    },
+    {
+      "id": "npc_mol",
+      "name": "无影团长莫尔",
+      "attitude": "wary",
+      "locationId": "loc_sanctum",
+      "publicSummary": "鞠躬很标准的团长。灯下看得到他的脸，看不到他的影子。他请你们把谢幕再延一刻。",
+      "gmAgenda": "他还要再收一只影子，才肯在黎明前收摊。",
+      "personality": "声音像报幕，每句话都带一点谢幕的停顿。",
+      "favoredSkills": ["洞悉", "游说"],
+      "memories": ["记得你看过他脚下那块空地"],
+      "secretHint": "他自己的影子在密阁最里面的银框里，还没有被卖出去。"
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "戏法马戏团公开规矩",
+      "keys": ["马戏团", "月光", "银框", "广场", "影子"],
+      "content": "戏法马戏团只在月圆夜于镇外空地停留一晚。观众可以从月光马戏广场走到占卜帐篷和机械木偶后台。更里面的镜廊和密阁需要先找到入口。检定用 1d20 加技能调整值，常规难度 12。光线不足时，提灯、照明晶或头灯可以驱散昏暗。谢幕前要做完选择：把影子还回脚边，或让整座戏团离开。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 120,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】海报撕口的方向",
+      "keys": ["海报", "戏单", "告示", "广场"],
+      "content": "SECRET_MIRROR_BILL：撕口是莫尔自己撕的，用来把好奇的人引向占卜帐篷，而不是引向密阁。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_playbill",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】空白牌不放真名",
+      "keys": ["牌阵", "空白牌", "银纱", "占卜"],
+      "content": "SECRET_MIRROR_CARD：桌面上的空白牌只画路线。真名不在这张牌上，银纱把它单独收着。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_spread",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】提线打开镜廊",
+      "keys": ["提线", "木偶", "后台", "线轴"],
+      "content": "SECRET_MIRROR_STRING：顺着提线可以打开后台窄门。公开这条之后，银框镜面迷宫可以从广场或后台进入。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_strings",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】银框顺序",
+      "keys": ["银框", "顺序", "倒影", "迷宫"],
+      "content": "SECRET_MIRROR_FRAME：顺序是月光、木偶、空靴。转错不会伤人，但影子会在框里再停一会儿。这条会推动仅 DM 可见的失影计数。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_frame",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】密阁开印",
+      "keys": ["印记", "框沿", "密阁", "开印"],
+      "content": "SECRET_MIRROR_SEAL：开印的意思是有影子的人才能先跨进密阁。公开这条之后，无影团长密阁从镜廊可达。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_seal",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】归还结局",
+      "keys": ["归还", "月光", "转正", "回家"],
+      "content": "SECRET_MIRROR_RESTORE：结局一。按顺序转正密阁里的银框，影子回到主人脚边，戏团的灯重新亮起，演出可以正常谢幕。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_end_restore",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】离场结局",
+      "keys": ["真名", "黎明", "离场", "交易"],
+      "content": "SECRET_MIRROR_DAWN：结局二。说出戏团真名后，帐篷在黎明前收起，影子回来，镇上的人明天不记得这场演出。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_end_dawn",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "dnd_circus_blackout",
+      "ruleset": "dnd5e-subset",
+      "kind": "hazard",
+      "title": "镜廊的灯一起灭了",
+      "subtitle": "镜面迷宫 · 昏暗节点",
+      "description": "入口那盏灯先暗下去，接着整条镜廊只剩银框边缘的一点冷光。倒影还在，人却看不清自己的脚。",
+      "effectHint": "场景陷入昏暗。点亮提灯或头灯可驱散，或贴着框沿摸出去。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "frame_edge",
+          "label": "贴着银框边缘往前摸",
+          "skill": "察觉",
+          "odds": "1d20 + 察觉 ≥ DC 12",
+          "cost": "在暗里多停一步",
+          "payoff": "看清下一面框，势头 +1",
+          "difficulty": "regular",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "side_alcove",
+          "label": "闪进框与框之间的暗格",
+          "skill": "隐匿",
+          "odds": "1d20 + 隐匿 ≥ DC 12",
+          "cost": "外套刮到框边",
+          "payoff": "避开正中的空靴印，羁绊 +1",
+          "difficulty": "regular",
+          "successBond": 1,
+          "failureHp": -1
+        }
+      ]
+    },
+    {
+      "id": "dnd_circus_encore",
+      "ruleset": "dnd5e-subset",
+      "kind": "twist",
+      "title": "空座位上的第二轮谢幕",
+      "subtitle": "戏法马戏团 · 分支命运",
+      "description": "广场的长凳上忽然多出一排没有人的座位。掌声从椅子下面响起来，像在等谁鞠躬。",
+      "effectHint": "向空座位致意，或借月光看清椅子底下有没有靴印。",
+      "choices": [
+        {
+          "id": "greet_empty",
+          "label": "向空座位轻轻致意",
+          "skill": "察觉",
+          "odds": "1d20 + 察觉 ≥ DC 12",
+          "cost": "把节奏交给看不见的观众",
+          "payoff": "掌声停在该停的地方，势头 +1",
+          "difficulty": "regular",
+          "successMomentum": 1,
+          "failureHp": 0
+        },
+        {
+          "id": "read_under",
+          "label": "借月光看椅子底下",
+          "skill": "调查",
+          "odds": "1d20 + 调查 ≥ DC 12",
+          "cost": "蹲下去就离开了队列",
+          "payoff": "看见一串没有灰尘的靴印，羁绊 +1",
+          "difficulty": "regular",
+          "successBond": 1,
+          "failureHp": -1
+        }
+      ]
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_bill_and_card",
+      "title": "缺影海报和空白牌是不是同一条线",
+      "requiredClueIds": ["clue_playbill", "clue_spread"],
+      "hint": "把广场海报的撕口和占卜桌上那张空白牌放在一起看。",
+      "summary": "海报缺的那块影子和空白牌指的是同一条提线，线头在木偶后台。",
+      "unlockClueId": "clue_strings",
+      "unlockClueTitle": "提线在后台，不在广场",
+      "unlockClueSummary": "连锁推理把缺影海报和空白牌对上提线，镜廊入口接在木偶后台的银框后面。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_frame_and_seal",
+      "title": "转动顺序和开印能不能送走戏团",
+      "requiredClueIds": ["clue_frame", "clue_seal"],
+      "hint": "对照镜廊里的转动顺序，和框沿上那句无影者不得先进门。",
+      "summary": "银框顺序和开印合在一起，说明可以用真名让戏团在黎明前离开。",
+      "unlockClueId": "clue_end_dawn",
+      "unlockClueTitle": "真名能送走戏团",
+      "unlockClueSummary": "连锁推理确认真名能在黎明前送走戏团，影子会跟着帐篷一起离开空地。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_curtain", "delta": 1 }
+    }
+  ]
+}
