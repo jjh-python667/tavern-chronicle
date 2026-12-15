@@ -1,0 +1,583 @@
+{
+  "id": "mod_comm_frostgiant_forge",
+  "version": "1.0.0",
+  "title": "霜巨人锻炉：永冬山巅的熄火圣锤",
+  "subtitle": "D&D 5e 北欧史诗高寒地城 · 永冬山口一夜 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["D&D 5e", "北欧", "高寒地城", "霜巨人", "史诗", "多结局"],
+  "rulesetPackId": "dnd5e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "永冬提前封住了北山。霜巨人的圣锤在山巅锻炉里熄了火，暴风雪顺着死掉的炉风往下灌。四名冒险者必须穿过风雪山口、冰川索桥、巨人前厅和寒铁矿坑，在锻炉彻底变冷之前决定：把圣锤重新敲热，还是封住山口、把永冬关在山的另一边。",
+  "openingNarration": "风把雪刮成一条横在山口的白墙。营地的炉火只剩一圈蓝边，矮人向导布隆·炉须用斧背敲了敲结冰的旗杆：「山上那座锻炉三天前灭了。桥还在，可桥索上结的不是普通的霜。再往上，巨人的前厅亮着自己的符文，矿坑里却没有锤声。圣锤要是今晚彻底冷透，这山谷明年开不了春。」",
+  "scene": {
+    "location": "风雪山口营地",
+    "time": "永冬初夜 · 亥时",
+    "tension": "暴风雪压山 · 炉火将尽"
+  },
+  "characterCard": {
+    "id": "char_fg_dm",
+    "name": "地下城主 · 永冬锻炉",
+    "description": "北欧高寒史诗的地下城主，熟悉炉火、冰桥、符文和巨人铸厅，把永冬写成能走、能查、能选的地城。",
+    "personality": "寒意具体，句子短。先给脚下的冰、眼前的符文和还热着的铁，再让检定决定路通不通。",
+    "scenario": "永冬山巅的熄火锻炉。营地、索桥、前厅、矿坑和圣锤大锻炉彼此连通，重燃与封山是两条都能让人活着下山的路。",
+    "firstMes": "风把雪刮成一条横在山口的白墙。营地炉火只剩一圈蓝边。布隆·炉须敲了敲结冰的旗杆：山上的锻炉灭了，桥还在，巨人前厅的符文却自己亮着。圣锤要是今晚冷透，山谷就没有明年的春。",
+    "mesExample": "",
+    "narrativeGuidance": "让圣武士顶在桥和矿坑前面，法师读符文，游侠认冰路，诗人稳住人心。重燃和封山都没发生前，只描述熄掉的炉、冰上的刻痕和缺掉的锤齿，不宣布哪条路已经赢了。失败时给下一条还能走的路：换人检定、换到连通的地点，或先点亮霜晶提灯。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "adv_fg_brien",
+      "name": "布里恩·炉心",
+      "occupation": "矮人圣武士",
+      "level": 2,
+      "ac": 18,
+      "hp": 22,
+      "maxHp": 22,
+      "tempHp": 0,
+      "san": 70,
+      "maxSan": 70,
+      "mp": 4,
+      "maxMp": 4,
+      "luck": 60,
+      "hitDice": { "current": 2, "max": 2, "die": "1d10" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["感知", "魅力"],
+      "spellSlots": { "1": { "current": 2, "max": 2 } },
+      "attributes": { "STR": 16, "DEX": 10, "CON": 16, "INT": 10, "WIS": 13, "CHA": 15 },
+      "skills": {
+        "近战攻击": 5,
+        "运动": 5,
+        "游说": 4,
+        "洞悉": 3,
+        "察觉": 3,
+        "医药": 3,
+        "调查": 2,
+        "奥秘": 1,
+        "隐匿": 0
+      },
+      "inventory": ["霜晶提灯", "热汤药剂", "炉心圣徽", "链甲", "鸢形盾", "战锤"],
+      "gear": [
+        { "id": "gear_fg_brien_lamp", "name": "霜晶提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_fg_brien_soup", "name": "热汤药剂", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "gear_fg_brien_holy", "name": "炉心圣徽", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "conditions": [],
+      "notes": "【前排炉誓】2 级矮人圣武士。力量 16、体质 16、魅力 15，熟练加值 +2，AC 18（链甲与盾），生命 22，生命骰 2d10。感知、魅力豁免。1 环法术位 2。近战攻击 +5、运动 +5。适合顶住索桥和矿坑，不适合第一个去摸未点亮的符文。"
+    },
+    {
+      "id": "adv_fg_eiryn",
+      "name": "艾琳·霜符",
+      "occupation": "符文法术师",
+      "level": 2,
+      "ac": 12,
+      "hp": 14,
+      "maxHp": 14,
+      "tempHp": 0,
+      "san": 75,
+      "maxSan": 75,
+      "mp": 8,
+      "maxMp": 8,
+      "luck": 62,
+      "hitDice": { "current": 2, "max": 2, "die": "1d6" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["智力", "感知"],
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "STR": 8, "DEX": 14, "CON": 14, "INT": 17, "WIS": 12, "CHA": 11 },
+      "skills": {
+        "奥秘": 6,
+        "调查": 6,
+        "察觉": 3,
+        "洞悉": 3,
+        "隐匿": 4,
+        "游说": 2,
+        "医药": 2,
+        "运动": 0,
+        "近战攻击": 1
+      },
+      "inventory": ["霜晶提灯", "热汤药剂", "符文石板", "法术书", "保暖斗篷"],
+      "gear": [
+        { "id": "gear_fg_eiryn_lamp", "name": "霜晶提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_fg_eiryn_soup", "name": "热汤药剂", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "gear_fg_eiryn_slate", "name": "符文石板", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "conditions": [],
+      "notes": "【符文与炉心】2 级法师。智力 17、敏捷 14、体质 14，AC 12，生命 14，生命骰 2d6。智力、感知豁免。1 环法术位 3。奥秘 +6、调查 +6。站在圣武士后面读铭文。锻炉熄火后场景会变昏暗，先用霜晶提灯。"
+    },
+    {
+      "id": "adv_fg_north",
+      "name": "北迹·雪鸮",
+      "occupation": "雪原游侠",
+      "level": 2,
+      "ac": 15,
+      "hp": 20,
+      "maxHp": 20,
+      "tempHp": 0,
+      "san": 70,
+      "maxSan": 70,
+      "mp": 4,
+      "maxMp": 4,
+      "luck": 65,
+      "hitDice": { "current": 2, "max": 2, "die": "1d10" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["力量", "敏捷"],
+      "spellSlots": { "1": { "current": 2, "max": 2 } },
+      "attributes": { "STR": 14, "DEX": 17, "CON": 14, "INT": 10, "WIS": 15, "CHA": 10 },
+      "skills": {
+        "察觉": 6,
+        "隐匿": 6,
+        "近战攻击": 5,
+        "运动": 4,
+        "调查": 4,
+        "洞悉": 4,
+        "医药": 4,
+        "游说": 2,
+        "奥秘": 2
+      },
+      "inventory": ["霜晶提灯", "热汤药剂", "长弓", "镶钉皮甲", "冰爪", "绳索"],
+      "gear": [
+        { "id": "gear_fg_north_lamp", "name": "霜晶提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_fg_north_soup", "name": "热汤药剂", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "gear_fg_north_whistle", "name": "雪鸮哨", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } }
+      ],
+      "conditions": [],
+      "notes": "【冰路与先手】2 级游侠。敏捷 17、感知 15、力量 14，AC 15，生命 20，生命骰 2d10。力量、敏捷豁免。1 环法术位 2。察觉 +6、隐匿 +6、近战攻击 +5。负责索桥冰缝和矿坑里的踏阶，也能在昏暗里先听见炉风。"
+    },
+    {
+      "id": "adv_fg_lyra",
+      "name": "莉拉·炉歌",
+      "occupation": "吟游诗人",
+      "level": 2,
+      "ac": 13,
+      "hp": 15,
+      "maxHp": 15,
+      "tempHp": 0,
+      "san": 75,
+      "maxSan": 75,
+      "mp": 8,
+      "maxMp": 8,
+      "luck": 68,
+      "hitDice": { "current": 2, "max": 2, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["敏捷", "魅力"],
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "STR": 10, "DEX": 14, "CON": 13, "INT": 12, "WIS": 12, "CHA": 17 },
+      "skills": {
+        "游说": 6,
+        "洞悉": 5,
+        "奥秘": 4,
+        "隐匿": 4,
+        "察觉": 3,
+        "调查": 3,
+        "医药": 3,
+        "近战攻击": 2,
+        "运动": 2
+      },
+      "inventory": ["霜晶提灯", "热汤药剂", "炉歌鲁特琴", "皮甲", "暖酒壶"],
+      "gear": [
+        { "id": "gear_fg_lyra_lamp", "name": "霜晶提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_fg_lyra_soup", "name": "热汤药剂", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "gear_fg_lyra_lute", "name": "炉歌鲁特琴", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } }
+      ],
+      "conditions": [],
+      "notes": "【人心与炉歌】2 级诗人。魅力 17、敏捷 14、体质 13，AC 13，生命 15，生命骰 2d8。敏捷、魅力豁免。1 环法术位 3。游说 +6、洞悉 +5。负责跟铸匠和向导说话，也能把快散的队伍重新拢到一处。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_fg_pup_ai",
+      "name": "炉徒小煤",
+      "roleHint": "跟布隆下山报信的年轻矮人，认得营地到索桥的安全桩，不会替冒险者决定敲锤还是封山。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_fg_camp",
+      "name": "风雪山口营地",
+      "aliases": ["营地", "山口", "炉火"],
+      "connectedTo": ["loc_fg_bridge"],
+      "publicDescription": "山口背风处支着三顶结冰的帐篷，中央火盆只剩蓝边。一面撕破的炉纹旗压在雪下，旗杆指向山上的冰川索桥。",
+      "tensionHint": "风墙压营 · 火只剩蓝边",
+      "gmNotes": "开场地点。残旗在火盆边的雪层下。从这里不能直接进矿坑或锻炉。"
+    },
+    {
+      "id": "loc_fg_bridge",
+      "name": "冰川索桥",
+      "aliases": ["索桥", "冰桥", "桥"],
+      "connectedTo": ["loc_fg_camp", "loc_fg_ante"],
+      "publicDescription": "两根裹满雾凇的巨索拉过冰川裂口。桥板上结着一层能照见人影的薄冰，冰里嵌着反复出现的炉纹。对岸就是巨人前厅的石门。",
+      "tensionHint": "索桥发响 · 冰下有纹",
+      "gmNotes": "冰刻线索在这里。读懂之后，前厅侧门下去的矿坑才不再被流冰封住。"
+    },
+    {
+      "id": "loc_fg_ante",
+      "name": "远古巨人前厅",
+      "aliases": ["前厅", "石门", "巨人厅"],
+      "connectedTo": ["loc_fg_bridge", "loc_fg_pit"],
+      "publicDescription": "门楣高过两个人叠起来。厅壁上三枚符文自己发着冷白光，地面的巨人足印在石阶处停下，石阶通向被冰封的矿坑口。",
+      "tensionHint": "符文冷光 · 足印到此为止",
+      "gmNotes": "符文线索在这里。矿坑口连通寒铁矿坑，但在索桥冰刻公开前，流冰会把下去的人推回来。"
+    },
+    {
+      "id": "loc_fg_pit",
+      "name": "寒铁矿坑",
+      "aliases": ["矿坑", "铁坑", "矿道"],
+      "connectedTo": ["loc_fg_ante", "loc_fg_forge"],
+      "lockedByClueId": "clue_fg_ice",
+      "publicDescription": "下行的矿道壁上结着指厚的白霜，轨道还留着半车未送上去的寒铁。越往下风越干，像炉子把湿气都吸走了。",
+      "tensionHint": "霜壁 · 铁还没完全冷",
+      "gmNotes": "前置锁：必须先公开索桥冰刻。矿坑尽头连着锻炉。余温线索在轨道尽头。"
+    },
+    {
+      "id": "loc_fg_forge",
+      "name": "熄火圣锤大锻炉",
+      "aliases": ["锻炉", "圣锤", "大锻炉", "炉心"],
+      "connectedTo": ["loc_fg_pit"],
+      "lockedByClueId": "clue_fg_ore",
+      "publicDescription": "这是山腹里的昏暗节点。圣锤悬在熄掉的炉心上方，没有火，只有自己慢慢变黑的铁。提灯一偏，整座锻炉就剩得见锤上缺掉的一齿。",
+      "tensionHint": "昏暗锻炉 · 圣锤无火",
+      "gmNotes": "昏暗节点，并由矿坑余温线索锁定。命运卡「余烬骤灭」会把这里打成黑暗。重燃结局在此；封山结局要退回索桥。两座钟走满则永冬封死山口，是失败结局。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_fg_banner",
+      "title": "营地残旗上的炉纹",
+      "summary": "雪下的残旗绣着三道炉纹，和山上索桥的方向一致。旗边用矮语缝着「桥先于坑」。",
+      "triggerCondition": "在风雪山口营地查看残旗、火盆或旗杆",
+      "check": {
+        "keywords": ["残旗", "炉纹", "旗杆", "火盆", "矮语"],
+        "skills": ["察觉", "调查", "洞悉"],
+        "difficulty": "regular",
+        "locationId": "loc_fg_camp"
+      }
+    },
+    {
+      "id": "clue_fg_ice",
+      "title": "索桥冰层里的刻纹",
+      "summary": "桥板薄冰下面刻着同一套炉纹，并在桥墩北侧标出一条不会被流冰推回来的下行方向。",
+      "triggerCondition": "在冰川索桥查看桥板、冰层或桥墩",
+      "check": {
+        "keywords": ["冰层", "桥板", "桥墩", "刻纹", "索桥"],
+        "skills": ["察觉", "运动", "调查"],
+        "difficulty": "regular",
+        "locationId": "loc_fg_bridge",
+        "requires": "clue_fg_banner",
+        "clockDelta": { "clockId": "clk_fg_blizzard", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_fg_rune",
+      "title": "前厅三枚冷光符文",
+      "summary": "前厅三枚符文按北、炉、星的顺序自己亮着。顺序对上时，厅里的冷风会短短弱一下。",
+      "triggerCondition": "在远古巨人前厅阅读符文或足印",
+      "check": {
+        "keywords": ["符文", "冷光", "足印", "门楣", "前厅"],
+        "skills": ["奥秘", "调查", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_fg_ante",
+        "requires": "clue_fg_banner"
+      }
+    },
+    {
+      "id": "clue_fg_ore",
+      "title": "寒铁轨道尽头的余温",
+      "summary": "半车寒铁的芯还是温的。轨道尽头的风口正对山上那座没有火的锻炉，炉门从这边推得开。",
+      "triggerCondition": "在寒铁矿坑检查矿车、轨道或风口",
+      "check": {
+        "keywords": ["寒铁", "矿车", "轨道", "余温", "风口"],
+        "skills": ["调查", "察觉", "奥秘"],
+        "difficulty": "regular",
+        "locationId": "loc_fg_pit",
+        "requiresAny": ["clue_fg_ice", "clue_fg_rune"]
+      }
+    },
+    {
+      "id": "clue_fg_hammer",
+      "title": "圣锤上缺掉的一齿",
+      "summary": "熄火的圣锤缺了一齿，缺口形状和前厅符文的转折一样。炉心没有火，锤却还在慢慢放热。",
+      "triggerCondition": "在熄火圣锤大锻炉查看圣锤、缺齿或炉心",
+      "check": {
+        "keywords": ["圣锤", "缺齿", "炉心", "锻炉", "锤"],
+        "skills": ["奥秘", "调查", "洞悉"],
+        "difficulty": "regular",
+        "locationId": "loc_fg_forge",
+        "requires": "clue_fg_ore",
+        "clockDelta": { "clockId": "clk_fg_hammer", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_fg_end_light",
+      "title": "结局 · 圣锤重燃，山口回春",
+      "summary": "缺齿按符文顺序敲回去之后，炉心重新吃进火。暴风雪停在山腰，圣锤还在，人也可以从原路下山。",
+      "triggerCondition": "在熄火圣锤大锻炉把缺齿敲回或重燃炉心，需要已经掌握圣锤与前厅符文",
+      "check": {
+        "keywords": ["重燃", "缺齿", "炉心", "圣锤", "点火"],
+        "verbs": ["敲", "燃", "点", "嵌", "重燃"],
+        "skills": ["奥秘", "运动", "调查"],
+        "difficulty": "regular",
+        "locationId": "loc_fg_forge",
+        "requiresAll": ["clue_fg_hammer", "clue_fg_rune"]
+      }
+    },
+    {
+      "id": "clue_fg_end_seal",
+      "title": "结局 · 封住索桥，永冬留在山后",
+      "summary": "索桥北侧的冰缝被凿开，桥在身后塌进冰川。锻炉继续熄着，永冬被留在山的另一边，人带着余温的铁块撤回到营地。",
+      "triggerCondition": "在冰川索桥封断桥索或凿开冰缝，需要已经掌握冰刻与矿坑余温",
+      "check": {
+        "keywords": ["封山", "桥索", "冰缝", "塌", "撤退"],
+        "verbs": ["砍", "封", "凿", "断", "撤"],
+        "skills": ["运动", "察觉", "隐匿"],
+        "difficulty": "regular",
+        "locationId": "loc_fg_bridge",
+        "requiresAll": ["clue_fg_ice", "clue_fg_ore"]
+      }
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_fg_blizzard",
+      "title": "永冬暴风雪压境",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "失败结局：风墙合上山口。重燃或封山都还来得及做最后一次，再拖就会被堵在山上。"
+    },
+    {
+      "id": "clk_fg_hammer",
+      "title": "圣锤余温",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "失败结局：圣锤彻底冷透，炉心不再接受任何敲击。必须立刻在封山和最后一次重燃之间选择。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_fg_bron",
+      "name": "矮人向导布隆·炉须",
+      "attitude": "wary",
+      "locationId": "loc_fg_camp",
+      "publicSummary": "在这条山口走了三十年的矮人向导，把炉火护得很小，问到山上的锤就先看你的靴子结不结实。",
+      "gmAgenda": "想把所有人留在营地等到风小，担心索桥今晚会断。被问到旗的时候会承认旗不是风暴撕的。",
+      "personality": "声音低，先把热汤推到你手里，说到桥就用斧背点地。",
+      "favoredSkills": ["游说", "洞悉"],
+      "memories": ["他三天前还听见过一声锤响。"],
+      "secretHint": "残旗是他亲自压进雪里的，炉纹指向的是桥，不是正门。"
+    },
+    {
+      "id": "npc_fg_sigrid",
+      "name": "符文学徒希格莉德",
+      "attitude": "neutral",
+      "locationId": "loc_fg_ante",
+      "publicSummary": "跪在前厅抄符文的年轻学徒，手指冻得发白，仍坚持把三枚冷光符文的顺序记全。",
+      "gmAgenda": "想看圣锤重新亮起来，证明自己抄下的顺序是对的。在确认来人读得懂符文之前，只给看第一枚。",
+      "personality": "抄写时不出声，被打断会先把石板扣上。",
+      "favoredSkills": ["奥秘", "调查"],
+      "memories": ["三枚符文今晚比昨晚更亮。"],
+      "secretHint": "她已经把顺序记成北、炉、星，但没告诉别人第三枚会对上锤上的缺口。"
+    },
+    {
+      "id": "npc_fg_joten",
+      "name": "霜巨人铸匠约顿",
+      "attitude": "wary",
+      "locationId": "loc_fg_pit",
+      "publicSummary": "坐在矿坑风口边的老铸匠，锤放在膝上，没有举起。他看着熄掉的炉门，像在等一个还懂得铁的人。",
+      "gmAgenda": "锤是他祖先留下的。他宁可封山也不愿看炉心被砸碎。若觉得来人尊重这把锤，会指出缺齿还能嵌回去。",
+      "personality": "话很少，先听你怎么称呼那把锤，再决定让不让路。",
+      "favoredSkills": ["洞悉", "游说"],
+      "memories": ["他今夜还没让任何人进炉门。"],
+      "secretHint": "缺齿就在他膝上那把备用锤的夹层里，没有丢进冰川。"
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "永冬山与霜巨人锻炉世界书",
+      "keys": ["永冬", "霜巨人", "圣锤", "锻炉", "山口", "索桥"],
+      "content": "北山的霜巨人靠一座山腹锻炉度过长冬。圣锤不是神器说明书上的数字，它是炉心的钥匙：锤热，风就会从山口让开；锤冷，雪就会往下灌。本局使用 D&D 5e 的 d20 检定，常规难度 12。重燃圣锤或封住索桥都能让人活着离开。锻炉熄火后厅内昏暗，霜晶提灯可以驱暗。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 120,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】残旗指向索桥",
+      "keys": ["残旗", "炉纹", "营地"],
+      "content": "SECRET_FG_BANNER：残旗不是战利品。布隆把「桥先于坑」缝在旗边，用来阻止队伍走正门被风墙推下。公开后，索桥上的冰刻才对得上。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_fg_banner",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】冰刻打开矿坑",
+      "keys": ["冰刻", "桥墩", "索桥"],
+      "content": "SECRET_FG_ICE：桥墩北侧的刻纹标出不被流冰封住的下行口。公开这条线索后，寒铁矿坑的锁打开。这不是机关陷阱，是旧铸匠留的安全路。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_fg_ice",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】前厅符文顺序",
+      "keys": ["符文", "冷光", "前厅"],
+      "content": "SECRET_FG_RUNE：三枚符文的顺序是北、炉、星。这个顺序是重燃圣锤的一半，单独念出来只会让冷风弱一下，不会立刻点火。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_fg_rune",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】余温通向锻炉",
+      "keys": ["寒铁", "余温", "矿坑"],
+      "content": "SECRET_FG_ORE：矿车里的寒铁芯还温着，说明炉心没死透。公开后，熄火圣锤大锻炉的门可以从矿坑风口推开。厅内没有火，属于昏暗地点。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_fg_ore",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】缺齿仍能嵌回",
+      "keys": ["缺齿", "圣锤", "炉心"],
+      "content": "SECRET_FG_HAMMER：缺齿没有毁炉。它的形状对准前厅符文的转折。约顿把备用齿带在身边。硬砸锤身会让炉心更快冷透。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_fg_hammer",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局甲 · 重燃圣锤",
+      "keys": ["重燃", "回春", "圣锤"],
+      "content": "SECRET_FG_LIGHT：结局甲。按顺序把缺齿敲回，炉心重新燃烧，暴风雪退到山腰，圣锤留下，众人原路下山。这是保住锻炉的结局。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_fg_end_light",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局乙 · 封山留冬",
+      "keys": ["封山", "索桥", "撤退"],
+      "content": "SECRET_FG_SEAL：结局乙。在索桥凿开冰缝让桥塌下，永冬留在山后，人带着一块还温的铁撤回营地，锻炉继续熄着。两座钟走满则是失败结局：山口合拢，锤彻底冷透。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_fg_end_seal",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "dnd_fg_ember_out",
+      "ruleset": "dnd5e-subset",
+      "kind": "hazard",
+      "title": "昏暗锻炉的余烬骤灭",
+      "subtitle": "永冬锻炉 · 黑暗",
+      "description": "最后一粒余烬在炉心爆开又灭掉。熄火圣锤大锻炉陷入伸手不见锤的昏暗，风从缺齿的缺口里倒灌。",
+      "effectHint": "场景陷入昏暗。点亮霜晶提灯可驱暗。也可以先听炉风，或扶住锤架。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "hear_draft",
+          "label": "听炉风从缺口哪边来",
+          "skill": "察觉",
+          "odds": "1d20 + 察觉 ≥ DC 12",
+          "cost": "在黑暗里多停一息",
+          "payoff": "辨清炉门方向，势头 +1",
+          "difficulty": "regular",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "brace_rack",
+          "label": "扶住结霜的锤架不让同伴滑倒",
+          "skill": "运动",
+          "odds": "1d20 + 运动 ≥ DC 12",
+          "cost": "自己先吃一口寒风",
+          "payoff": "全队站稳，羁绊 +1",
+          "difficulty": "regular",
+          "successBond": 1,
+          "failureHp": -2
+        }
+      ]
+    },
+    {
+      "id": "dnd_fg_two_heats",
+      "ruleset": "dnd5e-subset",
+      "kind": "twist",
+      "title": "圣锤裂成两道炉纹",
+      "subtitle": "永冬锻炉 · 命运岔路",
+      "description": "同一道炉纹在冰上裂成两支。一支沉回炉心，像在等缺齿回家；一支拔向身后的索桥，像在催人把山封上。",
+      "effectHint": "这是分支：敲回圣锤、退去封桥，或先把冻僵的同伴拢住。三条路都不会立刻杀死任何人。",
+      "choices": [
+        {
+          "id": "relight_hammer",
+          "label": "按符文顺序把缺齿敲回炉心",
+          "skill": "奥秘",
+          "odds": "1d20 + 奥秘 ≥ DC 12",
+          "cost": "必须留在锻炉里",
+          "payoff": "炉心回温，势头 +1",
+          "difficulty": "regular",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "seal_bridge",
+          "label": "退回索桥，准备封断退路",
+          "skill": "运动",
+          "odds": "1d20 + 运动 ≥ DC 12",
+          "cost": "暂时离开炉心",
+          "payoff": "找到还承重的那根桥索，势头 +1",
+          "difficulty": "regular",
+          "successMomentum": 1,
+          "failureHp": -2
+        },
+        {
+          "id": "share_warmth",
+          "label": "先把热汤分给发抖的同伴",
+          "skill": "游说",
+          "odds": "1d20 + 游说 ≥ DC 12",
+          "cost": "这一息不选结局",
+          "payoff": "全队缓过来，羁绊 +1、生命 +2",
+          "difficulty": "regular",
+          "successBond": 1,
+          "successHp": 2
+        }
+      ]
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_fg_ice_road",
+      "title": "残旗和冰刻是不是同一条下行的路",
+      "requiredClueIds": ["clue_fg_banner", "clue_fg_ice"],
+      "hint": "把营地残旗上的炉纹和索桥冰层里的刻纹对照。",
+      "summary": "残旗炉纹和索桥冰刻咬合之后，安全下到寒铁矿坑的踏阶就在桥墩北侧第三道冰缝。",
+      "unlockClueId": "clue_fg_ore",
+      "unlockClueTitle": "被冰路咬合出来的矿坑余温",
+      "unlockClueSummary": "桥墩北侧第三道冰缝下面就是还能走的矿坑踏阶。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_fg_two_heats",
+      "title": "前厅符文和圣锤缺齿是不是同一套点火法",
+      "requiredClueIds": ["clue_fg_rune", "clue_fg_hammer"],
+      "hint": "对照前厅三枚符文的顺序和炉心缺掉的锤齿。",
+      "summary": "冷光符文的顺序与锤上缺口合上之后，敲回复热和退到桥上封山是两条都能活着下山的路。",
+      "unlockClueId": "clue_fg_end_light",
+      "unlockClueTitle": "可以先走的重燃之法",
+      "unlockClueSummary": "按北、炉、星的顺序把缺齿敲回炉心，圣锤会重新吃火。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_fg_hammer", "delta": 1 }
+    }
+  ]
+}
