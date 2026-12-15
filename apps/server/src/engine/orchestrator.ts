@@ -1,3 +1,4 @@
+import { PRESET_DOORS } from './preset-doors.js';
 import { randomUUID } from 'node:crypto';
 import {
   LiveDiceSource,
@@ -642,6 +643,11 @@ export class TurnOrchestrator {
           throw new ForbiddenError('玩家席位无权以 GM 身份提交命令');
         }
         seatId = gmSeat.id;
+        if (actionType === 'SET_TACTICAL_MAP' && payload.reset === true && payload.usePresetDoors === true &&
+            payload.doors === undefined && typeof payload.presetId === 'string' && Object.hasOwn(PRESET_DOORS, payload.presetId)) {
+          payload.doors = PRESET_DOORS[payload.presetId];
+          delete payload.usePresetDoors;
+        }
       }
       if (callerIsPlayerSeat) {
         if (

@@ -1,4 +1,4 @@
-import type { MapDoor, MapLight, MapPoint, MapWall } from '@tavern/core';
+import type { MapLight, MapPoint, MapWall } from '@tavern/core';
 import type { SceneArtTheme } from './sceneTheme';
 
 export interface BattlemapHotspot {
@@ -33,7 +33,6 @@ export interface BattlemapPreset {
     color: string;
   };
   walls: MapWall[];
-  doors: MapDoor[];
   lights: MapLight[];
   hotspots: BattlemapHotspot[];
   spawnPoints: MapPoint[];
@@ -69,13 +68,6 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'orp_obs_s', points: [{ x: 820, y: 580 }, { x: 820, y: 710 }] },
       { id: 'orp_brk_l', points: [{ x: 820, y: 500 }, { x: 970, y: 500 }] },
       { id: 'orp_brk_r', points: [{ x: 1040, y: 500 }, { x: 1210, y: 500 }] }
-    ],
-    doors: [
-      { id: 'orp_d_salon_corr', x1: 420, y1: 215, x2: 420, y2: 295, open: true, label: '沙龙防风门' },
-      { id: 'orp_d_salon_inf', x1: 420, y1: 465, x2: 420, y2: 535, open: false, label: '医务室侧门' },
-      { id: 'orp_d_obs_weld', x1: 820, y1: 210, x2: 820, y2: 300, open: false, locked: true, label: '观测厅焊死气密门' },
-      { id: 'orp_d_breaker', x1: 820, y1: 500, x2: 820, y2: 580, open: false, locked: true, label: '配电室密码门' },
-      { id: 'orp_d_conduit_sec', x1: 560, y1: 375, x2: 630, y2: 375, open: false, secret: true, label: '维修竖井暗格' }
     ],
     lights: [
       { id: 'orp_l1', x: 240, y: 320, range: 300, color: '#fbbf24', intensity: 1.1 },
@@ -163,12 +155,6 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'bm_glass_n', points: [{ x: 860, y: 90 }, { x: 860, y: 510 }] },
       { id: 'bm_glass_s', points: [{ x: 860, y: 590 }, { x: 860, y: 710 }] }
     ],
-    doors: [
-      { id: 'bm_d_study', x1: 410, y1: 210, x2: 410, y2: 285, open: false, label: '书房橡木门' },
-      { id: 'bm_d_dining', x1: 410, y1: 515, x2: 410, y2: 595, open: true, label: '宴会厅双开大门' },
-      { id: 'bm_d_conservatory', x1: 860, y1: 510, x2: 860, y2: 590, open: false, locked: true, label: '玻璃暖房铜锁门' },
-      { id: 'bm_d_secret_safe', x1: 610, y1: 390, x2: 685, y2: 390, open: false, secret: true, label: '壁炉背面密门' }
-    ],
     lights: [
       { id: 'bm_l1', x: 240, y: 380, range: 280, color: '#fbbf24', intensity: 1.1 },
       { id: 'bm_l2', x: 630, y: 230, range: 260, color: '#fb923c', intensity: 1.05 },
@@ -237,12 +223,6 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'sa2_alcove', points: [{ x: 520, y: 90 }, { x: 520, y: 175 }, { x: 605, y: 175 }] },
       { id: 'sa2_alcove_r', points: [{ x: 685, y: 175 }, { x: 760, y: 175 }, { x: 760, y: 90 }] }
     ],
-    doors: [
-      { id: 'sa2_d_gate', x1: 430, y1: 355, x2: 430, y2: 445, open: true, label: '钟楼拱形石门' },
-      { id: 'sa2_d_library', x1: 830, y1: 220, x2: 830, y2: 295, open: false, locked: true, label: '秘法藏书室符文门' },
-      { id: 'sa2_d_greenhouse', x1: 830, y1: 520, x2: 830, y2: 595, open: false, label: '草药温室玻璃门' },
-      { id: 'sa2_d_rune_sec', x1: 605, y1: 175, x2: 685, y2: 175, open: false, secret: true, label: '星盘机关密室门' }
-    ],
     lights: [
       { id: 'sa2_l1', x: 245, y: 390, range: 300, color: '#60a5fa', intensity: 1.15 },
       { id: 'sa2_l2', x: 630, y: 400, range: 320, color: '#fcd34d', intensity: 1.2 },
@@ -305,11 +285,6 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'ws_part_n', points: [{ x: 690, y: 110 }, { x: 690, y: 355 }] },
       { id: 'ws_part_s', points: [{ x: 690, y: 440 }, { x: 690, y: 690 }] },
       { id: 'ws_hatch', points: [{ x: 500, y: 565 }, { x: 470, y: 565 }, { x: 470, y: 650 }, { x: 605, y: 650 }, { x: 605, y: 565 }, { x: 575, y: 565 }] }
-    ],
-    doors: [
-      { id: 'ws_d_partition', x1: 690, y1: 355, x2: 690, y2: 440, open: false, label: '前店后仓木门' },
-      { id: 'ws_d_alley', x1: 1210, y1: 520, x2: 1210, y2: 600, open: false, locked: true, label: '后巷铁门' },
-      { id: 'ws_d_floor_sec', x1: 500, y1: 565, x2: 575, y2: 565, open: false, secret: true, label: '地板暗格夹层' }
     ],
     lights: [
       { id: 'ws_l1', x: 310, y: 340, range: 320, color: '#fbbf24', intensity: 1.2 },
@@ -375,10 +350,6 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'd4_stair_div', points: [{ x: 856, y: 24 }, { x: 856, y: 274 }] },
       { id: 'd4_mid_div', points: [{ x: 644, y: 24 }, { x: 644, y: 266 }] },
       { id: 'd4_bot_div', points: [{ x: 648, y: 500 }, { x: 648, y: 774 }] }
-    ],
-    doors: [
-      { id: 'd4_d_404', x1: 706, y1: 312, x2: 766, y2: 312, open: false, locked: true, label: '404 声学实验室铁门' },
-      { id: 'd4_d_bot', x1: 694, y1: 492, x2: 758, y2: 492, open: true, label: '南侧器材室门' }
     ],
     lights: [
       { id: 'd4_l1', x: 822, y: 368, range: 260, color: '#f87171', intensity: 1.15 },
@@ -446,11 +417,6 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'cp_vault_div', points: [{ x: 924, y: 536 }, { x: 1126, y: 536 }] },
       { id: 'cp_vault_end', points: [{ x: 1210, y: 536 }, { x: 1246, y: 536 }] }
     ],
-    doors: [
-      { id: 'cp_d_hall_n', x1: 356, y1: 248, x2: 356, y2: 326, open: true, label: '当铺正门屏风' },
-      { id: 'cp_d_vault', x1: 924, y1: 522, x2: 924, y2: 598, open: false, locked: true, label: '樟木地库铜锁门' },
-      { id: 'cp_d_secret_altar', x1: 1126, y1: 536, x2: 1210, y2: 536, open: false, secret: true, label: '当柜后神龛暗门' }
-    ],
     lights: [
       { id: 'cp_l1', x: 196, y: 300, range: 260, color: '#fbbf24', intensity: 1.1 },
       { id: 'cp_l2', x: 196, y: 492, range: 240, color: '#f59e0b', intensity: 1.05 },
@@ -515,11 +481,6 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'gs_altar_m', points: [{ x: 896, y: 255 }, { x: 896, y: 538 }] },
       { id: 'gs_altar_s', points: [{ x: 896, y: 618 }, { x: 896, y: 736 }] }
     ],
-    doors: [
-      { id: 'gs_d_west_gate', x1: 438, y1: 318, x2: 438, y2: 472, open: true, label: '残破石拱正门' },
-      { id: 'gs_d_altar_n', x1: 896, y1: 170, x2: 896, y2: 255, open: false, label: '北侧祭坛石门' },
-      { id: 'gs_d_altar_s', x1: 896, y1: 538, x2: 896, y2: 618, open: false, locked: true, label: '神龛锁链铁门' }
-    ],
     lights: [
       { id: 'gs_l1', x: 826, y: 620, range: 320, color: '#fb923c', intensity: 1.25 },
       { id: 'gs_l2', x: 1084, y: 400, range: 230, color: '#fde68a', intensity: 0.85 }
@@ -574,10 +535,6 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'mt_c2', points: [{ x: 966, y: 356 }, { x: 966, y: 542 }] },
       { id: 'mt_c3', points: [{ x: 1084, y: 356 }, { x: 1084, y: 542 }] },
       { id: 'mt_c4', points: [{ x: 1188, y: 356 }, { x: 1188, y: 542 }] }
-    ],
-    doors: [
-      { id: 'mt_d_vestibule', x1: 540, y1: 365, x2: 540, y2: 446, open: false, label: '餐车连廊风挡门' },
-      { id: 'mt_d_sleeper', x1: 722, y1: 365, x2: 722, y2: 446, open: false, locked: true, label: '卧铺车厢检票门' }
     ],
     lights: [
       { id: 'mt_l1', x: 210, y: 406, range: 260, color: '#fbbf24', intensity: 1.1 },
@@ -637,10 +594,6 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'fl_cave_top', points: [{ x: 1014, y: 360 }, { x: 1084, y: 170 }, { x: 1244, y: 158 }] },
       { id: 'fl_cave_bot', points: [{ x: 1004, y: 540 }, { x: 1160, y: 632 }, { x: 1266, y: 632 }] }
     ],
-    doors: [
-      { id: 'fl_d_tower_gate', x1: 424, y1: 360, x2: 424, y2: 432, open: true, label: '灯塔底室厚铁门' },
-      { id: 'fl_d_cave_grate', x1: 1014, y1: 360, x2: 1004, y2: 540, open: false, locked: true, label: '海蚀洞防潮铁栅门' }
-    ],
     lights: [
       { id: 'fl_l1', x: 276, y: 408, range: 320, color: '#fbbf24', intensity: 1.2 },
       { id: 'fl_l2', x: 1204, y: 256, range: 260, color: '#f59e0b', intensity: 1.1 }
@@ -695,9 +648,6 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
         ]
       }
     ],
-    doors: [
-      { id: 'ab_d_mill_door', x1: 416, y1: 278, x2: 432, y2: 356, open: true, label: '橡木水车磨坊门' }
-    ],
     lights: [
       { id: 'ab_l1', x: 280, y: 344, range: 280, color: '#fde047', intensity: 1.15 },
       { id: 'ab_l2', x: 646, y: 210, range: 240, color: '#fef08a', intensity: 1.0 },
@@ -749,10 +699,6 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'sa_engine_b', points: [{ x: 520, y: 492 }, { x: 786, y: 492 }] },
       { id: 'sa_stern_bulk_t', points: [{ x: 1022, y: 170 }, { x: 1022, y: 310 }] },
       { id: 'sa_stern_bulk_b', points: [{ x: 1022, y: 486 }, { x: 1022, y: 626 }] }
-    ],
-    doors: [
-      { id: 'sa_d_core_l', x1: 520, y1: 294, x2: 520, y2: 492, open: false, locked: true, label: '以太核心舱防爆门' },
-      { id: 'sa_d_stern', x1: 1022, y1: 310, x2: 1022, y2: 486, open: true, label: '舵楼舱室对开门' }
     ],
     lights: [
       { id: 'sa_l1', x: 664, y: 394, range: 360, color: '#67e8f9', intensity: 1.3 },
@@ -808,11 +754,6 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'tc_booth_top', points: [{ x: 804, y: 472 }, { x: 856, y: 472 }] },
       { id: 'tc_booth_top_r', points: [{ x: 974, y: 472 }, { x: 1044, y: 472 }] },
       { id: 'tc_booth_left', points: [{ x: 804, y: 472 }, { x: 804, y: 654 }] }
-    ],
-    doors: [
-      { id: 'tc_d_foyer', x1: 310, y1: 274, x2: 374, y2: 274, open: true, label: '玄关挡风木门' },
-      { id: 'tc_d_pantry', x1: 492, y1: 548, x2: 544, y2: 548, open: false, locked: true, label: '地下酒窖活板门' },
-      { id: 'tc_d_booth_sec', x1: 856, y1: 472, x2: 974, y2: 472, open: false, secret: true, label: '丝绒包厢暗帘门' }
     ],
     lights: [
       { id: 'tc_l1', x: 280, y: 408, range: 320, color: '#fb923c', intensity: 1.25 },

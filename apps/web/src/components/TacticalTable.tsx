@@ -204,7 +204,7 @@ export function TacticalTable({
       height: preset.height,
       grid: preset.grid,
       walls: preset.walls,
-      doors: preset.doors,
+      usePresetDoors: true,
       lights: preset.lights,
       dynamicVision: true,
       reset: true
@@ -225,7 +225,7 @@ export function TacticalTable({
       height: targetPreset.height,
       grid: targetPreset.grid,
       walls: targetPreset.walls,
-      doors: targetPreset.doors,
+      usePresetDoors: true,
       lights: targetPreset.lights,
       dynamicVision: true,
       reset: true
@@ -240,7 +240,6 @@ export function TacticalTable({
         height: targetPreset.height,
         grid: targetPreset.grid,
         walls: targetPreset.walls,
-        doors: targetPreset.doors,
         lights: targetPreset.lights,
         dynamicVision: true,
         tokens: [],

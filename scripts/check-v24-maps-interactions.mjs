@@ -1,9 +1,20 @@
 // Run after pnpm build. Use existing Playwright via NODE_PATH.
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { createEnemyFromTemplate } from '../packages/core/dist/bestiary.js';
+import { PRESET_DOORS } from '../apps/server/dist/engine/preset-doors.js';
 import { createServerApp } from '../apps/server/dist/app.js';
+
+// Public static chunks must not ship the GM's preset door catalog.
+const assets = resolve(import.meta.dirname, '../apps/web/dist/assets');
+const privateDetails = Object.values(PRESET_DOORS).flat().filter(door => door.secret).flatMap(door => [door.id, door.label]);
+assert(privateDetails.length >= 12);
+for (const file of readdirSync(assets).filter(name => name.endsWith('.js'))) {
+  const source = readFileSync(resolve(assets, file), 'utf8');
+  for (const value of privateDetails) assert(!source.includes(value), file + ' exposes ' + value);
+}
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const { app, repo } = await createServerApp({
@@ -195,6 +206,7 @@ try {
   console.log('enemy PC tokens', enemyTokens, 'breaker pin distance', pinDistance);
   assert.equal(enemyTokens, 0);
   assert(pinDistance >= 28);
+  await page.locator('g[data-door="orp_d_conduit_sec"]').waitFor();
   // Toggle closed bulkhead door directly on SVG canvas -> turns dynamic vision raycast live
   const targetDoor = page.locator('svg[aria-label="战术画布"] g[data-door="orp_d_salon_inf"]');
   assert.equal(await targetDoor.getAttribute('data-door-open'), '0');

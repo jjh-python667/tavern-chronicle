@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
-import type { MapPoint } from '../src/types.js';
-import { BATTLEMAP_PRESETS } from '../../../apps/web/src/utils/battlemapPresets.js';
+import type { MapPoint } from '@tavern/core';
+import { PRESET_DOORS } from '../src/engine/preset-doors.js';
+import { BATTLEMAP_PRESETS } from '../../web/src/utils/battlemapPresets.js';
 
 function distance(p: MapPoint, a: MapPoint, b: MapPoint) {
   const dx = b.x - a.x, dy = b.y - a.y;
@@ -9,10 +10,12 @@ function distance(p: MapPoint, a: MapPoint, b: MapPoint) {
 }
 
 it.each(BATTLEMAP_PRESETS)('$id has continuous jambs and unobstructed interaction targets', map => {
-  const parts = [...map.doors, ...map.walls, ...map.hotspots, ...map.lights];
+  const presetDoors = PRESET_DOORS[map.id];
+  expect(presetDoors.length).toBeGreaterThan(0);
+  const parts = [...presetDoors, ...map.walls, ...map.hotspots, ...map.lights];
   expect(new Set(parts.map(p => p.id)).size).toBe(parts.length);
   const segments = map.walls.flatMap(w => w.points.slice(1).map((b, i) => [w.points[i], b]));
-  const doors = map.doors.map(d => [{ x: d.x1, y: d.y1 }, { x: d.x2, y: d.y2 }]);
+  const doors = presetDoors.map(d => [{ x: d.x1, y: d.y1 }, { x: d.x2, y: d.y2 }]);
   const wallDistance = (p: MapPoint) => Math.min(...segments.map(([a, b]) => distance(p, a, b)));
   for (const p of [...segments.flat(), ...doors.flat(), ...map.lights, ...map.hotspots, ...map.spawnPoints]) {
     expect(p.x >= 0 && p.x <= map.width && p.y >= 0 && p.y <= map.height).toBe(true);
