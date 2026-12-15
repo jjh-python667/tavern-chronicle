@@ -14,6 +14,7 @@ import type {
   ActionType,
   AudienceScope,
   Branch,
+  Campaign,
   Command,
   ContextTelemetry,
   DiceSource,
@@ -30,6 +31,15 @@ import type { IntentProposal, LlmAdapter } from '../llm/adapter.js';
 import { stripThinkTags } from '../llm/adapter.js';
 import { canSkipRedundantJudgeCall, prepareIntent, type Consequence } from './intent.js';
 import { resolveAdapters, resolveContextWindowForRole } from '../llm/factory.js';
+import {
+  assessNarrationQuality,
+  buildNarrationFailureNotice,
+  detectLocalRuntimeKind,
+  isContextOverflowError,
+  sanitizeNarrationText,
+  type NarrationDefectKind,
+  type StreamFinishMeta
+} from '../llm/quality.js';
 import type { RealtimeHub } from '../realtime/hub.js';
 
 export interface SsePacket {
@@ -240,8 +250,8 @@ export class TurnOrchestrator {
           () => {}
         );
         if (this.closed || timeoutGuard.signal.aborted) return;
-        const clean = stripThinkTags(raw).trim();
-        if (clean) {
+        const clean = sanitizeNarrationText(stripThinkTags(raw)).text;
+        if (clean.length >= 12) {
           this.repo.upsertBranchMemorySummary({
             branchId: params.branchId,
             campaignId: params.campaignId,
@@ -277,6 +287,210 @@ export class TurnOrchestrator {
 
   getLastTelemetry(campaignId: string): ContextTelemetry | null {
     return this.lastTelemetryByCampaign.get(campaignId) ?? null;
+  }
+
+  private async generateResilientNarration(params: {
+    adapter: LlmAdapter;
+    settings: LlmSettings;
+    campaign: Campaign;
+    baseTokenLimit: number;
+    swipeIndex: number;
+    signal?: AbortSignal;
+    throwOnTerminalError: boolean;
+    buildContext: (tokenLimit: number, extraSystemHint?: string) => ReturnType<typeof assembleContext>;
+    onDelta: (delta: string) => void;
+    onRetryStage: (label: string) => void;
+  }): Promise<{ content: string; telemetry: ContextTelemetry }> {
+    const runAttempt = async (opts: {
+      tokenLimit: number;
+      extraSystemHint?: string;
+      maxTokens: number;
+      frequencyPenalty?: number;
+      presencePenalty?: number;
+    }) => {
+      const ctx = params.buildContext(opts.tokenLimit, opts.extraSystemHint);
+      let streamed = '';
+      let finishMeta: StreamFinishMeta = {};
+      const guard = createLinkedTimeoutSignal(params.signal, this.narratorTimeoutMs);
+      try {
+        const returned = await params.adapter.streamNarration(
+          {
+            messages: ctx.messages,
+            temperature: params.settings.temperature,
+            maxTokens: opts.maxTokens,
+            topP: params.settings.topP,
+            frequencyPenalty: opts.frequencyPenalty,
+            presencePenalty: opts.presencePenalty,
+            includeReasoning: true,
+            swipeIndex: params.swipeIndex,
+            mode: params.campaign.mode,
+            signal: guard.signal,
+            onFinishMeta: (m) => {
+              finishMeta = { ...finishMeta, ...m };
+            }
+          },
+          (delta) => {
+            streamed += delta;
+            params.onDelta(delta);
+          }
+        );
+        const raw = returned.trim() || streamed.trim();
+        return {
+          ctx,
+          raw,
+          streamed,
+          finishMeta,
+          timedOut: false,
+          error: null as unknown
+        };
+      } catch (err) {
+        return {
+          ctx,
+          raw: streamed.trim(),
+          streamed,
+          finishMeta,
+          timedOut: guard.didTimeout(),
+          error: err
+        };
+      } finally {
+        guard.cleanup();
+      }
+    };
+
+    const first = await runAttempt({
+      tokenLimit: params.baseTokenLimit,
+      maxTokens: params.settings.maxOutputTokens,
+      frequencyPenalty: params.settings.frequencyPenalty,
+      presencePenalty: params.settings.presencePenalty
+    });
+
+    if (params.signal?.aborted) {
+      const clean = sanitizeNarrationText(first.raw).text;
+      return {
+        content:
+          clean ||
+          (params.swipeIndex > 0 ? '（已手动中止重写）' : '（已手动中止生成，可点击重写旁白继续）'),
+        telemetry: first.ctx.telemetry
+      };
+    }
+
+    let retryReason: NarrationDefectKind | 'context_overflow' | null = null;
+    let firstAssessment: ReturnType<typeof assessNarrationQuality> | null = null;
+
+    if (first.error) {
+      if (first.timedOut) {
+        if (params.throwOnTerminalError && !first.raw) {
+          throw new Error('AI 重写旁白响应超时，请稍后重试');
+        }
+        return {
+          content: buildNarrationFailureNotice('timeout', first.raw),
+          telemetry: first.ctx.telemetry
+        };
+      }
+      if (isContextOverflowError(first.error)) {
+        retryReason = 'context_overflow';
+      } else {
+        if (params.throwOnTerminalError && !first.raw) {
+          throw first.error;
+        }
+        return {
+          content: buildNarrationFailureNotice('network_error', first.raw),
+          telemetry: first.ctx.telemetry
+        };
+      }
+    } else {
+      firstAssessment = assessNarrationQuality(first.raw, {
+        ...first.finishMeta,
+        maxTokens: params.settings.maxOutputTokens
+      });
+      if (firstAssessment.kind === 'ok') {
+        return { content: firstAssessment.sanitized, telemetry: first.ctx.telemetry };
+      }
+      if (!firstAssessment.shouldRetry) {
+        return {
+          content: buildNarrationFailureNotice(firstAssessment.kind, firstAssessment.sanitized),
+          telemetry: first.ctx.telemetry
+        };
+      }
+      retryReason = firstAssessment.kind;
+    }
+
+    // Automatic single self-healing retry with compacted context & neutral penalties
+    const retryStageLabel =
+      retryReason === 'reasoning_exhausted'
+        ? '推理过程超出额度，正在放大输出上限自动重述…'
+        : retryReason === 'empty'
+          ? '模型未返回正文，正在精简上下文自动重试…'
+          : '检测到输出受限，正在精简上下文自动重述…';
+    params.onRetryStage(retryStageLabel);
+
+    const compactLimit = Math.max(2560, Math.min(3584, Math.floor(params.baseTokenLimit * 0.5)));
+    const retryHint =
+      retryReason === 'reasoning_exhausted'
+        ? '【输出要求】请将内部思考控制在 2 句以内，立刻直接输出 2~3 段完整中文跑团旁白正文。'
+        : '【输出要求】请直接输出完整的 2~3 段中文跑团旁白正文，不要输出工具标签或提前截断。';
+    const retryMaxTokens =
+      retryReason === 'reasoning_exhausted'
+        ? Math.max(params.settings.maxOutputTokens * 2, 2048)
+        : Math.max(params.settings.maxOutputTokens, 1024);
+
+    const second = await runAttempt({
+      tokenLimit: compactLimit,
+      extraSystemHint: retryHint,
+      maxTokens: retryMaxTokens,
+      frequencyPenalty: 0,
+      presencePenalty: 0
+    });
+
+    if (params.signal?.aborted) {
+      const clean = sanitizeNarrationText(second.raw || first.raw).text;
+      return {
+        content:
+          clean ||
+          (params.swipeIndex > 0 ? '（已手动中止重写）' : '（已手动中止生成，可点击重写旁白继续）'),
+        telemetry: second.ctx.telemetry
+      };
+    }
+
+    if (second.error) {
+      const bestPartial = second.raw.length >= first.raw.length ? second.raw : first.raw;
+      if (second.timedOut) {
+        if (params.throwOnTerminalError && !bestPartial) {
+          throw new Error('AI 重写旁白响应超时，请稍后重试');
+        }
+        return {
+          content: buildNarrationFailureNotice('timeout', bestPartial),
+          telemetry: second.ctx.telemetry
+        };
+      }
+      if (params.throwOnTerminalError && !bestPartial) {
+        throw second.error;
+      }
+      return {
+        content: buildNarrationFailureNotice(
+          retryReason === 'context_overflow' ? 'length_truncated_short' : 'network_error',
+          bestPartial
+        ),
+        telemetry: second.ctx.telemetry
+      };
+    }
+
+    const secondAssessment = assessNarrationQuality(second.raw, {
+      ...second.finishMeta,
+      maxTokens: retryMaxTokens
+    });
+    if (secondAssessment.kind === 'ok') {
+      return { content: secondAssessment.sanitized, telemetry: second.ctx.telemetry };
+    }
+
+    const bestPartial =
+      secondAssessment.visibleText.length >= (firstAssessment?.visibleText.length ?? 0)
+        ? secondAssessment.sanitized
+        : (firstAssessment?.sanitized ?? '');
+    return {
+      content: buildNarrationFailureNotice(secondAssessment.kind, bestPartial),
+      telemetry: second.ctx.telemetry
+    };
   }
 
   private buildNarrationMap(branchId: string, ancestry: Revision[]): Record<string, Narration | undefined> {
@@ -570,7 +784,12 @@ export class TurnOrchestrator {
           });
 
           let proposal: IntentProposal;
-          const judgeGuard = createLinkedTimeoutSignal(params.signal, this.judgeTimeoutMs);
+          const gmUrl = settings.gmIntentBaseUrl?.trim() || settings.baseUrl;
+          const effectiveJudgeTimeoutMs =
+            detectLocalRuntimeKind(gmUrl) !== null
+              ? Math.max(this.judgeTimeoutMs, 45_000)
+              : this.judgeTimeoutMs;
+          const judgeGuard = createLinkedTimeoutSignal(params.signal, effectiveJudgeTimeoutMs);
           try {
             const judgePromise = adapters.gmIntent.proposeIntent({
               messages: gmCtx.messages,
@@ -776,72 +995,60 @@ export class TurnOrchestrator {
     emit({ event: 'stage', data: { stage: 'narrating', label: narratingLabel } });
     this.hub?.broadcastStageStatus(campaign.id, branch.id, 'narrating', narratingLabel);
 
-    const narratorCtx = assembleContext({
-      campaign,
-      projectedState: projectWorldStateForAudience(commitRes.state, 'public_narrator'),
-      revisionChain: updatedAncestry,
-      allAncestryEvents: updatedEvents,
-      activeNarrationsByRevision: narMap,
-      loreEntries,
-      characterCard,
-      audience: 'public_narrator',
-      purpose: 'narrate',
-      tokenLimit: resolveContextWindowForRole(settings, 'narrator'),
-      maxOutputTokens: settings.maxOutputTokens,
-      customSystemPrompt: settings.customSystemPrompt,
-      userPersonaName: settings.userPersonaName,
-      userPersonaDesc: settings.userPersonaDesc,
-      beginnerMode: params.beginnerMode,
-      narrationLength: settings.narrationLength,
-      narrationTone: settings.narrationTone,
-      asyncRollingSummary: activeAsyncSummary,
-      excludedCrossBranchCount
-    });
-    this.setTelemetry(campaign.id, narratorCtx.telemetry);
+    const baseNarratorLimit = resolveContextWindowForRole(settings, 'narrator');
+    const buildNarratorCtx = (tokenLimit: number, extraSystemHint?: string) =>
+      assembleContext({
+        campaign,
+        projectedState: projectWorldStateForAudience(commitRes.state, 'public_narrator'),
+        revisionChain: updatedAncestry,
+        allAncestryEvents: updatedEvents,
+        activeNarrationsByRevision: narMap,
+        loreEntries,
+        characterCard,
+        audience: 'public_narrator',
+        purpose: 'narrate',
+        tokenLimit,
+        maxOutputTokens: settings.maxOutputTokens,
+        customSystemPrompt: extraSystemHint
+          ? [settings.customSystemPrompt, extraSystemHint].filter(Boolean).join('\n\n')
+          : settings.customSystemPrompt,
+        userPersonaName: settings.userPersonaName,
+        userPersonaDesc: settings.userPersonaDesc,
+        beginnerMode: params.beginnerMode,
+        narrationLength: settings.narrationLength,
+        narrationTone: settings.narrationTone,
+        asyncRollingSummary: activeAsyncSummary,
+        excludedCrossBranchCount
+      });
 
+    let finalTelemetry: ContextTelemetry | null = null;
     const generationPromise = (async (): Promise<Narration> => {
-      let streamedSoFar = '';
-      const narGuard = createLinkedTimeoutSignal(params.signal, this.narratorTimeoutMs);
-      try {
-        const content = await adapters.narrator.streamNarration(
-          {
-            messages: narratorCtx.messages,
-            temperature: settings.temperature,
-            maxTokens: settings.maxOutputTokens,
-            topP: settings.topP,
-            frequencyPenalty: settings.frequencyPenalty,
-            presencePenalty: settings.presencePenalty,
-            includeReasoning: true,
-            swipeIndex: 0,
-            mode: campaign.mode,
-            signal: narGuard.signal
-          },
-          (delta) => {
-            streamedSoFar += delta;
-            emit({ event: 'narration_delta', data: { delta } });
-            this.hub?.broadcastNarrationDelta(campaign.id, branch.id, commitRes.revision.id, delta);
-          }
-        );
-        streamedSoFar = content.trim() || streamedSoFar.trim();
-      } catch {
-        if (narGuard.didTimeout()) {
-          streamedSoFar =
-            streamedSoFar.trim() ||
-            '（AI 响应超时，本轮骰点与状态已安全保存。请用回合菜单点击「重写旁白」重试，无需再次投骰。）';
-        } else if (!params.signal?.aborted) {
-          streamedSoFar = '（本轮裁决已保存，旁白连接中断。请用回合菜单重写旁白，无需再次投骰。）';
+      const result = await this.generateResilientNarration({
+        adapter: adapters.narrator,
+        settings,
+        campaign,
+        baseTokenLimit: baseNarratorLimit,
+        swipeIndex: 0,
+        signal: params.signal,
+        throwOnTerminalError: false,
+        buildContext: buildNarratorCtx,
+        onDelta: (delta) => {
+          emit({ event: 'narration_delta', data: { delta } });
+          this.hub?.broadcastNarrationDelta(campaign.id, branch.id, commitRes.revision.id, delta);
+        },
+        onRetryStage: (label) => {
+          emit({ event: 'stage', data: { stage: 'narrating', label, resetStream: true } });
+          this.hub?.broadcastStageStatus(campaign.id, branch.id, 'narrating', label);
         }
-      } finally {
-        narGuard.cleanup();
-      }
+      });
+      finalTelemetry = result.telemetry;
+      this.setTelemetry(campaign.id, result.telemetry);
 
       return this.repo.saveInitialNarration({
         campaignId: campaign.id,
         branchId: branch.id,
         revisionId: commitRes.revision.id,
-        content:
-          streamedSoFar.trim() ||
-          (params.signal?.aborted ? '（已手动中止生成，可点击重写旁白继续）' : '（叙事引擎未返回文本，可点击重写旁白重试）'),
+        content: result.content,
         modelId: adapters.narrator.modelId,
         audience: 'public'
       });
@@ -866,7 +1073,7 @@ export class TurnOrchestrator {
         narration: savedNarration,
         activeBranch: this.repo.getBranch(branch.id),
         autoForked: false,
-        telemetry: callerIsPlayerSeat ? null : narratorCtx.telemetry
+        telemetry: callerIsPlayerSeat ? null : finalTelemetry
       }
     });
 
@@ -926,67 +1133,53 @@ export class TurnOrchestrator {
       campaign.rulesetPackId === 'dnd5e-subset' ? '地下城主重写旁白中…' : '守密人重写旁白中…';
     emit({ event: 'stage', data: { stage: 'narrating', label: swipeLabel } });
 
-    const narratorCtx = assembleContext({
+    const baseSwipeLimit = resolveContextWindowForRole(settings, 'narrator');
+    const swipeResult = await this.generateResilientNarration({
+      adapter: adapters.narrator,
+      settings,
       campaign,
-      projectedState: safeState,
-      revisionChain: ancestry,
-      allAncestryEvents: allEvents,
-      activeNarrationsByRevision: narMap,
-      loreEntries,
-      characterCard,
-      audience: 'public_narrator',
-      purpose: 'narrate',
-      tokenLimit: resolveContextWindowForRole(settings, 'narrator'),
-      maxOutputTokens: settings.maxOutputTokens,
-      customSystemPrompt: settings.customSystemPrompt,
-      userPersonaName: settings.userPersonaName,
-      userPersonaDesc: settings.userPersonaDesc,
-      beginnerMode: params.beginnerMode,
-      narrationLength: settings.narrationLength,
-      narrationTone: settings.narrationTone,
-      asyncRollingSummary: activeAsyncSummary,
-      excludedCrossBranchCount: Math.max(0, totalCampaignRevs - ancestry.length)
+      baseTokenLimit: baseSwipeLimit,
+      swipeIndex: existingNarrations.length,
+      signal: params.signal,
+      throwOnTerminalError: true,
+      buildContext: (tokenLimit, extraSystemHint) =>
+        assembleContext({
+          campaign,
+          projectedState: safeState,
+          revisionChain: ancestry,
+          allAncestryEvents: allEvents,
+          activeNarrationsByRevision: narMap,
+          loreEntries,
+          characterCard,
+          audience: 'public_narrator',
+          purpose: 'narrate',
+          tokenLimit,
+          maxOutputTokens: settings.maxOutputTokens,
+          customSystemPrompt: extraSystemHint
+            ? [settings.customSystemPrompt, extraSystemHint].filter(Boolean).join('\n\n')
+            : settings.customSystemPrompt,
+          userPersonaName: settings.userPersonaName,
+          userPersonaDesc: settings.userPersonaDesc,
+          beginnerMode: params.beginnerMode,
+          narrationLength: settings.narrationLength,
+          narrationTone: settings.narrationTone,
+          asyncRollingSummary: activeAsyncSummary,
+          excludedCrossBranchCount: Math.max(0, totalCampaignRevs - ancestry.length)
+        }),
+      onDelta: (delta) => {
+        emit({ event: 'narration_delta', data: { delta } });
+      },
+      onRetryStage: (label) => {
+        emit({ event: 'stage', data: { stage: 'narrating', label, resetStream: true } });
+      }
     });
-    this.setTelemetry(campaign.id, narratorCtx.telemetry);
-
-    let streamedSoFar = '';
-    const narGuard = createLinkedTimeoutSignal(params.signal, this.narratorTimeoutMs);
-    try {
-      const content = await adapters.narrator.streamNarration(
-        {
-          messages: narratorCtx.messages,
-          temperature: settings.temperature,
-          maxTokens: settings.maxOutputTokens,
-          topP: settings.topP,
-          frequencyPenalty: settings.frequencyPenalty,
-          presencePenalty: settings.presencePenalty,
-          includeReasoning: true,
-          swipeIndex: existingNarrations.length,
-          mode: campaign.mode,
-          signal: narGuard.signal
-        },
-        (delta) => {
-          streamedSoFar += delta;
-          emit({ event: 'narration_delta', data: { delta } });
-        }
-      );
-      streamedSoFar = content.trim() || streamedSoFar.trim();
-    } catch (err) {
-      if (narGuard.didTimeout()) {
-        throw new Error('AI 重写旁白响应超时，请稍后重试');
-      }
-      if (!params.signal?.aborted) {
-        throw err;
-      }
-    } finally {
-      narGuard.cleanup();
-    }
+    this.setTelemetry(campaign.id, swipeResult.telemetry);
 
     const saved = this.repo.attachSwipeNarration({
       campaignId: campaign.id,
       branchId: branch.id,
       revisionId: rev.id,
-      content: streamedSoFar.trim() || (params.signal?.aborted ? '（已手动中止重写）' : '（备选旁白为空）'),
+      content: swipeResult.content,
       modelId: adapters.narrator.modelId,
       audience: 'public'
     });
@@ -999,7 +1192,7 @@ export class TurnOrchestrator {
         narration: saved.narration,
         activeBranch: saved.activeBranch,
         autoForked: saved.autoForked,
-        telemetry: narratorCtx.telemetry
+        telemetry: swipeResult.telemetry
       }
     });
   }
@@ -1051,7 +1244,7 @@ export class TurnOrchestrator {
       },
       () => {}
     );
-    const cleanDraft = stripThinkTags(rawDraft).trim();
+    const cleanDraft = sanitizeNarrationText(stripThinkTags(rawDraft)).text;
 
     const suggestedChecks: string[] = [];
     const skills = ['侦查', '聆听', '心理学', '图书馆使用', '潜行', '话术', '急救', '闪避'];
@@ -1245,18 +1438,20 @@ export class TurnOrchestrator {
           '[长团剧情纪要请求] 请基于以上公开线索、已确认正史与最近回合，提炼一份 150-250 字的紧凑客观前情纪要（严禁剧透未公开设定）。'
       });
 
-      summary = stripThinkTags(
-        await adapters.narrator.streamNarration(
-          {
-            messages: ctx.messages,
-            temperature: 0.4,
-            maxTokens: Math.min(500, settings.maxOutputTokens),
-            swipeIndex: 0,
-            mode: campaign.mode
-          },
-          () => {}
+      summary = sanitizeNarrationText(
+        stripThinkTags(
+          await adapters.narrator.streamNarration(
+            {
+              messages: ctx.messages,
+              temperature: 0.4,
+              maxTokens: Math.min(500, settings.maxOutputTokens),
+              swipeIndex: 0,
+              mode: campaign.mode
+            },
+            () => {}
+          )
         )
-      );
+      ).text;
     }
 
     if (!summary) throw new ValidationFailedError('未能生成有效的剧情纪要');

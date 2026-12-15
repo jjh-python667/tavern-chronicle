@@ -1,5 +1,6 @@
 import type { ChatMessage, LlmSettings } from '@tavern/core';
 import { parseIntentProposal, type IntentProposal, type LlmAdapter, type ProposeIntentInput, type StreamNarrationInput } from './adapter.js';
+import { resolveOutputTokenBudget } from './quality.js';
 import { consumeStreamBody, fetchWithRetry } from './resilience.js';
 
 export class AnthropicAdapter implements LlmAdapter {
@@ -33,6 +34,7 @@ export class AnthropicAdapter implements LlmAdapter {
 
   async proposeIntent(input: ProposeIntentInput): Promise<IntentProposal> {
     const { system, rest } = this.splitSystem(input.messages);
+    const intentMaxTokens = resolveOutputTokenBudget(this.modelId, input.maxTokens, 'intent');
     const res = await fetchWithRetry(
       this.endpoint('/v1/messages'),
       {
@@ -45,7 +47,7 @@ export class AnthropicAdapter implements LlmAdapter {
         },
         body: JSON.stringify({
           model: this.modelId,
-          max_tokens: Math.min(256, input.maxTokens),
+          max_tokens: intentMaxTokens,
           temperature: Math.min(0.2, input.temperature),
           system,
           messages: rest
@@ -61,6 +63,7 @@ export class AnthropicAdapter implements LlmAdapter {
 
   async streamNarration(input: StreamNarrationInput, onDelta: (chunk: string) => void): Promise<string> {
     const { system, rest } = this.splitSystem(input.messages);
+    const outputBudget = resolveOutputTokenBudget(this.modelId, input.maxTokens, 'narrate');
     const res = await fetchWithRetry(
       this.endpoint('/v1/messages'),
       {
@@ -73,7 +76,7 @@ export class AnthropicAdapter implements LlmAdapter {
         signal: input.signal,
         body: JSON.stringify({
           model: this.modelId,
-          max_tokens: input.maxTokens,
+          max_tokens: outputBudget,
           temperature: Math.max(0, Math.min(1, input.temperature)),
           stream: true,
           system,
@@ -88,31 +91,70 @@ export class AnthropicAdapter implements LlmAdapter {
     let buffer = '';
     let full = '';
     let sawStop = false;
+    let stopReason: string | null = null;
+    let inThink = false;
+    let closedThink = false;
+
+    const emitChunk = (chunk: string) => {
+      if (!chunk) return;
+      full += chunk;
+      onDelta(chunk);
+    };
+
+    const processLine = (rawLine: string) => {
+      const trimmed = rawLine.trim();
+      if (!trimmed.startsWith('data:')) return;
+      let ev: {
+        type?: string;
+        delta?: { type?: string; text?: string; thinking?: string; stop_reason?: string | null };
+        error?: { message?: string };
+      };
+      try {
+        ev = JSON.parse(trimmed.slice(5).trim()) as typeof ev;
+      } catch {
+        return;
+      }
+      if (ev.type === 'error' || ev.error) {
+        throw new Error(ev.error?.message || 'Anthropic 流式返回错误');
+      }
+      if (ev.type === 'content_block_delta') {
+        const thinking = input.includeReasoning ? ev.delta?.thinking : undefined;
+        if (thinking && !closedThink) {
+          if (!inThink) {
+            emitChunk('<think>\n');
+            inThink = true;
+          }
+          emitChunk(thinking);
+        }
+        if (ev.delta?.text) {
+          if (inThink) {
+            emitChunk('\n</think>\n\n');
+            inThink = false;
+            closedThink = true;
+          }
+          emitChunk(ev.delta.text);
+        }
+      }
+      if (ev.type === 'message_delta' && ev.delta?.stop_reason) {
+        stopReason = ev.delta.stop_reason;
+      }
+      if (ev.type === 'message_stop') {
+        sawStop = true;
+      }
+    };
+
     await consumeStreamBody(res.body, input.signal, (value) => {
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() ?? '';
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith('data:')) continue;
-        let ev: { type?: string; delta?: { text?: string }; error?: { message?: string } };
-        try {
-          ev = JSON.parse(trimmed.slice(5).trim()) as typeof ev;
-        } catch {
-          continue;
-        }
-        if (ev.type === 'error' || ev.error) {
-          throw new Error(ev.error?.message || 'Anthropic 流式返回错误');
-        }
-        if (ev.type === 'content_block_delta' && ev.delta?.text) {
-          full += ev.delta.text;
-          onDelta(ev.delta.text);
-        }
-        if (ev.type === 'message_stop') {
-          sawStop = true;
-        }
-      }
+      for (const line of lines) processLine(line);
     });
+    buffer += decoder.decode();
+    if (buffer.trim()) processLine(buffer);
+
+    if (inThink) {
+      emitChunk('\n</think>');
+    }
     if (input.signal?.aborted) {
       return full;
     }
@@ -122,6 +164,7 @@ export class AnthropicAdapter implements LlmAdapter {
     if (!sawStop) {
       throw new Error('Anthropic 流式响应未收到 message_stop，可能已截断');
     }
+    input.onFinishMeta?.({ finishReason: stopReason, fromRealUpstream: true, provider: 'anthropic' });
     return full;
   }
 

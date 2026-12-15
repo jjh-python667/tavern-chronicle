@@ -1388,7 +1388,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
           {
             onStage: (stageInfo) => {
               if (get().activeCampaignId === startCampaignId) {
-                set({ turnStage: stageInfo });
+                set((s) => ({
+                  turnStage: stageInfo,
+                  streamingText: stageInfo.resetStream ? '' : s.streamingText
+                }));
               }
             },
             onAdjudicated: (data) => {
@@ -1478,7 +1481,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
         {
           onStage: (stageInfo) => {
             if (get().activeCampaignId === startCampaignId) {
-              set({ turnStage: stageInfo });
+              set((s) => ({
+                turnStage: stageInfo,
+                streamingText: stageInfo.resetStream ? '' : s.streamingText
+              }));
             }
           },
           onDelta: (delta) => {

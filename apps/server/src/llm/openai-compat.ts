@@ -7,46 +7,23 @@ import {
   type ProposeIntentInput,
   type StreamNarrationInput
 } from './adapter.js';
+import {
+  isOllamaBaseUrl,
+  LENGTH_TRUNCATION_HINT,
+  LOCAL_RUNTIME_MIN_CTX,
+  LOCAL_RUNTIME_SAFE_MAX_CTX,
+  resolveEffectiveContextWindow,
+  resolveOutputTokenBudget
+} from './quality.js';
 import { consumeStreamBody, fetchWithRetry } from './resilience.js';
 
-export const OLLAMA_SAFE_MAX_CTX = 8192;
-export const OLLAMA_MIN_CTX = 4096;
+export { isOllamaBaseUrl, resolveEffectiveContextWindow };
+export const OLLAMA_SAFE_MAX_CTX = LOCAL_RUNTIME_SAFE_MAX_CTX;
+export const OLLAMA_MIN_CTX = LOCAL_RUNTIME_MIN_CTX;
 
 export interface OpenAiCompatOptions {
   contextWindowTokens?: number;
   forceOllamaNative?: boolean;
-}
-
-/**
- * Strictly detects local/self-hosted Ollama endpoints by parsed URL host & port
- * so non-Ollama OpenAI-compatible relays are never affected.
- */
-export function isOllamaBaseUrl(baseUrl: string): boolean {
-  if (!baseUrl) return false;
-  try {
-    const u = new URL(baseUrl);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
-    const host = u.hostname.toLowerCase();
-    return u.port === '11434' || host === 'ollama';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Aligns context budgeting with local Ollama's safe VRAM window (`4096..8192`)
- * so `assembleContext` evicts & summarizes history before Ollama silently truncates.
- */
-export function resolveEffectiveContextWindow(
-  provider: string,
-  baseUrl: string,
-  requestedTokens: number
-): number {
-  const safeRequested = Number.isFinite(requestedTokens) && requestedTokens > 0 ? Math.round(requestedTokens) : 32768;
-  if (provider === 'openai-compat' && isOllamaBaseUrl(baseUrl)) {
-    return Math.max(OLLAMA_MIN_CTX, Math.min(safeRequested, OLLAMA_SAFE_MAX_CTX));
-  }
-  return safeRequested;
 }
 
 function mapFrequencyPenaltyToOllamaRepeatPenalty(frequencyPenalty?: number): number | undefined {
@@ -57,9 +34,6 @@ function mapFrequencyPenaltyToOllamaRepeatPenalty(frequencyPenalty?: number): nu
   // map gently into Ollama's safe repeat_penalty window (1.0..1.25).
   return Number((1 + Math.min(0.25, frequencyPenalty * 0.25)).toFixed(2));
 }
-
-const LENGTH_TRUNCATION_HINT =
-  '\n\n（提示：模型因上下文窗口或输出长度上限提前截断，可在「模型设置」中调低上下文上限或降低频率惩罚后点击「重写旁白」重试。）';
 
 export class OpenAiCompatAdapter implements LlmAdapter {
   readonly modelId: string;
@@ -98,6 +72,8 @@ export class OpenAiCompatAdapter implements LlmAdapter {
   }
 
   async proposeIntent(input: ProposeIntentInput): Promise<IntentProposal> {
+    const intentMaxTokens = resolveOutputTokenBudget(this.modelId, input.maxTokens, 'intent');
+
     if (this.useOllamaNative) {
       const chatUrl = this.ollamaChatEndpoint();
       if (chatUrl) {
@@ -113,7 +89,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
               messages: input.messages,
               options: {
                 num_ctx: this.ollamaNumCtx,
-                num_predict: Math.min(256, input.maxTokens),
+                num_predict: intentMaxTokens,
                 temperature: Math.min(0.2, input.temperature)
               }
             })
@@ -143,7 +119,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
         body: JSON.stringify({
           model: this.modelId,
           temperature: Math.min(0.2, input.temperature),
-          max_tokens: Math.min(256, input.maxTokens),
+          max_tokens: intentMaxTokens,
           messages: input.messages
         })
       },
@@ -163,9 +139,10 @@ export class OpenAiCompatAdapter implements LlmAdapter {
     input: StreamNarrationInput,
     onDelta: (chunk: string) => void
   ): Promise<{ handled: boolean; full: string }> {
+    const outputBudget = resolveOutputTokenBudget(this.modelId, input.maxTokens, 'narrate');
     const opts: Record<string, unknown> = {
       num_ctx: this.ollamaNumCtx,
-      num_predict: input.maxTokens,
+      num_predict: outputBudget,
       temperature: input.temperature
     };
     if (input.topP !== undefined) opts.top_p = input.topP;
@@ -222,6 +199,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
         message?: { content?: string; thinking?: string };
         choices?: Array<{
           delta?: { content?: string; reasoning_content?: string };
+          message?: { content?: string; reasoning_content?: string };
           finish_reason?: string | null;
         }>;
         done?: boolean;
@@ -244,7 +222,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
         doneReason = choice.finish_reason;
       }
       const thinking = input.includeReasoning
-        ? parsed.message?.thinking ?? choice?.delta?.reasoning_content
+        ? parsed.message?.thinking ?? choice?.delta?.reasoning_content ?? choice?.message?.reasoning_content
         : undefined;
       if (thinking && !closedThink) {
         if (!inThink) {
@@ -253,7 +231,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
         }
         emitChunk(thinking);
       }
-      const delta = parsed.message?.content ?? choice?.delta?.content;
+      const delta = parsed.message?.content ?? choice?.delta?.content ?? choice?.message?.content;
       if (delta) {
         if (inThink) {
           emitChunk('\n</think>\n\n');
@@ -276,9 +254,11 @@ export class OpenAiCompatAdapter implements LlmAdapter {
     if (inThink) {
       emitChunk('\n</think>');
     }
-    if (
+    if (input.onFinishMeta) {
+      input.onFinishMeta({ finishReason: doneReason ?? null, fromRealUpstream: true, provider: 'ollama-native' });
+    } else if (
       doneReason === 'length' &&
-      input.maxTokens >= 64 &&
+      outputBudget >= 64 &&
       !input.signal?.aborted &&
       stripThinkTags(full).trim().length < 16
     ) {
@@ -296,10 +276,11 @@ export class OpenAiCompatAdapter implements LlmAdapter {
       }
     }
 
+    const outputBudget = resolveOutputTokenBudget(this.modelId, input.maxTokens, 'narrate');
     const bodyObj: Record<string, unknown> = {
       model: this.modelId,
       temperature: input.temperature,
-      max_tokens: input.maxTokens,
+      max_tokens: outputBudget,
       stream: true,
       messages: input.messages
     };
@@ -326,8 +307,6 @@ export class OpenAiCompatAdapter implements LlmAdapter {
       throw new Error(`OpenAI 流式生成失败 (${res.status}): ${await res.text()}`);
     }
 
-    const decoder = new TextDecoder('utf8');
-    let buffer = '';
     let full = '';
     let inThink = false;
     let closedThink = false;
@@ -339,6 +318,45 @@ export class OpenAiCompatAdapter implements LlmAdapter {
       onDelta(chunk);
     };
 
+    const contentType = res.headers.get('content-type')?.toLowerCase() ?? '';
+    // Quirky OpenAI relays occasionally ignore `stream: true` and return plain JSON.
+    if (contentType.includes('application/json') && !contentType.includes('event-stream')) {
+      const rawJson = await res.text();
+      const parsed = JSON.parse(rawJson) as {
+        choices?: Array<{
+          message?: { content?: string; reasoning_content?: string };
+          finish_reason?: string | null;
+        }>;
+        error?: { message?: string };
+      };
+      if (parsed.error) {
+        throw new Error(parsed.error.message || 'OpenAI 兼容接口返回错误');
+      }
+      const choice = parsed.choices?.[0];
+      finishReason = choice?.finish_reason ?? undefined;
+      const reasoning = input.includeReasoning ? choice?.message?.reasoning_content : undefined;
+      if (reasoning) {
+        emitChunk(`<think>\n${reasoning}\n</think>\n\n`);
+      }
+      if (choice?.message?.content) {
+        emitChunk(choice.message.content);
+      }
+      if (input.onFinishMeta) {
+        input.onFinishMeta({ finishReason: finishReason ?? null, fromRealUpstream: true, provider: 'openai-compat' });
+      } else if (
+        finishReason === 'length' &&
+        outputBudget >= 64 &&
+        !input.signal?.aborted &&
+        stripThinkTags(full).trim().length < 16
+      ) {
+        emitChunk(LENGTH_TRUNCATION_HINT);
+      }
+      return full;
+    }
+
+    const decoder = new TextDecoder('utf8');
+    let buffer = '';
+
     const processLine = (rawLine: string) => {
       const trimmed = rawLine.trim();
       if (!trimmed.startsWith('data:')) return;
@@ -347,6 +365,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
       let parsed: {
         choices?: Array<{
           delta?: { content?: string; reasoning_content?: string };
+          message?: { content?: string; reasoning_content?: string };
           finish_reason?: string | null;
         }>;
         error?: { message?: string };
@@ -363,7 +382,7 @@ export class OpenAiCompatAdapter implements LlmAdapter {
       if (choice?.finish_reason) {
         finishReason = choice.finish_reason;
       }
-      const deltaObj = choice?.delta;
+      const deltaObj = choice?.delta ?? choice?.message;
       const reasoning = input.includeReasoning ? deltaObj?.reasoning_content : undefined;
       if (reasoning && !closedThink) {
         if (!inThink) {
@@ -395,9 +414,11 @@ export class OpenAiCompatAdapter implements LlmAdapter {
     if (inThink) {
       emitChunk('\n</think>');
     }
-    if (
+    if (input.onFinishMeta) {
+      input.onFinishMeta({ finishReason: finishReason ?? null, fromRealUpstream: true, provider: 'openai-compat' });
+    } else if (
       finishReason === 'length' &&
-      input.maxTokens >= 64 &&
+      outputBudget >= 64 &&
       !input.signal?.aborted &&
       stripThinkTags(full).trim().length < 16
     ) {
@@ -407,12 +428,39 @@ export class OpenAiCompatAdapter implements LlmAdapter {
   }
 
   async testConnection(_settings: LlmSettings): Promise<{ ok: boolean; detail: string }> {
+    if (this.useOllamaNative) {
+      const chatUrl = this.ollamaChatEndpoint();
+      if (chatUrl) {
+        const res = await fetchWithRetry(
+          chatUrl,
+          {
+            method: 'POST',
+            headers: this.headers(),
+            signal: AbortSignal.timeout(45_000),
+            body: JSON.stringify({
+              model: this.modelId,
+              stream: false,
+              options: { num_ctx: this.ollamaNumCtx, num_predict: 16 },
+              messages: [{ role: 'user', content: '回复 OK' }]
+            })
+          },
+          { maxRetries: 0, provider: 'ollama-native', operation: 'test' }
+        );
+        if (res.status !== 404) {
+          if (!res.ok) {
+            return { ok: false, detail: `HTTP ${res.status}: ${await res.text()}` };
+          }
+          return { ok: true, detail: `已连通 ${chatUrl} (${this.modelId} · 自动扩窗 ${this.ollamaNumCtx} tokens)` };
+        }
+      }
+    }
+
     const res = await fetchWithRetry(
       this.endpoint('/chat/completions'),
       {
         method: 'POST',
         headers: this.headers(),
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(20_000),
         body: JSON.stringify({
           model: this.modelId,
           max_tokens: 16,
@@ -424,7 +472,6 @@ export class OpenAiCompatAdapter implements LlmAdapter {
     if (!res.ok) {
       return { ok: false, detail: `HTTP ${res.status}: ${await res.text()}` };
     }
-    const ctxHint = this.useOllamaNative ? ` · 自动扩窗 ${this.ollamaNumCtx} tokens` : '';
-    return { ok: true, detail: `已连通 ${this.endpoint('/chat/completions')} (${this.modelId}${ctxHint})` };
+    return { ok: true, detail: `已连通 ${this.endpoint('/chat/completions')} (${this.modelId})` };
   }
 }

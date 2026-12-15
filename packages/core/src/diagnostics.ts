@@ -316,11 +316,18 @@ export function classifyLlmConnectionError(input: {
       category: 'timeout',
       providerLabel,
       title: '连接超时',
-      summary: `连接 ${providerLabel} 长时间无响应。`,
-      actions: [
-        '检查当前网络是否稳定；海外接口（Claude / Gemini / OpenRouter）需确认代理可用。',
-        '国内直连推荐优先切换为 DeepSeek 或硅基流动，首字响应更稳更快。'
-      ],
+      summary: isLocalHost
+        ? `${providerLabel} 正在加载模型或推理耗时较长，暂未在时限内响应。`
+        : `连接 ${providerLabel} 长时间无响应。`,
+      actions: isLocalHost
+        ? [
+            '本机 7B/8B 模型首次加载到显存通常需要 15~35 秒，请稍等片刻后重新点击「测试连通性」。',
+            '若持续超时，请检查显存占用或改用更轻量的量化模型（如 qwen2.5:7b）。'
+          ]
+        : [
+            '检查当前网络是否稳定；海外接口（Claude / Gemini / OpenRouter）需确认代理可用。',
+            '国内直连推荐优先切换为 DeepSeek 或硅基流动，首字响应更稳更快。'
+          ],
       sanitizedDetail
     };
   }

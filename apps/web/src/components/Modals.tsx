@@ -589,6 +589,38 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               </label>
             </div>
 
+            {form.provider !== 'mock' && (() => {
+              const m = form.model.trim();
+              const isEmbed = /(?:^|[:/_-])(?:bge-|nomic-embed|mxbai-embed|all-minilm|snowflake-arctic-embed|text-embedding|embed|rerank)/i.test(m);
+              const isVision = /(?:^|[-_/0-9])vl(?:[:/_-]|$)|llava|bakllava|minicpm-v|moondream/i.test(m);
+              const highFreq = (form.frequencyPenalty ?? 0) > 0.5;
+              const isLocal = /:(?:11434|1234|5001)(?:\/|$)/.test(form.baseUrl.trim());
+              if (!isEmbed && !isVision && !highFreq && !(isLocal && form.contextWindowTokens > 8192)) return null;
+              return (
+                <div className={`rounded-xl border px-3 py-2 text-[11px] space-y-1 ${isEmbed ? 'border-[var(--danger)]/60 bg-[var(--danger)]/10 text-[var(--danger)]' : 'border-[var(--warning)]/55 bg-[var(--warning)]/10 text-[var(--text-main)]'}`}>
+                  {isEmbed && <div>警告：当前所选模型疑似向量/重排模型，无法生成跑团旁白，请切换对话模型。</div>}
+                  {!isEmbed && isVision && <div>提示：当前为视觉模型（{m}），中文长剧情稳定性弱于纯文本模型，推荐改用 qwen2.5:7b 或 deepseek-r1:8b。</div>}
+                  {highFreq && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span>提示：频率惩罚当前为 {form.frequencyPenalty}，中文跑团过高易截断（推荐 0~0.2）。</span>
+                      <button
+                        type="button"
+                        onClick={() => setForm({ ...form, frequencyPenalty: 0, presencePenalty: 0 })}
+                        className="px-2 py-0.5 rounded border border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)] font-medium cursor-pointer"
+                      >
+                        一键重置为 0
+                      </button>
+                    </div>
+                  )}
+                  {isLocal && form.contextWindowTokens > 8192 && (
+                    <div className="text-[var(--text-muted)]">
+                      本机运行提示：Ollama / LM Studio 运行时将自动收敛到安全 8K 窗口并主动扩窗，避免长团静默爆窗。
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             {form.provider !== 'mock' && (
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -41,6 +41,7 @@ import { TurnOrchestrator, type SsePacket, type TurnOrchestratorOptions } from '
 import { matchesImage } from './image-asset.js';
 import type { LlmAdapter } from './llm/adapter.js';
 import { resolveAdapters } from './llm/factory.js';
+import { collectSafeModelAdvisories, isEmbeddingModelId, isVisionModelId } from './llm/quality.js';
 import { getLlmTransportMetrics } from './llm/resilience.js';
 import { RealtimeHub, type RealtimeHubOptions, type RoomConnection } from './realtime/hub.js';
 import { extractActionId, RoomIdempotencyCache } from './realtime/idempotency.js';
@@ -1536,7 +1537,20 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     ) => {
       try {
         const res = await adapter.testConnection(cfg);
-        if (res.ok) return { ok: true, detail: '模型连接成功' };
+        if (res.ok) {
+          const advisories = collectSafeModelAdvisories({
+            provider,
+            baseUrl,
+            model,
+            contextWindowTokens: cfg.contextWindowTokens,
+            maxOutputTokens: cfg.maxOutputTokens,
+            frequencyPenalty: cfg.frequencyPenalty
+          });
+          return {
+            ok: true,
+            detail: advisories.length > 0 ? `模型连接成功（${advisories.join('；')}）` : '模型连接成功'
+          };
+        }
         const guidance = classifyLlmConnectionError({
           provider,
           baseUrl,
@@ -1592,13 +1606,10 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
           return { id: 'ollama', label: 'Ollama 本地', baseUrl, status: 'offline', models: [], hint: `服务异常 (HTTP ${res.status})` };
         }
         const json = (await res.json()) as { models?: Array<{ name?: string }> };
-        const isEmbeddingModel = (name: string) =>
-          /(?:^|[:/_-])(?:bge-|nomic-embed|mxbai-embed|all-minilm|snowflake-arctic-embed|embed|rerank)/i.test(name);
-        const isVisionModel = (name: string) => /(?:^|[-_])vl(?:[:_-]|$)|llava|bakllava|minicpm-v/i.test(name);
         const models = (json.models ?? [])
           .map((m) => String(m.name ?? '').trim())
-          .filter((name) => Boolean(name) && !isEmbeddingModel(name))
-          .sort((a, b) => Number(isVisionModel(a)) - Number(isVisionModel(b)));
+          .filter((name) => Boolean(name) && !isEmbeddingModelId(name))
+          .sort((a, b) => Number(isVisionModelId(a)) - Number(isVisionModelId(b)));
         return {
           id: 'ollama',
           label: 'Ollama 本地',

@@ -46,6 +46,7 @@ export type WsSyncStatus = 'idle' | 'reconnecting' | 'syncing' | 'synced';
 export interface TurnStageStatus {
   stage: 'idle' | 'judging' | 'narrating';
   label: string;
+  resetStream?: boolean;
 }
 
 export interface OocChatMessage {

@@ -237,7 +237,11 @@ export async function streamPostSse(
         data.stage === 'judging' || data.stage === 'narrating' || data.stage === 'idle'
           ? data.stage
           : 'narrating';
-      handlers.onStage?.({ stage, label: String(data.label ?? '') });
+      handlers.onStage?.({
+        stage,
+        label: String(data.label ?? ''),
+        ...(data.resetStream ? { resetStream: true } : {})
+      });
     } else if (eventName === 'adjudicated') {
       handlers.onAdjudicated?.(data as Parameters<NonNullable<SseHandlers['onAdjudicated']>>[0]);
     } else if (eventName === 'narration_delta') {

@@ -1,5 +1,6 @@
 import { IntentProposalSchema, stripReasoningTags, type CampaignMode, type ChatMessage, type LlmSettings } from '@tavern/core';
 import type { z } from 'zod';
+import type { StreamFinishMeta } from './quality.js';
 
 export type IntentProposal = z.infer<typeof IntentProposalSchema>;
 
@@ -26,6 +27,7 @@ export interface StreamNarrationInput {
   swipeIndex?: number;
   mode: CampaignMode;
   signal?: AbortSignal;
+  onFinishMeta?: (meta: StreamFinishMeta) => void;
 }
 
 export interface LlmAdapter {

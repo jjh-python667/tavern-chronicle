@@ -162,6 +162,7 @@ export const ChronicleProse = memo(function ChronicleProse({
   className?: string;
 }) {
   const segments = splitThinkSegments(content);
+  const hasVisibleProse = segments.some((seg) => seg.kind === 'prose' && seg.text.trim().length > 0);
   return (
     <div className={`font-chronicle text-[15.5px] sm:text-[16px] leading-[1.8] text-[var(--text-main)] ${className}`}>
       {segments.map((seg, idx) =>
@@ -170,6 +171,11 @@ export const ChronicleProse = memo(function ChronicleProse({
         ) : (
           <ProseBlock key={`prose-${idx}`} text={seg.text} />
         )
+      )}
+      {!isStreaming && segments.length > 0 && !hasVisibleProse && (
+        <p className="text-xs text-[var(--text-muted)] italic">
+          （该回合仅包含思考过程、正文为空，可点击「重写旁白」重新生成）
+        </p>
       )}
       {isStreaming && (
         <span

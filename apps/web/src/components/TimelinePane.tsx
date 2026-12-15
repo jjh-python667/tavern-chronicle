@@ -1017,7 +1017,26 @@ export function TimelinePane({
                       </div>
                     </div>
                   ) : (
-                    <ChronicleProse content={activeNarration.content} />
+                    <>
+                      <ChronicleProse content={activeNarration.content} />
+                      {!isStreaming &&
+                        !seatSession &&
+                        isLatestTurn &&
+                        /提前截断|响应超时|连接中断|已手动中止生成|安全策略拦截|未返回有效正文|未能写出正文/.test(
+                          activeNarration.content
+                        ) && (
+                          <div className="pt-1 flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void swipeRevision(revision.id)}
+                              className="px-2.5 py-1 rounded-lg border border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" />
+                              一键重写旁白（锁死骰点不重投）
+                            </button>
+                          </div>
+                        )}
+                    </>
                   )}
                 </div>
               )}
