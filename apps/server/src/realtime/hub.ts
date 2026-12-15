@@ -486,11 +486,26 @@ export class RealtimeHub {
       return;
     }
 
+    // A previously open secret door may now be hidden. Never replay stale board
+    // projections, including those embedded in ordinary, non-map turn frames.
+    let latest: WorldState | undefined;
+    if (conn.audience !== 'gm') {
+      for (let i = state.buffer.length - 1; i >= 0; i--) {
+        const entry = state.buffer[i];
+        if (entry.kind === 'turn_adjudicated' && entry.branchId === conn.branchId) {
+          latest = projectWorldStateForAudience(entry.state, conn.isDisplayOnly ? 'public_narrator' : 'player', conn.seatId);
+          break;
+        }
+      }
+    }
     let replayedCount = 0;
     for (const entry of state.buffer) {
       if (entry.room_seq <= rawSeq) continue;
       const projected = this.projectEntryForConnection(entry, conn, true);
       if (projected) {
+        if (latest && projected.type === 'turn_adjudicated') {
+          (projected.state as WorldState).tacticalMap = latest.tacticalMap;
+        }
         this.sendJson(conn, projected);
         replayedCount += 1;
       }

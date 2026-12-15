@@ -1019,7 +1019,16 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
   app.post('/api/campaigns/:id/turns', async (req, reply) => {
     const { id } = req.params as { id: string };
-    const caller = resolveCaller(req, id);
+    let caller: CallerContext;
+    try {
+      caller = resolveCaller(req, id);
+    } catch (err) {
+      if (err instanceof AuthError &&
+          (req.body as { directCommand?: { actionType?: string } } | null)?.directCommand?.actionType === 'TOGGLE_MAP_DOOR') {
+        throw new AuthError(403, '仅已入座玩家或 GM 可操作门扇');
+      }
+      throw err;
+    }
     const Body = z.object({
       branchId: z.string().min(1),
       expectedRevisionId: z.string().min(1),

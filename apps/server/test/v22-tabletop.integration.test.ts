@@ -311,6 +311,66 @@ describe('v2.2 ArcaneMap-inspired tabletop integration: public display, tactical
         expect(denyRes.statusCode).toBe(403);
       }
 
+      const head = () => repo.getBranch(branchId)!.headRevisionId;
+      const doorTurn = (id: string, token: string, action_id?: string, expectedRevisionId = head()) => app.inject({
+        method: 'POST', remoteAddress: '203.0.113.10', url: '/api/campaigns/' + campaignId + '/turns',
+        headers: token ? { 'x-seat-token': token } : {},
+        payload: { branchId, expectedRevisionId, action_id, directCommand: { actionType: 'TOGGLE_MAP_DOOR', payload: { id } } }
+      });
+      const before = head();
+      const fake = await app.inject({
+        method: 'POST', url: '/api/campaigns/' + campaignId + '/turns',
+        headers: { 'x-seat-token': seatToken },
+        payload: { branchId, expectedRevisionId: before, seatId: 'forged-gm',
+          directCommand: { actionType: 'TOGGLE_MAP_DOOR', payload: { id: 'd_lock' } } }
+      });
+      expect(fake.statusCode).toBe(403);
+      const missing = await doorTurn('d_missing', seatToken);
+      const hidden = await doorTurn('d_sec', seatToken);
+      expect.soft([missing.statusCode, missing.body]).toEqual([hidden.statusCode, hidden.body]);
+      for (const token of ['', 'invalid-seat-token']) {
+        expect.soft((await doorTurn('d_lock', token)).statusCode).toBe(403);
+      }
+      expect(head()).toBe(before);
+      for (const action of ['flip-closed', 'flip-open']) {
+        const base = head();
+        const first = await doorTurn('d_pub', seatToken, action, base);
+        expect(first.statusCode).toBe(200);
+        const changed = head();
+        expect(changed).not.toBe(base);
+        const retry = await doorTurn('d_pub', seatToken, action, base);
+        expect(retry.statusCode).toBe(200);
+        expect(head()).toBe(changed);
+        const live = repo.reconstructStateAtRevision(repo.getCampaign(campaignId)!, changed);
+        expect(live.state.tacticalMap?.doors?.find(d => d.id === 'd_pub')?.open).toBe(action === 'flip-open');
+      }
+
+      const checkpoint = await waitForMsg(playerWs.messages, m =>
+        m.type === 'turn_adjudicated' && (m.revision as { id: string }).id === head());
+      for (const open of [true, false]) {
+        const res = await app.inject({
+          method: 'POST', url: '/api/campaigns/' + campaignId + '/turns',
+          payload: { branchId, expectedRevisionId: head(),
+            directCommand: { actionType: 'TOGGLE_MAP_DOOR', seatRole: 'gm', payload: { id: 'd_sec', open } } }
+        });
+        expect(res.statusCode).toBe(200);
+        for (const client of [playerWs, displayWs]) {
+          const frame = await waitForMsg(client.messages, m =>
+            m.type === 'turn_adjudicated' && (m.revision as { id: string }).id === head());
+          expect(frame.events).toEqual([]);
+          expect(JSON.stringify(frame).includes('SECRET_VAULT_DOOR')).toBe(open);
+        }
+      }
+      for (const query of ['token=' + seatToken, 'displayCode=' + room.roomCode]) {
+        const resumed = await connectWs(wsBase + '/api/campaigns/' + campaignId + '/ws?' + query +
+          '&last_seen_seq=' + checkpoint.room_seq + '&room_epoch=' + checkpoint.room_epoch);
+        await waitForMsg(resumed.messages, m => m.type === 'sync_caught_up');
+        const frames = resumed.messages.filter(m => m.type === 'turn_adjudicated' && m.replay);
+        expect(frames.length).toBeGreaterThanOrEqual(2);
+        expect.soft(JSON.stringify(frames).includes('SECRET_VAULT_DOOR')).toBe(false);
+        expect(JSON.stringify(frames.at(-1))).toContain('sec_wall_0');
+      }
+
       // Archive export/import preserves walls, doors, lights, presetId, dynamicVision and batch moves
       const exported = exportCampaignArchive(repo, campaignId);
       const restored = importCampaignArchive(repo, exported.bytes, 'RESTORED-V22');

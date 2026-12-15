@@ -234,6 +234,11 @@ describe.each(['coc7e-subset', 'dnd5e-subset', 'freeform-tavern'])('%s tactical 
     const npcSeat: Seat = { ...player, id: 'npc_seat', role: 'ai_npc' };
     expect(pack.validate(state, command('TOGGLE_MAP_DOOR', { id: 'd_pub' }, npcSeat), npcSeat).ok).toBe(false);
 
+    for (const unauthorized of [npcSeat, { ...player, claimedBy: null }, { ...player, actorId: null, claimedBy: null }]) {
+      const rejected = pack.validate(state, command('TOGGLE_MAP_DOOR', { id: 'd_pub' }, unauthorized), unauthorized);
+      expect.soft(!rejected.ok && rejected.error.startsWith('仅 ')).toBe(true);
+    }
+
     // Projection strips closed secret door and replaces it with non-colliding anonymous sec_wall_* occluder
     for (const audience of ['player', 'public_narrator'] as const) {
       const projected = projectWorldStateForAudience(state, audience).tacticalMap!;

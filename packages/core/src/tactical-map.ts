@@ -108,18 +108,19 @@ export function validateMap(state: WorldState, command: Command, seat: Seat): Va
   }
   if (action === 'TOGGLE_MAP_DOOR') {
     const pDoor = p as ReturnType<typeof ToggleMapDoorPayloadSchema.parse>;
-    if (seat.role !== 'gm' && seat.role !== 'player') return denied;
+    if (seat.role !== 'gm' && (seat.role !== 'player' || seat.claimedBy === null)) {
+      return { ok: false, error: '仅 GM 或已入座玩家可操作门扇' };
+    }
     if (seat.role !== 'gm' && (pDoor.locked !== undefined || pDoor.secret !== undefined)) {
       return { ok: false, error: '仅 GM / 房主可修改门锁或暗门属性' };
     }
     const map = state.tacticalMap;
     if (!map) return { ok: false, error: '请先创建战术地图' };
     const door = map.doors?.find(d => d.id === pDoor.id);
-    if (!door) return { ok: false, error: '找不到对应战术门扇' };
-    if (seat.role !== 'gm') {
-      if (door.secret && !door.open) return { ok: false, error: '仅 GM / 房主可操作隐藏暗门' };
-      if (door.locked) return { ok: false, error: '仅 GM / 房主可操作上锁门扇' };
+    if (seat.role !== 'gm' && (!door || (door.secret && !door.open) || door.locked)) {
+      return { ok: false, error: '仅 GM / 房主可操作未公开或上锁的门扇' };
     }
+    if (!door) return { ok: false, error: '找不到对应战术门扇' };
     const resolved = resolveNextDoorState(door, pDoor);
     return resolved.valid ? { ok: true } : { ok: false, error: resolved.error };
   }
