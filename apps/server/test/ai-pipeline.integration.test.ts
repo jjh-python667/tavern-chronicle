@@ -248,7 +248,7 @@ describe('Phase 2: AI Pipeline Hardening (JSON Repair, Fast Path, Stage Feedback
     const narratorPrompts: string[] = [];
     const summaryPrompts: string[] = [];
     let failSummary = true;
-    let summaryDelayMs = 140;
+    let summaryDelayMs = 400;
 
     const narratorAdapter = new MockLlmAdapter();
     narratorAdapter.streamNarration = async (input, onDelta) => {
