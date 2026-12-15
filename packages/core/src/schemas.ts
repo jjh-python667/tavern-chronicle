@@ -126,7 +126,8 @@ export const ActionTypeSchema = z.enum([
   'PUNCH_CLUE_CARD',
   'MUTATE_CLUE_VERSION',
   'TOGGLE_SENSOR_ZONE',
-  'TRIGGER_ECHO_RESONANCE'
+  'TRIGGER_ECHO_RESONANCE',
+  'RELAY_PARTNER_RADIO'
 ]);
 
 export const SpeakPayloadSchema = z.object({

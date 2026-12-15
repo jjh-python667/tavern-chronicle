@@ -260,9 +260,9 @@ describe('v1.3 destiny tension, choices, intervene, and roll bands', () => {
     expect(classifyRollBand({ dieType: 'd20', tier: 'regular', success: false, total: 11, threshold: 12 }).band).toBe('narrow_loss');
   });
 
-  it('keeps all eight official scenarios valid, warning-free, and reachable', () => {
+  it('keeps all official scenarios valid, warning-free, and reachable', () => {
     const packs = [TUTORIAL_MODULE_PACK, ...BUILTIN_MODULE_PACKS];
-    expect(packs).toHaveLength(10);
+    expect(packs).toHaveLength(11);
     for (const pack of packs) {
       const report = validateModulePack(pack);
       expect(report.issues, pack.id).toEqual([]);

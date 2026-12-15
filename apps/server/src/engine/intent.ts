@@ -98,7 +98,10 @@ export function prepareIntent(
     if (gate?.requiresAll && !gate.requiresAll.every((reqId) => publicDiscovered.has(reqId))) continue;
     if (gate?.requiresAny && gate.requiresAny.length > 0 && !gate.requiresAny.some((reqId) => publicDiscovered.has(reqId))) continue;
     if (gate?.locationId && !locations.some(l => l.id === gate.locationId && l.name === state.scene.location)) continue;
-    if (activeLoopSliceId && clue?.loopSliceId && clue.loopSliceId !== activeLoopSliceId) continue;
+    const partnerSliceId = state.meta?.loopSlice?.soloPartner?.active
+      ? state.meta.loopSlice.soloPartner.sliceId
+      : undefined;
+    if (activeLoopSliceId && clue?.loopSliceId && clue.loopSliceId !== activeLoopSliceId && clue.loopSliceId !== partnerSliceId) continue;
     if (gate?.clockDelta && !state.clocks?.some(clock => clock.id === gate.clockDelta?.clockId)) continue;
     if (gate?.revealsLocationId) {
       const targetLocation = locations.find((location) => location.id === gate.revealsLocationId);

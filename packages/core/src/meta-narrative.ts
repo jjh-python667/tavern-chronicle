@@ -16,12 +16,40 @@ export interface LoopSliceDef {
   description?: string;
 }
 
+export interface SoloPartnerConfig {
+  enabled: boolean;
+  partnerName: string;
+  partnerRole?: string;
+  sliceId: string;
+  radioChannelLabel?: string;
+  initialInventory?: string[];
+  relayReplies?: string[];
+}
+
+export interface SoloPartnerState {
+  active: boolean;
+  partnerName: string;
+  partnerRole?: string;
+  sliceId: string;
+  radioChannelLabel: string;
+  inventory: string[];
+  relayReplies: string[];
+  relayedLog: Array<{
+    round: number;
+    fromSliceId: string;
+    message: string;
+    reply: string;
+    deliveredItem?: string;
+  }>;
+}
+
 export interface LoopSliceConfig {
   enabled: boolean;
   slices: LoopSliceDef[];
   defaultSliceId: string;
   anchorVaultName?: string;
   initialSeatSlices?: Record<string, string>;
+  soloPartner?: SoloPartnerConfig;
 }
 
 export interface AnchorVaultItem {
@@ -46,6 +74,7 @@ export interface LoopSliceState {
   actorSlices: Record<string, string>;
   anchorVaultName: string;
   anchorVault: AnchorVaultItem[];
+  soloPartner?: SoloPartnerState;
 }
 
 export interface TruthBreachRule {
@@ -196,7 +225,8 @@ export const META_ACTIONS = [
   'PUNCH_CLUE_CARD',
   'MUTATE_CLUE_VERSION',
   'TOGGLE_SENSOR_ZONE',
-  'TRIGGER_ECHO_RESONANCE'
+  'TRIGGER_ECHO_RESONANCE',
+  'RELAY_PARTNER_RADIO'
 ] as const;
 
 export type MetaAction = (typeof META_ACTIONS)[number];
@@ -210,7 +240,8 @@ const META_EVENTS: readonly string[] = [
   'PUNCH_CARD_RECORDED',
   'CLUE_HISTORY_MUTATED',
   'SENSOR_ZONE_UPDATED',
-  'ECHO_RESONANCE_TRIGGERED'
+  'ECHO_RESONANCE_TRIGGERED',
+  'PARTNER_RADIO_RELAYED'
 ];
 
 export function isMetaAction(actionType: string): actionType is MetaAction {
@@ -245,7 +276,23 @@ export function createInitialMetaState(config?: ModuleMetaNarrativeConfig | null
       seatSlices: structuredClone(config.loopSlice.initialSeatSlices ?? {}),
       actorSlices: {},
       anchorVaultName: config.loopSlice.anchorVaultName?.trim() || '气动锚点传输管',
-      anchorVault: []
+      anchorVault: [],
+      ...(config.loopSlice.soloPartner?.enabled
+        ? {
+            soloPartner: {
+              active: true,
+              partnerName: config.loopSlice.soloPartner.partnerName,
+              ...(config.loopSlice.soloPartner.partnerRole
+                ? { partnerRole: config.loopSlice.soloPartner.partnerRole }
+                : {}),
+              sliceId: config.loopSlice.soloPartner.sliceId,
+              radioChannelLabel: config.loopSlice.soloPartner.radioChannelLabel?.trim() || '对讲机跨轨搭档频道',
+              inventory: [...(config.loopSlice.soloPartner.initialInventory ?? [])],
+              relayReplies: [...(config.loopSlice.soloPartner.relayReplies ?? [])],
+              relayedLog: []
+            }
+          }
+        : {})
     };
   }
   if (config.narrativeFilter?.enabled) {
@@ -300,6 +347,24 @@ export function resolveActiveLoopSliceId(
   if (seatId && ls.seatSlices[seatId]) return ls.seatSlices[seatId];
   if (actorId && ls.actorSlices[actorId]) return ls.actorSlices[actorId];
   return ls.defaultSliceId;
+}
+
+/**
+ * Determines whether the walkie-talkie opposite-track partner NPC should stay active
+ * (enabled for solo/duo sessions or while human players occupy a single loop slice).
+ */
+export function shouldSoloPartnerBeActive(seats: Seat[], ls?: LoopSliceState | null): boolean {
+  if (!ls?.enabled || !ls.soloPartner) return false;
+  const claimedHumans = seats.filter(
+    (s) => s.role === 'player' && s.controllerType === 'human' && Boolean(s.claimedBy)
+  );
+  const populatedSlices = new Set<string>([
+    ...Object.values(ls.seatSlices),
+    ...Object.values(ls.actorSlices)
+  ]);
+  if (populatedSlices.size >= 2) return false;
+  if (claimedHumans.length > 2 && populatedSlices.has(ls.soloPartner.sliceId)) return false;
+  return true;
 }
 
 export function isCurrentLocationSensorOffline(
@@ -540,6 +605,30 @@ export function validateMetaAction(state: WorldState, command: Command, seat: Se
       return { ok: true };
     }
 
+    case 'RELAY_PARTNER_RADIO': {
+      const ls = state.meta?.loopSlice;
+      if (!ls?.enabled || !ls.soloPartner?.active) {
+        return { ok: false, error: '当前对局未启用对讲机跨轨搭档，或已有真人玩家分轨协同' };
+      }
+      const actorId = String(command.payload.actorId ?? '');
+      if (!actorId || !ownsActor(seat, actorId)) {
+        return { ok: false, error: '只能使用自己的角色呼叫跨轨搭档' };
+      }
+      if (!state.investigators[actorId]) {
+        return { ok: false, error: `找不到角色: ${actorId}` };
+      }
+      const message = String(command.payload.message ?? '').trim();
+      if (!message) {
+        return { ok: false, error: '对讲机呼叫内容不能为空' };
+      }
+      const requestItem =
+        typeof command.payload.requestItem === 'string' ? command.payload.requestItem.trim() : '';
+      if (requestItem && !ls.soloPartner.inventory.includes(requestItem)) {
+        return { ok: false, error: `对轨搭档当前未持有「${requestItem}」` };
+      }
+      return { ok: true };
+    }
+
     default:
       return { ok: false, error: `未知元叙事操作: ${command.actionType}` };
   }
@@ -555,7 +644,14 @@ export function adjudicateMetaAction(state: WorldState, command: Command): Event
         {
           visibility: 'public',
           eventType: 'LOOP_SLICE_ASSIGNED',
-          payload: { sliceId, ...(seatId ? { seatId } : {}), ...(actorId ? { actorId } : {}) }
+          payload: {
+            sliceId,
+            ...(seatId ? { seatId } : {}),
+            ...(actorId ? { actorId } : {}),
+            ...(typeof command.payload.soloPartnerActive === 'boolean'
+              ? { soloPartnerActive: command.payload.soloPartnerActive }
+              : {})
+          }
         }
       ];
     }
@@ -569,9 +665,10 @@ export function adjudicateMetaAction(state: WorldState, command: Command): Event
           ? command.payload.targetSliceId.trim()
           : null;
       const actor = state.investigators[actorId];
+      const ls = state.meta?.loopSlice;
       const fromSliceId = resolveActiveLoopSliceId(state, command.seatId, actorId) ?? 'default';
-      const idx = (state.meta?.loopSlice?.anchorVault.length ?? 0) + 1;
-      return [
+      const idx = (ls?.anchorVault.length ?? 0) + 1;
+      const drafts: EventDraft[] = [
         {
           visibility: 'public',
           eventType: 'ANCHOR_ITEM_DEPOSITED',
@@ -588,6 +685,28 @@ export function adjudicateMetaAction(state: WorldState, command: Command): Event
           }
         }
       ];
+      if (ls?.soloPartner?.active && fromSliceId !== ls.soloPartner.sliceId) {
+        const remainingNote =
+          ls.soloPartner.inventory.length > 0
+            ? ` 我手头还留着「${ls.soloPartner.inventory.join('」「')}」，随时喊我传回去。`
+            : '';
+        drafts.push({
+          visibility: 'public',
+          eventType: 'PARTNER_RADIO_RELAYED',
+          payload: {
+            actorId,
+            actorName: actor?.name ?? actorId,
+            partnerName: ls.soloPartner.partnerName,
+            fromSliceId,
+            targetSliceId: ls.soloPartner.sliceId,
+            message: `已通过${ls.anchorVaultName}投递「${itemName}」`,
+            reply: `滋滋——${ls.soloPartner.partnerName}在 ${ls.soloPartner.sliceId} 收到了你们送来的「${itemName}」！${remainingNote}`.trim(),
+            round: state.round,
+            crossSlice: true
+          }
+        });
+      }
+      return drafts;
     }
 
     case 'CLAIM_ANCHOR_ITEM': {
@@ -732,6 +851,67 @@ export function adjudicateMetaAction(state: WorldState, command: Command): Event
       ];
     }
 
+    case 'RELAY_PARTNER_RADIO': {
+      const ls = state.meta!.loopSlice!;
+      const sp = ls.soloPartner!;
+      const actorId = String(command.payload.actorId ?? '');
+      const actor = state.investigators[actorId];
+      const message = String(command.payload.message ?? '').trim();
+      const requestItem =
+        typeof command.payload.requestItem === 'string' ? command.payload.requestItem.trim() : '';
+      const fromSliceId = resolveActiveLoopSliceId(state, command.seatId, actorId) ?? ls.defaultSliceId;
+      const idx = ls.anchorVault.length + 1;
+      const baseReplies = sp.relayReplies.length > 0
+        ? sp.relayReplies
+        : [`[${sp.partnerName} @ ${sp.sliceId}] 对讲机收到你们的情报，水密隔离门另一侧的时钟同样锁死在 23:59:60。`];
+      const matchedReply = baseReplies.find((r) =>
+        message.split(/[\s，。！？,.!?]+/).some((w) => w.length >= 2 && r.includes(w))
+      );
+      const chosenReply =
+        matchedReply ?? baseReplies[(state.round + sp.relayedLog.length) % baseReplies.length];
+      const reply = requestItem
+        ? `${chosenReply} 已将「${requestItem}」装入${ls.anchorVaultName}发回你们所在轨道，请立即查收！`
+        : chosenReply;
+
+      const drafts: EventDraft[] = [
+        {
+          visibility: 'public',
+          eventType: 'PARTNER_RADIO_RELAYED',
+          payload: {
+            actorId,
+            actorName: actor?.name ?? actorId,
+            partnerName: sp.partnerName,
+            fromSliceId,
+            targetSliceId: sp.sliceId,
+            message,
+            reply,
+            ...(requestItem ? { deliveredItem: requestItem } : {}),
+            round: state.round,
+            crossSlice: true
+          }
+        }
+      ];
+
+      if (requestItem) {
+        drafts.push({
+          visibility: 'public',
+          eventType: 'ANCHOR_ITEM_DEPOSITED',
+          payload: {
+            entryId: `anchor_partner_${state.round}_${idx}`,
+            actorId: 'npc_solo_partner',
+            actorName: sp.partnerName,
+            itemName: requestItem,
+            note: `来自 ${sp.sliceId} 跨轨搭档应急投递`,
+            fromSliceId: sp.sliceId,
+            targetSliceId: fromSliceId,
+            round: state.round,
+            crossSlice: true
+          }
+        });
+      }
+      return drafts;
+    }
+
     default:
       return [];
   }
@@ -754,6 +934,20 @@ export function applyMetaEvent(
       if (typeof event.payload.actorId === 'string' && event.payload.actorId) {
         next.meta.loopSlice.actorSlices[event.payload.actorId] = sliceId;
       }
+      if (next.meta.loopSlice.soloPartner) {
+        if (typeof event.payload.soloPartnerActive === 'boolean') {
+          next.meta.loopSlice.soloPartner.active = event.payload.soloPartnerActive;
+        } else {
+          const occupied = new Set<string>([
+            next.meta.loopSlice.defaultSliceId,
+            ...Object.values(next.meta.loopSlice.seatSlices),
+            ...Object.values(next.meta.loopSlice.actorSlices)
+          ]);
+          next.meta.loopSlice.soloPartner.active = !(
+            occupied.has(next.meta.loopSlice.soloPartner.sliceId) && occupied.size >= 2
+          );
+        }
+      }
       return next;
     }
 
@@ -761,10 +955,15 @@ export function applyMetaEvent(
       if (!next.meta.loopSlice) return next;
       const actorId = String(event.payload.actorId ?? '');
       const itemName = String(event.payload.itemName ?? '');
-      const inv = next.investigators[actorId];
-      if (inv && itemName) {
-        const idx = inv.inventory.indexOf(itemName);
-        if (idx >= 0) inv.inventory.splice(idx, 1);
+      if (actorId === 'npc_solo_partner' && next.meta.loopSlice.soloPartner && itemName) {
+        const spIdx = next.meta.loopSlice.soloPartner.inventory.indexOf(itemName);
+        if (spIdx >= 0) next.meta.loopSlice.soloPartner.inventory.splice(spIdx, 1);
+      } else {
+        const inv = next.investigators[actorId];
+        if (inv && itemName) {
+          const idx = inv.inventory.indexOf(itemName);
+          if (idx >= 0) inv.inventory.splice(idx, 1);
+        }
       }
       next.meta.loopSlice.anchorVault.push({
         id: String(event.payload.entryId ?? `anchor_${next.round}`),
@@ -880,6 +1079,23 @@ export function applyMetaEvent(
         if (stat === 'luck') inv.luck = Math.max(1, inv.luck - costAmount);
         if (stat === 'san') inv.san = Math.max(1, inv.san - costAmount);
       }
+      return next;
+    }
+
+    case 'PARTNER_RADIO_RELAYED': {
+      if (!next.meta.loopSlice?.soloPartner) return next;
+      next.meta.loopSlice.soloPartner.relayedLog = [
+        ...next.meta.loopSlice.soloPartner.relayedLog,
+        {
+          round: Number(event.payload.round ?? next.round),
+          fromSliceId: String(event.payload.fromSliceId ?? ''),
+          message: String(event.payload.message ?? ''),
+          reply: String(event.payload.reply ?? ''),
+          ...(typeof event.payload.deliveredItem === 'string' && event.payload.deliveredItem
+            ? { deliveredItem: event.payload.deliveredItem }
+            : {})
+        }
+      ].slice(-20);
       return next;
     }
 

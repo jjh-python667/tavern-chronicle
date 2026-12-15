@@ -5,7 +5,16 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-type WorldTheme = 'tutorial' | 'campus' | 'train' | 'lighthouse' | 'acorn_bell' | 'dnd_ruins' | 'dnd_academy' | 'manor';
+type WorldTheme =
+  | 'tutorial'
+  | 'campus'
+  | 'train'
+  | 'lighthouse'
+  | 'acorn_bell'
+  | 'dnd_ruins'
+  | 'dnd_academy'
+  | 'manor'
+  | 'orpheus';
 
 interface ThemeFlavor {
   ambient: string[];
@@ -266,11 +275,43 @@ const THEME_FLAVORS: Record<WorldTheme, ThemeFlavor> = {
     ],
     arrival: (loc) =>
       `你抓稳背包带，轻巧地跃入「${loc}」。松木、面粉与微光的暖香扑面而来，一场像绘本般精致的小小大冒险正展开在眼前！`
+  },
+  orpheus: {
+    ambient: [
+      '南太平洋的墨黑海水在舷窗外凝固成一道静止的弧，沙龙里的机械钟卡在 1999-12-31 23:59:60 不再跳动。广播里传来德尔菲-99 温和而克制的电子嗓音，走廊远处却隐约响起水密隔离门落锁的沉重回声。',
+      '咸涩海雾贴着双层钢化窗静止不动，气动传输管在墙角发出一声轻促的抽气呜咽。某块旧表盘上的数字微微闪了一下，像被人悄悄擦写过一行时间戳。'
+    ],
+    successCue: [
+      '你的目光冷峻而敏锐，在静止的海雾微光下立刻抓住了物理痕迹与广播辞令之间那道难以自圆其说的裂隙——德尔菲-99 刻意淡化的环节，恰恰露出了破绽。',
+      '指尖顺着冷硬金属边缘与发黄纸页逐一核对，异常的时间线碎片终于对上了咬合口。远处的对讲机里似乎也随之响起了一声清晰的电流确认音。',
+      '强光照亮了阴影深处几乎被擦拭殆尽的实证，与常规航行逻辑格格不入的细节正迅速拼出俄耳甫斯号真正的秘密。'
+    ],
+    critCue:
+      '电光石火的极致洞察！你不仅当场锁死了不可篡改的物理铁证，甚至连广播滤镜试图掩饰的时间错位与逆向弹道一并看穿——船舱空气仿佛骤然降了两度，底层监测灯猛地闪烁了一下。',
+    failCue: [
+      '船载照明恰在此时出现了一瞬微妙的电压跌落，终端屏幕闪过几行杂乱的干扰码。你暂时没能抠出足够完整的证物，反倒听见水密门那头传来轻微的走动回响。',
+      '海水倒影在观测窗上晃出重重虚影，打乱了你的比对节奏。广播里德尔菲-99 温柔地劝你先去沙龙喝杯热茶压压惊，但那份刻意的安抚反而令人更感不安。'
+    ],
+    fumbleCue:
+      '你手滑碰响了墙边的黄铜报警阀！尖锐的金属震颤穿过整条走廊，船载广播瞬间切成冰冷的警戒提示音——暗处的闺秒裂隙仿佛也随之扩宽了一线！',
+    sanCue:
+      '怀表与船钟同时发出一声违背物理常理的逆向咔哒声——你的视野里短暂闪过自己二十年后满手黑油污站在底舱里的残影，剧烈的时空眩晕令指尖冰凉。',
+    combatHitCue:
+      '你在狭窄舱道里抓准对方动作僵直的半秒果断出手！沉闷撞击在钢制舱壁间震开回声，逆向闪烁的黑影发出刺耳的谐波嘶鸣被迫退开！',
+    combatMissCue:
+      '时间错位感让那道黑影仿佛提前半拍滑开半寸，你的攻势重重砸在冷硬舱壁上震起一串火花，对方立刻伺机贴近！',
+    dialogueReply: [
+      '广播喇叭传出德尔菲-99 始终温和理性的合成音：“各位贵宾，主甲板与二层之间的压力平衡正例行校准，请保持冷静并在沙龙等待通知。”但墙角气动传输管突然“砰”地弹出一枚还带着冰碴的黄铜胶囊。',
+      '站在暗处的老轮机长眯起浑浊的眼，拇指无意识摩挲着掌心一道陈年旧疤，沙哑低语：“别信喇叭里那位‘好管家’的每一句宽心话……当年按下水密门锁死键的人，可不止一个。”'
+    ],
+    arrival: (loc) =>
+      `厚重的气密舱门在身后滑闭，你踏入「${loc}」。空气里浮动着低温溴化银、陈年机油与高压静电的清冽气息，船钟依然悬在 23:59:60 的最后一刻。`
   }
 };
 
 function detectWorldTheme(sys: string, lastUser: string): WorldTheme {
   const corpus = `${sys}\n${lastUser}`;
+  if (/零秒乘客|俄耳甫斯|德尔菲-99|闰秒|气动传输管|天球观测厅/.test(corpus)) return 'orpheus';
   if (/星铜怀表|老钟表匠|陈伯|偷表贼|新手实训/.test(corpus)) return 'tutorial';
   if (/雾灯守望塔|灰岬|菲涅耳|海蚀洞|海因茨|七拍雾号/.test(corpus)) return 'lighthouse';
   if (/微光鼠堡|橡果钟|霜叶镇|榛果|猫头鹰领主|皮普/.test(corpus)) return 'acorn_bell';
@@ -446,6 +487,9 @@ export class MockLlmAdapter implements LlmAdapter {
     const saveMatch = lastUser.match(/\[豁免检定\]\s*([^\n]+)/);
     const deathSaveMatch = lastUser.match(/\[死亡豁免\]\s*([^\n]+)/);
     const clueMatch = lastUser.match(/\[线索公开\]\s*([^\n]+)/);
+    const partnerRadioMatch = lastUser.match(/\[对讲机跨轨通信\]\s*([^\n]+)/);
+    const truthBreachMatch = lastUser.match(/\[底层物理校验\]\s*([^\n]+)/);
+    const delphiStage = sys.match(/\[元叙事叙述滤镜[^\n]*\((disguised|glitching|exposed)\)\]/)?.[1];
     const sceneMatch = lastUser.match(/\[场景切换\] 地点: ([^·\n]+)/);
     const dialogueMatch = lastUser.match(/\[玩家\/角色发言\]\s*([^:：]+)[:：]\s*([^\n]+)/);
     const kpAssistMatch = lastUser.match(/\[KP 辅助草稿请求\]\s*([^\n]+)/);
@@ -461,6 +505,17 @@ export class MockLlmAdapter implements LlmAdapter {
     } else if (kpAssistMatch) {
       const hint = kpAssistMatch[1].trim();
       full = `${hint ? `顺着「${hint}」的走向，` : ''}${flavor.ambient[seed % flavor.ambient.length]}\n\n此刻不妨由主持人邀请一名行动最靠前的玩家进行关键检定，决定谁最先察觉暗处的变化。`;
+    } else if (partnerRadioMatch) {
+      const replyText = partnerRadioMatch[1].split('回应:')[1]?.trim() || '对讲机传来沙沙杂音，N+1 轨搭档正在另一条切片等待你们联动。';
+      full = `你按下手持对讲机的通话键，滋啦作响的电流穿过隔离门两侧的时间差——\n\n${replyText}`;
+    } else if (truthBreachMatch) {
+      const breachText = truthBreachMatch[1].trim();
+      full =
+        delphiStage === 'exposed'
+          ? `冰冷的物理校验码撕破了一切掩饰：**${breachText}**。广播里的德尔菲-99 终于停止了安抚辞令，只余下功利主义主脑低沉精准的倒计时回响。`
+          : delphiStage === 'glitching'
+            ? `刚落定的数据与现场物证发生刺眼冲突——**${breachText}**。广播里德尔菲-99 停顿了半秒，随即试图用“海雾电离引起传感器漂移”来掩盖这道裂缝。`
+            : `一组赤裸的物理校验读数骤然跳出常规日志——**${breachText}**。在温和的船载广播声底下，有什么关键事实正在浮出水面。`;
     } else if (npcMatch) {
       const npcName = npcMatch[1].trim();
       const lines = [

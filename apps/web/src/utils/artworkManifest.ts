@@ -348,6 +348,22 @@ export const PORTRAIT_ARTWORK_MANIFEST: Record<string, StaticPortraitAsset> = {
   }
 };
 
+/**
+ * Reserved static artwork paths for SVG-backed expansion modules (e.g. Orpheus Zero-Second).
+ * Kept intentionally separate from POSTER_ARTWORK_MANIFEST / SCENE_ARTWORK_MANIFEST until raster
+ * assets are dropped into public/assets/artwork/, ensuring zero 404 requests while SVG fallbacks render.
+ */
+export const RESERVED_STATIC_ARTWORK_PATHS: Partial<
+  Record<SceneArtTheme, { posterWebp: string; posterSrc: string; sceneWebp: string; sceneSrc: string }>
+> = {
+  orpheus: {
+    posterWebp: assetUrl('assets/artwork/poster-orpheus.webp'),
+    posterSrc: assetUrl('assets/artwork/poster-orpheus.jpg'),
+    sceneWebp: assetUrl('assets/artwork/scene-orpheus.webp'),
+    sceneSrc: assetUrl('assets/artwork/scene-orpheus.jpg')
+  }
+};
+
 export function resolvePosterArtwork(theme: SceneArtTheme): StaticArtworkAsset | null {
   return POSTER_ARTWORK_MANIFEST[theme] ?? null;
 }

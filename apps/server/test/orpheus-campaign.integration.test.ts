@@ -1,0 +1,353 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FixedDiceSource,
+  MODULE_ORPHEUS_ZERO_SECOND,
+  assembleContext,
+  computePunchCardConflicts,
+  type ChatMessage
+} from '@tavern/core';
+import { createServerApp } from '../src/app.js';
+import { exportCampaignArchive, importCampaignArchive } from '../src/db/archive.js';
+import { prepareIntent } from '../src/engine/intent.js';
+import type { LlmAdapter, ProposeIntentInput, StreamNarrationInput } from '../src/llm/adapter.js';
+
+function createOrpheusMockAdapter(capturedSysPrompts: string[]): LlmAdapter {
+  return {
+    modelId: 'orpheus-integration-adapter',
+    async proposeIntent(input: ProposeIntentInput) {
+      const clue = input.lockedClues?.[0];
+      if (clue?.skills?.length) {
+        return {
+          actionType: 'ATTEMPT_CHECK',
+          payload: { skillName: clue.skills[0], difficulty: clue.difficulty ?? 'regular' },
+          onSuccess: { clueId: clue.clueId }
+        };
+      }
+      if (input.destination) {
+        return { actionType: 'SPEAK', payload: { locationId: input.destination.id } };
+      }
+      return { actionType: 'SPEAK', payload: {} };
+    },
+    async streamNarration(input: StreamNarrationInput, onDelta: (chunk: string) => void) {
+      const sys = input.messages.find((m) => m.role === 'system')?.content ?? '';
+      capturedSysPrompts.push(sys);
+      const reply = '船钟依然停在 23:59:60，海雾紧贴着俄耳甫斯号的舷窗外静止不动。';
+      onDelta(reply);
+      return reply;
+    },
+    async testConnection() {
+      return { ok: true, detail: 'ok' };
+    }
+  };
+}
+
+describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
+  it('supports solo play with cross-track radio partner NPC, pneumatic tube, truth breach, punch-card diff, and blind zone', async () => {
+    const capturedPrompts: string[] = [];
+    const { app, repo, orchestrator, hub } = await createServerApp({
+      dbPath: ':memory:',
+      rng: new FixedDiceSource({ d100Results: [2, 12, 18, 15, 10, 14] }),
+      adapterOverride: createOrpheusMockAdapter(capturedPrompts),
+      hubOptions: { heartbeatIntervalMs: 0 }
+    });
+
+    try {
+      const camp = repo.createCampaignFromModule({
+        modulePack: MODULE_ORPHEUS_ZERO_SECOND,
+        mode: 'ai_gm',
+        directorEnabled: true,
+        deductionDifficulty: 'story_immersion'
+      });
+      const gmSeat = repo.getSeats(camp.id).find((s) => s.role === 'gm')!;
+      const branch = () => repo.getBranch(camp.activeBranchId)!;
+
+      // 1. Solo mode starts with loop_N_plus_1 walkie-talkie partner NPC active
+      const initialView = orchestrator.getCampaignView(camp.id, camp.activeBranchId, 'player');
+      expect(initialView.projectedState.meta?.loopSlice?.enabled).toBe(true);
+      expect(initialView.projectedState.meta?.loopSlice?.soloPartner?.active).toBe(true);
+      expect(initialView.projectedState.meta?.loopSlice?.soloPartner?.inventory).toContain('N+1 轨焊枪残油拭子');
+
+      // 2. Call opposite-track partner via Ch-60 radio & request cross-loop item into 气动传输管
+      const radioRes = await app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        payload: {
+          branchId: branch().id,
+          expectedRevisionId: branch().headRevisionId,
+          directCommand: {
+            actionType: 'RELAY_PARTNER_RADIO',
+            seatRole: 'gm',
+            payload: {
+              actorId: 'inv_orp_coroner',
+              message: '林昼，请把门外收集到的焊枪拭子经气动传输管发给我们！',
+              requestItem: 'N+1 轨焊枪残油拭子'
+            }
+          }
+        }
+      });
+      expect(radioRes.statusCode).toBe(200);
+
+      const afterRadio = orchestrator.getCampaignView(camp.id, camp.activeBranchId, 'player');
+      const vaultEntry = afterRadio.projectedState.meta?.loopSlice?.anchorVault.find(
+        (e) => e.itemName === 'N+1 轨焊枪残油拭子'
+      );
+      expect(vaultEntry).toBeTruthy();
+      expect(vaultEntry?.fromSliceId).toBe('loop_N_plus_1');
+
+      // Claim cross-loop item on loop_N
+      const claimRes = await app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        payload: {
+          branchId: branch().id,
+          expectedRevisionId: branch().headRevisionId,
+          directCommand: {
+            actionType: 'CLAIM_ANCHOR_ITEM',
+            seatRole: 'gm',
+            payload: { actorId: 'inv_orp_coroner', entryId: vaultEntry!.id }
+          }
+        }
+      });
+      expect(claimRes.statusCode).toBe(200);
+      expect(
+        orchestrator.getCampaignView(camp.id, camp.activeBranchId, 'player').projectedState.investigators.inv_orp_coroner.inventory
+      ).toContain('N+1 轨焊枪残油拭子');
+
+      // 3. Verify soloPlayer prepareIntent allows cross-track clue unlock when soloPartner.active === true
+      const movedBulkhead = await app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        payload: {
+          branchId: branch().id,
+          expectedRevisionId: branch().headRevisionId,
+          directCommand: {
+            actionType: 'CHANGE_SCENE',
+            seatRole: 'gm',
+            payload: { location: '二层水密隔离走廊', time: '23:59:60', tension: '双轨隔离' }
+          }
+        }
+      });
+      expect(movedBulkhead.statusCode).toBe(200);
+      const stateAtBulkhead = orchestrator.getCampaignView(camp.id, camp.activeBranchId, 'gm').projectedState;
+      const lore = repo.getLoreEntries(camp.id);
+      const charCard = repo.getCharacter(camp.characterId);
+      const soloIntent = prepareIntent(charCard, lore, stateAtBulkhead, 'inv_orp_navigator', '呼叫对讲机查验N+1轨焊枪胶囊', 'loop_N');
+      expect(soloIntent.lockedClues.some((c) => c.clueId === 'clue_orp_tube_capsule')).toBe(true);
+
+      // 4. Discover autopsy clue -> auto triggers TRUTH_BREACH_DETECTED -> Punch card -> Mutate history -> Verify Diff
+      await app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        payload: {
+          branchId: branch().id,
+          expectedRevisionId: branch().headRevisionId,
+          directCommand: {
+            actionType: 'REVEAL_CLUE',
+            seatRole: 'gm',
+            payload: {
+              clueId: 'clue_orp_autopsy_hand',
+              title: '大副冷检初录与虎口检验',
+              summary: MODULE_ORPHEUS_ZERO_SECOND.clues.find((c) => c.id === 'clue_orp_autopsy_hand')!.summary
+            }
+          }
+        }
+      });
+
+      const afterAutopsy = orchestrator.getCampaignView(camp.id, camp.activeBranchId, 'player');
+      expect(afterAutopsy.projectedState.meta?.narrativeFilter?.triggeredBreachIds).toContain('breach_orp_autopsy');
+
+      const punchRes = await app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        payload: {
+          branchId: branch().id,
+          expectedRevisionId: branch().headRevisionId,
+          directCommand: {
+            actionType: 'PUNCH_CLUE_CARD',
+            seatRole: 'gm',
+            payload: { actorId: 'inv_orp_crypto', clueId: 'clue_orp_autopsy_hand' }
+          }
+        }
+      });
+      expect(punchRes.statusCode).toBe(200);
+
+      // Trigger silent alpha -> beta mutation
+      const mutateRes = await app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        payload: {
+          branchId: branch().id,
+          expectedRevisionId: branch().headRevisionId,
+          directCommand: {
+            actionType: 'MUTATE_CLUE_VERSION',
+            seatRole: 'gm',
+            payload: { clueId: 'clue_orp_autopsy_hand', version: 'beta', reason: '主脑洗白归档' }
+          }
+        }
+      });
+      expect(mutateRes.statusCode).toBe(200);
+
+      const postMutate = orchestrator.getCampaignView(camp.id, camp.activeBranchId, 'player');
+      const conflicts = computePunchCardConflicts(postMutate.projectedState);
+      expect(conflicts).toHaveLength(1);
+      expect(conflicts[0].hasConflict).toBe(true);
+      expect(conflicts[0].diff?.original).toContain('右利手');
+      expect(conflicts[0].diff?.mutated).toContain('左利手');
+
+      // 5. Move to 3F breaker blind zone & verify blind-zone messages never reach AI narrator context
+      await app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        payload: {
+          branchId: branch().id,
+          expectedRevisionId: branch().headRevisionId,
+          directCommand: {
+            actionType: 'CHANGE_SCENE',
+            seatRole: 'gm',
+            payload: { location: '三楼配电箱检修间', time: '23:59:60', tension: '物理盲区静默' }
+          }
+        }
+      });
+      const blindSecretText = 'SECRET_BLIND_PLAN_FOLD_CHRONO_B07';
+      const bzRes = await app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/blind-zone`,
+        payload: { text: blindSecretText }
+      });
+      expect(bzRes.statusCode).toBe(200);
+      expect(hub.getBlindZoneMessages(camp.id, camp.activeBranchId).some((m) => m.text === blindSecretText)).toBe(true);
+
+      const spokenRes = await app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        payload: {
+          branchId: branch().id,
+          expectedRevisionId: branch().headRevisionId,
+          input: '我们准备合上配电闸刀查看核心协议。',
+          seatId: gmSeat.id
+        }
+      });
+      expect(spokenRes.statusCode).toBe(200);
+      expect(capturedPrompts.join('\n')).not.toContain(blindSecretText);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('switches off soloPartner when 4 human players split slices, enforces Fog-of-War, and preserves archive parity', async () => {
+    const { app, repo, orchestrator } = await createServerApp({
+      dbPath: ':memory:',
+      hubOptions: { heartbeatIntervalMs: 0 }
+    });
+
+    try {
+      const camp = repo.createCampaignFromModule({
+        modulePack: MODULE_ORPHEUS_ZERO_SECOND,
+        mode: 'human_gm',
+        directorEnabled: true,
+        deductionDifficulty: 'classic_mystery'
+      });
+      const room = repo.getCampaignRoom(camp.id)!;
+      const seats = repo.getSeats(camp.id);
+      const gmSeat = seats.find((s) => s.role === 'gm')!;
+      const p2Seat = seats.find((s) => s.actorId === 'inv_orp_coroner')!;
+      const p3Seat = seats.find((s) => s.actorId === 'inv_orp_crypto')!;
+      const p4Seat = seats.find((s) => s.actorId === 'inv_orp_passenger')!;
+
+      const join2 = repo.joinRoom({ roomCode: room.roomCode, seatId: p2Seat.id, playerName: '同学乙' });
+      const join3 = repo.joinRoom({ roomCode: room.roomCode, seatId: p3Seat.id, playerName: '同学丙' });
+      const join4 = repo.joinRoom({ roomCode: room.roomCode, seatId: p4Seat.id, playerName: '同学丁' });
+
+      const branch = () => repo.getBranch(camp.activeBranchId)!;
+
+      // Split tracks: host/P2 on loop_N, P3/P4 on loop_N_plus_1 -> auto disables soloPartner
+      for (const [seatId, actorId, sliceId] of [
+        [p2Seat.id, 'inv_orp_coroner', 'loop_N'],
+        [p3Seat.id, 'inv_orp_crypto', 'loop_N_plus_1'],
+        [p4Seat.id, 'inv_orp_passenger', 'loop_N_plus_1']
+      ] as const) {
+        const res = await app.inject({
+          method: 'POST',
+          url: `/api/campaigns/${camp.id}/turns`,
+          payload: {
+            branchId: branch().id,
+            expectedRevisionId: branch().headRevisionId,
+            directCommand: {
+              actionType: 'ASSIGN_LOOP_SLICE',
+              seatRole: 'gm',
+              payload: { seatId, actorId, sliceId }
+            }
+          }
+        });
+        expect(res.statusCode).toBe(200);
+      }
+
+      const postSplitGm = orchestrator.getCampaignView(camp.id, camp.activeBranchId, 'gm');
+      expect(postSplitGm.projectedState.meta?.loopSlice?.soloPartner?.active).toBe(false);
+
+      // Reveal loop_N_plus_1 clue -> must NOT appear in loop_N AI context
+      await app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        payload: {
+          branchId: branch().id,
+          expectedRevisionId: branch().headRevisionId,
+          seatId: join3.seat.id,
+          directCommand: {
+            actionType: 'REVEAL_CLUE',
+            seatRole: 'gm',
+            payload: {
+              clueId: 'clue_orp_tube_capsule',
+              title: 'N+1 轨气动传输胶囊',
+              summary: '只在次轮切片才能摸到的焊枪残油细节',
+              loopSliceId: 'loop_N_plus_1'
+            }
+          }
+        }
+      });
+
+      const ancestry = repo.getRevisionAncestry(camp.id, branch().headRevisionId);
+      const events = repo.getEventsForRevisions(ancestry.map((r) => r.id));
+      const loopNCtx = assembleContext({
+        campaign: camp,
+        projectedState: postSplitGm.projectedState,
+        revisionChain: ancestry,
+        allAncestryEvents: events,
+        activeNarrationsByRevision: {},
+        loreEntries: repo.getLoreEntries(camp.id),
+        characterCard: repo.getCharacter(camp.characterId),
+        audience: 'public_narrator',
+        purpose: 'narrate',
+        tokenLimit: 4096,
+        maxOutputTokens: 256,
+        activeLoopSliceId: 'loop_N'
+      });
+      const loopNText = (loopNCtx.messages as ChatMessage[]).map((m) => m.content).join('\n');
+      expect(loopNText).not.toContain('只在次轮切片才能摸到的焊枪残油细节');
+
+      // Fog-of-War check on guest view: hides gm_only clock, gmAgenda, and unpublished clueVersions
+      const guestViewRes = await app.inject({
+        method: 'GET',
+        url: `/api/campaigns/${camp.id}/state`,
+        headers: { 'x-seat-token': join2.token }
+      });
+      expect(guestViewRes.statusCode).toBe(200);
+      const guestBodyText = guestViewRes.body;
+      expect(guestBodyText).not.toContain('clk_orp_delphi_purge');
+      expect(guestBodyText).not.toContain('其实是被困闰秒锚点变老二十年的纪未明本人');
+      expect(guestBodyText).not.toContain('betaSummary');
+      expect(join4.seat.actorId).toBe('inv_orp_passenger');
+      expect(gmSeat.role).toBe('gm');
+
+      // Archive export & restore parity check
+      const archive = exportCampaignArchive(repo, camp.id);
+      const imported = importCampaignArchive(repo, archive.bytes);
+      const restoredGm = orchestrator.getCampaignView(imported.id, imported.activeBranchId, 'gm');
+      expect(restoredGm.projectedState.meta?.loopSlice?.soloPartner?.active).toBe(false);
+      expect(restoredGm.projectedState.meta?.blindZone?.sensorOfflineByLocation?.loc_orp_anchor_core).toBe(true);
+      expect(Object.keys(restoredGm.projectedState.investigators)).toHaveLength(4);
+    } finally {
+      await app.close();
+    }
+  });
+});

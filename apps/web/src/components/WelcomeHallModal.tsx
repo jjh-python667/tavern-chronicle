@@ -166,7 +166,7 @@ export function WelcomeHallModal({
         className="chronicle-beat-in w-full max-w-4xl max-h-[95dvh] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Theatrical Hero Header */}
-        <div className="relative overflow-hidden px-5 sm:px-6 pt-2.5 pb-2 border-b border-[var(--border)] bg-gradient-to-br from-[var(--accent-soft)] via-[var(--bg-panel)] to-[var(--bg-elevated)] shrink-0">
+        <div className="relative overflow-hidden px-5 sm:px-6 pt-2 pb-1.5 border-b border-[var(--border)] bg-gradient-to-br from-[var(--accent-soft)] via-[var(--bg-panel)] to-[var(--bg-elevated)] shrink-0">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -inset-8 opacity-45 epic-aurora-drift"
@@ -208,7 +208,7 @@ export function WelcomeHallModal({
           </div>
 
           {/* Beginner vs Veteran Instant Experience Toggle */}
-          <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             <button
               type="button"
               onClick={() => setExperienceMode(true)}
@@ -271,6 +271,67 @@ export function WelcomeHallModal({
             </div>
           )}
 
+          {!isGuest && (
+            <button
+              type="button"
+              disabled={Boolean(busyId)}
+              onClick={async () => {
+                if (busyId) return;
+                setBusyId('mod_orpheus_zero_second');
+                setError(null);
+                markOnboardingSeen();
+                try {
+                  await launchModule('mod_orpheus_zero_second', {
+                    mode: 'ai_gm',
+                    playStyle: beginnerMode ? 'story' : 'classic',
+                    directorEnabled: true,
+                    deductionDifficulty: 'story_immersion'
+                  });
+                  onClose();
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : '开团失败，请稍后重试');
+                } finally {
+                  setBusyId(null);
+                }
+              }}
+              className="group w-full text-left rounded-2xl border border-sky-500/45 bg-gradient-to-r from-sky-500/12 via-[var(--bg-elevated)] to-[var(--bg-elevated)] hover:border-sky-400 px-3 py-2 flex items-center gap-3 cursor-pointer transition-colors disabled:opacity-60"
+            >
+              <div className="relative w-20 sm:w-28 h-12 sm:h-14 rounded-xl overflow-hidden border border-sky-400/35 shrink-0">
+                <ArtworkBackdrop
+                  asset={resolvePosterArtwork('orpheus')}
+                  fallbackTheme="orpheus"
+                  alt="《零秒乘客：俄耳甫斯号》"
+                />
+                <span className="absolute bottom-1 right-1 px-1.5 py-0.2 rounded bg-black/75 text-sky-200 text-[9px] font-mono">
+                  CoC 7e
+                </span>
+              </div>
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="px-1.5 py-0.2 rounded-full bg-sky-400 text-slate-950 text-[10px] font-bold">
+                    ✦ 旗舰长篇 · 高难元叙事
+                  </span>
+                  <span className="px-1.5 py-0.2 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/35 text-[10px] font-medium">
+                    首开推荐：剧情沉浸档
+                  </span>
+                  <span className="hidden sm:inline text-[10px] text-[var(--text-muted)]">
+                    深海闰秒悬疑 · 3–5 小时 · 重推理烧脑
+                  </span>
+                </div>
+                <div className="font-chronicle text-sm sm:text-base font-bold text-[var(--text-main)] truncate">
+                  《零秒乘客：俄耳甫斯号》
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)] truncate">
+                  1999年闰秒 23:59:60 锁死邮轮：同桌不同轮、不可靠 AI、静默改史与物理盲区反杀（1–4 人均完整可玩）。
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 font-semibold rounded-xl px-2.5 py-1.5 bg-sky-400 text-slate-950 text-xs shrink-0 motion-safe:group-hover:translate-x-0.5 transition-transform">
+                <Play className="w-3 h-3 fill-current" />
+                <span>{busyId === 'mod_orpheus_zero_second' ? '部署中...' : '启航旗舰本'}</span>
+              </span>
+            </button>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {FEATURED_POSTERS.map((poster) => {
               const isLoading = busyId === poster.id;
@@ -296,7 +357,7 @@ export function WelcomeHallModal({
                   className="choice-card-lift group text-left rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] overflow-hidden flex flex-col cursor-pointer disabled:opacity-60"
                 >
                   {/* Illustrated Poster Cover */}
-                  <div className="relative h-24 sm:h-[108px] w-full overflow-hidden">
+                  <div className="relative h-20 sm:h-[78px] w-full overflow-hidden">
                     <div data-poster-parallax className="w-full h-full transition-transform duration-300 ease-out">
                       <ArtworkBackdrop
                         asset={resolvePosterArtwork(poster.theme)}
@@ -325,7 +386,7 @@ export function WelcomeHallModal({
                   </div>
 
                   {/* Poster Pitch + Play CTA */}
-                  <div className="px-3 py-2 flex-1 flex flex-col justify-between gap-1">
+                  <div className="px-3 py-1.5 flex-1 flex flex-col justify-between gap-1">
                     <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed line-clamp-2">{poster.pitch}</p>
                     <div className="flex items-center justify-between text-xs pt-1 border-t border-[var(--border)]/60">
                       <span className="text-[11px] text-[var(--text-muted)]">
@@ -406,7 +467,7 @@ export function WelcomeHallModal({
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-main)] cursor-pointer"
                 >
                   <BookOpenCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  <span>全部 10 套官方剧本 / 导入模组</span>
+                  <span>全部 11 套官方剧本 / 导入模组</span>
                 </button>
                 {onOpenGallery && (
                   <button

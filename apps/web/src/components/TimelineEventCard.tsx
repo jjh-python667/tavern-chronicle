@@ -841,6 +841,21 @@ export const EventBadgeCard = memo(function EventBadgeCard({
     );
   }
 
+  if (ev.eventType === 'PARTNER_RADIO_RELAYED') {
+    return (
+      <div className="rounded-xl border border-[var(--info)]/45 bg-[var(--info)]/10 px-3.5 py-2.5 text-xs space-y-1">
+        <div className="font-semibold text-[var(--info)] flex flex-wrap items-center justify-between gap-2">
+          <span>📻 跨轨对讲机通信 · {String(p.partnerName ?? '跨轨搭档')}</span>
+          <span className="font-mono text-[10px] text-[var(--text-muted)]">
+            {String(p.fromSliceId ?? '')} ↔ {String(p.targetSliceId ?? '')}
+          </span>
+        </div>
+        <div className="text-[var(--text-muted)]">「{String(p.message ?? '')}」</div>
+        <div className="text-[var(--text-main)] leading-relaxed">{String(p.reply ?? '')}</div>
+      </div>
+    );
+  }
+
   if (ev.eventType === 'PUNCH_CARD_RECORDED') {
     return (
       <div className="rule-card rule-line">

@@ -154,7 +154,16 @@ export const ModuleMetaNarrativeSchema = z.object({
     slices: z.array(z.object({ id: z.string().min(1), label: z.string().min(1), description: z.string().optional() })).default([]),
     defaultSliceId: z.string().min(1),
     anchorVaultName: z.string().optional(),
-    initialSeatSlices: z.record(z.string(), z.string()).optional()
+    initialSeatSlices: z.record(z.string(), z.string()).optional(),
+    soloPartner: z.object({
+      enabled: z.boolean().default(true),
+      partnerName: z.string().min(1),
+      partnerRole: z.string().optional(),
+      sliceId: z.string().min(1),
+      radioChannelLabel: z.string().optional(),
+      initialInventory: z.array(z.string().min(1)).default([]),
+      relayReplies: z.array(z.string().min(1)).default([])
+    }).optional()
   }).optional(),
   narrativeFilter: z.object({
     enabled: z.boolean().default(false),

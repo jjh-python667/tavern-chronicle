@@ -16,9 +16,9 @@ import {
 } from '../src/index.js';
 
 describe('v2.0 grand expansion: 10 official modules, new gear, bestiary, destiny & oracle tables', () => {
-  it('registers 10 official modules total and validates Celadon Pawnshop & Sky Ark with zero issues and 100% solo reachability', () => {
+  it('registers all official modules total and validates Celadon Pawnshop & Sky Ark with zero issues and 100% solo reachability', () => {
     const allOfficial = [TUTORIAL_MODULE_PACK, ...BUILTIN_MODULE_PACKS];
-    expect(allOfficial.length).toBe(10);
+    expect(allOfficial.length).toBe(11);
     expect(BUILTIN_MODULE_PACKS.map((m) => m.id)).toContain('mod_celadon_pawnshop');
     expect(BUILTIN_MODULE_PACKS.map((m) => m.id)).toContain('mod_sky_ark');
 

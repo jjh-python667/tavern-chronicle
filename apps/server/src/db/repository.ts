@@ -814,12 +814,18 @@ export class Repository {
       ]);
       const tagSliceIfLocal = (draft: { eventType: string; payload: Record<string, unknown> }) => {
         if (
-          activeSliceId &&
           SLICE_LOCAL_EVENTS.has(draft.eventType) &&
           draft.payload.crossSlice !== true &&
           !draft.payload._loopSliceId
         ) {
-          draft.payload._loopSliceId = activeSliceId;
+          const explicitSlice =
+            typeof draft.payload.loopSliceId === 'string' && draft.payload.loopSliceId.trim()
+              ? draft.payload.loopSliceId.trim()
+              : undefined;
+          const resolvedSlice = explicitSlice ?? activeSliceId;
+          if (resolvedSlice) {
+            draft.payload._loopSliceId = resolvedSlice;
+          }
         }
       };
 

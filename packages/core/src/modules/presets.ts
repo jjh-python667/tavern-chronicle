@@ -1,6 +1,7 @@
 import { DEMO_COC_CHARACTER, DEMO_COC_INVESTIGATOR, DEMO_COC_LORE } from '../fixtures/blackwood-manor.js';
 import { starterGearFor } from '../gameplay-depth.js';
 import type { DeductionDef } from '../types.js';
+import { MODULE_ORPHEUS_ZERO_SECOND } from './orpheus.js';
 import type { ModulePack } from './schema.js';
 
 export const MODULE_MIDNIGHT_DORM_404: ModulePack = {
@@ -2591,7 +2592,8 @@ export const BUILTIN_MODULE_PACKS: ModulePack[] = [
   MODULE_MIST_HARBOR_EXPRESS,
   MODULE_STARFALL_ACADEMY,
   MODULE_BLACKWOOD_MANOR,
-  MODULE_GREYSTONE_RUINS
+  MODULE_GREYSTONE_RUINS,
+  MODULE_ORPHEUS_ZERO_SECOND
 ];
 
 const NPC_DEPTH: Record<string, { personality: string; favoredSkills: string[]; secretHint?: string }> = {
@@ -2991,7 +2993,7 @@ function deepenModule(pack: ModulePack): ModulePack {
         bondReward: 1
       }
     ]
-  }[pack.id] ?? [];
+  }[pack.id] ?? pack.deductions ?? [];
 
   return {
     ...pack,

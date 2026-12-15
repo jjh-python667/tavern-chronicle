@@ -4,13 +4,14 @@ import {
   computePunchCardConflicts,
   resolveActiveLoopSliceId
 } from '@tavern/core/browser';
-import { AlertTriangle, Archive, ArrowLeftRight, GitCompare, KeyRound } from 'lucide-react';
+import { AlertTriangle, Archive, ArrowLeftRight, GitCompare, KeyRound, Radio } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 
 export default function MetaNarrativeDrawerSection() {
   const { campaignState, selectedInvId, seatSession, viewMode, sendTurn, isStreaming } = useAppStore();
   const [openDiffId, setOpenDiffId] = useState<string | null>(null);
   const [depositItem, setDepositItem] = useState('');
+  const [radioDraft, setRadioDraft] = useState('');
 
   const meta = campaignState?.projectedState.meta;
   if (!campaignState || !meta) return null;
@@ -134,6 +135,86 @@ export default function MetaNarrativeDrawerSection() {
               >
                 投递
               </button>
+            </div>
+          )}
+
+          {ls.soloPartner?.active && actingActorId && (
+            <div className="mt-2 pt-2 border-t border-[var(--border)]/70 space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-[var(--info)] inline-flex items-center gap-1">
+                  <Radio className="w-3.5 h-3.5" />
+                  {ls.soloPartner.radioChannelLabel} · {ls.soloPartner.partnerName}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-[var(--info)]/15 text-[var(--info)] text-[10px] font-mono">
+                  托管 {ls.soloPartner.sliceId}
+                </span>
+              </div>
+              {ls.soloPartner.relayedLog.length > 0 && (
+                <div className="rounded border border-[var(--border)] bg-[var(--bg-panel)] p-1.5 space-y-1 max-h-24 overflow-y-auto text-[10px]">
+                  {ls.soloPartner.relayedLog.slice(-3).map((entry, idx) => (
+                    <div key={`${entry.round}_${idx}`} className="leading-snug text-[var(--text-main)]">
+                      <span className="font-semibold text-[var(--info)]">[{ls.soloPartner!.partnerName}] </span>
+                      <span>{entry.reply}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {ls.soloPartner.inventory.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {ls.soloPartner.inventory.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      disabled={isStreaming}
+                      onClick={() =>
+                        void sendTurn({
+                          directCommand: {
+                            actionType: 'RELAY_PARTNER_RADIO',
+                            seatRole,
+                            payload: {
+                              actorId: actingActorId,
+                              message: `请通过传输管把「${item}」送过来`,
+                              requestItem: item
+                            }
+                          }
+                        })
+                      }
+                      className="px-2 py-0.5 rounded border border-[var(--info)]/45 bg-[var(--info)]/10 text-[var(--info)] text-[10px] cursor-pointer disabled:opacity-40"
+                    >
+                      + 请搭档送回：{item}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  maxLength={180}
+                  value={radioDraft}
+                  onChange={(e) => setRadioDraft(e.target.value)}
+                  placeholder={`呼叫 ${ls.soloPartner.partnerName}（${ls.soloPartner.sliceId}）互通情报...`}
+                  className="flex-1 min-w-0 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px]"
+                />
+                <button
+                  type="button"
+                  disabled={isStreaming || !radioDraft.trim()}
+                  onClick={async () => {
+                    const msg = radioDraft.trim();
+                    if (!msg) return;
+                    const ok = await sendTurn({
+                      directCommand: {
+                        actionType: 'RELAY_PARTNER_RADIO',
+                        seatRole,
+                        payload: { actorId: actingActorId, message: msg }
+                      }
+                    });
+                    if (ok) setRadioDraft('');
+                  }}
+                  className="px-2.5 py-1 rounded bg-[var(--info)] text-white text-[11px] font-semibold cursor-pointer disabled:opacity-40 shrink-0"
+                >
+                  跨轨呼叫
+                </button>
+              </div>
             </div>
           )}
         </div>

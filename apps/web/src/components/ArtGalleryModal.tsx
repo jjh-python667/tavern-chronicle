@@ -36,7 +36,7 @@ const THEME_META: Record<SceneArtTheme, { title: string; subtitle: string; modul
   dnd_academy: { title: '《星坠学院》', subtitle: '秘法钟楼奇幻学院 · D&D 5e', moduleId: 'mod_starfall_academy' },
   manor: { title: '《布莱克伍德庄园》', subtitle: '维多利亚暴雨古宅 · CoC 7e', moduleId: 'mod_blackwood_manor' },
   dnd_ruins: { title: '《灰岩哨站》', subtitle: '哥布林太阳石遗迹 · D&D 5e', moduleId: 'mod_greystone_ruins' },
-  orpheus: { title: '《零秒乘客：俄耳甫斯号》', subtitle: '南太平洋闰秒科考邮轮 · CoC 7e' }
+  orpheus: { title: '《零秒乘客：俄耳甫斯号》', subtitle: '南太平洋闰秒科考邮轮 · CoC 7e', moduleId: 'mod_orpheus_zero_second' }
 };
 
 function listArtGalleryEntries(): ArtGalleryEntry[] {

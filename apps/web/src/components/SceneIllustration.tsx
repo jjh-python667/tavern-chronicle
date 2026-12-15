@@ -412,6 +412,7 @@ export function SceneIllustration({
   if (theme === 'orpheus') {
     return (
       <svg
+        data-scene-theme="orpheus"
         viewBox="0 0 800 260"
         preserveAspectRatio="xMidYMid slice"
         className={`w-full h-full block ${className}`}
@@ -455,6 +456,7 @@ export function SceneIllustration({
   // Classic gothic manor
   return (
     <svg
+      data-scene-theme={theme}
       viewBox="0 0 800 260"
       preserveAspectRatio="xMidYMid slice"
       className={`w-full h-full block ${className}`}

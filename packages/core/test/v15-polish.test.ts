@@ -317,7 +317,7 @@ describe('v1.5 grand polish core mechanics', () => {
     expect(darkCheck[0].payload.roll).toBe(5);
 
     const packs = [TUTORIAL_MODULE_PACK, ...BUILTIN_MODULE_PACKS];
-    expect(packs).toHaveLength(10);
+    expect(packs).toHaveLength(11);
     for (const pack of packs) {
       expect(validateModulePack(pack).issues, pack.id).toEqual([]);
       expect(auditModuleReachability(pack).deadlockFree, pack.id).toBe(true);

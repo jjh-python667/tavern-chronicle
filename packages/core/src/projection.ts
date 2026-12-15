@@ -104,7 +104,12 @@ export function filterEventsByLoopSlice(
       visible.push(ev);
       continue;
     }
-    const evSlice = typeof ev.payload?._loopSliceId === 'string' ? ev.payload._loopSliceId : '';
+    const evSlice =
+      typeof ev.payload?._loopSliceId === 'string' && ev.payload._loopSliceId
+        ? ev.payload._loopSliceId
+        : typeof ev.payload?.loopSliceId === 'string'
+          ? ev.payload.loopSliceId
+          : '';
     if (!evSlice || evSlice === activeLoopSliceId) {
       visible.push(ev);
     } else {

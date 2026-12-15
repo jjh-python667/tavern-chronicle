@@ -280,6 +280,8 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
       return `[传感器状态] ${p.offline ? '进入物理盲区' : '恢复传感器监控'}`;
     case 'LOOP_SLICE_ASSIGNED':
       return `[轮回切片分配] 切换至轨道 ${String(p.sliceId ?? '')}`;
+    case 'PARTNER_RADIO_RELAYED':
+      return `[对讲机跨轨通信] ${String(p.actorName ?? p.actorId)} -> ${String(p.partnerName ?? '跨轨搭档')}: ${String(p.message ?? '')} | 回应: ${String(p.reply ?? '')}`;
     default:
       return `[事件 ${ev.eventType}] ${JSON.stringify(p)}`;
   }
@@ -408,6 +410,10 @@ export function formatAuthoritativeStateLedger(
     const pendingVault = state.meta.loopSlice.anchorVault.filter((a) => !a.claimedByActorId);
     if (pendingVault.length > 0) {
       details.push(`${state.meta.loopSlice.anchorVaultName}待取物品: ${pendingVault.map((a) => a.itemName).join('、')}`);
+    }
+    if (state.meta.loopSlice.soloPartner?.active) {
+      const sp = state.meta.loopSlice.soloPartner;
+      lines.push(`跨轨对讲机搭档(${sp.sliceId}): ${sp.partnerName} 在线（单人/双人托管协作）`);
     }
   }
   if (isGm && state.secretNotes.length > 0) {

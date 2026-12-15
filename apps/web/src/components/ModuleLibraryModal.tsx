@@ -204,6 +204,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 }
 
 const covers: Record<string, SceneArtTheme> = {
+  mod_orpheus_zero_second: 'orpheus',
   mod_midnight_dorm_404: 'campus',
   mod_celadon_pawnshop: 'celadon_town',
   mod_sky_ark: 'sky_ark',
@@ -217,6 +218,7 @@ const covers: Record<string, SceneArtTheme> = {
 };
 
 const NEW_V2_MODULE_IDS = new Set(['mod_celadon_pawnshop', 'mod_sky_ark']);
+const FLAGSHIP_MODULE_IDS = new Set(['mod_orpheus_zero_second']);
 
 export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
   const {
@@ -778,6 +780,11 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                             className="transition-transform duration-500 ease-out group-hover/art:scale-[1.04]"
                           />
                           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+                          {FLAGSHIP_MODULE_IDS.has(mod.id) && (
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-sky-400/95 text-slate-950 text-[10px] font-bold shadow-sm">
+                              ✦ 旗舰长篇 · 高难元叙事 · 建议剧情沉浸档
+                            </span>
+                          )}
                           {NEW_V2_MODULE_IDS.has(mod.id) && (
                             <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-amber-400/95 text-slate-950 text-[10px] font-bold shadow-sm">
                               ✦ 新剧本

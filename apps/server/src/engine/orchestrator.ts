@@ -689,7 +689,8 @@ export class TurnOrchestrator {
           'DEPOSIT_ANCHOR_ITEM',
           'CLAIM_ANCHOR_ITEM',
           'PUNCH_CLUE_CARD',
-          'TRIGGER_ECHO_RESONANCE'
+          'TRIGGER_ECHO_RESONANCE',
+          'RELAY_PARTNER_RADIO'
         ].includes(actionType)
       ) {
         if (callerIsPlayerSeat || !payload.actorId) {
