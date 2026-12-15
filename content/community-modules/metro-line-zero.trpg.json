@@ -1,0 +1,713 @@
+{
+  "id": "mod_comm_metro_line_zero",
+  "version": "1.0.0",
+  "title": "零号地铁线：末班之后的换乘站",
+  "subtitle": "大学生同学群现代都市怪谈 · CoC 7e 开黑短团",
+  "recommendedPlayers": "2-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["CoC 7e", "现代都市", "校园开黑", "地铁怪谈", "同学群"],
+  "rulesetPackId": "coc7e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "城南大学站的末班车已经开走。小组作业拖过点的四个人还在空荡荡的售票厅里互相甩锅，失联同学苏小满的定位却停在一张地图上不存在的换乘站。售票机自己亮起来，吐出印着「0号线 · 00:17」的废票。",
+  "openingNarration": "周四零点十二分，城南大学站的滚动字幕已经换成「末班已过，请从地面出站」。你们四个还窝在自动售票机厅的塑料椅上对小组作业扯皮，苏小满的微信定位却停在「换乘」两个字上，没有站名，也没有已读。闸机忽然全部转绿，最近的那台售票机自己吐出一张温热的纸票：0号线，00:17，末班之后。站台深处传来一阵不该再有的进站风。",
+  "scene": {
+    "location": "自动售票机厅",
+    "time": "周四深夜 00:12 · 末班已过",
+    "tension": "都市怪谈 · 同学开黑"
+  },
+  "characterCard": {
+    "id": "char_metro_kp",
+    "name": "守密人 · 零号地铁线",
+    "description": "一座末班之后仍在呼吸的大学城换乘站。日光灯、微信提示音和空车厢的广播缠在一起，怪谈长在通勤的缝里。",
+    "personality": "会接同学群的吐槽，再把日常一下子拧歪。节奏紧，适合轮流行动，不拿血腥吓唬人。",
+    "scenario": "四名大学生在末班之后的城南大学站寻找定位异常的同学苏小满，并决定如何离开这座不存在的换乘站。",
+    "firstMes": "周四零点十二分，末班字幕已经滚过去了。售票机自己吐出一张写着「0号线 · 00:17」的温热纸票，苏小满的定位停在没有站名的「换乘」上。",
+    "mesExample": "",
+    "narrativeGuidance": "轮流把镜头给在场的每位同学：查票、安抚、拆设备、开路。用微信、能量饮料、手机手电这些日常物件承载怪谈。未解锁的秘密不要说破，也不要替玩家选定离开的方式。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_metro_jiang",
+      "name": "江澄",
+      "occupation": "新闻系大三 · 末班地铁通勤",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 65,
+      "maxSan": 65,
+      "mp": 13,
+      "maxMp": 13,
+      "luck": 65,
+      "attributes": {
+        "力量": 50,
+        "体质": 55,
+        "体型": 50,
+        "敏捷": 60,
+        "外貌": 65,
+        "智力": 75,
+        "意志": 65,
+        "教育": 75
+      },
+      "skills": {
+        "侦查": 70,
+        "图书馆使用": 65,
+        "心理学": 65,
+        "话术": 60,
+        "说服": 55,
+        "聆听": 55,
+        "计算机使用": 40,
+        "潜行": 45,
+        "闪避": 40,
+        "格斗": 35,
+        "急救": 30,
+        "导航": 25,
+        "电气维修": 20,
+        "机械维修": 20,
+        "信用评级": 30
+      },
+      "inventory": ["手机手电", "能量饮料", "采访录音笔", "校园一卡通", "小组作业群聊记录"],
+      "gear": [
+        {
+          "id": "inv_metro_jiang_light",
+          "name": "手机手电",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "inv_metro_jiang_drink",
+          "name": "能量饮料",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_momentum" }
+        },
+        {
+          "id": "inv_metro_jiang_rec",
+          "name": "采访录音笔",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_bonus_die" }
+        }
+      ],
+      "conditions": [],
+      "notes": "【线索与交涉】力量 50、体质 55、体型 50、敏捷 60、外貌 65、智力 75、意志 65、教育 75。生命 10，理智 65，魔法值 13，幸运 65。伤害加值 0，体格 0，移动 9。侦查与心理学最高，负责看售票机、套话和整理群聊。"
+    },
+    {
+      "id": "inv_metro_zhou",
+      "name": "周晚",
+      "occupation": "护理学院实习生 · 夜班倒车通勤",
+      "hp": 11,
+      "maxHp": 11,
+      "san": 60,
+      "maxSan": 60,
+      "mp": 12,
+      "maxMp": 12,
+      "luck": 55,
+      "attributes": {
+        "力量": 45,
+        "体质": 60,
+        "体型": 55,
+        "敏捷": 65,
+        "外貌": 60,
+        "智力": 70,
+        "意志": 60,
+        "教育": 75
+      },
+      "skills": {
+        "急救": 75,
+        "医学": 70,
+        "心理学": 60,
+        "侦查": 55,
+        "聆听": 55,
+        "说服": 50,
+        "话术": 40,
+        "潜行": 45,
+        "闪避": 50,
+        "格斗": 30,
+        "计算机使用": 35,
+        "导航": 30,
+        "图书馆使用": 40,
+        "电气维修": 15,
+        "机械维修": 15,
+        "信用评级": 25
+      },
+      "inventory": ["急救包", "手机手电", "能量饮料", "实习工牌", "薄荷糖"],
+      "gear": [
+        {
+          "id": "inv_metro_zhou_kit",
+          "name": "急救包",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "heal_hp", "notation": "1d3" }
+        },
+        {
+          "id": "inv_metro_zhou_light",
+          "name": "手机手电",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "inv_metro_zhou_drink",
+          "name": "能量饮料",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_momentum" }
+        }
+      ],
+      "conditions": [],
+      "notes": "【团队急救】力量 45、体质 60、体型 55、敏捷 65、外貌 60、智力 70、意志 60、教育 75。生命 11，理智 60，魔法值 12，幸运 55。伤害加值 0，体格 0，移动 8。急救 75、医学 70，同学受伤或吓懵时由她稳住。"
+    },
+    {
+      "id": "inv_metro_xu",
+      "name": "许北",
+      "occupation": "计算机学院 · 跨区通宵回家",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 55,
+      "maxSan": 55,
+      "mp": 11,
+      "maxMp": 11,
+      "luck": 60,
+      "attributes": {
+        "力量": 40,
+        "体质": 50,
+        "体型": 55,
+        "敏捷": 55,
+        "外貌": 50,
+        "智力": 80,
+        "意志": 55,
+        "教育": 80
+      },
+      "skills": {
+        "计算机使用": 75,
+        "电气维修": 70,
+        "机械维修": 60,
+        "图书馆使用": 55,
+        "侦查": 50,
+        "聆听": 45,
+        "潜行": 40,
+        "闪避": 35,
+        "格斗": 25,
+        "说服": 35,
+        "心理学": 40,
+        "话术": 30,
+        "导航": 35,
+        "急救": 30,
+        "医学": 20,
+        "信用评级": 20
+      },
+      "inventory": ["手机手电", "能量饮料", "便携调试线", "笔记本电脑", "学生证"],
+      "gear": [
+        {
+          "id": "inv_metro_xu_light",
+          "name": "手机手电",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "inv_metro_xu_cable",
+          "name": "便携调试线",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_bonus_die" }
+        },
+        {
+          "id": "inv_metro_xu_drink",
+          "name": "能量饮料",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_momentum" }
+        }
+      ],
+      "conditions": [],
+      "notes": "【门禁与电路】力量 40、体质 50、体型 55、敏捷 55、外貌 50、智力 80、意志 55、教育 80。生命 10，理智 55，魔法值 11，幸运 60。伤害加值 0，体格 0，移动 8。计算机使用 75、电气维修 70，负责售票机、门禁和驾驶台。"
+    },
+    {
+      "id": "inv_metro_lin",
+      "name": "林峭",
+      "occupation": "体育系 · 夜跑后赶末班",
+      "hp": 13,
+      "maxHp": 13,
+      "san": 50,
+      "maxSan": 50,
+      "mp": 10,
+      "maxMp": 10,
+      "luck": 50,
+      "attributes": {
+        "力量": 70,
+        "体质": 70,
+        "体型": 65,
+        "敏捷": 65,
+        "外貌": 55,
+        "智力": 50,
+        "意志": 50,
+        "教育": 55
+      },
+      "skills": {
+        "格斗": 70,
+        "闪避": 65,
+        "攀爬": 60,
+        "导航": 55,
+        "威吓": 55,
+        "潜行": 50,
+        "聆听": 50,
+        "侦查": 45,
+        "说服": 40,
+        "急救": 40,
+        "机械维修": 35,
+        "心理学": 30,
+        "图书馆使用": 30,
+        "话术": 25,
+        "电气维修": 25,
+        "计算机使用": 20,
+        "信用评级": 25
+      },
+      "inventory": ["急救包", "能量饮料", "手机手电", "运动手环", "折叠水杯"],
+      "gear": [
+        {
+          "id": "inv_metro_lin_kit",
+          "name": "急救包",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "heal_hp", "notation": "1d3" }
+        },
+        {
+          "id": "inv_metro_lin_drink",
+          "name": "能量饮料",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_momentum" }
+        },
+        {
+          "id": "inv_metro_lin_light",
+          "name": "手机手电",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        }
+      ],
+      "conditions": [],
+      "notes": "【开路与护卫】力量 70、体质 70、体型 65、敏捷 65、外貌 55、智力 50、意志 50、教育 55。生命 13，理智 50，魔法值 10，幸运 50。伤害加值 +1d4，体格 1，移动 9。格斗与导航最高，停电时走在前面，理智偏低，少单独看车厢窗外。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_metro_su_ai",
+      "name": "苏小满的语音条",
+      "roleHint": "失联同学留下的微信语音，听得见呼吸和站台风声，但她本人还在更里面的车厢里。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_ticket_hall",
+      "name": "自动售票机厅",
+      "aliases": ["售票厅", "售票机", "闸机", "进站口"],
+      "connectedTo": ["loc_platform", "loc_dispatch"],
+      "publicDescription": "末班之后的售票厅只剩一排忽明忽暗的自助机。塑料椅上摊着没喝完的能量饮料，闸机栏杆却全绿着，像还在等下一班不存在的车。",
+      "tensionHint": "空厅里的热敏纸味",
+      "gmNotes": "废票从最近一台机器里不断吐出。机器缓存里的班次号不在任何公开时刻表上。"
+    },
+    {
+      "id": "loc_platform",
+      "name": "废弃换乘站台",
+      "aliases": ["换乘站台", "站台", "月台"],
+      "connectedTo": ["loc_ticket_hall", "loc_dispatch", "loc_tunnel"],
+      "publicDescription": "站台灯只亮半边，黄线外是黑的轨道。广播还在循环一句被掐掉站名的换乘提示，保洁车停在立柱后面，轮子上有新鲜水迹。",
+      "tensionHint": "半明站台",
+      "gmNotes": "广播念的是已从线网图上删掉的换乘。梁姨在立柱阴影里，不想让学生靠近轨道。"
+    },
+    {
+      "id": "loc_dispatch",
+      "name": "夜间调度室",
+      "aliases": ["调度室", "值班室", "控制室"],
+      "connectedTo": ["loc_ticket_hall", "loc_platform"],
+      "publicDescription": "一扇贴着「夜班勿扰」的玻璃门后，六块监视器还亮着。桌上扣着一本翻开的夜班日志，老阚的工牌挂在椅背上，人就坐在监控墙前面。",
+      "tensionHint": "监视器雪花",
+      "gmNotes": "日志抽屉里有联络道钥匙。老阚知道零号班次，但会先用规章把人拦在玻璃门外。"
+    },
+    {
+      "id": "loc_tunnel",
+      "name": "停电隧道联络道",
+      "aliases": ["联络道", "隧道", "停电隧道", "服务通道"],
+      "connectedTo": ["loc_platform", "loc_zero_train"],
+      "lockedByClueId": "clue_night_log",
+      "publicDescription": "服务门后面的联络道整段停电，应急灯一个都不亮。墙砖发潮，只有手机手电能照出地上的水渍和一段被人用粉笔反复描过的箭头。这里是全程最黑的一段。",
+      "tensionHint": "完全停电的昏暗节点",
+      "gmNotes": "昏暗节点。未照明时目视检定受罚。粉笔图指向两处：车厢门，以及一条回地面的服务楼梯。停电命运卡会把这里直接打成伸手不见五指。"
+    },
+    {
+      "id": "loc_zero_train",
+      "name": "零号列车车厢",
+      "aliases": ["零号线", "车厢", "末班车", "零号列车"],
+      "connectedTo": ["loc_tunnel"],
+      "lockedByClueId": "clue_zero_code",
+      "publicDescription": "一列不在任何时刻表上的空车停在联络道尽头，车厢灯却自己亮着。座椅是城南大学站的旧涂装，驾驶台的时钟停在一个不合理的刻度，苏小满坐在第一节车厢里刷着没有信号的手机。",
+      "tensionHint": "空车自己亮着灯",
+      "gmNotes": "门禁认的是被删掉的发车时刻。拨正驾驶台可并回正线；没人上车、改走楼梯则是另一条活路。不要把苏小满写成已死。"
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_last_window",
+      "title": "末班后的出站窗口",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "出站窗口关闭。零号列车关门，地面楼梯的灯也一并灭掉，再选路会艰难得多。"
+    },
+    {
+      "id": "clk_dispatch_alarm",
+      "title": "地面调度远程接管",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "坏结局伏笔：地面调度中心远程锁死联络道。若此时仍无人选定去路，列车会载着车上的人驶入没有站名的区间，车站把今晚记成空车回库。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_metro_kan",
+      "name": "夜班调度员老阚",
+      "attitude": "wary",
+      "locationId": "loc_dispatch",
+      "publicSummary": "守着夜班监控的中年调度员，反复说零号线早就取消了，手却一直按在日志抽屉上。",
+      "personality": "先看监视器再回答，句子很短，一提末班就去摸椅背上的工牌。",
+      "favoredSkills": ["心理学", "说服", "话术"],
+      "memories": ["坚称零号线已取消", "不肯当着学生打开日志抽屉"],
+      "secretHint": "工牌夹层里别着一张未归档的临时调度条，条背用铅笔写着北闸口令。",
+      "gmAgenda": "他想拖到远程锁门完成，让这班空车按旧时刻把最后一个还在刷定位的学生带走，好向上面交差。"
+    },
+    {
+      "id": "npc_metro_su",
+      "name": "失联同学苏小满",
+      "attitude": "neutral",
+      "locationId": "loc_zero_train",
+      "publicSummary": "穿着学院卫衣坐在空车厢里，手机屏幕停在你们的小组群，消息发出去却一直转圈。",
+      "personality": "还在用平时吐槽作业的口气说话，只有车门响时才会突然抓紧扶手。",
+      "favoredSkills": ["话术", "心理学", "急救"],
+      "memories": ["以为自己只是错过了末班", "一直在群里喊你们别分散"],
+      "secretHint": "她的相册停在一张没有站名的站台自拍，拍摄时间卡在今晚这个不合理的刻度上。",
+      "gmAgenda": "她没有死，只是被循环广播困在重播的末班里。时刻被拨正，或同伴拒绝上车并叫她的名字，她都能一起离开。"
+    },
+    {
+      "id": "npc_metro_liang",
+      "name": "保洁阿姨梁姨",
+      "attitude": "wary",
+      "locationId": "loc_platform",
+      "publicSummary": "推着保洁车的夜班阿姨，口罩上别着校园临时工牌，听见广播就皱眉，把学生往站台内侧赶。",
+      "personality": "嗓门不高，但很坚决。递水给她比跟她讲道理有用。",
+      "favoredSkills": ["说服", "聆听", "侦查"],
+      "memories": ["不让人靠近黄线", "说过楼梯比站台安全"],
+      "secretHint": "保洁车底层抽屉塞着半截被剪开的广播词条，词条空白处只画了向上的楼梯。",
+      "gmAgenda": "她多年前见过一次空车进站。今晚只想把学生送上地面楼梯，不愿再看见有人踏进那节车厢。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_dead_ticket",
+      "title": "反复吐出的零号废票",
+      "summary": "售票机缓存里有一个公开时刻表不存在的班次，热敏票面只印着线路代号和一个已经过点的发车刻度。",
+      "triggerCondition": "在自动售票机厅检查售票机、废票或闸机",
+      "check": {
+        "keywords": ["售票机", "废票", "纸票", "闸机", "票根"],
+        "skills": ["侦查", "计算机使用"],
+        "difficulty": "regular",
+        "locationId": "loc_ticket_hall",
+        "clockDelta": { "clockId": "clk_last_window", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_platform_echo",
+      "title": "站台广播里的注销换乘",
+      "summary": "半明站台的广播在重复一条被掐掉站名的换乘提示，提示音的间隔和苏小满定位刷新的节奏一样。",
+      "triggerCondition": "在废弃换乘站台听广播或查看立柱边的广播盒",
+      "check": {
+        "keywords": ["广播", "换乘", "站台", "喇叭", "提示音"],
+        "skills": ["聆听", "心理学"],
+        "difficulty": "regular",
+        "locationId": "loc_platform"
+      }
+    },
+    {
+      "id": "clue_night_log",
+      "title": "夜班日志与联络道钥匙",
+      "summary": "夜班日志夹层别着一把服务门钥匙，备注写着联络道今晚检修、乘客止步。拿到钥匙才能打开停电隧道。",
+      "triggerCondition": "在夜间调度室查阅日志、抽屉或向老阚追问钥匙",
+      "check": {
+        "keywords": ["日志", "调度", "钥匙", "抽屉", "监视器"],
+        "skills": ["图书馆使用", "侦查", "说服"],
+        "difficulty": "regular",
+        "locationId": "loc_dispatch",
+        "revealsLocationId": "loc_tunnel",
+        "clockDelta": { "clockId": "clk_dispatch_alarm", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_chalk_map",
+      "title": "停电隧道里的粉笔换乘图",
+      "summary": "昏暗联络道的墙砖上有一幅被反复描过的粉笔图，箭头分成两股：一股指向车厢门，一股指向上行的服务楼梯。",
+      "triggerCondition": "在停电隧道联络道用手机手电查看墙砖或粉笔箭头",
+      "check": {
+        "keywords": ["粉笔", "隧道", "墙砖", "箭头", "楼梯"],
+        "skills": ["侦查", "导航", "潜行"],
+        "difficulty": "regular",
+        "locationId": "loc_tunnel",
+        "requiresAny": ["clue_dead_ticket", "clue_platform_echo"],
+        "sanFailureLoss": "1d3"
+      }
+    },
+    {
+      "id": "clue_zero_code",
+      "title": "零号时刻与车厢门禁",
+      "summary": "粉笔图尽头的门禁不认工牌。把夜班日志里那班被删掉的发车时刻输进去，零号列车的车门才会松开。",
+      "triggerCondition": "在停电隧道对照日志与门禁面板",
+      "check": {
+        "keywords": ["门禁", "时刻", "密码", "面板", "车门"],
+        "skills": ["计算机使用", "电气维修", "机械维修"],
+        "difficulty": "regular",
+        "locationId": "loc_tunnel",
+        "requiresAll": ["clue_night_log", "clue_chalk_map"],
+        "revealsLocationId": "loc_zero_train"
+      }
+    },
+    {
+      "id": "clue_ending_aboard",
+      "title": "结局 · 把零号列车送回正线",
+      "summary": "驾驶台接受了那班被删掉的时刻。空车缓缓并回真实线路，下一站的站名重新亮起，苏小满和你们一起在正常站台下车。",
+      "triggerCondition": "在零号列车车厢拨正驾驶台或重启牵引，把车送回正线",
+      "check": {
+        "keywords": ["驾驶台", "正线", "并线", "发车", "时钟"],
+        "verbs": ["拨", "复位", "发车", "送回", "启动"],
+        "skills": ["电气维修", "机械维修", "SAN"],
+        "difficulty": "regular",
+        "locationId": "loc_zero_train",
+        "requiresAll": ["clue_zero_code", "clue_platform_echo"],
+        "sanFailureLoss": "1d4"
+      }
+    },
+    {
+      "id": "clue_ending_surface",
+      "title": "结局 · 沿联络道走回地面",
+      "summary": "你们没有上车。粉笔箭头把服务楼梯送到校园南门的井盖下，群聊在有信号的瞬间连上，苏小满的语音从楼梯顶端传下来。",
+      "triggerCondition": "在停电隧道按粉笔图走向上行楼梯，拒绝登上零号列车",
+      "check": {
+        "keywords": ["步行", "出站", "地面", "楼梯", "撤离"],
+        "verbs": ["走", "撤离", "爬", "返回", "出站"],
+        "skills": ["导航", "潜行", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_tunnel",
+        "requiresAll": ["clue_chalk_map", "clue_night_log"]
+      }
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_metro_ticket_echo",
+      "title": "废票和广播是不是同一班末班",
+      "requiredClueIds": ["clue_dead_ticket", "clue_platform_echo"],
+      "hint": "对照售票机吐出的票面，和站台广播里那句被掐掉站名的换乘。",
+      "summary": "票面班次和广播节奏对得上，它们说的是同一班被时刻表删掉的末班。",
+      "unlockClueId": "clue_chalk_map",
+      "unlockClueTitle": "墙砖上的分岔箭头",
+      "unlockClueSummary": "这班被删掉的末班在联络道墙砖上留下了两股粉笔箭头。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_metro_echo_exit",
+      "title": "粉笔图和广播能不能指出地面出口",
+      "requiredClueIds": ["clue_chalk_map", "clue_platform_echo"],
+      "hint": "把隧道里的粉笔分岔，和站台广播的换乘提示叠在一起。",
+      "summary": "广播注销的那一站，就是粉笔图里指向上行楼梯的那一股，不必登车也能离开。",
+      "unlockClueId": "clue_ending_surface",
+      "unlockClueTitle": "不上车的那条楼梯",
+      "unlockClueSummary": "顺着上行粉笔箭头可以走回地面，这是不进入车厢的离场方式。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_metro_log_map",
+      "title": "夜班日志和粉笔图是不是在开同一扇门",
+      "requiredClueIds": ["clue_night_log", "clue_chalk_map"],
+      "hint": "把调度日志里的服务门记录，和隧道粉笔图尽头的记号放在一起。",
+      "summary": "日志钥匙打开的是联络道，粉笔图末尾的记号才是车厢门禁要的那一串。",
+      "unlockClueId": "clue_zero_code",
+      "unlockClueTitle": "门禁要的是发车时刻",
+      "unlockClueSummary": "车厢门不认工牌，它在等日志里那班被删掉的发车时刻。",
+      "momentumReward": 1,
+      "clockAdvance": { "clockId": "clk_last_window", "delta": 1 }
+    },
+    {
+      "id": "ded_metro_code_board",
+      "title": "门禁和夜班记录能不能把列车送回正线",
+      "requiredClueIds": ["clue_zero_code", "clue_night_log"],
+      "hint": "用夜班日志的封印备注，核对车厢门禁刚刚接受的那一串。",
+      "summary": "驾驶台只吃日志记载的那班时刻。拨正以后，空车会自己并回还有站名的线路。",
+      "unlockClueId": "clue_ending_aboard",
+      "unlockClueTitle": "并回正线的驾驶台",
+      "unlockClueSummary": "把驾驶台拨到日志上的封印时刻，车门会在真实站台打开。",
+      "momentumReward": 1,
+      "bondReward": 1
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "城南大学末班地铁公开世界书",
+      "keys": ["地铁", "末班", "换乘", "城南大学", "售票机", "校园"],
+      "content": "城南大学站是大学城线的终点换乘站，平日末班在零点前收车。学生常带着笔记本电脑、手机手电、能量饮料和急救包赶最后一班。本局是现代都市怪谈：微信、闸机和调度屏都还是日常物件，怪事只发生在末班之后。普通聊天不扣血，只有搜查、交涉和直面异常时才掷骰。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 120,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】零号废票的缓存",
+      "keys": ["废票", "售票机", "班次"],
+      "content": "SECRET_METRO_TICKET: 售票机吃进了一份被线网删除的班次缓存。票面刻度是钥匙，不是鬼的名字。不要在玩家发现废票前说出缓存来源。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_dead_ticket",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】注销广播在叫谁",
+      "keys": ["广播", "换乘", "定位"],
+      "content": "SECRET_METRO_ECHO: 广播掐掉的站名就是苏小满定位里的「换乘」。它在按她的刷新节奏呼叫，人还在线网里，不是录音幽灵。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_platform_echo",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】联络道钥匙所在",
+      "keys": ["日志", "钥匙", "调度室"],
+      "content": "SECRET_METRO_LOG: 服务门钥匙夹在夜班日志里，不在老阚脖子上。交涉成功他会自己拉开抽屉；搜查也能找到。此线索打开停电隧道。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_night_log",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】昏暗节点的两股箭头",
+      "keys": ["粉笔", "联络道", "楼梯"],
+      "content": "SECRET_METRO_CHALK: 停电隧道是昏暗节点。粉笔图一股向车厢、一股向地面楼梯，两条都是活路。未开灯时目视检定受罚，手机手电能驱暗。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_chalk_map",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】车厢门禁认时刻",
+      "keys": ["门禁", "时刻", "车门"],
+      "content": "SECRET_METRO_CODE: 门禁密码是日志中被删掉的发车时刻，输错只会响一声，不会伤人。输对后零号列车车厢解锁。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_zero_code",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局甲 · 并回正线",
+      "keys": ["驾驶台", "正线", "下车"],
+      "content": "SECRET_METRO_END_BOARD: 拨正驾驶台后列车并入真实线路，全员与苏小满在下一座有站名的车站下车。这是登车结局。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ending_aboard",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局乙 · 步行回地面",
+      "keys": ["楼梯", "南门", "撤离"],
+      "content": "SECRET_METRO_END_WALK: 拒绝上车并沿上行楼梯离开时，循环因为没有新的乘客而断开。苏小满的语音会在校园南门的井盖外重新接通。这是步行结局。远程锁门若先走完，则改走坏结局：空车载人驶入无站名区间。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ending_surface",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "dest_metro_blackout",
+      "ruleset": "coc7e-subset",
+      "kind": "hazard",
+      "title": "联络道的灯全部灭了",
+      "subtitle": "零号地铁线 · 昏暗",
+      "description": "一走进停电隧道，仅剩的应急灯也灭了。同学的脸只剩手机锁屏那一点光，墙砖上的粉笔箭头看不见了。",
+      "effectHint": "打开手机手电，或拉住身边的人沿墙摸过去。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "metro_raise_phone",
+          "label": "举起手机手电",
+          "skill": "侦查",
+          "odds": "侦查 ≤ 技能",
+          "cost": "电量会掉一截",
+          "payoff": "照清粉笔箭头，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "metro_feel_wall",
+          "label": "拉住同学沿墙砖摸",
+          "skill": "潜行",
+          "odds": "潜行 ≤ 技能",
+          "cost": "暂时看不见分岔",
+          "payoff": "没人走散，羁绊 +1",
+          "successBond": 1,
+          "failureLuck": -1
+        }
+      ]
+    },
+    {
+      "id": "dest_metro_last_can",
+      "ruleset": "coc7e-subset",
+      "kind": "interlude",
+      "title": "售货机吐出的最后一罐",
+      "subtitle": "零号地铁线 · 分支",
+      "description": "换乘站台的自动售货机自己转了一下，滚出今晚最后一罐还冰着的能量饮料。罐子数量比人少，苏小满的语音条同时响了一声。",
+      "effectHint": "分给吓到的同学，或自己灌完去看时刻表。",
+      "choices": [
+        {
+          "id": "metro_share_can",
+          "label": "把能量饮料分给同学",
+          "skill": "说服",
+          "odds": "说服 ≤ 技能",
+          "cost": "你还是有点累",
+          "payoff": "队伍稳住，生命 +1、羁绊 +1",
+          "successHp": 1,
+          "successBond": 1
+        },
+        {
+          "id": "metro_drink_alone",
+          "label": "自己喝完再去对时刻",
+          "skill": "心理学",
+          "odds": "心理学 ≤ 技能",
+          "cost": "同伴还在发懵",
+          "payoff": "你先看清下一步，势头 +1",
+          "successMomentum": 1,
+          "failureLuck": -1
+        }
+      ]
+    }
+  ]
+}
