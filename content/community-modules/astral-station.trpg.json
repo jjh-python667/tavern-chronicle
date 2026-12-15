@@ -1,0 +1,510 @@
+{
+  "id": "mod_comm_astral_station",
+  "version": "1.0.0",
+  "title": "星界列车站：误点千年的银翼旅团",
+  "subtitle": "D&D 5e 异界轻史诗 · 云端车站与迟到的银翼 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "90-150分钟",
+  "tags": ["D&D 5e", "星界", "轻史诗", "列车", "奇幻"],
+  "rulesetPackId": "dnd5e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "星界列车站的钟已经慢了一千年。银翼旅团的头等车厢还停在断轨那边，票根、名册和徽记能让它准点开走，也能让它再睡一个千年。",
+  "openingNarration": "云停在站台边缘，厚得能走人。候车大厅的银钟每走一格，都要先倒退半格，像有人把时间从齿缝里抽走。玻璃穹顶外，断掉的星轨悬在虚空里，只剩半截桥梁还连着一节发白的车厢，车身上的银翼纹路一闪一闪，像还在呼吸。售票亭的窗子自己抬起来一条缝，一张没人领取的银票在风里轻响。站长白晷扶着帽檐，声音放得很稳：「各位，这班车误点了一千年。银翼旅团还在头等车厢里。你们要是把钟拨准，他们就能回家；要是把徽记封上，车站会继续安静。选之前，先把票、名册和那声翼鸣对上。」热饮车上的星露还在冒气，失物架最里头有一只箱子，锁孔的形状正好是一对翅膀。",
+  "scene": {
+    "location": "云端候车大厅",
+    "time": "星界薄暮 · 钟面慢半格",
+    "tension": "云停在站台 · 银钟倒走"
+  },
+  "characterCard": {
+    "id": "char_as_dm",
+    "name": "星界车站主持人",
+    "description": "把星界列车站写成能走进去的轻史诗：云做的站台、慢半格的银钟、断在虚空里的星轨，和一节还亮着翼纹的头等车厢。",
+    "personality": "明亮、具体、不赶着揭晓。先给光线和金属的声音，再给选择。不替玩家决定发车还是封存。",
+    "scenario": "银翼旅团误点千年。票根、断轨翼鸣和失物名册指向头等车厢里的徽记。鸣笛，他们准点离开；封存，车站再安静一千年。",
+    "firstMes": "云停在站台边缘，厚得能走人。候车大厅的银钟每走一格都要先倒退半格。断掉的星轨悬在虚空里，半截桥梁还连着一节发白的车厢，银翼纹路一闪一闪。站长白晷说：这班车误点了一千年。",
+    "mesExample": "",
+    "narrativeGuidance": "保持异界轻史诗的短句和具体物件：银钟、云台、星图册、票根打孔、断轨缆索、失物名册、银翼徽记。玩家尚未推出之前，不要说出票根如何开锁，也不要替他们选定鸣笛或封存。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_as_shuoheng",
+      "name": "朔衡",
+      "occupation": "星界领航员",
+      "level": 3,
+      "ac": 15,
+      "hp": 24,
+      "maxHp": 24,
+      "san": 70,
+      "maxSan": 70,
+      "mp": 8,
+      "maxMp": 8,
+      "luck": 14,
+      "spellSlots": { "1": { "current": 2, "max": 2 } },
+      "attributes": { "STR": 10, "DEX": 16, "CON": 14, "INT": 12, "WIS": 16, "CHA": 10 },
+      "skills": { "察觉": 6, "洞悉": 5, "调查": 4, "奥秘": 3, "隐匿": 4, "运动": 3, "游说": 2 },
+      "inventory": ["领航星灯", "风图罗盘", "星露药剂", "云纹斗篷"],
+      "gear": [
+        { "id": "gear_as_shuo_lamp", "name": "领航星灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_as_shuo_compass", "name": "风图罗盘", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_as_shuo_draught", "name": "星露药剂", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } }
+      ],
+      "conditions": [],
+      "notes": "【性格钩子】先看钟，再看人。路线错一格他会不舒服，可真到了该停车的时候，他会把罗盘合上，问同伴想不想回家。"
+    },
+    {
+      "id": "inv_as_yinzhan",
+      "name": "银盏",
+      "occupation": "银翼骑士",
+      "level": 3,
+      "ac": 17,
+      "hp": 31,
+      "maxHp": 31,
+      "san": 65,
+      "maxSan": 65,
+      "mp": 6,
+      "maxMp": 6,
+      "luck": 12,
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "STR": 16, "DEX": 14, "CON": 16, "INT": 10, "WIS": 12, "CHA": 14 },
+      "skills": { "运动": 6, "察觉": 4, "游说": 5, "洞悉": 3, "调查": 3, "奥秘": 2, "隐匿": 2 },
+      "inventory": ["银翼灯笼", "翼纹长剑 (1d8+3)", "星露药剂", "骑士披风"],
+      "gear": [
+        { "id": "gear_as_yin_lantern", "name": "银翼灯笼", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_as_yin_draught", "name": "星露药剂", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "gear_as_yin_horn", "name": "翼纹号角", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } }
+      ],
+      "conditions": [],
+      "notes": "【性格钩子】盾比嘴快，但对睡着的人会先收刃。旅团的银翼是他幼年见过的纹章，他想把他们叫醒，也怕叫醒之后站台就空了。"
+    },
+    {
+      "id": "inv_as_zhilan",
+      "name": "织澜",
+      "occupation": "织星术士",
+      "level": 3,
+      "ac": 13,
+      "hp": 20,
+      "maxHp": 20,
+      "san": 75,
+      "maxSan": 75,
+      "mp": 14,
+      "maxMp": 14,
+      "luck": 16,
+      "spellSlots": { "1": { "current": 4, "max": 4 }, "2": { "current": 2, "max": 2 } },
+      "attributes": { "STR": 8, "DEX": 14, "CON": 14, "INT": 12, "WIS": 10, "CHA": 18 },
+      "skills": { "奥秘": 6, "游说": 6, "察觉": 4, "洞悉": 4, "调查": 4, "隐匿": 3, "运动": 2 },
+      "inventory": ["织星萤火", "星丝法器", "星露药剂", "两枚备用法术晶"],
+      "gear": [
+        { "id": "gear_as_zhi_firefly", "name": "织星萤火", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_as_zhi_crystal", "name": "星丝法器", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_as_zhi_draught", "name": "星露药剂", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } }
+      ],
+      "conditions": [],
+      "notes": "【性格钩子】说话像在把星线编进句子里。她能把迟到的钟声织回去，可她自己也不确定，被织回去的人还认不认这条路。"
+    },
+    {
+      "id": "inv_as_chimu",
+      "name": "迟暮",
+      "occupation": "时间行者游荡者",
+      "level": 3,
+      "ac": 16,
+      "hp": 22,
+      "maxHp": 22,
+      "san": 68,
+      "maxSan": 68,
+      "mp": 8,
+      "maxMp": 8,
+      "luck": 15,
+      "spellSlots": { "1": { "current": 2, "max": 2 } },
+      "attributes": { "STR": 10, "DEX": 18, "CON": 12, "INT": 14, "WIS": 13, "CHA": 10 },
+      "skills": { "隐匿": 7, "察觉": 6, "调查": 5, "洞悉": 4, "奥秘": 4, "运动": 3, "游说": 2 },
+      "inventory": ["时砂提灯", "短刃 (1d6+4)", "时砂小瓶", "软底靴"],
+      "gear": [
+        { "id": "gear_as_chi_lantern", "name": "时砂提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_as_chi_sand", "name": "时砂小瓶", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_as_chi_cloak", "name": "折时斗篷", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } }
+      ],
+      "conditions": [],
+      "notes": "【性格钩子】他习惯走在钟声的缝里。别人看见误点，他看见还能回头的那半格。真要封门时，他会先问有没有人还想被找到。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_as_xingjie_ai",
+      "name": "星芥",
+      "roleHint": "售票亭里的年轻站务。她认得每张银票的打孔，但不会主动说出哪一张能打开头等车厢。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_as_hall",
+      "aliases": ["候车大厅", "云端大厅", "站台"],
+      "name": "云端候车大厅",
+      "connectedTo": ["loc_as_booth", "loc_as_bridge"],
+      "publicDescription": "地板是压实的云，踩上去会轻轻下陷。银钟挂在穹顶正中，秒针走一格、退半格。候车牌还亮着「银翼」两个字，旁边的热饮车冒着星露的甜气。左边是售票亭，右边廊桥通向更暗的断轨。",
+      "gmNotes": "GMNOTE_AS_HALL：开场枢纽。时刻表在钟下。不要在这里说出票根的开锁用途。"
+    },
+    {
+      "id": "loc_as_booth",
+      "aliases": ["售票亭", "星图亭", "票窗"],
+      "name": "星图售票亭",
+      "connectedTo": ["loc_as_hall", "loc_as_lost"],
+      "tensionHint": "窗子半抬 · 银票轻响",
+      "publicDescription": "亭内墙面贴满会自己缓慢转动的星图。柜台上压着一叠未领取的银票，打孔钳还温着。侧门挂着「失物」的小牌，台阶往下，灯比大厅暗一档。",
+      "gmNotes": "GMNOTE_AS_BOOTH：银票打孔对应头等车厢的锁。未取得票根前不要放人进入车厢。"
+    },
+    {
+      "id": "loc_as_bridge",
+      "aliases": ["断轨星桥", "星桥", "断轨"],
+      "name": "断轨星桥",
+      "connectedTo": ["loc_as_hall", "loc_as_lost"],
+      "tensionHint": "星风吹灯 · 只剩缆索反光",
+      "publicDescription": "桥面在虚空里断成两截，只靠几根还在响的星缆连着。风从轨缝里灌上来，灯笼的光到这里就散了。这里黑，需要自己带光，才数得清缆索上的节拍。远处那节车厢的银翼纹一明一灭。",
+      "gmNotes": "GMNOTE_AS_BRIDGE：本团昏暗节点。命运牌熄灯后，照明道具可驱散。翼鸣来自缆索，不是车厢里的人已经醒了。"
+    },
+    {
+      "id": "loc_as_lost",
+      "aliases": ["失物密库", "失物架", "招领处"],
+      "name": "失物招领密库",
+      "connectedTo": ["loc_as_booth", "loc_as_bridge", "loc_as_carriage"],
+      "tensionHint": "箱锁如翼 · 名册缺一页",
+      "publicDescription": "架子上的箱子按航班码好，最里面一只锁孔是一对翅膀。名册摊在桌上，有一行空着，墨还没干。密库尽头一扇窄门对着头等车厢的方向，门环是冷的。",
+      "gmNotes": "GMNOTE_AS_LOST：名册空位写的是旅团的行李，不是敌人。窄门要票根上的打孔才开。"
+    },
+    {
+      "id": "loc_as_carriage",
+      "aliases": ["列车头厢", "银翼车厢", "头等席"],
+      "name": "千年银翼头等车厢",
+      "connectedTo": ["loc_as_lost"],
+      "lockedByClueId": "clue_as_ticket",
+      "tensionHint": "座椅未冷 · 徽记待响",
+      "publicDescription": "车厢里没有灰尘，只有一层薄霜。丝绒座椅还保持着有人刚站起来的凹痕。车壁上嵌着一枚银翼徽记，旁边的发车钟停在慢半格的位置，笛绳垂到手能够到的高度。",
+      "gmNotes": "GMNOTE_AS_CARRIAGE：结局分岔。鸣笛则准点离开，封存则再误点千年。不要替玩家拉绳。"
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_as_slip",
+      "title": "银钟再慢一格",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "KPONLY_银钟滑过整格：若仍未决定鸣笛或封存，旅团的呼吸会再淡一档。"
+    },
+    {
+      "id": "clk_as_warden",
+      "title": "站务星灵巡廊",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "KPONLY_星灵合上票窗：巡廊的星灵转到候车大厅，未处理的徽记会被当作无主站务锁进密库夹层。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_as_baigui",
+      "name": "白晷",
+      "attitude": "wary",
+      "locationId": "loc_as_hall",
+      "publicSummary": "戴着旧制帽的站长，看人之前先看钟。说话很短，像在报站，不喜欢别人把银钟叫成坏了。",
+      "personality": "先指钟面再开口，句子短，急的时候会用手掌盖住慢半格的那根针。",
+      "favoredSkills": ["洞悉", "游说"],
+      "secretHint": "HINT_AS_BAIGUI：候车牌不是故障告示。把它和票根对上，才知道这班车还肯开。",
+      "gmAgenda": "AGENDA_AS_BAIGUI：他值了一千年的夜班，怕旅团被叫醒后车站就不再需要站长，所以只把线索递给先看钟、不急着砸锁的人。",
+      "memories": ["银钟退半格的时候，他会下意识跟着点头。"]
+    },
+    {
+      "id": "npc_as_xingjie",
+      "name": "星芥",
+      "attitude": "neutral",
+      "locationId": "loc_as_booth",
+      "publicSummary": "售票亭里的年轻站务，指尖沾着银粉。她会把星图册转给你看，但把打过孔的那张票压在最下面。",
+      "personality": "声音轻，像怕惊动星图。提到头等车厢时会先把打孔钳转一圈，再决定说多少。",
+      "favoredSkills": ["察觉", "游说"],
+      "secretHint": "HINT_AS_XINGJIE：银票上的翼形打孔就是头等车厢的钥匙，不是装饰。",
+      "gmAgenda": "AGENDA_AS_XINGJIE：她的家人在旅团名单上。她希望有人发车，却不敢自己拉笛绳，所以把票留在柜台上等人来认。",
+      "memories": ["每转一次星图，她都会看一眼那张压着的银票。"]
+    },
+    {
+      "id": "npc_as_jianxia",
+      "name": "缄匣",
+      "attitude": "wary",
+      "locationId": "loc_as_lost",
+      "publicSummary": "失物密库的管理员，手套上缝着小口袋。他按航班念箱子，念到空位那一行就会停住。",
+      "personality": "先核对标签再答话。被催的时候会把名册合上一寸，又自己打开。",
+      "favoredSkills": ["调查", "洞悉"],
+      "secretHint": "HINT_AS_JIANXIA：空着的那一行是旅团的行李。徽记不要封存，笛绳还连着站台的钟。",
+      "gmAgenda": "AGENDA_AS_JIANXIA：他保管这些箱子一千年，知道封存最省事，也知道鸣笛才能让空位重新有人来领。他等一个肯把名册读完的人。",
+      "memories": ["翅膀锁孔的箱子，他每晚擦一次，却从不打开。"]
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_as_board",
+      "title": "候车牌上的千年延误",
+      "summary": "银钟下方的候车牌不是故障。它写着银翼旅团「慢半格」，旁边用细线标出断轨星桥的方向，像一张还有效的站牌。",
+      "triggerCondition": "在云端候车大厅查看候车牌、银钟或延误刻度",
+      "check": {
+        "keywords": ["时刻表", "延误牌", "银钟", "站台钟", "候车牌"],
+        "skills": ["察觉", "调查", "洞悉"],
+        "difficulty": "regular",
+        "locationId": "loc_as_hall",
+        "clockDelta": { "clockId": "clk_as_slip", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_as_ticket",
+      "title": "翼形打孔的银票",
+      "summary": "柜台最下面那张银票打着一对翅膀的孔。孔的间距和头等车厢门环一致。这不是纪念品，是还没被用掉的钥匙。",
+      "triggerCondition": "在星图售票亭检查银票、打孔钳或星图册",
+      "check": {
+        "keywords": ["票根", "星图册", "打孔钳", "银票", "售票窗"],
+        "skills": ["察觉", "调查", "奥秘"],
+        "difficulty": "regular",
+        "locationId": "loc_as_booth",
+        "clockDelta": { "clockId": "clk_as_slip", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_as_span",
+      "title": "断轨缆索上的翼鸣节拍",
+      "summary": "星桥的缆索按三长两短在响，和候车牌上的慢半格是同一个节奏。声音从车厢的银翼纹传过来，人还没醒，纹路先在答应。",
+      "triggerCondition": "在断轨星桥听缆索节拍或数断轨缝里的风",
+      "check": {
+        "keywords": ["翼鸣", "断轨缝", "风口", "节拍", "星桥缆"],
+        "skills": ["察觉", "洞悉", "奥秘"],
+        "difficulty": "regular",
+        "locationId": "loc_as_bridge",
+        "requiresAny": ["clue_as_board", "clue_as_ticket"]
+      }
+    },
+    {
+      "id": "clue_as_ledger",
+      "title": "失物名册上的空位",
+      "summary": "名册空着的那一行写着银翼旅团的行李编号。箱子没有丢，是主人还在车厢里。空位旁边画着一枚小翅膀，和银票的打孔是同一套记号。",
+      "triggerCondition": "在失物招领密库阅读名册、空位或行李标签",
+      "check": {
+        "keywords": ["名册", "空位", "行李箱", "行李标签", "失物架"],
+        "skills": ["察觉", "调查", "洞悉"],
+        "difficulty": "regular",
+        "locationId": "loc_as_lost",
+        "requiresAny": ["clue_as_ticket", "clue_as_board"]
+      }
+    },
+    {
+      "id": "clue_as_crest",
+      "title": "头等车厢的银翼徽记",
+      "summary": "车壁徽记是活的：三长两短地亮，和星桥缆索同一个节拍。笛绳从徽记连到发车钟。拉，是叫醒；按住，是让他们继续睡。",
+      "triggerCondition": "在千年银翼头等车厢查看徽记、羽冠或座椅靠垫上的银线",
+      "check": {
+        "keywords": ["徽记", "羽冠", "座椅靠垫", "银线刺绣"],
+        "skills": ["察觉", "调查", "奥秘"],
+        "difficulty": "regular",
+        "locationId": "loc_as_carriage",
+        "requiresAll": ["clue_as_ticket", "clue_as_span"]
+      }
+    },
+    {
+      "id": "clue_as_depart",
+      "title": "尾声 · 银钟走正的那一格",
+      "summary": "笛绳拉下，徽记亮成一整只翅膀。银钟不再倒退。云台外侧的星轨重新接上，银翼旅团的车厢轻轻离站，站台上的空位终于有人来领。",
+      "triggerCondition": "在头等车厢把徽记对齐发车钟并鸣笛启航",
+      "check": {
+        "keywords": ["鸣笛", "准点", "发车钟", "启航"],
+        "verbs": ["鸣笛", "启航", "对齐", "发车"],
+        "skills": ["察觉", "奥秘", "游说", "运动"],
+        "difficulty": "regular",
+        "locationId": "loc_as_carriage",
+        "requiresAll": ["clue_as_crest", "clue_as_ledger"]
+      }
+    },
+    {
+      "id": "clue_as_wait",
+      "title": "尾声 · 再误点的一千年",
+      "summary": "徽记被按进车壁，笛绳垂了回去。车厢的霜更厚了一点，银钟继续走一格、退半格。车站还在，旅团还睡，空着的那一行名册不再等人。",
+      "triggerCondition": "在头等车厢把徽记封存，让发车钟继续停留",
+      "check": {
+        "keywords": ["封存", "停留钟", "推迟令", "再等"],
+        "verbs": ["封存", "停留", "等候", "推迟"],
+        "skills": ["察觉", "洞悉", "奥秘"],
+        "difficulty": "regular",
+        "locationId": "loc_as_carriage",
+        "requiresAll": ["clue_as_crest", "clue_as_ticket"]
+      }
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_as_same_train",
+      "title": "候车牌和翼形银票是不是同一班车",
+      "requiredClueIds": ["clue_as_board", "clue_as_ticket"],
+      "hint": "把银钟下的候车牌和售票亭那张打了孔的银票放在一起看。",
+      "summary": "慢半格不是故障。候车牌和翼形银票指向同一节还停在断轨外的头等车厢。",
+      "unlockClueId": "clue_as_crest",
+      "unlockClueTitle": "徽记与缆索是同一个节拍",
+      "unlockClueSummary": "UNLOCK_AS_CREST：车厢徽记按三长两短亮着，和星桥缆索相同。笛绳还连着发车钟。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_as_slip", "delta": 1 }
+    },
+    {
+      "id": "ded_as_depart",
+      "title": "银翼徽记和名册空位能不能让这班车准点",
+      "requiredClueIds": ["clue_as_crest", "clue_as_ledger"],
+      "hint": "对照车厢里的徽记节拍，和失物名册上那行还空着的行李。",
+      "summary": "空位是旅团的行李。徽记亮着的时候拉下笛绳，银钟会走正，他们就能离站。",
+      "unlockClueId": "clue_as_depart",
+      "unlockClueTitle": "发车钟对准后的鸣笛",
+      "unlockClueSummary": "UNLOCK_AS_DEPART：把徽记的节拍对齐发车钟再鸣笛，星轨会接上，误点在这一格结束。",
+      "momentumReward": 1,
+      "bondReward": 1
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "星界列车站公开背景",
+      "keys": ["星界", "列车站", "银翼", "银钟", "云台"],
+      "content": "星界列车站建在能站人的云上。银钟走得比星轨慢半格，所以总有一班车看起来还没到。站务们仍在售票、招领和擦箱子。这里没有塌掉，只是在等一个把钟拨准的人。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 120,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】候车牌仍有效",
+      "keys": ["候车牌", "银钟", "延误"],
+      "content": "SECRET_AS_BOARD：候车牌上的「慢半格」是发车余量，不是报废。银钟倒走半格，是在等徽记的节拍对齐。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_board",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】银票打孔是门钥",
+      "keys": ["银票", "打孔", "票根"],
+      "content": "SECRET_AS_TICKET：翼形打孔与头等车厢门环咬合。星芥把票留在柜台，是因为她不能自己进那节还睡着的车厢。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_ticket",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】缆索翼鸣的来处",
+      "keys": ["翼鸣", "缆索", "节拍"],
+      "content": "SECRET_AS_SPAN：三长两短是徽记的心跳，沿星缆传到桥上。人还没醒。数清节拍，只是为了待会儿和发车钟对齐。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_span",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】名册空位是行李",
+      "keys": ["名册", "空位", "失物"],
+      "content": "SECRET_AS_LEDGER：空位不是失窃。箱子属于还在座位上的旅团。翅膀锁孔不要撬，鸣笛之后会自己开。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_ledger",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】徽记连着笛绳",
+      "keys": ["徽记", "笛绳", "发车"],
+      "content": "SECRET_AS_CREST：徽记按缆索的节拍发光。笛绳拉下是叫醒并离站，按进车壁是封存。两种都安全，代价不同。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_crest",
+      "priority": 158,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】准点启航",
+      "keys": ["鸣笛", "启航", "银钟"],
+      "content": "SECRET_AS_DEPART：鸣笛后银钟走正，星轨接上，旅团离站。失物架的空位会在下一班有人来领。这是明亮结局。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_depart",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】再误点千年",
+      "keys": ["封存", "停留", "推迟"],
+      "content": "SECRET_AS_WAIT：封存后车厢继续安睡，车站维持现状。没有人受伤，也没有人回家。这是安静的结局。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_as_wait",
+      "priority": 165,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "dnd_as_lamps_out",
+      "ruleset": "dnd5e-subset",
+      "kind": "hazard",
+      "title": "星风吹灭桥上的灯",
+      "subtitle": "星界列车站 · 断轨骤暗",
+      "description": "一阵从轨缝里翻上来的星风掠过断轨星桥，仅剩的两盏铜灯同时熄灭。缆索还在响，桥面只剩一条发白的边。",
+      "effectHint": "场景立刻陷入昏暗。点亮领航星灯、银翼灯笼、织星萤火或时砂提灯可驱散昏暗，并让团队势头加一。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "count_cables",
+          "label": "借风声数清缆索",
+          "skill": "察觉",
+          "odds": "1d20 + 察觉 ≥ DC 12",
+          "cost": "在暗处停留",
+          "payoff": "数清三长两短，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -2
+        },
+        {
+          "id": "hold_rail",
+          "label": "抓住轨边稳住同伴",
+          "skill": "运动",
+          "odds": "1d20 + 运动 ≥ DC 12",
+          "cost": "暂停前进",
+          "payoff": "全队站稳，生命 +2、羁绊 +1",
+          "successHp": 2,
+          "successBond": 1,
+          "failureHp": -2
+        }
+      ]
+    },
+    {
+      "id": "dnd_as_stardew",
+      "ruleset": "dnd5e-subset",
+      "kind": "interlude",
+      "title": "候车大厅的一壶星露",
+      "subtitle": "星界列车站 · 云台小憩",
+      "description": "热饮车把一壶星露推到云台边上。甜气暂时盖过金属的冷味，银钟仍在不紧不慢地退半格。白晷没有催你们。",
+      "effectHint": "把第一杯让给同伴，或借热气看清钟下还没干的刻度。",
+      "choices": [
+        {
+          "id": "share_draught",
+          "label": "把第一杯递给同伴",
+          "skill": "游说",
+          "odds": "1d20 + 游说 ≥ DC 12",
+          "cost": "自己后喝",
+          "payoff": "手暖回来，生命 +2、羁绊 +1",
+          "successHp": 2,
+          "successBond": 1
+        },
+        {
+          "id": "read_clock",
+          "label": "借热气看银钟刻度",
+          "skill": "洞悉",
+          "odds": "1d20 + 洞悉 ≥ DC 12",
+          "cost": "凝神片刻",
+          "payoff": "看清慢半格的用意，势头 +1",
+          "successMomentum": 1,
+          "failureHp": 0
+        }
+      ]
+    }
+  ]
+}
