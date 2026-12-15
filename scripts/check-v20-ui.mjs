@@ -84,6 +84,23 @@ try {
   await page.keyboard.press('Escape');
   await page.getByRole('dialog', { name: '顾长风 角色立绘' }).waitFor({ state: 'hidden', timeout: 5000 });
 
+  // 2b. Verify new beginner-friendly aids: 规则小抄, 台词起头, 换一批 + one-click USE_ITEM (朱砂符纸)
+  await page.getByRole('button', { name: '规则小抄' }).click();
+  await page.getByText(/CoC 7e · 10 秒新手规则小抄/).waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: '关闭规则小抄' }).click();
+
+  await page.getByRole('button', { name: '台词起头' }).click();
+  await page.getByRole('button', { name: /「凑近细看」/ }).click();
+  const draftVal = await page.locator('textarea').inputValue();
+  assert(draftVal.includes('凑近仔细端详'), `Expected roleplay starter to fill composer, got: ${draftVal}`);
+  await page.locator('textarea').fill('');
+
+  await page.getByRole('button', { name: '换一批' }).click();
+  const boostBtn = page.locator('.choice-card-lift > button', { hasText: /启用「朱砂符纸」助阵/ });
+  await boostBtn.waitFor({ timeout: 5000 });
+  await boostBtn.click();
+  await page.getByText(/已备好 1 枚道具奖励骰/).first().waitFor({ timeout: 10000 });
+
   // 3. Verify 6-category Oracle Spark Panel (including 民俗异象 & 奇观小物)
   await page.getByRole('button', { name: '自由掷骰' }).click();
   await page.getByRole('button', { name: /灵感神谕表/ }).click();
@@ -120,6 +137,7 @@ try {
     artGalleryPortraitsLoaded: 14,
     artGalleryLightboxNavAndEsc: true,
     celadonPawnshopSceneAndPortraitZoom: true,
+    beginnerAidsShuffleStartersCheatSheetAndOneClickItem: true,
     oracleSixCategories: true,
     moduleLibraryFilterAndSearch: true,
     skyArkSceneAndLiuliPortrait: true,

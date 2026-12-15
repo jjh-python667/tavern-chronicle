@@ -7,7 +7,7 @@ import type { InvestigatorState, RoomPreview, SeatSession } from '../types/api';
 import { COC_BEGINNER_ARCHETYPES, DND_BEGINNER_ARCHETYPES, MODE_EXPLAINERS } from '../utils/beginnerGuide';
 import { resolvePosterArtwork } from '../utils/artworkManifest';
 import { ArtworkBackdrop } from './ArtworkBackdrop';
-import { detectSceneArtTheme } from './SceneIllustration';
+import { detectSceneArtTheme } from '../utils/sceneTheme';
 
 const RANDOM_NAMES = ['陆遥', '沈知意', '顾言', '叶岚', '周景行', '林清晏'];
 const RANDOM_OCCUPATIONS = ['私家侦探', '民俗学者', '摄影记者', '法医助理', '古籍修复师', '无线电爱好者'];

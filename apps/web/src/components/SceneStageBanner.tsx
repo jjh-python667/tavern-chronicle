@@ -9,7 +9,7 @@ import {
 } from '../utils/ambientAudio';
 import { resolveSceneArtwork } from '../utils/artworkManifest';
 import { ArtworkBackdrop } from './ArtworkBackdrop';
-import { detectSceneArtTheme } from './SceneIllustration';
+import { detectSceneArtTheme } from '../utils/sceneTheme';
 
 interface SceneStageBannerProps {
   campaignName: string;

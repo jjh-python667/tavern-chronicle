@@ -4,6 +4,7 @@ import { includesEvent } from '../utils/reading';
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -12,6 +13,7 @@ import {
   Compass,
   Ear,
   Edit3,
+  Flame,
   GitBranch,
   HeartPulse,
   HelpCircle,
@@ -25,11 +27,13 @@ import {
   MoreHorizontal,
   PanelLeft,
   PanelRight,
+  Puzzle,
   RefreshCw,
   Search,
   Send,
   Sparkles,
   Square,
+  Swords,
   Users,
   Vote,
   WifiOff,
@@ -42,14 +46,20 @@ import { ClockDial } from './ClockDial';
 import { DiceStageOverlay } from './DiceStageOverlay';
 import { PartyPollBar } from './PartyPollBar';
 import { SceneStageBanner } from './SceneStageBanner';
-import { TutorialQuestHud } from './TutorialQuestHud';
 import { ChronicleProse } from './ChronicleProse';
 import { EventBadgeCard } from './TimelineEventCard';
 
 const KpCopilotPanel = lazy(() => import('./KpCopilotPanel'));
+const TutorialQuestHud = lazy(() => import('./TutorialQuestHud').then((m) => ({ default: m.TutorialQuestHud })));
 const ExplorationMap = lazy(() => import('./ExplorationMap').then((m) => ({ default: m.ExplorationMap })));
 const TacticalTable = lazy(() => import('./TacticalTable').then((m) => ({ default: m.TacticalTable })));
-import { buildBeginnerActionOptions } from '../utils/beginnerGuide';
+import {
+  buildBeginnerActionOptions,
+  buildBeginnerCompassTip,
+  buildRoleplayStarters,
+  type BeginnerActionOption
+} from '../utils/beginnerGuide';
+import { toast } from './Feedback';
 import { compressImageFileToDataUrl } from '../utils/imageCompress';
 import { playUiSoftTapSfx } from '../utils/sfx';
 
@@ -145,6 +155,9 @@ export function TimelinePane({
   const [isNearBottom, setIsNearBottom] = useState(true);
   const [choicesExpanded, setChoicesExpanded] = useState(true);
   const [selectedBeginnerOptId, setSelectedBeginnerOptId] = useState<string | null>(null);
+  const [actionVariant, setActionVariant] = useState(0);
+  const [startersOpen, setStartersOpen] = useState(false);
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const nearBottomRef = useRef(true);
   const readingAnchorRef = useRef<{ revId: string; deltaTop: number } | null>(null);
   const prevBeginnerModeRef = useRef(beginnerMode);
@@ -160,6 +173,10 @@ export function TimelinePane({
   useEffect(() => {
     if (!nearBottomRef.current && (latest || remoteStreamingText)) setUnread(true);
   }, [latest, remoteStreamingText]);
+  useEffect(() => {
+    setActionVariant(0);
+    setSelectedBeginnerOptId(null);
+  }, [latest]);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const captureReadingAnchor = () => {
@@ -299,10 +316,28 @@ export function TimelinePane({
 
   const isDnd = campaign.rulesetPackId === 'dnd5e-subset';
   const selfActorId = seatSession?.seat.actorId ?? Object.keys(projectedState.investigators)[0] ?? null;
-  const beginnerOptions = beginnerMode ? buildBeginnerActionOptions(campaignState, selfActorId) : [];
+  const beginnerOptions = beginnerMode ? buildBeginnerActionOptions(campaignState, selfActorId, actionVariant) : [];
+  const compassTip = beginnerMode ? buildBeginnerCompassTip(campaignState, selfActorId) : null;
+  const roleplayStarters = beginnerMode && startersOpen ? buildRoleplayStarters(campaignState) : [];
   const selectedBeginnerOpt = selectedBeginnerOptId
     ? beginnerOptions.find((o) => o.id === selectedBeginnerOptId) ?? null
     : null;
+  const triggerBeginnerOption = (opt: BeginnerActionOption) => {
+    playUiSoftTapSfx();
+    setSelectedBeginnerOptId(null);
+    if (opt.uiAction === 'open_clues') {
+      if (!leftRailOpen && onToggleLeftRail) {
+        onToggleLeftRail();
+      }
+      toast('已打开左侧「线索推理板」：点选 2–3 条线索即可拼出真相！');
+      return;
+    }
+    if (opt.directCommand) {
+      void sendTurn({ directCommand: opt.directCommand });
+      return;
+    }
+    void sendAction(opt.actionText);
+  };
   const publicClocks = (projectedState.clocks ?? []).filter((c) => c.visibility === 'public');
   const singlePublicClock = publicClocks.length === 1 ? publicClocks[0] : null;
   const didFirstAction = timeline.length > 1;
@@ -728,11 +763,13 @@ export function TimelinePane({
         />
 
         {campaignState.isTutorial && (
-          <TutorialQuestHud
-            onOpenExploreMap={() => setExploreOpen(true)}
-            onOpenRecap={onOpenRecap}
-            onOpenModules={onOpenModules}
-          />
+          <Suspense fallback={null}>
+            <TutorialQuestHud
+              onOpenExploreMap={() => setExploreOpen(true)}
+              onOpenRecap={onOpenRecap}
+              onOpenModules={onOpenModules}
+            />
+          </Suspense>
         )}
 
         {(() => {
@@ -1151,19 +1188,151 @@ export function TimelinePane({
           {beginnerMode && !whisperTargetSeatId && beginnerOptions.length > 0 && !isStreaming && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2 px-0.5">
-                <span className="text-[11px] font-semibold text-[var(--accent)] inline-flex items-center gap-1">
-                  <Sparkles className="w-3 h-3" />
-                  建议行动
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setChoicesExpanded((v) => !v)}
-                  className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
-                >
-                  {choicesExpanded ? '收起' : '展开建议'}
-                  {choicesExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
-                </button>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-[11px] font-semibold text-[var(--accent)] inline-flex items-center gap-1 shrink-0">
+                    <Sparkles className="w-3 h-3" />
+                    <span>{actionVariant % 2 === 1 ? '换个思路' : '建议行动'}</span>
+                  </span>
+                  {compassTip && (
+                    <span
+                      className={`hidden sm:inline truncate text-[10px] ${
+                        compassTip.tone === 'warning'
+                          ? 'text-[var(--warning)] font-medium'
+                          : compassTip.tone === 'success'
+                            ? 'text-[var(--success)] font-medium'
+                            : 'text-[var(--text-muted)]'
+                      }`}
+                      title={compassTip.text}
+                    >
+                      · {compassTip.text}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {choicesExpanded && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playUiSoftTapSfx();
+                          setActionVariant((v) => (v + 1) % 2);
+                          setSelectedBeginnerOptId(null);
+                        }}
+                        className="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-[10px] text-[var(--text-muted)] inline-flex items-center gap-0.5 cursor-pointer"
+                        title="切换另一组创意扮演或道具思路"
+                      >
+                        <RefreshCw className="w-2.5 h-2.5" />
+                        <span>换一批</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStartersOpen((v) => !v);
+                          setCheatSheetOpen(false);
+                        }}
+                        aria-pressed={startersOpen}
+                        className={`px-1.5 py-0.5 rounded border text-[10px] inline-flex items-center gap-0.5 cursor-pointer ${
+                          startersOpen
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                            : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text-main)]'
+                        }`}
+                        title="不会写行动台词？点一下自动帮你起头"
+                      >
+                        <Edit3 className="w-2.5 h-2.5" />
+                        <span className="hidden xs:inline sm:inline">台词起头</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCheatSheetOpen((v) => !v);
+                          setStartersOpen(false);
+                        }}
+                        aria-pressed={cheatSheetOpen}
+                        className={`px-1.5 py-0.5 rounded border text-[10px] inline-flex items-center gap-0.5 cursor-pointer ${
+                          cheatSheetOpen
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                            : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text-main)]'
+                        }`}
+                        title="10 秒看懂本局骰点、血量与推理规则"
+                      >
+                        <BookOpen className="w-2.5 h-2.5" />
+                        <span>规则小抄</span>
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setChoicesExpanded((v) => !v)}
+                    className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
+                  >
+                    {choicesExpanded ? '收起' : '展开建议'}
+                    {choicesExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
+                  </button>
+                </div>
               </div>
+
+              {/* Optional 10-Second Inline Beginner Cheat Sheet */}
+              {choicesExpanded && cheatSheetOpen && (
+                <div className="chronicle-beat-in rounded-xl border border-[var(--accent)]/45 bg-[var(--bg-elevated)] px-3 py-2 text-[11px] space-y-1.5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--accent)]">
+                      {isDnd ? 'D&D 5e · 10 秒新手规则小抄' : 'CoC 7e · 10 秒新手规则小抄'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCheatSheetOpen(false)}
+                      aria-label="关闭规则小抄"
+                      className="p-0.5 rounded hover:bg-[var(--bg-panel)] text-[var(--text-muted)] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10px] text-[var(--text-muted)] leading-relaxed">
+                    <div>
+                      <strong className="text-[var(--text-main)]">🎲 怎么算成功：</strong>
+                      {isDnd
+                        ? '掷 1d20 + 技能加值 ≥ 难度（一般 12）即成功，点数越高越好；骰出 20 大成功！'
+                        : '掷 1d100 ≤ 你的技能值即成功，点数越小越好；失败也能靠「烧幸运」救回来！'}
+                    </div>
+                    <div>
+                      <strong className="text-[var(--text-main)]">🧩 怎么推进剧情：</strong>
+                      搜出 2–3 条线索后打开左侧「线索推理板」拼真相（猜错绝不扣血）；黑暗时点照明卡片可驱暗 +1 势头。
+                    </div>
+                    <div>
+                      <strong className="text-[var(--text-main)]">💬 怎么自由扮演：</strong>
+                      不用背任何指令！用大白话直接说“我想做什么”，或者点卡片右上角的 ✏️ 先改成自己的话再发。
+                    </div>
+                    <div>
+                      <strong className="text-[var(--text-main)]">⚡ 快捷键：</strong>
+                      键盘 <kbd className="px-1 rounded border border-[var(--border)]">1</kbd>–<kbd className="px-1 rounded border border-[var(--border)]">4</kbd> 选卡 ·{' '}
+                      <kbd className="px-1 rounded border border-[var(--border)]">Z</kbd> 禅模式 · 点任意检定卡的「看懂这次判定」可随时复习。
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Optional Natural-Chinese Roleplay Sentence Starters */}
+              {choicesExpanded && startersOpen && roleplayStarters.length > 0 && (
+                <div className="chronicle-beat-in rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/85 px-2.5 py-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="text-[10px] text-[var(--text-muted)] shrink-0">点一下帮我起头：</span>
+                  {roleplayStarters.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => {
+                        playUiSoftTapSfx();
+                        setInput(chip.draft);
+                        notifyTyping(chip.draft);
+                        setStartersOpen(false);
+                        textareaRef.current?.focus();
+                      }}
+                      className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-[11px] text-[var(--text-main)] cursor-pointer transition-colors"
+                    >
+                      「{chip.label}」
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Optional Mechanic & Consequence Preview Popover when user clicks "?" on a card */}
               {choicesExpanded && selectedBeginnerOpt && (
@@ -1209,7 +1378,15 @@ export function TimelinePane({
                               ? Users
                               : opt.iconKind === 'heal'
                                 ? HeartPulse
-                                : Sparkles;
+                                : opt.iconKind === 'lamp'
+                                  ? Flame
+                                  : opt.iconKind === 'combat'
+                                    ? Swords
+                                    : opt.iconKind === 'deduce'
+                                      ? Puzzle
+                                      : opt.iconKind === 'travel'
+                                        ? Compass
+                                        : Sparkles;
                     const oddsTone =
                       opt.oddsPercent === null || opt.oddsPercent === undefined
                         ? 'border-[var(--info)]/40 bg-[var(--info)]/10 text-[var(--info)]'
@@ -1223,7 +1400,11 @@ export function TimelinePane({
                       <div
                         key={opt.id}
                         className={`choice-card-lift group relative rounded-xl border bg-[var(--bg-elevated)]/90 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/35 flex items-stretch overflow-hidden ${
-                          inspecting ? 'border-[var(--accent)]' : 'border-[var(--border)]'
+                          inspecting
+                            ? 'border-[var(--accent)]'
+                            : opt.highlightTag
+                              ? 'border-[var(--accent)]/45'
+                              : 'border-[var(--border)]'
                         }`}
                       >
                         <button
@@ -1231,21 +1412,24 @@ export function TimelinePane({
                           aria-label={`建议行动 ${idx + 1} · ${opt.riskLabel} · ${opt.oddsLabel}`}
                           aria-description={`${opt.label} · ${opt.shortPitch}`}
                           disabled={isStreaming}
-                          onClick={() => {
-                            playUiSoftTapSfx();
-                            setSelectedBeginnerOptId(null);
-                            void sendAction(opt.actionText);
-                          }}
+                          onClick={() => triggerBeginnerOption(opt)}
                           className="flex-1 text-left px-2.5 py-1.5 min-w-0 space-y-0.5 cursor-pointer disabled:opacity-45"
                         >
-                          <div className="flex flex-col items-start sm:flex-row sm:items-center justify-between gap-1.5">
+                          <div className="flex flex-col items-start sm:flex-row sm:items-center justify-between gap-1">
                             <span className="max-w-full inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-main)] group-hover:text-[var(--accent)] truncate">
                               <kbd className="hidden lg:inline opacity-45 text-[10px]">{idx + 1}</kbd>
                               <ChoiceIcon className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                               <span className="whitespace-normal line-clamp-2 sm:truncate sm:block">{opt.label}</span>
                             </span>
-                            <span className={`px-1.5 py-0.2 rounded-full border text-[10px] font-medium shrink-0 ${oddsTone}`}>
-                              {opt.oddsLabel}
+                            <span className="inline-flex items-center gap-1 shrink-0">
+                              {opt.highlightTag && (
+                                <span className="hidden md:inline px-1.5 py-0.2 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] text-[9px] font-semibold">
+                                  {opt.highlightTag}
+                                </span>
+                              )}
+                              <span className={`px-1.5 py-0.2 rounded-full border text-[10px] font-medium shrink-0 ${oddsTone}`}>
+                                {opt.oddsLabel}
+                              </span>
                             </span>
                           </div>
                           <div className="hidden sm:line-clamp-1 text-[10px] text-[var(--text-muted)]">
