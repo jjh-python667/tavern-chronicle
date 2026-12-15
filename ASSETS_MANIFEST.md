@@ -115,3 +115,28 @@
 | `map_acorn_bell` | `assets/battlemaps/map_acorn_bell.{webp,jpg}` | 257.3 / 266.7 KiB | 《微光鼠堡 · 苔原水车磨坊与树根集市》 |
 | `map_sky_ark` | `assets/battlemaps/map_sky_ark.{webp,jpg}` | 99.1 / 138.2 KiB | 《云海方舟 · 信风号星象与引擎甲板》 |
 | `map_tavern_crossroads` | `assets/battlemaps/map_tavern_crossroads.{webp,jpg}` | 125.8 / 171.6 KiB | 《提灯者十字路口酒馆 · 炉火大厅与密窖》 |
+
+## v2.5 图鉴与双轨插画
+
+图鉴展示 134 幅。社区扩展的 20 张主题封面只在模组库使用。角色姓名有 35 个，灯塔与邮轮的沈砚分别使用海事测绘员原画与邮轮铜版肖像。
+
+|类别|既有静态 WebP + JPEG 对数|新增 SVG 与位图槽位|清单|
+|---|---:|---:|---|
+|官方海报、主场景|22|0|[原画清单](apps/web/src/utils/artworkManifest.ts)|
+|战术战图|12|0|[战图预设](apps/web/src/utils/battlemapPresets.ts)|
+|调查员|14|22|[portraits](apps/web/public/assets/artwork/portraits/slots.txt)|
+|怪物志|0|12|[bestiary](apps/web/public/assets/artwork/bestiary/slots.txt)|
+|道具图鉴|0|22|[gear](apps/web/public/assets/artwork/gear/slots.txt)|
+|物证样本|0|9|[handouts](apps/web/public/assets/artwork/handouts/slots.txt)|
+|人物志|0|21|[npcs](apps/web/public/assets/artwork/npcs/slots.txt)|
+|社区模组|0|20|[community](apps/web/public/assets/artwork/community/slots.txt)|
+
+### 替换原画
+
+按上表 slots.txt 中的文件名，将位图放进同目录。开发环境使用 apps/web/public/assets/artwork，生产环境将文件同步到实际提供静态资源的 web/assets/artwork，再刷新页面。服务端通过 /api/artwork-slots 提供可用的文件名。浏览器按 WebP、JPEG、SVG 的顺序解码，空槽不请求。用户上传头像优先。新图使用 [分品类铜版画](apps/web/src/art)，图像为程序绘制的 SVG，未增加 npm 包或新位图。
+
+### 物证与场景
+
+模组线索可以用 handoutTemplate 指定 telegram、pawn、punch、chart、lab、will、stars、crt 或 opera。省略时按已公开的标题和摘要匹配。图鉴只画通用样纸。桌上读物按当前分支和席位的 discoveredClues 取内容。未发布的门和开关目录只保存在服务端。
+
+[地点索引](apps/web/src/utils/roomIndex.ts) 按 11 套题材加载 [房间探索点](apps/web/src/utils/rooms)。[战图区域](apps/web/src/utils/battleZones.ts) 的坐标基于 1280 × 800 画布。多层场景使用同一张底图上的对应区域，适合桌上定位，不能用来推断楼层之间的实际距离。
