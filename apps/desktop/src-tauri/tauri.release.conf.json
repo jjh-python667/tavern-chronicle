@@ -2,7 +2,8 @@
   "bundle": {
     "resources": [
       "resources/server/server.mjs",
-      "resources/web/**/*"
+      "resources/web/**/*",
+      "resources/community-modules/**/*"
     ],
     "externalBin": [
       "binaries/tavern-node"

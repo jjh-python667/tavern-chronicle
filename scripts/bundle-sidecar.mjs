@@ -44,6 +44,15 @@ await build({
 fs.rmSync(webOutDir, { recursive: true, force: true });
 fs.cpSync(webDistDir, webOutDir, { recursive: true });
 
+const communitySrcDir = path.join(rootDir, 'content', 'community-modules');
+const communityOutDir = path.join(resourcesDir, 'community-modules');
+fs.rmSync(communityOutDir, { recursive: true, force: true });
+if (fs.existsSync(communitySrcDir)) {
+  fs.cpSync(communitySrcDir, communityOutDir, { recursive: true });
+  const count = fs.readdirSync(communityOutDir).filter((f) => f.endsWith('.trpg.json')).length;
+  console.log(`[sidecar] Copied ${count} community modules -> ${path.relative(rootDir, communityOutDir)}`);
+}
+
 console.log(`[sidecar] Bundled server -> ${path.relative(rootDir, serverOutFile)}`);
 console.log(`[sidecar] Copied static web -> ${path.relative(rootDir, webOutDir)}`);
 

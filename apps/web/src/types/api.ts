@@ -256,7 +256,7 @@ export interface SseHandlers {
   onError?: (err: string) => void;
 }
 
-export type ModuleListItem = ModulePack & { isBuiltin: boolean };
+export type ModuleListItem = ModulePack & { isBuiltin: boolean; source?: 'official' | 'community' | 'custom' };
 
 export interface LocalRuntimeDiscovery {
   id: 'ollama' | 'lmstudio' | 'koboldcpp';

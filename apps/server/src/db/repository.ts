@@ -40,6 +40,7 @@ import type {
   WorldState
 } from '@tavern/core';
 import type { Consequence } from '../engine/intent.js';
+import { loadCommunityModulePacks } from '../modules/community.js';
 import { withTransaction } from './connection.js';
 
 export class ForbiddenError extends Error {
@@ -1617,22 +1618,30 @@ export class Repository {
     };
   }
 
-  listModulePacks(): Array<ModulePack & { isBuiltin: boolean }> {
-    const builtins = BUILTIN_MODULE_PACKS.map((m) => ({ ...m, isBuiltin: true }));
+  listModulePacks(): Array<ModulePack & { isBuiltin: boolean; source: 'official' | 'community' | 'custom' }> {
+    const official = BUILTIN_MODULE_PACKS.map((m) => ({ ...m, isBuiltin: true, source: 'official' as const }));
+    const community = loadCommunityModulePacks().map((m) => ({ ...m, isBuiltin: true, source: 'community' as const }));
     const rows = this.db
       .prepare('SELECT pack_json FROM module_packs ORDER BY created_at DESC')
       .all() as RawRow[];
     const custom = rows.map((r) => ({
       ...(JSON.parse(String(r.pack_json)) as ModulePack),
-      isBuiltin: false
+      isBuiltin: false,
+      source: 'custom' as const
     }));
-    return [...builtins, ...custom.filter(m => m.rulesetPackId !== 'freeform-tavern' && m.defaultMode !== 'tavern')];
+    return [
+      ...official,
+      ...community,
+      ...custom.filter((m) => m.rulesetPackId !== 'freeform-tavern' && m.defaultMode !== 'tavern')
+    ];
   }
 
   getModulePack(moduleId: string): ModulePack | null {
     if (moduleId === TUTORIAL_MODULE_PACK.id) return TUTORIAL_MODULE_PACK;
     const builtin = BUILTIN_MODULE_PACKS.find((m) => m.id === moduleId);
     if (builtin) return builtin;
+    const community = loadCommunityModulePacks().find((m) => m.id === moduleId);
+    if (community) return community;
     const row = this.db.prepare('SELECT pack_json FROM module_packs WHERE id = ?').get(moduleId) as RawRow | undefined;
     if (!row) return null;
     return JSON.parse(String(row.pack_json)) as ModulePack;
@@ -1645,7 +1654,10 @@ export class Repository {
     }
     const error = validateModulePack(pack).issues.find(issue => issue.severity === 'error');
     if (error) throw new ValidationFailedError(error.message);
-    if (BUILTIN_MODULE_PACKS.some(module => module.id === pack.id)) {
+    if (
+      BUILTIN_MODULE_PACKS.some((module) => module.id === pack.id) ||
+      loadCommunityModulePacks().some((module) => module.id === pack.id)
+    ) {
       pack.id = `mod_custom_${randomUUID().slice(0, 8)}`;
     }
     const now = new Date().toISOString();

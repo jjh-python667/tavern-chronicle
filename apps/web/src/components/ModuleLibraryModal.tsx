@@ -233,7 +233,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
     sendTurn
   } = useAppStore();
   const [tab, setTab] = useState<'browse' | 'import' | 'editor' | 'resources'>('browse');
-  const [moduleFilter, setModuleFilter] = useState<'all' | 'coc' | 'dnd' | 'custom'>('all');
+  const [moduleFilter, setModuleFilter] = useState<'all' | 'official' | 'community' | 'coc' | 'dnd' | 'custom'>('all');
   const [moduleSearch, setModuleSearch] = useState('');
   const [launchModeByMod, setLaunchModeByMod] = useState<Record<string, CampaignMode>>({});
   const [launchPlayStyle, setLaunchPlayStyle] = useState<CampaignPlayStyle>('classic');
@@ -258,7 +258,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
   };
 
   const openEditor = (item: ModuleListItem) => {
-    const { isBuiltin, ...module } = item;
+    const { isBuiltin, source: _source, ...module } = item;
     updateDraft(structuredClone(isBuiltin ? { ...module, id: generateClientId('mod_custom') } : module));
     setSourceModuleId(item.id);
     setStatus(null);
@@ -598,12 +598,18 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                 <div className="flex flex-wrap items-center gap-1.5">
                   {([
                     { id: 'all', label: `全部 (${modules.length})` },
+                    ...(modules.some((m) => m.source === 'community')
+                      ? [
+                          { id: 'official' as const, label: `官方原画 (${modules.filter((m) => m.isBuiltin && m.source !== 'community').length})` },
+                          { id: 'community' as const, label: `扩展剧本 (${modules.filter((m) => m.source === 'community').length})` }
+                        ]
+                      : []),
                     { id: 'coc', label: `CoC 7e 悬疑 (${modules.filter((m) => m.rulesetPackId === 'coc7e-subset').length})` },
                     { id: 'dnd', label: `D&D 5e 奇幻 (${modules.filter((m) => m.rulesetPackId === 'dnd5e-subset').length})` },
                     ...(modules.some((m) => !m.isBuiltin)
                       ? [{ id: 'custom' as const, label: `自制模组 (${modules.filter((m) => !m.isBuiltin).length})` }]
                       : [])
-                  ] as Array<{ id: 'all' | 'coc' | 'dnd' | 'custom'; label: string }>).map((f) => (
+                  ] as Array<{ id: 'all' | 'official' | 'community' | 'coc' | 'dnd' | 'custom'; label: string }>).map((f) => (
                     <button
                       key={f.id}
                       type="button"
@@ -635,6 +641,8 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
               {(() => {
                 const q = moduleSearch.trim().toLowerCase();
                 const visibleModules = modules.filter((mod) => {
+                  if (moduleFilter === 'official' && (!mod.isBuiltin || mod.source === 'community')) return false;
+                  if (moduleFilter === 'community' && mod.source !== 'community') return false;
                   if (moduleFilter === 'coc' && mod.rulesetPackId !== 'coc7e-subset') return false;
                   if (moduleFilter === 'dnd' && mod.rulesetPackId !== 'dnd5e-subset') return false;
                   if (moduleFilter === 'custom' && mod.isBuiltin) return false;
@@ -705,6 +713,11 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                               ? 'CoC 7e'
                               : '自由规则'}
                         </span>
+                        {mod.source === 'community' && (
+                          <span className="px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/35 text-[10px] font-semibold">
+                            ✦ 扩展剧本
+                          </span>
+                        )}
                         {mod.tags.map((t) => (
                           <span key={t} className="px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[10px]">
                             {t}
