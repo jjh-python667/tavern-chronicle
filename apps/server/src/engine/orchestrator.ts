@@ -1479,7 +1479,7 @@ export class TurnOrchestrator {
 
       const ctx = assembleContext({
         campaign,
-        projectedState: projectWorldStateForAudience(state, 'public_narrator', undefined, 'shared'),
+        projectedState: projectWorldStateForAudience(state, 'public_narrator', undefined, state.meta?.loopSlice?.enabled ? 'shared' : undefined),
         activeLoopSliceId: state.meta?.loopSlice?.enabled ? 'shared' : undefined,
         revisionChain: ancestry,
         allAncestryEvents: allEvents,
@@ -1563,7 +1563,7 @@ export class TurnOrchestrator {
 
     const { ancestry, state, allEvents } = this.repo.reconstructStateAtRevision(campaign, activeBranch.headRevisionId);
     const sliceId = audience === 'gm' ? undefined : resolveActiveLoopSliceId(state, effectiveSeatId);
-    const { visible: visibleEvents } = filterEventsByLoopSlice(
+    const { visible: visibleEvents, foreignRevisions } = filterEventsByLoopSlice(
       filterEventsByAudience(allEvents, audience, effectiveSeatId).visible, sliceId
     );
 
@@ -1662,7 +1662,8 @@ export class TurnOrchestrator {
     const timeline = ancestry
       .map((rev) => {
         const revEvents = byRevision.get(rev.id) ?? [];
-        const rawNars = sliceId && !revEvents.length ? [] : narrations.get(rev.id) ?? [];
+        const rawNars = sliceId && (!revEvents.length || foreignRevisions.has(rev.id))
+          ? [] : narrations.get(rev.id) ?? [];
         const nars = audience === 'gm' ? rawNars : rawNars.filter((n) => n.audience === 'public');
         const chosenId = choices[rev.id];
         const activeNar = nars.find((n) => n.id === chosenId) ?? nars.find((n) => n.swipeIndex === 0) ?? nars[0] ?? null;

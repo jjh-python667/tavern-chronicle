@@ -93,9 +93,11 @@ export function filterLoreByAudience(
 export function filterEventsByLoopSlice(
   events: GameEvent[],
   activeLoopSliceId?: string
-): { visible: GameEvent[]; excludedCount: number } {
+): { visible: GameEvent[]; excludedCount: number; foreignRevisions: Set<string> } {
+  // A public notice in the same revision does not make its local narration public.
+  const foreignRevisions = new Set<string>();
   if (!activeLoopSliceId) {
-    return { visible: events, excludedCount: 0 };
+    return { visible: events, excludedCount: 0, foreignRevisions };
   }
   const visible: GameEvent[] = [];
   let excludedCount = 0;
@@ -113,10 +115,11 @@ export function filterEventsByLoopSlice(
     if (!evSlice || evSlice === activeLoopSliceId) {
       visible.push(ev);
     } else {
+      foreignRevisions.add(ev.revisionId);
       excludedCount += 1;
     }
   }
-  return { visible, excludedCount };
+  return { visible, excludedCount, foreignRevisions };
 }
 
 /**

@@ -530,7 +530,7 @@ export function assembleContext(input: AssembleContextInput): {
     input.audience,
     input.seatId
   );
-  const { visible: visibleEvents, excludedCount: excludedCrossSliceCount } = filterEventsByLoopSlice(
+  const { visible: visibleEvents, excludedCount: excludedCrossSliceCount, foreignRevisions } = filterEventsByLoopSlice(
     audienceEvents,
     input.activeLoopSliceId
   );
@@ -567,7 +567,7 @@ export function assembleContext(input: AssembleContextInput): {
       turnMessages.push({ role: 'user', content: parts.join('\n') });
     }
 
-    const activeNar = input.activeLoopSliceId && !eventsByRev.has(rev.id)
+    const activeNar = input.activeLoopSliceId && (!eventsByRev.has(rev.id) || foreignRevisions.has(rev.id))
       ? undefined : input.activeNarrationsByRevision[rev.id];
     if (activeNar && !revEvents.some(e => e.eventType === 'GM_NARRATION_PUBLISHED' && e.payload.text === activeNar.content) && (input.audience === 'gm' || activeNar.audience === 'public')) {
       const cleanNar = stripReasoningTags(activeNar.content);

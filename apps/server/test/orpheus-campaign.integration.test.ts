@@ -389,6 +389,23 @@ describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
         }
       });
 
+      // One revision can carry a public physical audit alongside a track-local clue.
+      const mixed = repo.commitCommandAtomic({
+        commandId: 'mixed_audit', campaignId: camp.id, branchId: branch().id,
+        expectedRevisionId: branch().headRevisionId, seatId: gmSeat.id, actionType: 'REVEAL_CLUE',
+        payload: { clueId: 'clue_orp_autopsy_hand', title: '检验记录', summary: '局部记录', loopSliceId: 'loop_N_plus_1' }
+      });
+      expect(mixed.events.some(e => e.eventType === 'TRUTH_BREACH_DETECTED')).toBe(true);
+      const narration = repo.saveInitialNarration({
+        campaignId: camp.id, branchId: branch().id, revisionId: mixed.revision.id,
+        content: 'ONLY_SECOND_TRACK_NARRATION', modelId: 'test'
+      });
+      const onTrack = (seatId: string) => orchestrator.getCampaignView(camp.id, branch().id, 'player', seatId)
+        .timeline.find(row => row.revision.id === mixed.revision.id);
+      expect(onTrack(p2Seat.id)?.events.map(e => e.eventType)).toContain('TRUTH_BREACH_DETECTED');
+      expect.soft(onTrack(p2Seat.id)?.narrations).toHaveLength(0);
+      expect(onTrack(p3Seat.id)?.activeNarration?.content).toBe(narration.content);
+
       const reveal = (clueId: string) => repo.commitCommandAtomic({
         commandId: 'reveal_' + clueId, campaignId: camp.id, branchId: branch().id,
         expectedRevisionId: branch().headRevisionId, seatId: gmSeat.id, actionType: 'REVEAL_CLUE',
@@ -408,7 +425,7 @@ describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
         projectedState: postSplitGm.projectedState,
         revisionChain: ancestry,
         allAncestryEvents: events,
-        activeNarrationsByRevision: {},
+        activeNarrationsByRevision: { [mixed.revision.id]: narration },
         loreEntries: repo.getLoreEntries(camp.id),
         characterCard: repo.getCharacter(camp.characterId),
         audience: 'public_narrator',
@@ -421,6 +438,7 @@ describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
       const loopNText = (loopNCtx.messages as ChatMessage[]).map((m) => m.content).join('\n');
       expect(loopNText).not.toContain('只在次轮切片才能摸到的焊枪残油细节');
       expect(loopNText).not.toContain('CROSS_SLICE_CACHED_SECRET');
+      expect.soft(loopNText.includes(narration.content)).toBe(false);
 
       // Fog-of-War check on guest view: hides gm_only clock, gmAgenda, and unpublished clueVersions
       const guestViewRes = await app.inject({
