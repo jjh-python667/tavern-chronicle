@@ -1,4 +1,4 @@
-import { PRESET_DOORS } from './preset-doors.js';
+import { PRESET_DOORS, PRIVATE_LIGHTS } from './preset-doors.js';
 import { randomUUID } from 'node:crypto';
 import {
   LiveDiceSource,
@@ -646,6 +646,8 @@ export class TurnOrchestrator {
         if (actionType === 'SET_TACTICAL_MAP' && payload.reset === true && payload.usePresetDoors === true &&
             payload.doors === undefined && typeof payload.presetId === 'string' && Object.hasOwn(PRESET_DOORS, payload.presetId)) {
           payload.doors = PRESET_DOORS[payload.presetId];
+          const hidden = PRIVATE_LIGHTS[payload.presetId];
+          if (hidden && Array.isArray(payload.lights)) payload.lights = [...payload.lights, ...hidden];
           delete payload.usePresetDoors;
         }
       }

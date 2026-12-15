@@ -70,10 +70,10 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'orp_brk_r', points: [{ x: 1040, y: 500 }, { x: 1210, y: 500 }] }
     ],
     lights: [
-      { id: 'orp_l1', x: 240, y: 320, range: 300, color: '#fbbf24', intensity: 1.1 },
-      { id: 'orp_l2', x: 620, y: 230, range: 260, color: '#f8fafc', intensity: 0.95 },
-      { id: 'orp_l3', x: 1015, y: 280, range: 280, color: '#7dd3fc', intensity: 1.0 },
-      { id: 'orp_l4', x: 1020, y: 605, range: 220, color: '#38bdf8', intensity: 1.15 }
+      { id: 'orp_l1', x: 240, y: 320, label: '沙龙主灯', range: 300, color: '#fbbf24', intensity: 1.1 },
+      { id: 'orp_l2', x: 620, y: 230, label: '走廊壁灯', range: 260, color: '#f8fafc', intensity: 0.95 },
+      { id: 'orp_l3', x: 1015, y: 280, label: '观测厅星光', range: 280, color: '#7dd3fc', intensity: 1.0 },
+      { id: 'orp_l4', x: 1020, y: 605, label: '配电箱断路器', range: 220, color: '#38bdf8', intensity: 1.15 }
     ],
     hotspots: [
       {
@@ -156,10 +156,10 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'bm_glass_s', points: [{ x: 860, y: 590 }, { x: 860, y: 710 }] }
     ],
     lights: [
-      { id: 'bm_l1', x: 240, y: 380, range: 280, color: '#fbbf24', intensity: 1.1 },
-      { id: 'bm_l2', x: 630, y: 230, range: 260, color: '#fb923c', intensity: 1.05 },
-      { id: 'bm_l3', x: 635, y: 550, range: 290, color: '#fde68a', intensity: 1.1 },
-      { id: 'bm_l4', x: 1035, y: 380, range: 280, color: '#93c5fd', intensity: 0.85 }
+      { id: 'bm_l1', x: 240, y: 380, label: '门厅吊灯', range: 280, color: '#fbbf24', intensity: 1.1 },
+      { id: 'bm_l2', x: 630, y: 230, label: '书房壁炉', range: 260, color: '#fb923c', intensity: 1.05 },
+      { id: 'bm_l3', x: 635, y: 550, label: '宴会厅烛台', range: 290, color: '#fde68a', intensity: 1.1 },
+      { id: 'bm_l4', x: 1035, y: 380, label: '暖房月灯', range: 280, color: '#93c5fd', intensity: 0.85 }
     ],
     hotspots: [
       {
@@ -224,10 +224,10 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'sa2_alcove_r', points: [{ x: 685, y: 175 }, { x: 760, y: 175 }, { x: 760, y: 90 }] }
     ],
     lights: [
-      { id: 'sa2_l1', x: 245, y: 390, range: 300, color: '#60a5fa', intensity: 1.15 },
-      { id: 'sa2_l2', x: 630, y: 400, range: 320, color: '#fcd34d', intensity: 1.2 },
-      { id: 'sa2_l3', x: 1020, y: 245, range: 250, color: '#c084fc', intensity: 1.05 },
-      { id: 'sa2_l4', x: 1020, y: 560, range: 250, color: '#4ade80', intensity: 1.0 }
+      { id: 'sa2_l1', x: 245, y: 390, label: '星泉荧光', range: 300, color: '#60a5fa', intensity: 1.15 },
+      { id: 'sa2_l2', x: 630, y: 400, label: '星盘晶核', range: 320, color: '#fcd34d', intensity: 1.2 },
+      { id: 'sa2_l3', x: 1020, y: 245, label: '书库符灯', range: 250, color: '#c084fc', intensity: 1.05 },
+      { id: 'sa2_l4', x: 1020, y: 560, label: '温室叶灯', range: 250, color: '#4ade80', intensity: 1.0 }
     ],
     hotspots: [
       {
@@ -287,9 +287,9 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'ws_hatch', points: [{ x: 500, y: 565 }, { x: 470, y: 565 }, { x: 470, y: 650 }, { x: 605, y: 650 }, { x: 605, y: 565 }, { x: 575, y: 565 }] }
     ],
     lights: [
-      { id: 'ws_l1', x: 310, y: 340, range: 320, color: '#fbbf24', intensity: 1.2 },
-      { id: 'ws_l2', x: 520, y: 430, range: 240, color: '#fde68a', intensity: 0.95 },
-      { id: 'ws_l3', x: 960, y: 390, range: 230, color: '#94a3b8', intensity: 0.8 }
+      { id: 'ws_l1', x: 310, y: 340, label: '柜台吊灯', range: 320, color: '#fbbf24', intensity: 1.2 },
+      { id: 'ws_l2', x: 520, y: 430, label: '工作台绿灯', range: 240, color: '#fde68a', intensity: 0.95 },
+      { id: 'ws_l3', x: 960, y: 390, label: '后仓油灯', range: 230, color: '#94a3b8', intensity: 0.8 }
     ],
     hotspots: [
       {
@@ -352,9 +352,9 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'd4_bot_div', points: [{ x: 648, y: 500 }, { x: 648, y: 774 }] }
     ],
     lights: [
-      { id: 'd4_l1', x: 822, y: 368, range: 260, color: '#f87171', intensity: 1.15 },
-      { id: 'd4_l2', x: 1164, y: 632, range: 200, color: '#93c5fd', intensity: 1.0 },
-      { id: 'd4_l3', x: 240, y: 180, range: 220, color: '#94a3b8', intensity: 0.75 }
+      { id: 'd4_l1', x: 822, y: 368, label: '四楼配电闸·应急红灯', range: 260, color: '#f87171', intensity: 1.15 },
+      { id: 'd4_l2', x: 1164, y: 632, label: '配电间照明', range: 200, color: '#93c5fd', intensity: 1.0 },
+      { id: 'd4_l3', x: 240, y: 180, label: '值班台灯', range: 220, color: '#94a3b8', intensity: 0.75 }
     ],
     hotspots: [
       {
@@ -418,9 +418,9 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'cp_vault_end', points: [{ x: 1210, y: 536 }, { x: 1246, y: 536 }] }
     ],
     lights: [
-      { id: 'cp_l1', x: 196, y: 300, range: 260, color: '#fbbf24', intensity: 1.1 },
-      { id: 'cp_l2', x: 196, y: 492, range: 240, color: '#f59e0b', intensity: 1.05 },
-      { id: 'cp_l3', x: 1104, y: 658, range: 220, color: '#fbbf24', intensity: 1.0 }
+      { id: 'cp_l1', x: 196, y: 300, label: '当铺灯笼', range: 260, color: '#fbbf24', intensity: 1.1 },
+      { id: 'cp_l2', x: 196, y: 492, label: '账房灯', range: 240, color: '#f59e0b', intensity: 1.05 },
+      { id: 'cp_l3', x: 1104, y: 658, label: '地库油灯', range: 220, color: '#fbbf24', intensity: 1.0 }
     ],
     hotspots: [
       {
@@ -482,8 +482,8 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'gs_altar_s', points: [{ x: 896, y: 618 }, { x: 896, y: 736 }] }
     ],
     lights: [
-      { id: 'gs_l1', x: 826, y: 620, range: 320, color: '#fb923c', intensity: 1.25 },
-      { id: 'gs_l2', x: 1084, y: 400, range: 230, color: '#fde68a', intensity: 0.85 }
+      { id: 'gs_l1', x: 826, y: 620, label: '哥布林营火', range: 320, color: '#fb923c', intensity: 1.25 },
+      { id: 'gs_l2', x: 1084, y: 400, label: '太阳石棱镜', range: 230, color: '#fde68a', intensity: 0.85 }
     ],
     hotspots: [
       {
@@ -537,10 +537,10 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'mt_c4', points: [{ x: 1188, y: 356 }, { x: 1188, y: 542 }] }
     ],
     lights: [
-      { id: 'mt_l1', x: 210, y: 406, range: 260, color: '#fbbf24', intensity: 1.1 },
-      { id: 'mt_l2', x: 430, y: 406, range: 260, color: '#fbbf24', intensity: 1.1 },
-      { id: 'mt_l3', x: 954, y: 420, range: 230, color: '#f59e0b', intensity: 1.0 },
-      { id: 'mt_l4', x: 1140, y: 420, range: 220, color: '#f59e0b', intensity: 1.0 }
+      { id: 'mt_l1', x: 210, y: 406, label: '餐桌煤气灯', range: 260, color: '#fbbf24', intensity: 1.1 },
+      { id: 'mt_l2', x: 430, y: 406, label: '风挡灯', range: 260, color: '#fbbf24', intensity: 1.1 },
+      { id: 'mt_l3', x: 954, y: 420, label: '卧铺阅读灯', range: 230, color: '#f59e0b', intensity: 1.0 },
+      { id: 'mt_l4', x: 1140, y: 420, label: '车尾信号灯', range: 220, color: '#f59e0b', intensity: 1.0 }
     ],
     hotspots: [
       {
@@ -595,8 +595,8 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'fl_cave_bot', points: [{ x: 1004, y: 540 }, { x: 1160, y: 632 }, { x: 1266, y: 632 }] }
     ],
     lights: [
-      { id: 'fl_l1', x: 276, y: 408, range: 320, color: '#fbbf24', intensity: 1.2 },
-      { id: 'fl_l2', x: 1204, y: 256, range: 260, color: '#f59e0b', intensity: 1.1 }
+      { id: 'fl_l1', x: 276, y: 408, label: '菲涅耳灯室主光束', range: 320, color: '#fbbf24', intensity: 1.2 },
+      { id: 'fl_l2', x: 1204, y: 256, label: '潮洞马灯', range: 260, color: '#f59e0b', intensity: 1.1 }
     ],
     hotspots: [
       {
@@ -649,10 +649,10 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       }
     ],
     lights: [
-      { id: 'ab_l1', x: 280, y: 344, range: 280, color: '#fde047', intensity: 1.15 },
-      { id: 'ab_l2', x: 646, y: 210, range: 240, color: '#fef08a', intensity: 1.0 },
-      { id: 'ab_l3', x: 836, y: 468, range: 260, color: '#fde047', intensity: 1.1 },
-      { id: 'ab_l4', x: 1020, y: 418, range: 250, color: '#facc15', intensity: 1.05 }
+      { id: 'ab_l1', x: 280, y: 344, label: '水车灯', range: 280, color: '#fde047', intensity: 1.15 },
+      { id: 'ab_l2', x: 646, y: 210, label: '集市荧果', range: 240, color: '#fef08a', intensity: 1.0 },
+      { id: 'ab_l3', x: 836, y: 468, label: '摊位提灯', range: 260, color: '#fde047', intensity: 1.1 },
+      { id: 'ab_l4', x: 1020, y: 418, label: '树根琥珀灯', range: 250, color: '#facc15', intensity: 1.05 }
     ],
     hotspots: [
       {
@@ -701,9 +701,9 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'sa_stern_bulk_b', points: [{ x: 1022, y: 486 }, { x: 1022, y: 626 }] }
     ],
     lights: [
-      { id: 'sa_l1', x: 664, y: 394, range: 360, color: '#67e8f9', intensity: 1.3 },
-      { id: 'sa_l2', x: 222, y: 394, range: 290, color: '#fcd34d', intensity: 1.15 },
-      { id: 'sa_l3', x: 1124, y: 394, range: 240, color: '#fbbf24', intensity: 1.0 }
+      { id: 'sa_l1', x: 664, y: 394, label: '以太水晶炉心稳压光', range: 360, color: '#67e8f9', intensity: 1.3 },
+      { id: 'sa_l2', x: 222, y: 394, label: '星盘投射灯', range: 290, color: '#fcd34d', intensity: 1.15 },
+      { id: 'sa_l3', x: 1124, y: 394, label: '舵楼照明', range: 240, color: '#fbbf24', intensity: 1.0 }
     ],
     hotspots: [
       {
@@ -756,10 +756,10 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'tc_booth_left', points: [{ x: 804, y: 472 }, { x: 804, y: 654 }] }
     ],
     lights: [
-      { id: 'tc_l1', x: 280, y: 408, range: 320, color: '#fb923c', intensity: 1.25 },
-      { id: 'tc_l2', x: 642, y: 354, range: 290, color: '#fde68a', intensity: 1.0 },
-      { id: 'tc_l3', x: 924, y: 562, range: 220, color: '#fbbf24', intensity: 0.95 },
-      { id: 'tc_l4', x: 336, y: 180, range: 200, color: '#fcd34d', intensity: 0.95 }
+      { id: 'tc_l1', x: 280, y: 408, label: '大厅炉火', range: 320, color: '#fb923c', intensity: 1.25 },
+      { id: 'tc_l2', x: 642, y: 354, label: '吧台提灯', range: 290, color: '#fde68a', intensity: 1.0 },
+      { id: 'tc_l3', x: 924, y: 562, label: '窖藏油灯', range: 220, color: '#fbbf24', intensity: 0.95 },
+      { id: 'tc_l4', x: 336, y: 180, label: '玄关灯', range: 200, color: '#fcd34d', intensity: 0.95 }
     ],
     hotspots: [
       {

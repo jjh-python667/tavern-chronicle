@@ -95,7 +95,9 @@ describe('v2.2 ArcaneMap-inspired tabletop integration: public display, tactical
                 { id: 'd_lock', x1: 320, y1: 420, x2: 320, y2: 500, open: false, locked: true, label: '铜锁库门' },
                 { id: 'd_sec', x1: 320, y1: 560, x2: 320, y2: 640, open: false, secret: true, label: 'SECRET_VAULT_DOOR' }
               ],
-              lights: [{ id: 'l1', x: 180, y: 400, range: 280, color: '#fbbf24', intensity: 1.1 }],
+              lights: [{ id: 'l1', x: 180, y: 400, range: 280, color: '#fbbf24', intensity: 1.1 },
+                { id: 'l_lock', x: 50, y: 80, range: 90, locked: true },
+                { id: 'l_secret', x: 65, y: 70, range: 90, secret: true, label: 'PRIVATE_LAMP' }],
               dynamicVision: true,
               reset: true
             }
@@ -193,6 +195,7 @@ describe('v2.2 ArcaneMap-inspired tabletop integration: public display, tactical
       expect(dsBody).not.toContain('DISPLAY_MUST_NOT_SEE_HIDDEN_ROLL');
       expect(dsBody).not.toContain('HIDE_SHADOW_FIEND');
       expect(dsBody).not.toContain('SECRET_VAULT_DOOR');
+      expect(dsBody).not.toMatch(/PRIVATE_LAMP|l_secret/);
       expect(dsBody).not.toContain('SECRET_CP_');
       expect(dsBody).not.toContain('clk_cp_seven_boxes');
       expect(dsBody).toContain('map_celadon_pawnshop');
@@ -347,6 +350,23 @@ describe('v2.2 ArcaneMap-inspired tabletop integration: public display, tactical
 
       const checkpoint = await waitForMsg(playerWs.messages, m =>
         m.type === 'turn_adjudicated' && (m.revision as { id: string }).id === head());
+      const lightBase = head();
+      const switchLight = (id: string) => app.inject({
+        method: 'POST', remoteAddress: '203.0.113.10', url: '/api/campaigns/' + campaignId + '/turns',
+        headers: { 'x-seat-token': seatToken },
+        payload: { branchId, expectedRevisionId: lightBase, action_id: 'switch-' + id,
+          directCommand: { actionType: 'TOGGLE_MAP_LIGHT', payload: { id } } }
+      });
+      const unknown = await switchLight('missing');
+      expect(unknown.statusCode).toBe(403);
+      for (const id of ['l_secret', 'l_lock']) {
+        const res = await switchLight(id);
+        expect([res.statusCode, res.body]).toEqual([403, unknown.body]);
+      }
+      expect((await switchLight('l1')).statusCode).toBe(200);
+      const lightHead = head();
+      expect((await switchLight('l1')).statusCode).toBe(200);
+      expect(head()).toBe(lightHead);
       for (const open of [true, false]) {
         const res = await app.inject({
           method: 'POST', url: '/api/campaigns/' + campaignId + '/turns',
@@ -357,6 +377,7 @@ describe('v2.2 ArcaneMap-inspired tabletop integration: public display, tactical
         for (const client of [playerWs, displayWs]) {
           const frame = await waitForMsg(client.messages, m =>
             m.type === 'turn_adjudicated' && (m.revision as { id: string }).id === head());
+          expect(JSON.stringify(frame)).not.toMatch(/PRIVATE_LAMP|l_secret/);
           expect(frame.events).toEqual([]);
           expect(JSON.stringify(frame).includes('SECRET_VAULT_DOOR')).toBe(open);
         }
@@ -366,6 +387,7 @@ describe('v2.2 ArcaneMap-inspired tabletop integration: public display, tactical
           '&last_seen_seq=' + checkpoint.room_seq + '&room_epoch=' + checkpoint.room_epoch);
         await waitForMsg(resumed.messages, m => m.type === 'sync_caught_up');
         const frames = resumed.messages.filter(m => m.type === 'turn_adjudicated' && m.replay);
+        expect(JSON.stringify(frames)).not.toMatch(/PRIVATE_LAMP|l_secret/);
         expect(frames.length).toBeGreaterThanOrEqual(2);
         expect.soft(JSON.stringify(frames).includes('SECRET_VAULT_DOOR')).toBe(false);
         expect(JSON.stringify(frames.at(-1))).toContain('sec_wall_0');
@@ -381,7 +403,9 @@ describe('v2.2 ArcaneMap-inspired tabletop integration: public display, tactical
       expect(restoredState.tacticalMap?.presetId).toBe('map_celadon_pawnshop');
       expect(restoredState.tacticalMap?.walls).toHaveLength(1);
       expect(restoredState.tacticalMap?.doors?.find((d) => d.id === 'd_pub')?.open).toBe(true);
-      expect(restoredState.tacticalMap?.lights).toHaveLength(1);
+      expect(restoredState.tacticalMap?.lights).toHaveLength(3);
+      expect(restoredState.tacticalMap?.lights?.[0].enabled).toBe(false);
+      expect(restoredState.tacticalMap?.lights?.[2].secret).toBe(true);
       expect(restoredState.tacticalMap?.dynamicVision).toBe(true);
       expect(restoredState.tacticalMap?.tokens.find((t) => t.id === 'pc_1')?.x).toBe(288);
     } finally {

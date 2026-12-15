@@ -1,7 +1,12 @@
-import type { MapDoor } from '@tavern/core';
+import type { MapDoor, MapLight } from '@tavern/core';
 
 // Keep preset door identities out of downloadable assets. The GM's setup
 // command records the actual doors, so replay never depends on this catalog.
+export const PRIVATE_LIGHTS: Record<string, MapLight[]> = {
+  map_orpheus_liner: [{ id: 'orp_emergency_aux', label: '夹层旁路指示器', x: 705, y: 473, range: 142, color: '#acffd3', secret: true, enabled: false }],
+  map_dorm_404: [{ id: 'd4_signal_aux', label: '隔音层检修灯', x: 480, y: 164, range: 120, color: '#fc9c89', secret: true, enabled: false }]
+};
+
 export const PRESET_DOORS: Record<string, MapDoor[]> = {
   map_orpheus_liner: [
     { id: 'orp_d_salon_corr', x1: 420, y1: 215, x2: 420, y2: 295, open: true, label: '沙龙防风门' },

@@ -62,6 +62,7 @@ export type MapToken = TacticalMapState['tokens'][number];
 export type FogShape = TacticalMapState['fog']['shapes'][number];
 export type MapWall = NonNullable<TacticalMapState['walls']>[number];
 export type MapDoor = NonNullable<TacticalMapState['doors']>[number];
+export type MapLightPatch = ReturnType<typeof import('./schemas.js').ToggleMapLightPayloadSchema.parse>;
 export type MapLight = NonNullable<TacticalMapState['lights']>[number];
 export type MapPoint = FogShape['points'][number];
 

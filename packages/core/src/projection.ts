@@ -123,6 +123,9 @@ export function filterEventsByLoopSlice(
 }
 
 function projectTacticalMapForAudience(tacticalMap: TacticalMapState): TacticalMapState {
+  if (tacticalMap.lights) {
+    tacticalMap = { ...tacticalMap, lights: tacticalMap.lights.filter(l => !l.secret) };
+  }
   const tokens = tacticalMap.tokens.filter((t) => !t.hidden);
   if (!tacticalMap.doors?.length) {
     return { ...tacticalMap, tokens };

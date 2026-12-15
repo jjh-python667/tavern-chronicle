@@ -1024,8 +1024,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       caller = resolveCaller(req, id);
     } catch (err) {
       if (err instanceof AuthError &&
-          (req.body as { directCommand?: { actionType?: string } } | null)?.directCommand?.actionType === 'TOGGLE_MAP_DOOR') {
-        throw new AuthError(403, '仅已入座玩家或 GM 可操作门扇');
+          ['TOGGLE_MAP_DOOR', 'TOGGLE_MAP_LIGHT'].includes((req.body as { directCommand?: { actionType?: string } } | null)?.directCommand?.actionType ?? '')) {
+        throw new AuthError(403, '仅已入座玩家或 GM 可操作门扇或灯具');
       }
       throw err;
     }

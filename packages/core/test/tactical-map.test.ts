@@ -14,6 +14,32 @@ const monster = { id: 'secret', label: '幕后的怪物', kind: 'monster', hidde
 
 describe.each(['coc7e-subset', 'dnd5e-subset', 'freeform-tavern'])('%s tactical map', id => {
   const pack = getRulesetPack(id);
+  it('replays legacy lights and every switch/lock/disclosure combination privately', () => {
+    const initial = pack.createInitialState({});
+    const lamp = { id: 'lamp', label: 'PRIVATE_LAMP', x: 80, y: 70, range: 100 };
+    const start = pack.adjudicate(initial, command('SET_TACTICAL_MAP', { ...board, lights: [lamp] }), new FixedDiceSource());
+    const legacy = replayState(pack, initial, start);
+    expect(legacy.tacticalMap?.lights).toEqual([lamp]);
+    const flip = command('TOGGLE_MAP_LIGHT', { id: lamp.id }, player);
+    expect(replayState(pack, legacy, pack.adjudicate(legacy, flip, new FixedDiceSource())).tacticalMap?.lights?.[0].enabled).toBe(false);
+    for (const enabled of [true, false]) for (const locked of [true, false]) for (const secret of [true, false]) {
+      const patch = { id: lamp.id, enabled, locked, secret };
+      const set = command('TOGGLE_MAP_LIGHT', patch);
+      expect(pack.validate(legacy, set, gm).ok).toBe(true);
+      const events = pack.adjudicate(legacy, set, new FixedDiceSource());
+      expect(events[0].visibility).toBe('gm_only');
+      const state = replayState(pack, initial, [...start, ...events]);
+      expect(state.tacticalMap?.lights).toEqual([{ ...lamp, ...patch }]);
+      expect(pack.validate(state, flip, player).ok).toBe(!locked && !secret);
+      for (const edit of [{ locked }, { secret }, { label: 'spoof' }]) {
+        expect(pack.validate(state, command('TOGGLE_MAP_LIGHT', { id: lamp.id, ...edit }, player), player).ok).toBe(false);
+      }
+      for (const scope of ['player', 'public_narrator'] as const) {
+        expect(JSON.stringify(projectWorldStateForAudience(state, scope)).includes(lamp.label)).toBe(!secret);
+      }
+    }
+  });
+
   it('replays every operation from legacy state without changing the round', () => {
     const initial = pack.createInitialState({ round: 7 });
     expect(initial.tacticalMap).toBeUndefined();
