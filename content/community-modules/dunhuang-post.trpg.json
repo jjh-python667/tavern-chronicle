@@ -1,0 +1,587 @@
+{
+  "id": "mod_comm_dunhuang_post",
+  "version": "1.0.0",
+  "title": "敦煌残卷：沙海古驿站的夜歌",
+  "subtitle": "CoC 7e 民国西北丝路民俗秘境 · 沙州古驿一夜 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["CoC 7e", "民国", "敦煌", "丝路", "民俗悬疑", "多结局"],
+  "rulesetPackId": "coc7e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "民国廿三年秋，沙州城西一座废弃的唐驿在沙暴前夜重新传来夜歌。残经藏窖里少了一页夹层，干涸的坎儿井把风送进没有灯的洞窟。你们要在驿门被沙封死之前，弄清夜歌从哪来，并在归还残卷与点燃烽燧之间做出能让人活下去的选择。",
+  "openingNarration": "戌时的风把沙粒打在古驿天井的青砖上，像有人用指甲轻轻敲鼓。马灯只照得清半圈回廊，驼铃在无人的桩上自己碰了一下。老驿卒贺万山把油灯压低，声音发干：城东研究所丢的那页残经，昨夜有人看见它的夹层在藏窖里发光；可地底下先响起来的，是一首谁都没教过的夜歌。沙暴正从西边合过来，天明之前，这扇驿门未必还在。",
+  "scene": {
+    "location": "古驿站天井",
+    "time": "民国廿三年秋 · 戌时",
+    "tension": "沙鸣初起 · 夜歌未明"
+  },
+  "characterCard": {
+    "id": "char_dh_kp",
+    "name": "守密人 · 沙州夜歌",
+    "description": "民国西北丝路的守密人，熟悉驿站、坎儿井、烽燧与写经窟的尘土气味，把民俗异响写成可调查的人事故事。",
+    "personality": "克制、具体、不抢玩家的判断。先给能看见、能摸到、能问出口的东西，再让检定决定夜歌让不让路。",
+    "scenario": "沙暴前夜的沙州古驿。天井、藏窖、烽燧、干涸坎儿井与一处没有灯的洞窟彼此连通，残卷与夜歌是同一件事的两面。",
+    "firstMes": "戌时的风把沙粒打在古驿天井的青砖上，像有人用指甲轻轻敲鼓。马灯只照得清半圈回廊，驼铃在无人的桩上自己碰了一下。老驿卒贺万山把油灯压低：城东研究所丢的那页残经，昨夜有人看见它的夹层在藏窖里发光；地底下先响起来的，却是一首谁都没教过的夜歌。",
+    "mesExample": "",
+    "narrativeGuidance": "轮流把考古、向导、摄影和修书四条专长送到不同地点。归卷与燃燧两条收束都未发生前，只描述现象，不宣读壁龛刻谱和沙暴封门后的结果。玩家失败时给出下一条还能走的路：换人检定、烧幸运、或先去另一处连通地点。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_dh_pei",
+      "name": "裴照澜",
+      "occupation": "考古学者",
+      "hp": 11,
+      "maxHp": 11,
+      "san": 65,
+      "maxSan": 65,
+      "mp": 13,
+      "maxMp": 13,
+      "luck": 55,
+      "attributes": { "力量": 45, "体质": 50, "体型": 60, "敏捷": 55, "外貌": 60, "智力": 80, "意志": 65, "教育": 85 },
+      "skills": {
+        "考古学": 80,
+        "历史": 75,
+        "图书馆使用": 75,
+        "其他语言": 60,
+        "侦查": 65,
+        "聆听": 50,
+        "心理学": 50,
+        "说服": 55,
+        "话术": 40,
+        "导航": 35,
+        "生存": 30,
+        "追踪": 35,
+        "神秘学": 40,
+        "攀爬": 45,
+        "急救": 40,
+        "闪避": 40,
+        "潜行": 35,
+        "格斗": 30
+      },
+      "inventory": ["防风马灯", "安神香囊", "考察手记", "皮尺", "拓片纸", "黄铜罗盘"],
+      "gear": [
+        { "id": "gear_dh_pei_lamp", "name": "防风马灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_dh_pei_sachet", "name": "安神香囊", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "restore_san", "amount": 2 } },
+        { "id": "gear_dh_pei_notes", "name": "考察手记", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "conditions": [],
+      "notes": "【地层与文献】考古学 80、历史 75、图书馆使用 75。伤害加值 0，体格中等。适合在天井和藏窖读残页、对工尺与纪年。理智 65，先把异常记成地层现象再决定要不要相信。"
+    },
+    {
+      "id": "inv_dh_ma",
+      "name": "马铁山",
+      "occupation": "驼队向导",
+      "hp": 14,
+      "maxHp": 14,
+      "san": 60,
+      "maxSan": 60,
+      "mp": 12,
+      "maxMp": 12,
+      "luck": 60,
+      "attributes": { "力量": 70, "体质": 70, "体型": 70, "敏捷": 60, "外貌": 45, "智力": 60, "意志": 60, "教育": 55 },
+      "skills": {
+        "导航": 80,
+        "生存": 75,
+        "骑术": 70,
+        "追踪": 70,
+        "聆听": 70,
+        "侦查": 65,
+        "格斗": 65,
+        "急救": 60,
+        "攀爬": 55,
+        "闪避": 50,
+        "潜行": 50,
+        "说服": 45,
+        "心理学": 40,
+        "话术": 35,
+        "图书馆使用": 30,
+        "历史": 30,
+        "考古学": 25,
+        "神秘学": 20
+      },
+      "inventory": ["防风马灯", "急救纱布", "驼铃", "水囊", "短弯刀", "干粮"],
+      "gear": [
+        { "id": "gear_dh_ma_lamp", "name": "防风马灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_dh_ma_gauze", "name": "急救纱布", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "1d3" } },
+        { "id": "gear_dh_ma_bell", "name": "驼铃", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } }
+      ],
+      "conditions": [],
+      "notes": "【风路与前排】导航 80、生存 75、格斗 65，生命 14，伤害加值 +1d4。负责坎儿井、烽燧和沙暴里的路。理智 60，听见夜歌时让队友先把谱子读完，自己守住退路。"
+    },
+    {
+      "id": "inv_dh_liang",
+      "name": "梁小满",
+      "occupation": "报社摄影师",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 60,
+      "maxSan": 60,
+      "mp": 12,
+      "maxMp": 12,
+      "luck": 70,
+      "attributes": { "力量": 40, "体质": 50, "体型": 50, "敏捷": 75, "外貌": 70, "智力": 75, "意志": 60, "教育": 80 },
+      "skills": {
+        "摄影": 80,
+        "侦查": 80,
+        "心理学": 70,
+        "话术": 70,
+        "潜行": 65,
+        "说服": 60,
+        "聆听": 55,
+        "图书馆使用": 55,
+        "闪避": 55,
+        "历史": 45,
+        "攀爬": 40,
+        "急救": 40,
+        "导航": 40,
+        "追踪": 40,
+        "生存": 35,
+        "考古学": 30,
+        "格斗": 30,
+        "神秘学": 25
+      },
+      "inventory": ["镁粉闪光灯", "安神香囊", "采访速记本", "折叠干版相机", "玻璃底片盒", "记者证"],
+      "gear": [
+        { "id": "gear_dh_liang_flash", "name": "镁粉闪光灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_dh_liang_sachet", "name": "安神香囊", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "restore_san", "amount": 2 } },
+        { "id": "gear_dh_liang_pad", "name": "采访速记本", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "conditions": [],
+      "notes": "【取证与交涉】摄影 80、侦查 80、话术 70、幸运 70。生命偏低，适合在别人照路之后抓拍灰痕、套话和看脸色。镁粉能驱散昏暗洞窟里的黑，一次只够亮一下。"
+    },
+    {
+      "id": "inv_dh_su",
+      "name": "苏晚晴",
+      "occupation": "古籍修复师",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 70,
+      "maxSan": 70,
+      "mp": 14,
+      "maxMp": 14,
+      "luck": 55,
+      "attributes": { "力量": 40, "体质": 55, "体型": 45, "敏捷": 70, "外貌": 65, "智力": 80, "意志": 70, "教育": 90 },
+      "skills": {
+        "图书馆使用": 85,
+        "艺术与手艺": 80,
+        "历史": 75,
+        "考古学": 60,
+        "侦查": 65,
+        "心理学": 60,
+        "聆听": 55,
+        "说服": 55,
+        "神秘学": 45,
+        "话术": 40,
+        "急救": 40,
+        "闪避": 40,
+        "潜行": 35,
+        "导航": 30,
+        "生存": 25,
+        "追踪": 30,
+        "攀爬": 30,
+        "格斗": 25
+      },
+      "inventory": ["防风马灯", "急救纱布", "金缮铜錾", "薄连纸", "浆糊瓷盒", "十倍放大镜"],
+      "gear": [
+        { "id": "gear_dh_su_lamp", "name": "防风马灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_dh_su_gauze", "name": "急救纱布", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "1d3" } },
+        { "id": "gear_dh_su_chisel", "name": "金缮铜錾", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "conditions": [],
+      "notes": "【修卷与定神】图书馆使用 85、艺术与手艺 80、理智 70、魔法值 14。伤害加值 -1，不要第一个进暗道。适合拼夹层、判断纸本能不能碰，以及在夜歌贴耳时稳住自己的声音。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_dh_shi_ai",
+      "name": "画徒小石",
+      "roleHint": "跟着常岁安学描线的少年，熟悉天井到藏窖的近道，只会重复自己看见的光和声音，不会替调查员做决定。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_dh_courtyard",
+      "name": "古驿站天井",
+      "aliases": ["天井", "古驿", "驿站", "回廊"],
+      "connectedTo": ["loc_dh_cellar", "loc_dh_beacon", "loc_dh_karez"],
+      "publicDescription": "四方青砖天井积着一指薄沙，北廊拴驼的木桩还在，东厢通向残经藏窖，西边风口外是半塌的烽燧，井栏下有一条被沙埋住半截的石阶。",
+      "tensionHint": "沙粒敲砖 · 驼铃自鸣",
+      "gmNotes": "开场地点。驿簿夹在贺万山坐过的条凳下。石阶通向坎儿井，但在读懂驿簿前，流沙会把脚腕埋住，进不去。"
+    },
+    {
+      "id": "loc_dh_cellar",
+      "name": "残经藏窖",
+      "aliases": ["藏窖", "经窖", "地窖"],
+      "connectedTo": ["loc_dh_courtyard"],
+      "publicDescription": "东厢地板下的砖窖又干又冷，木架上还剩半函残经，其中一页的夹层鼓着，像里面另夹了一张更薄的纸。",
+      "tensionHint": "纸纤维轻响",
+      "gmNotes": "夹层里是反调工尺，不是咒。常岁安守在这里，怕人把残页撕开。"
+    },
+    {
+      "id": "loc_dh_beacon",
+      "name": "风蚀烽燧",
+      "aliases": ["烽燧", "烽火台", "西燧"],
+      "connectedTo": ["loc_dh_courtyard", "loc_dh_karez"],
+      "publicDescription": "驿西一座被风削薄的夯土烽燧，台顶灰坑里还有未烧尽的芦苇，夜风从台口灌下来，能望见南边商队本该走的沙梁。",
+      "tensionHint": "高处风硬 · 灰还是温的",
+      "gmNotes": "灰谱与藏窖夹层是同一首歌的两截。燃燧结局在这里收束，不必进洞窟。"
+    },
+    {
+      "id": "loc_dh_karez",
+      "name": "干涸坎儿井暗道",
+      "aliases": ["坎儿井", "暗道", "井巷", "渠洞"],
+      "connectedTo": ["loc_dh_courtyard", "loc_dh_beacon", "loc_dh_cave"],
+      "lockedByClueId": "clue_dh_ledger",
+      "publicDescription": "石阶下去是一条干了几十年的坎儿井。渠壁上留着驼队用指甲刻的印，尽头有风，风里带着唱了一半的声音。",
+      "tensionHint": "暗道风口 · 歌声贴地",
+      "gmNotes": "前置锁：必须先公开驿簿残页。暗道本身没有怪物，危险是迷路和后面的昏暗洞窟。"
+    },
+    {
+      "id": "loc_dh_cave",
+      "name": "夜歌昏暗洞窟",
+      "aliases": ["昏暗洞窟", "洞窟", "石窟", "夜歌窟", "壁龛"],
+      "connectedTo": ["loc_dh_karez"],
+      "lockedByClueId": "clue_dh_karez",
+      "publicDescription": "暗道尽头塌进一间没有窗的侧窟。这里是昏暗洞窟：马灯一偏就被风吹灭，伸手不见五指，只有壁龛里那卷残纸在回声里轻轻发颤。",
+      "tensionHint": "昏暗洞窟 · 夜歌贴耳",
+      "gmNotes": "昏暗节点。命运卡「灯芯骤灭」会把场景打成黑暗，照明道具可驱散。归卷结局在此；若沙暴钟与夜歌钟都走满，风沙灌龛，两条收束都会变难，这是失败结局。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_dh_ledger",
+      "title": "驿簿残页上的戌时印",
+      "summary": "条凳下的驿簿最后一页粘着驼毛，戌时栏写着井口石阶还能下去，并在青砖位置做了只有看过簿子的人才认得的记号。",
+      "triggerCondition": "在古驿站天井搜查驿簿、条凳或井栏，通过侦查、图书馆使用或聆听",
+      "check": {
+        "keywords": ["驿簿", "账册", "条凳", "驼毛", "青砖", "井栏"],
+        "skills": ["侦查", "图书馆使用", "聆听"],
+        "difficulty": "regular",
+        "locationId": "loc_dh_courtyard"
+      }
+    },
+    {
+      "id": "clue_dh_sutra",
+      "title": "残经夹层里的半页谱",
+      "summary": "残经夹层里另有半页工尺，纸边写着这半页要和地下的声音对着看，不能顺着夜歌往下唱。",
+      "triggerCondition": "在残经藏窖查看残经夹层，通过图书馆使用、考古学、历史或侦查",
+      "check": {
+        "keywords": ["残经", "夹层", "工尺", "经卷", "纸边"],
+        "skills": ["图书馆使用", "考古学", "历史", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_dh_cellar",
+        "requires": "clue_dh_ledger"
+      }
+    },
+    {
+      "id": "clue_dh_ash",
+      "title": "烽燧灰坑里的半阙",
+      "summary": "灰坑里的芦苇秆夹着另半阙烧残的谱，页眉只剩「火起则队改道」六个字，灰还带着一点温。",
+      "triggerCondition": "在风蚀烽燧检查灰坑或芦苇，通过侦查、聆听、生存或历史",
+      "check": {
+        "keywords": ["灰坑", "芦苇", "烽燧", "半阙", "页眉"],
+        "skills": ["侦查", "聆听", "生存", "历史"],
+        "difficulty": "regular",
+        "locationId": "loc_dh_beacon",
+        "requires": "clue_dh_ledger",
+        "clockDelta": { "clockId": "clk_dh_sandstorm", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_dh_karez",
+      "title": "渠壁上的驼队夜印",
+      "summary": "干涸渠壁的指甲印和驿簿里的青砖记号是同一套。风从尽头石缝来，缝后就是那间没有灯的洞窟。",
+      "triggerCondition": "在干涸坎儿井暗道查看渠壁、驼印或风口，通过导航、追踪、侦查或聆听",
+      "check": {
+        "keywords": ["渠壁", "驼印", "指甲", "风口", "石缝", "暗道"],
+        "skills": ["导航", "追踪", "侦查", "聆听"],
+        "difficulty": "regular",
+        "locationId": "loc_dh_karez",
+        "requiresAny": ["clue_dh_sutra", "clue_dh_ash"]
+      }
+    },
+    {
+      "id": "clue_dh_song",
+      "title": "壁龛残卷里的夜歌",
+      "summary": "昏暗洞窟的壁龛会把人声倒送回来。残卷缺的下半截刻在龛沿，顺着唱，回声就更响。",
+      "triggerCondition": "在夜歌昏暗洞窟听壁龛或查看残卷，通过聆听、神秘学、心理学或图书馆使用",
+      "check": {
+        "keywords": ["夜歌", "壁龛", "残卷", "回声", "龛沿", "洞窟"],
+        "skills": ["聆听", "神秘学", "心理学", "图书馆使用"],
+        "difficulty": "regular",
+        "locationId": "loc_dh_cave",
+        "requires": "clue_dh_karez",
+        "sanFailureLoss": "1d4",
+        "clockDelta": { "clockId": "clk_dh_nightsong", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_dh_end_seal",
+      "title": "结局 · 残卷归位，夜歌止息",
+      "summary": "残卷按夹层那半页谱放回壁龛之后，倒送的人声停了。沙停在驿墙外，卷子还在，天井里的人都还站着。",
+      "triggerCondition": "在夜歌昏暗洞窟把残卷归位或按反调唱完，需要已经掌握夜歌与夹层谱",
+      "check": {
+        "keywords": ["归位", "壁龛", "反调", "封缄", "残卷"],
+        "verbs": ["放", "归", "唱", "封", "安放", "送回"],
+        "skills": ["图书馆使用", "历史", "考古学", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_dh_cave",
+        "requiresAll": ["clue_dh_song", "clue_dh_sutra"]
+      }
+    },
+    {
+      "id": "clue_dh_end_flare",
+      "title": "结局 · 烽燧示警，商队改道",
+      "summary": "烽燧重新烧起芦苇。南边沙梁上的驼铃改了方向，洞窟被灌进来的沙掩住，人从驿门撤了出去，只带走拓片。",
+      "triggerCondition": "在风蚀烽燧点燃示警，需要已经掌握灰谱与渠壁夜印",
+      "check": {
+        "keywords": ["示警", "芦苇", "烽燧", "改道", "拓片"],
+        "verbs": ["点", "燃", "举", "烧", "点燃"],
+        "skills": ["导航", "生存", "侦查", "聆听"],
+        "difficulty": "regular",
+        "locationId": "loc_dh_beacon",
+        "requiresAll": ["clue_dh_ash", "clue_dh_karez"]
+      }
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_dh_sandstorm",
+      "title": "沙暴封驿",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "失败结局：流沙没过天井门槛，归卷和燃燧都还来得及做最后一次，但再拖就会被封在驿里。"
+    },
+    {
+      "id": "clk_dh_nightsong",
+      "title": "夜歌苏醒（仅KP）",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "失败结局：夜歌不再模仿，开始用在场人的声音互相应和。必须立刻归卷或燃燧，不能再分头闲逛。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_dh_he",
+      "name": "老驿卒贺万山",
+      "attitude": "wary",
+      "locationId": "loc_dh_courtyard",
+      "publicSummary": "在这座驿站守了四十年的老人，灯芯捻得很省，问到地底下的声音就改口说是风。",
+      "gmAgenda": "想把所有人留在天井直到沙暴过去，担心有人顺着夜歌走丢，被好好问过才肯承认簿子不在柜里。",
+      "personality": "说话慢，先给别人倒一碗凉茶，提到井阶时拇指会摩挲茶盏缺口。",
+      "favoredSkills": ["说服", "心理学"],
+      "memories": ["戌时之前他亲自把驿门闩上过一次。"],
+      "secretHint": "簿子就在他坐过的那条长凳下面，驼毛是他故意压上的。"
+    },
+    {
+      "id": "npc_dh_chang",
+      "name": "画工常岁安",
+      "attitude": "neutral",
+      "locationId": "loc_dh_cellar",
+      "publicSummary": "城东研究所请来描线的画工，指甲缝里都是矿物颜料，守着残经不让人抽页。",
+      "gmAgenda": "想把残卷完整带回研究所，在确认对方懂修书之前，只承认夹层鼓起，不解释纸边那行小字。",
+      "personality": "看纸的时候几乎不眨眼，被催促就先把页角按平。",
+      "favoredSkills": ["图书馆使用", "心理学"],
+      "memories": ["他今早发现夹层比昨天更鼓。"],
+      "secretHint": "纸边写的是让人别顺着夜歌唱，他自己试过半句，回声大了一倍。"
+    },
+    {
+      "id": "npc_dh_malan",
+      "name": "驼队管事马兰英",
+      "attitude": "wary",
+      "locationId": "loc_dh_beacon",
+      "publicSummary": "刚把南道商队安顿在沙梁外的管事，风镜推在额上，急着知道还要不要连夜改道。",
+      "gmAgenda": "优先保住驼队，残卷可以不要。她认得灰坑，但要等调查员先查出渠壁，才肯承认火是示警不是祭祀。",
+      "personality": "句子短，算路程时用指节敲燧墙，不喜欢别人空谈鬼神。",
+      "favoredSkills": ["聆听", "说服"],
+      "memories": ["南边沙梁上还有十二峰骆驼在等口令。"],
+      "secretHint": "灰是温的，因为她师父留下的芦苇今天又被什么人拨过。"
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "沙州丝路民俗世界书",
+      "keys": ["敦煌", "沙州", "古驿", "丝路", "坎儿井", "烽燧", "残卷"],
+      "content": "民国廿三年的沙州仍靠驿路、烽燧和坎儿井记住方向。古驿天井连着藏窖与西燧，当地人把夜里的井风叫夜歌，多半当成走调的风，并不当神来拜。本局是人声、残纸和沙暴的调查：归还残卷或点燃烽燧都能让人活着离开，硬闯昏暗洞窟只会先失去光。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 120,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】驿簿戌时印的真正用途",
+      "keys": ["驿簿", "青砖", "井阶", "戌时"],
+      "content": "SECRET_DH_LEDGER：驿簿不是鬼写的。贺万山把进入干涸坎儿井的青砖转法记在末页，并用驼毛压住。公开这页之后石阶不再埋脚，暗道可以进入。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_dh_ledger",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】残经夹层是反调不是咒",
+      "keys": ["夹层", "工尺", "残经", "反调"],
+      "content": "SECRET_DH_SUTRA：夹层半页是旧译场留下的反调工尺，用来压住洞窟回声。顺唱会喂大夜歌。这半页是归卷结局的必要一半。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_dh_sutra",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】烽燧灰谱是示警火",
+      "keys": ["灰坑", "芦苇", "改道", "烽燧"],
+      "content": "SECRET_DH_ASH：灰坑半阙与夹层同属一首歌。点燃芦苇是给南道商队的改道信号，不是献祭。这条线通向燃燧结局，可以不进洞窟。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_dh_ash",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】渠壁夜印通向昏暗洞窟",
+      "keys": ["渠壁", "驼印", "风口", "暗道"],
+      "content": "SECRET_DH_KAREZ：指甲印与驿簿青砖记号一致，确认暗道安全。风口后是夜歌昏暗洞窟，窟内没有活物，只有会倒送人声的壁龛。公开后洞窟入口打开。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_dh_karez",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】夜歌只是倒送的人声",
+      "keys": ["夜歌", "壁龛", "回声", "龛沿"],
+      "content": "SECRET_DH_SONG：夜歌不会离窟。它把听见的声音倒着送回。龛沿刻着残卷所缺的下半截。失败时做理智检定，损失 0/1d4。听清之后才能选择归卷或退回烽燧。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_dh_song",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局甲 · 残卷归位",
+      "keys": ["归位", "封缄", "止息"],
+      "content": "SECRET_DH_SEAL：结局甲。把残卷按反调放回壁龛，夜歌停止，沙暴停在墙外，残卷可带走，贺万山、常岁安、马兰英都活着。这是保全卷子的结局。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_dh_end_seal",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局乙 · 烽燧改道",
+      "keys": ["示警", "燃燧", "改道"],
+      "content": "SECRET_DH_FLARE：结局乙。在烽燧点燃芦苇，商队改道，无人死亡，洞窟进沙，残卷只留下拓片。这是保全人命、失去原件的结局。两座钟走满则是失败结局：人被封在驿中，夜歌开始互相应和。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_dh_end_flare",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "coc_dh_cave_blackout",
+      "ruleset": "coc7e-subset",
+      "kind": "hazard",
+      "title": "昏暗洞窟的灯芯骤灭",
+      "subtitle": "敦煌残卷 · 黑暗",
+      "description": "夜歌贴着耳骨一震，昏暗洞窟里所有灯芯同时灭了。风从壁龛里倒灌出来，谁都看不见自己的手。",
+      "effectHint": "场景陷入昏暗。点亮防风马灯或镁粉闪光灯可驱暗并获得势头。也可以先听声辨路。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "listen_wall",
+          "label": "贴壁听夜歌从哪边来",
+          "skill": "聆听",
+          "odds": "聆听 ≤ 技能",
+          "cost": "在黑暗里多停一息",
+          "payoff": "辨清风口方向，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "guard_wick",
+          "label": "护住同伴身边最后一点火星",
+          "skill": "侦查",
+          "odds": "侦查 ≤ 技能",
+          "cost": "自己先被风扑一身沙",
+          "payoff": "看清壁龛的位置，羁绊 +1",
+          "successBond": 1,
+          "failureLuck": -1
+        }
+      ]
+    },
+    {
+      "id": "coc_dh_forked_verse",
+      "ruleset": "coc7e-subset",
+      "kind": "twist",
+      "title": "夜歌分成两句",
+      "subtitle": "敦煌残卷 · 命运岔路",
+      "description": "同一首夜歌在井壁上裂成两句。一句沉回壁龛，像在等那页残卷回家；一句拔高，指向西边还能点燃的烽燧。",
+      "effectHint": "这是分支：归还残卷、退到烽燧示警，或先把受惊的人稳住。三条路都不会立刻杀死任何人。",
+      "choices": [
+        {
+          "id": "restore_scroll",
+          "label": "把残卷按夹层谱归回壁龛",
+          "skill": "图书馆使用",
+          "odds": "图书馆使用 ≤ 技能",
+          "cost": "必须待在洞窟里",
+          "payoff": "夜歌弱下去，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "light_beacon",
+          "label": "退回烽燧，准备点燃示警",
+          "skill": "导航",
+          "odds": "导航 ≤ 技能",
+          "cost": "暂时离开壁龛",
+          "payoff": "找到还干着的芦苇，势头 +1",
+          "successMomentum": 1,
+          "failureLuck": -1
+        },
+        {
+          "id": "steady_hands",
+          "label": "先按住同伴发抖的手",
+          "skill": "心理学",
+          "odds": "心理学 ≤ 技能",
+          "cost": "这一息不选结局",
+          "payoff": "全队缓过神，羁绊 +1、生命 +1",
+          "successBond": 1,
+          "successHp": 1
+        }
+      ]
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_dh_night_road",
+      "title": "驿簿和残经夹层是不是同一条夜路",
+      "requiredClueIds": ["clue_dh_ledger", "clue_dh_sutra"],
+      "hint": "对照天井驿簿的戌时栏和藏窖残经夹层的谱字。",
+      "summary": "驿簿戌时栏和残经夹层谱字咬的是同一条夜路，渠壁上还该有驼队留下的记号。",
+      "unlockClueId": "clue_dh_karez",
+      "unlockClueTitle": "被夜路咬合出来的渠壁记号",
+      "unlockClueSummary": "驼队夜印就在干涸渠壁，顺着风口能找到没有灯的洞窟。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_dh_two_verses",
+      "title": "灰谱和夜歌能不能收成两种活路",
+      "requiredClueIds": ["clue_dh_ash", "clue_dh_song"],
+      "hint": "把烽燧灰里的半阙和洞窟壁龛的下半截放在一起看。",
+      "summary": "灰中的半阙与窟里的下半阙合起来之后，归卷止声和燃燧改道是两条都能活着走出去的路。",
+      "unlockClueId": "clue_dh_end_seal",
+      "unlockClueTitle": "可以先走的归卷之法",
+      "unlockClueSummary": "把残卷按夹层反调放回壁龛北位，第三句唱完夜歌会自己停。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_dh_nightsong", "delta": 1 }
+    }
+  ]
+}
