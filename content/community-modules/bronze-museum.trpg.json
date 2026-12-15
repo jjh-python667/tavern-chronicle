@@ -1,0 +1,581 @@
+{
+  "id": "mod_comm_bronze_museum",
+  "version": "1.0.0",
+  "title": "博物院惊魂夜：青铜饕餮的低语",
+  "subtitle": "CoC 7e 城市博物院考古微恐 · 闭馆后的青铜特展 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["CoC 7e", "城市微恐", "考古调查", "博物院", "多结局"],
+  "rulesetPackId": "coc7e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "当代都市的市立博物院刚刚闭馆。青铜特展的主展品是一件新入藏的商代风格饕餮面具，恒温警报却在清场后独自响起。还留在馆里的四人必须在外包清场队到来前查清面具为什么被挪了位置，并决定把它重新封好，还是把那阵贴耳的低语听完。",
+  "openingNarration": "闭馆音乐放到最后一遍时，青铜特展厅的射灯一盏盏暗下去，只剩主展柜里那张饕餮面具还反着冷光。面具的嘴缝缺了一块旧蜡，恒温警报在修复实验室方向短促地叫了两声又停了。馆长助理沈照微站在监控室门口，手套上沾着一点发绿的粉末，压低声音说：今夜不要单独留在展柜前面。地下库房的门禁刚才闪过一次红灯，她没解释是谁刷的卡。",
+  "scene": {
+    "location": "青铜特展厅",
+    "time": "当代都市 · 闭馆后 22:40",
+    "tension": "微恐调查"
+  },
+  "characterCard": {
+    "id": "char_bm_kp",
+    "name": "守密人 · 青铜特展夜",
+    "description": "一座刚闭馆的城市博物院。射灯、恒温机和空荡的大理石地面把声音放得很大，青铜面具的低语更像设备共振，而不是当场现形的怪物。",
+    "personality": "克制、具体、把调查步骤交给玩家。恐怖来自错位的编号、掐掉的监控和会顺着刻槽蔓延的绿锈。",
+    "scenario": "闭馆后的青铜特展。四名还没离开的人要查清饕餮面具为何离开原位，并在清场队到达前做出封缄或应答的选择。",
+    "firstMes": "闭馆音乐放到最后一遍时，青铜特展厅的射灯一盏盏暗下去，只剩主展柜里那张饕餮面具还反着冷光。恒温警报在修复实验室方向短促地叫了两声又停了。",
+    "mesExample": "",
+    "narrativeGuidance": "轮流给修复、安保、历史和古文字四个位置可做的事。灯光熄灭时提醒照明道具可用。线索未解锁前，不要说出暗格开法和蜡封步骤。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_bm_song",
+      "name": "宋小满",
+      "occupation": "文物修复实习生",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 65,
+      "maxSan": 65,
+      "mp": 13,
+      "maxMp": 13,
+      "luck": 62,
+      "attributes": { "力量": 40, "体质": 55, "体型": 50, "敏捷": 70, "外貌": 60, "智力": 75, "意志": 65, "教育": 70 },
+      "skills": {
+        "侦查": 65,
+        "聆听": 50,
+        "图书馆使用": 55,
+        "考古学": 70,
+        "化学": 65,
+        "历史": 55,
+        "艺术与手艺": 70,
+        "机械维修": 60,
+        "急救": 45,
+        "心理学": 40,
+        "说服": 45,
+        "闪避": 50,
+        "潜行": 40,
+        "神秘学": 30,
+        "电气维修": 25,
+        "话术": 35,
+        "格斗": 30,
+        "威吓": 25
+      },
+      "inventory": ["修复头灯", "薄荷安神片", "细铜錾", "牛皮手套", "样本试管"],
+      "gear": [
+        { "id": "inv_bm_song_lamp", "name": "修复头灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_bm_song_mint", "name": "薄荷安神片", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "restore_san", "amount": 2 } },
+        { "id": "inv_bm_song_chisel", "name": "细铜錾", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "conditions": [],
+      "notes": "【文物修复】力量40 体质55 体型50 敏捷70 外貌60 智力75 意志65 教育70。生命10（体质+体型）/10，理智65，魔法13，幸运62，伤害加值0。考古学、化学与艺术与手艺最高，负责看锈、修蜡封和操作恒温柜。头灯可驱散昏暗。"
+    },
+    {
+      "id": "inv_bm_ma",
+      "name": "马守夜",
+      "occupation": "夜班安保",
+      "hp": 13,
+      "maxHp": 13,
+      "san": 55,
+      "maxSan": 55,
+      "mp": 11,
+      "maxMp": 11,
+      "luck": 58,
+      "attributes": { "力量": 65, "体质": 70, "体型": 60, "敏捷": 62, "外貌": 45, "智力": 50, "意志": 55, "教育": 48 },
+      "skills": {
+        "侦查": 65,
+        "聆听": 70,
+        "电气维修": 65,
+        "机械维修": 55,
+        "格斗": 70,
+        "闪避": 65,
+        "潜行": 55,
+        "威吓": 60,
+        "急救": 50,
+        "心理学": 35,
+        "说服": 40,
+        "图书馆使用": 30,
+        "考古学": 20,
+        "历史": 25,
+        "化学": 20,
+        "神秘学": 15,
+        "话术": 30,
+        "艺术与手艺": 15
+      },
+      "inventory": ["值班手电", "急救绷带", "铜哨", "门禁卡", "橡胶警棍"],
+      "gear": [
+        { "id": "inv_bm_ma_lamp", "name": "值班手电", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_bm_ma_bandage", "name": "急救绷带", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "1d3" } },
+        { "id": "inv_bm_ma_whistle", "name": "铜哨", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } }
+      ],
+      "conditions": [],
+      "notes": "【夜班安保】力量65 体质70 体型60 敏捷62 外貌45 智力50 意志55 教育48。生命13，理智55，魔法11，幸运58，伤害加值+1d4，体格1。聆听、电气维修与格斗最高，负责监控回放、门禁和挡在队伍前面。手电可驱散昏暗，绷带可急救。"
+    },
+    {
+      "id": "inv_bm_jiang",
+      "name": "江晚禾",
+      "occupation": "历史系研究生",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 60,
+      "maxSan": 60,
+      "mp": 12,
+      "maxMp": 12,
+      "luck": 64,
+      "attributes": { "力量": 45, "体质": 50, "体型": 55, "敏捷": 60, "外貌": 65, "智力": 80, "意志": 60, "教育": 80 },
+      "skills": {
+        "历史": 80,
+        "图书馆使用": 75,
+        "心理学": 70,
+        "说服": 65,
+        "话术": 65,
+        "侦查": 60,
+        "聆听": 55,
+        "考古学": 55,
+        "闪避": 40,
+        "急救": 40,
+        "潜行": 35,
+        "神秘学": 40,
+        "化学": 30,
+        "机械维修": 25,
+        "电气维修": 20,
+        "格斗": 25,
+        "威吓": 30,
+        "艺术与手艺": 35
+      },
+      "inventory": ["袖珍手电", "安神香囊", "摘录卡片", "调研笔记本", "馆内临时证"],
+      "gear": [
+        { "id": "inv_bm_jiang_lamp", "name": "袖珍手电", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_bm_jiang_sachet", "name": "安神香囊", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "restore_san", "amount": 2 } },
+        { "id": "inv_bm_jiang_card", "name": "摘录卡片", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "conditions": [],
+      "notes": "【档案与交涉】力量45 体质50 体型55 敏捷60 外貌65 智力80 意志60 教育80。生命10，理智60，魔法12，幸运64，伤害加值0。历史、图书馆使用、心理学与话术最高，负责对展签、账册和在场的人。幸运较高，适合在差一点成功时烧幸运。袖珍手电可驱散昏暗。"
+    },
+    {
+      "id": "inv_bm_pei",
+      "name": "裴疏桐",
+      "occupation": "古文字学者",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 70,
+      "maxSan": 70,
+      "mp": 14,
+      "maxMp": 14,
+      "luck": 48,
+      "attributes": { "力量": 40, "体质": 55, "体型": 50, "敏捷": 55, "外貌": 55, "智力": 85, "意志": 70, "教育": 85 },
+      "skills": {
+        "考古学": 75,
+        "历史": 75,
+        "神秘学": 70,
+        "图书馆使用": 70,
+        "侦查": 60,
+        "聆听": 55,
+        "心理学": 55,
+        "说服": 50,
+        "话术": 45,
+        "化学": 40,
+        "闪避": 35,
+        "潜行": 30,
+        "机械维修": 25,
+        "电气维修": 15,
+        "急救": 35,
+        "格斗": 20,
+        "艺术与手艺": 40,
+        "威吓": 25
+      },
+      "inventory": ["拓印灯", "朱砂符纸", "静心茶饼", "宣纸拓包", "铜尺"],
+      "gear": [
+        { "id": "inv_bm_pei_lamp", "name": "拓印灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_bm_pei_talisman", "name": "朱砂符纸", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "inv_bm_pei_tea", "name": "静心茶饼", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "restore_san", "amount": 1 } }
+      ],
+      "conditions": [],
+      "notes": "【铭文释读】力量40 体质55 体型50 敏捷55 外貌55 智力85 意志70 教育85。生命10，理智70，魔法14，幸运48，伤害加值0。考古学、历史与神秘学最高，理智也最稳，负责拓片和判断铭文该不该读出声。幸运偏低，少用烧幸运。拓印灯可驱散昏暗。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_bm_radio",
+      "name": "闭馆广播",
+      "roleHint": "循环播放清场通知。句子偶尔被一声很近的金属轻响盖过去，但广播本身不回答问题。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_bm_exhibit",
+      "name": "青铜特展厅",
+      "aliases": ["特展厅", "展厅"],
+      "connectedTo": ["loc_bm_control", "loc_bm_lab"],
+      "publicDescription": "大理石地面还留着最后一批观众的湿鞋印。主展柜里的饕餮面具嘴缝缺蜡，射灯已经灭了大半，展签被谁翻到了背面。",
+      "tensionHint": "射灯将尽 · 展柜冷光",
+      "gmNotes": "SECRET_BM_NOTE_EXHIBIT：展签背面的铅笔号是库房原位，不是展陈号。不要在玩家查展签之前主动念出编号差。"
+    },
+    {
+      "id": "loc_bm_control",
+      "name": "中控监控室",
+      "aliases": ["监控室", "中控室"],
+      "connectedTo": ["loc_bm_exhibit", "loc_bm_lab"],
+      "publicDescription": "一排监视器只剩雪花和展厅的残影。值夜灯把操作台照得很昏，硬盘柜的指示灯停在暂停。沈照微通常守在这里。",
+      "tensionHint": "值夜昏暗 · 屏幕雪花",
+      "gmNotes": "SECRET_BM_NOTE_CONTROL：四十七秒缺口是手动暂停。暂停权限来自沈的值夜账号。玩家未查监控前不要说明是谁按的暂停。"
+    },
+    {
+      "id": "loc_bm_lab",
+      "name": "恒温修复实验室",
+      "aliases": ["修复实验室", "修复室", "实验室"],
+      "connectedTo": ["loc_bm_exhibit", "loc_bm_control", "loc_bm_vault"],
+      "publicDescription": "玻璃隔间里恒湿机还在转。修复台上摊着显微镜、棉签和一管未封口的绿色粉末。通往下层的货运电梯门关着，面板亮着红字。",
+      "tensionHint": "恒湿机低频嗡鸣",
+      "gmNotes": "SECRET_BM_NOTE_LAB：红字电梯在监控线索公开后才接受下楼。绿锈样本在台面，不是活物。"
+    },
+    {
+      "id": "loc_bm_vault",
+      "name": "地下文物库房",
+      "aliases": ["文物库房", "库房"],
+      "connectedTo": ["loc_bm_lab", "loc_bm_niche"],
+      "lockedByClueId": "clue_bm_feed",
+      "publicDescription": "应急灯只剩角落一盏，过道黑得要举手电才看得清架号。空气又干又冷，木箱标签有的已经褪成空白。这里是昏暗节点。",
+      "tensionHint": "昏暗封闭 · 恒温嗡鸣",
+      "gmNotes": "SECRET_BM_NOTE_VAULT：北墙空心砖要等暗账线索之后才对玩家可用。库房本身没有第二把机械锁。"
+    },
+    {
+      "id": "loc_bm_niche",
+      "name": "封存祭器暗格",
+      "aliases": ["祭器暗格", "暗格"],
+      "connectedTo": ["loc_bm_vault"],
+      "lockedByClueId": "clue_bm_ledger",
+      "publicDescription": "墙砖后让出半人宽的夹缝，里面没有灯。青铜冷气贴着耳膜，像有人在很近的地方用气声说话。这是另一处昏暗节点。",
+      "tensionHint": "暗格无灯 · 低语贴耳",
+      "gmNotes": "SECRET_BM_NOTE_NICHE：结局在此分流。蜡封归位则低语停止；把铭文应答出声则封缄被念开。不要替玩家选择。"
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_bm_whisper",
+      "title": "饕餮低语扩散",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "低语盖过了闭馆广播。若还没决定封缄或应答，众人会先失去方向。"
+    },
+    {
+      "id": "clk_bm_lockup",
+      "title": "外包清场倒计时",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "SECRET_BM_CLOCK_LOCKUP：外包清场队打开正门，把人请出展厅。面具仍未处理，低语留到下一个闭馆夜。此为停滞结局，仅主持可见。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_bm_shen",
+      "name": "馆长助理沈照微",
+      "attitude": "wary",
+      "locationId": "loc_bm_control",
+      "personality": "说话前会先看一眼监控墙，句子很短。",
+      "favoredSkills": ["心理学", "说服"],
+      "publicSummary": "值夜的馆长助理，袖口沾着发绿的粉末，反复提醒大家不要单独留在展柜前。",
+      "gmAgenda": "SECRET_BM_AGENDA_SHEN：她把面具挪离展签原位，是为了让巡查拍不到那段不该留下的画面。",
+      "secretHint": "SECRET_BM_HINT_SHEN：她的值夜账号能进入硬盘第三分区，那里夹着一段被亲手暂停的无声画面。",
+      "memories": ["闭馆广播已经放到最后一遍。"]
+    },
+    {
+      "id": "npc_bm_liang",
+      "name": "青铜修复顾问梁石",
+      "attitude": "neutral",
+      "locationId": "loc_bm_lab",
+      "personality": "手套没摘，解释颜色时会不自觉压低声音。",
+      "favoredSkills": ["考古学", "化学"],
+      "publicSummary": "受聘过夜的修复顾问，守在恒温台边，坚持那些绿色粉末只是普通氧化。",
+      "gmAgenda": "SECRET_BM_AGENDA_LIANG：他想在清场前私下把祭器处理掉，免得绿锈被写成他的修复事故。",
+      "secretHint": "SECRET_BM_HINT_LIANG：恒温柜下层有他没签名的蜡封配方纸条，上面写着操作时温度必须稳住。",
+      "memories": ["他今晚没有在访客簿上补第二笔签名。"]
+    },
+    {
+      "id": "npc_bm_zhou",
+      "name": "特展讲解员周晚棠",
+      "attitude": "wary",
+      "locationId": "loc_bm_exhibit",
+      "personality": "讲解词很熟，一提到饕餮纹就改口去说年代。",
+      "favoredSkills": ["历史", "话术"],
+      "publicSummary": "还没走的讲解员，胸牌别得端正，提到这件面具的来历时会突然换一套说法。",
+      "gmAgenda": "SECRET_BM_AGENDA_ZHOU：她背的是一份已被撤下的旧说明，把面具写成不该公开展出的封存件。",
+      "secretHint": "SECRET_BM_HINT_ZHOU：旧讲解词复印件塞在胸牌夹层，注明原存放点在库房北墙的空心砖后。",
+      "memories": ["她把今晚的讲解词临时换成了年代介绍。"]
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_bm_plaque",
+      "title": "错位的饕餮展签",
+      "summary": "展签正面印着展陈甲号，底座内侧的铅笔号却是库房乙号。面具昨夜被人从原位挪进了这只柜子。",
+      "triggerCondition": "在青铜特展厅检查展签、铭牌或展柜编号",
+      "check": {
+        "keywords": ["展签", "铭牌", "编号", "展柜"],
+        "skills": ["侦查", "图书馆使用", "历史"],
+        "difficulty": "regular",
+        "locationId": "loc_bm_exhibit"
+      }
+    },
+    {
+      "id": "clue_bm_feed",
+      "title": "监控底噪里的断电缺口",
+      "summary": "二十二点十七分到十八分之间，监控被手动暂停。暂停结束后，货运电梯的红灯亮起，库房门禁才重新接受下行。",
+      "triggerCondition": "在中控监控室回放监控、听底噪或查断电记录",
+      "check": {
+        "keywords": ["监控", "回放", "底噪", "断电"],
+        "skills": ["聆听", "电气维修", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_bm_control",
+        "clockDelta": { "clockId": "clk_bm_lockup", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_bm_patina",
+      "title": "顺着刻槽爬行的绿锈",
+      "summary": "显微镜下，绿色粉末沿着刻槽往外走，不是均匀氧化。修复台温度已经掉到设定值以下。",
+      "triggerCondition": "在恒温修复实验室查看绿锈、样本、修复台或显微镜",
+      "check": {
+        "keywords": ["绿锈", "样本", "修复台", "显微镜"],
+        "skills": ["化学", "考古学", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_bm_lab",
+        "requires": "clue_bm_plaque",
+        "clockDelta": { "clockId": "clk_bm_whisper", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_bm_ledger",
+      "title": "库房调拨暗账",
+      "summary": "木箱里的账册把这件面具记成未展出的封存件，并写明原格在库房北墙之后。货运记录的经手栏是空的。",
+      "triggerCondition": "在地下文物库房翻查暗账、调拨记录、木箱或账册",
+      "check": {
+        "keywords": ["暗账", "调拨", "木箱", "账册"],
+        "skills": ["图书馆使用", "历史", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_bm_vault",
+        "requiresAll": ["clue_bm_patina", "clue_bm_feed"]
+      }
+    },
+    {
+      "id": "clue_bm_rubbing",
+      "title": "暗格铭文的正读",
+      "summary": "拓片显示铭文是一段封存口诀，末三字被旧蜡盖住。正着读会把封缄念开，按原位盖蜡才会停声。",
+      "triggerCondition": "在封存祭器暗格辨认拓片、铭文或正读",
+      "check": {
+        "keywords": ["拓片", "铭文", "正读", "封存口诀"],
+        "skills": ["考古学", "神秘学", "历史"],
+        "difficulty": "regular",
+        "locationId": "loc_bm_niche",
+        "requires": "clue_bm_ledger",
+        "sanFailureLoss": "1d4"
+      }
+    },
+    {
+      "id": "clue_bm_seal",
+      "title": "结局 · 蜡封归位",
+      "summary": "蜡封按回嘴缝，面具回到暗格原位。低语随着恒湿机的嗡鸣一起停了，闭馆的灯重新只照大理石。",
+      "triggerCondition": "在暗格把蜡封归位或按回嘴缝",
+      "check": {
+        "keywords": ["蜡封", "归位", "嘴缝"],
+        "verbs": ["归位", "按", "封"],
+        "skills": ["考古学", "机械维修", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_bm_niche",
+        "requiresAll": ["clue_bm_rubbing", "clue_bm_patina"],
+        "clockDelta": { "clockId": "clk_bm_whisper", "delta": -1 }
+      }
+    },
+    {
+      "id": "clue_bm_whisper",
+      "title": "结局 · 低语应答",
+      "summary": "有人把耳语应答出声。封缄被念开，面具表面恢复光洁，但每个人都记住了一句不该记住的气声。",
+      "triggerCondition": "在暗格倾听并回应耳语",
+      "check": {
+        "keywords": ["耳语", "低语", "回应"],
+        "verbs": ["回应", "倾听"],
+        "skills": ["神秘学", "心理学", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_bm_niche",
+        "requiresAll": ["clue_bm_rubbing", "clue_bm_feed"],
+        "sanFailureLoss": "1d6",
+        "clockDelta": { "clockId": "clk_bm_whisper", "delta": 1 }
+      }
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_bm_same_night",
+      "title": "展签错位和监控缺口是不是同一夜",
+      "requiredClueIds": ["clue_bm_plaque", "clue_bm_feed"],
+      "hint": "把特展厅翻过去的展签，和监控室里那段被暂停的画面放在一起看。",
+      "summary": "SECRET_BM_DED_NIGHT：编号被改写的时间和监控暂停是同一夜，绿锈从那一夜才开始顺着刻槽走。",
+      "unlockClueId": "clue_bm_patina",
+      "unlockClueTitle": "刻槽里新长出的绿锈",
+      "unlockClueSummary": "SECRET_BM_UNLOCK_PATINA：两条记录对齐之后，才能断定绿锈是挪位当夜才爬上刻槽的。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_bm_return_or_answer",
+      "title": "绿锈账册指向的原位该怎么处理",
+      "requiredClueIds": ["clue_bm_patina", "clue_bm_ledger"],
+      "hint": "把修复台上的绿锈观察，和库房木箱里的调拨记录对照。",
+      "summary": "SECRET_BM_DED_SLOT：绿锈爬槽和空白经手栏指向同一件不该离格的封存品，下一步在北墙之后。",
+      "unlockClueId": "clue_bm_rubbing",
+      "unlockClueTitle": "该正读还是该盖住的铭文",
+      "unlockClueSummary": "SECRET_BM_UNLOCK_RUB：原位铭文可以盖住，也可以被读开，两种做法不会同时成立。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_bm_lockup", "delta": 1 }
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "市立博物院青铜特展公开导览",
+      "keys": ["博物院", "青铜特展", "闭馆", "饕餮", "城市"],
+      "content": "市立博物院本季青铜特展在闭馆后只留值夜与修复人员。主展柜陈列一件商代风格饕餮面具，说明牌写着近期入藏。调查用百分骰，普通成功是掷出小于等于技能。照明道具可以驱散突然熄灯后的昏暗。本页不含未公开的库房手续。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 80,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】错位展签",
+      "keys": ["展签", "铭牌", "编号", "展柜"],
+      "content": "SECRET_BM_PLAQUE：铅笔号是入库原位。面具是闭馆后被从库房格挪进展柜的，展签被翻到背面用来拖时间。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_bm_plaque",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】手动暂停的监控",
+      "keys": ["监控", "回放", "底噪", "断电"],
+      "content": "SECRET_BM_FEED：缺口不是断电，是值夜账号手动暂停。暂停结束后电梯红灯熄灭，库房下行恢复。低语在暂停期间只剩底噪。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_bm_feed",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】活性绿锈",
+      "keys": ["绿锈", "样本", "修复台", "显微镜"],
+      "content": "SECRET_BM_PATINA：粉末沿刻槽蔓延，因为封蜡被揭掉后恒湿失效。它不是生物，也不会追人。把温度拉回设定并重新盖蜡就能止住。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_bm_patina",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】未署名的调拨暗账",
+      "keys": ["暗账", "调拨", "木箱", "账册"],
+      "content": "SECRET_BM_LEDGER：账册证明面具属于封存件，北墙空心砖后才是原格。经手栏空白，说明这次上展没有办正式出库。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_bm_ledger",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】封存口诀的两种读法",
+      "keys": ["拓片", "铭文", "正读", "封存口诀"],
+      "content": "SECRET_BM_RUBBING：口诀末三字被蜡盖住。盖住是封，读出是开。低语是青铜在干燥空气里的共振，读出声会把共振固定成共享的幻听。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_bm_rubbing",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】蜡封归位结局",
+      "keys": ["蜡封", "归位", "嘴缝"],
+      "content": "SECRET_BM_SEAL：按回蜡封并放回暗格后，共振停止，绿锈不再蔓延。四人可以正常等到清场登记，面具不再参展。这是封缄结局。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_bm_seal",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】低语应答结局",
+      "keys": ["耳语", "低语", "回应"],
+      "content": "SECRET_BM_WHISPER：应答会把封缄念开。现场立刻安静，理智按失败损失结算，众人离开时都带着同一句气声。这是应答结局，与蜡封结局互斥，由玩家在暗格选择。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_bm_whisper",
+      "priority": 168,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "coc_bm_blackout",
+      "ruleset": "coc7e-subset",
+      "kind": "hazard",
+      "title": "特展层应急灯全灭",
+      "subtitle": "博物院惊魂夜 · 昏暗",
+      "description": "恒湿机猛地沉了一档，走廊应急灯一起熄灭。大理石地面消失在黑里，只剩面具方向一点极弱的冷光。",
+      "effectHint": "场景陷入昏暗。点亮手电、头灯或拓印灯可恢复视野。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "bm_feel_wall",
+          "label": "贴着墙摸向下一个门口",
+          "skill": "侦查",
+          "odds": "侦查 ≤ 技能",
+          "cost": "暂时看不见脚下",
+          "payoff": "摸到门框，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "bm_hold_sleeve",
+          "label": "让同伴握住彼此的袖口",
+          "skill": "心理学",
+          "odds": "心理学 ≤ 技能",
+          "cost": "停住半步",
+          "payoff": "羁绊 +1，心神稍稳",
+          "successBond": 1,
+          "successLuck": 1,
+          "failureLuck": -1
+        }
+      ]
+    },
+    {
+      "id": "coc_bm_ear",
+      "ruleset": "coc7e-subset",
+      "kind": "twist",
+      "title": "面具贴着耳廓出声",
+      "subtitle": "博物院惊魂夜 · 分支",
+      "description": "干燥的空气里，青铜面突然贴得很近，像在等一个音节。蜡还在工具盘上，没有人强迫你现在就决定结局。",
+      "effectHint": "先听半个音节，或先把嘴缝堵住。真正的结局仍要在暗格用调查行动完成。",
+      "choices": [
+        {
+          "id": "bm_half_syllable",
+          "label": "只听半个音节",
+          "skill": "神秘学",
+          "odds": "神秘学 ≤ 技能",
+          "cost": "可能多听进一个字",
+          "payoff": "记下节奏，势头 +1",
+          "successMomentum": 1,
+          "failureLuck": -1
+        },
+        {
+          "id": "bm_stop_gap",
+          "label": "先用软蜡堵住嘴缝",
+          "skill": "机械维修",
+          "odds": "机械维修 ≤ 技能",
+          "cost": "手上沾满蜡屑",
+          "payoff": "声音顿一下，羁绊 +1",
+          "successBond": 1,
+          "successMomentum": 1,
+          "failureHp": -1
+        }
+      ]
+    }
+  ]
+}
