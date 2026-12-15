@@ -1,0 +1,648 @@
+{
+  "id": "mod_comm_shanghai_paramount",
+  "version": "1.0.0",
+  "title": "百乐门夜曲：1936 消失的头牌歌女",
+  "subtitle": "CoC 7e 1936 民国上海爵士悬疑 · 愚园路百乐门 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["CoC 7e", "1936", "民国上海", "爵士悬疑", "百乐门", "社区模组"],
+  "rulesetPackId": "coc7e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "1936 年 8 月的上海，愚园路百乐门的镜面灯球停在半圈。头牌歌女白夜莺在未完成的《夜曲》间奏里不见了，麦架还是热的。封场之前，你们得在舞池、化妆间、唱片库、二楼走廊和那扇上了锁的顶层门之间，把人找回来。",
+  "openingNarration": "一九三六年八月十四日，星期五，二十三点四十分。愚园路百乐门的弹簧地板还在轻轻回弹，镜面灯球却卡在半圈，钨丝灯一排排暗下去。乐池里小提琴悬在一个没写完的长音上，萨克斯只吹出半小节气声。主唱麦架空着，话筒网罩仍有余温。领班白牡丹把折扇合拢，声音压得很低：「各位，白夜莺只是去补妆。曲子还没完，请先别惊动舞客。」后台方向传来一阵仓促的高跟鞋，二楼包厢走廊的壁灯灭了一半。窗外是租界的夜，窗内这首《夜曲》少了一个人。",
+  "scene": {
+    "location": "百乐门舞厅主池",
+    "time": "1936年8月14日 · 星期五 · 23:40",
+    "tension": "爵士悬疑 · 灯球将熄"
+  },
+  "characterCard": {
+    "id": "char_sp_kp",
+    "name": "守密人 · 百乐门夜曲",
+    "description": "一座 1933 年开业的上海舞厅：弹簧地板、镜面灯球、乐池与二楼包厢。今晚的灯比往常暗，头牌的位子是空的。",
+    "personality": "克制、有爵士乐的休止符感。先写铜管、脂粉、汗湿的领口与未完成的旋律，再让线索自己浮出来。",
+    "scenario": "1936 年夏夜的百乐门。头牌歌女白夜莺在《夜曲》间奏中离开主唱位，封场之前她还可能在这栋楼里。",
+    "firstMes": "一九三六年八月十四日，星期五，二十三点四十分。愚园路百乐门的弹簧地板还在轻轻回弹，镜面灯球却卡在半圈。主唱麦架空着，话筒仍有余温。领班白牡丹合拢折扇：「白夜莺只是去补妆。曲子还没完，请先别惊动舞客。」",
+    "mesExample": "",
+    "narrativeGuidance": "保持民国上海爵士悬疑的克制笔触，用乐句、灯光和衣料写气氛。未公开的线索不要提前说破。玩家走到关键证据后，让他们自己选择把事情做亮，还是把人悄悄送走。若封场或离岸的时钟走满，再把场面收到舞厅门外。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_sp_shen",
+      "name": "沈砚舟",
+      "occupation": "巡捕房探员",
+      "hp": 13,
+      "maxHp": 13,
+      "san": 60,
+      "maxSan": 60,
+      "mp": 12,
+      "maxMp": 12,
+      "luck": 55,
+      "attributes": {
+        "力量": 60,
+        "体质": 70,
+        "体型": 65,
+        "敏捷": 55,
+        "外貌": 50,
+        "智力": 65,
+        "意志": 60,
+        "教育": 60,
+        "移动": 7,
+        "体格": 1
+      },
+      "skills": {
+        "信用": 30,
+        "侦查": 70,
+        "格斗": 60,
+        "射击": 45,
+        "法律": 40,
+        "心理学": 50,
+        "威吓": 45,
+        "聆听": 45,
+        "话术": 40,
+        "图书馆使用": 40,
+        "潜行": 35,
+        "说服": 30,
+        "急救": 40,
+        "闪避": 32,
+        "锁匠": 20,
+        "汽车驾驶": 20,
+        "攀爬": 20,
+        "跳跃": 20,
+        "游泳": 20,
+        "投掷": 20,
+        "妙手": 10,
+        "乔装": 5,
+        "历史": 5,
+        "会计": 5,
+        "神秘学": 5,
+        "机械维修": 10,
+        "追踪": 10,
+        "取悦": 15,
+        "母语（中文）": 60
+      },
+      "inventory": ["黄铜手电", "急救绷带", "撬锁工具", "点三八左轮", "手铐", "巡捕房铜牌", "随身记事本"],
+      "gear": [
+        { "id": "inv_sp_shen_lamp", "name": "黄铜手电", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_sp_shen_bandage", "name": "急救绷带", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "1d3" } },
+        { "id": "inv_sp_shen_picks", "name": "撬锁工具", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "defaultAttack": { "name": "点三八左轮", "skillOrBonus": 45, "damage": "1d10" },
+      "conditions": [],
+      "notes": "力量 60　体质 70　体型 65　敏捷 55　外貌 50　智力 65　意志 60　教育 60。伤害加值 +1d4，体格 1，移动 7。生命 13，理智 60／60，魔法 12／12，幸运 55。职业点上限 240（EDU×4），兴趣点上限 130（INT×2）。年龄 34。老闸捕房借调而来，警情栏只写着「舞女失联」。黄铜手电可驱散昏暗，撬锁工具能在铁门前添一枚奖励骰。"
+    },
+    {
+      "id": "inv_sp_lin",
+      "name": "林晚晴",
+      "occupation": "洋行翻译",
+      "hp": 9,
+      "maxHp": 9,
+      "san": 65,
+      "maxSan": 65,
+      "mp": 13,
+      "maxMp": 13,
+      "luck": 60,
+      "attributes": {
+        "力量": 40,
+        "体质": 50,
+        "体型": 45,
+        "敏捷": 70,
+        "外貌": 75,
+        "智力": 80,
+        "意志": 65,
+        "教育": 85,
+        "移动": 8,
+        "体格": 0
+      },
+      "skills": {
+        "其他语言（英语）": 70,
+        "信用": 35,
+        "话术": 65,
+        "说服": 60,
+        "图书馆使用": 65,
+        "心理学": 50,
+        "会计": 30,
+        "法律": 30,
+        "历史": 21,
+        "其他语言（法语）": 40,
+        "侦查": 45,
+        "聆听": 50,
+        "潜行": 35,
+        "闪避": 40,
+        "格斗": 30,
+        "急救": 35,
+        "威吓": 20,
+        "魅惑": 35,
+        "乔装": 21,
+        "汽车驾驶": 20,
+        "攀爬": 20,
+        "母语（中文）": 85,
+        "神秘学": 5,
+        "射击": 20,
+        "取悦": 15
+      },
+      "inventory": ["袖珍手电", "镇静嗅盐", "洋行介绍信", "英汉词典", "派克金笔", "小笔记本"],
+      "gear": [
+        { "id": "inv_sp_lin_lamp", "name": "袖珍手电", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_sp_lin_salts", "name": "镇静嗅盐", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "restore_san", "amount": 1 } },
+        { "id": "inv_sp_lin_letter", "name": "洋行介绍信", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "conditions": [],
+      "notes": "力量 40　体质 50　体型 45　敏捷 70　外貌 75　智力 80　意志 65　教育 85。伤害加值 +0，体格 0，移动 8。生命 9，理智 65／65，魔法 13／13，幸运 60。职业点上限 340（EDU×4），兴趣点上限 160（INT×2）。年龄 27。洋行派她来把场面说圆，她留下是因为主唱麦架还是热的。袖珍手电能照亮唱片库，介绍信可在交涉前取得奖励骰。"
+    },
+    {
+      "id": "inv_sp_zhou",
+      "name": "周慕白",
+      "occupation": "乐队小提琴手",
+      "hp": 11,
+      "maxHp": 11,
+      "san": 55,
+      "maxSan": 55,
+      "mp": 11,
+      "maxMp": 11,
+      "luck": 50,
+      "attributes": {
+        "力量": 50,
+        "体质": 60,
+        "体型": 55,
+        "敏捷": 80,
+        "外貌": 65,
+        "智力": 70,
+        "意志": 55,
+        "教育": 65,
+        "移动": 8,
+        "体格": 0
+      },
+      "skills": {
+        "艺术（小提琴）": 80,
+        "信用": 20,
+        "聆听": 70,
+        "心理学": 45,
+        "话术": 50,
+        "魅惑": 40,
+        "乔装": 15,
+        "侦查": 50,
+        "潜行": 55,
+        "图书馆使用": 40,
+        "说服": 35,
+        "闪避": 45,
+        "格斗": 35,
+        "急救": 30,
+        "威吓": 25,
+        "妙手": 20,
+        "射击": 20,
+        "法律": 5,
+        "母语（中文）": 65,
+        "汽车驾驶": 20,
+        "攀爬": 20,
+        "取悦": 15,
+        "神秘学": 5
+      },
+      "inventory": ["黄铜手电", "安神香囊", "备用琴弦", "小提琴", "乐谱夹", "百乐门乐师胸牌"],
+      "gear": [
+        { "id": "inv_sp_zhou_lamp", "name": "黄铜手电", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_sp_zhou_sachet", "name": "安神香囊", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "restore_san", "amount": 2 } },
+        { "id": "inv_sp_zhou_string", "name": "备用琴弦", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "defaultAttack": { "name": "拳脚", "skillOrBonus": 35, "damage": "1d3" },
+      "conditions": [],
+      "notes": "力量 50　体质 60　体型 55　敏捷 80　外貌 65　智力 70　意志 55　教育 65。伤害加值 +0，体格 0，移动 8。生命 11，理智 55／55，魔法 11／11，幸运 50。职业点上限 260（EDU×4），兴趣点上限 140（INT×2）。年龄 31。他把《夜曲》的桥段写到一半，灯灭时弓子还停在半空。理智偏低，听见不该存在的和声时需要同伴托一下。香囊可回复理智，手电可驱暗。"
+    },
+    {
+      "id": "inv_sp_su",
+      "name": "苏曼",
+      "occupation": "社会新闻记者",
+      "hp": 11,
+      "maxHp": 11,
+      "san": 70,
+      "maxSan": 70,
+      "mp": 14,
+      "maxMp": 14,
+      "luck": 70,
+      "attributes": {
+        "力量": 55,
+        "体质": 60,
+        "体型": 50,
+        "敏捷": 65,
+        "外貌": 60,
+        "智力": 75,
+        "意志": 70,
+        "教育": 80,
+        "移动": 9,
+        "体格": 0
+      },
+      "skills": {
+        "信用": 30,
+        "侦查": 75,
+        "图书馆使用": 65,
+        "心理学": 65,
+        "话术": 65,
+        "说服": 55,
+        "潜行": 40,
+        "法律": 20,
+        "聆听": 55,
+        "艺术（摄影）": 50,
+        "闪避": 40,
+        "格斗": 40,
+        "急救": 40,
+        "威吓": 35,
+        "乔装": 22,
+        "历史": 5,
+        "射击": 20,
+        "母语（中文）": 80,
+        "汽车驾驶": 20,
+        "攀爬": 20,
+        "追踪": 10,
+        "取悦": 15,
+        "妙手": 10,
+        "神秘学": 5
+      },
+      "inventory": ["强光手电", "急救包", "速记碳粉纸", "徕卡相机", "采访证", "备用胶卷"],
+      "gear": [
+        { "id": "inv_sp_su_lamp", "name": "强光手电", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_sp_su_kit", "name": "急救包", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "1d3" } },
+        { "id": "inv_sp_su_carbon", "name": "速记碳粉纸", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "conditions": [],
+      "notes": "力量 55　体质 60　体型 50　敏捷 65　外貌 60　智力 75　意志 70　教育 80。伤害加值 +0，体格 0，移动 9。生命 11，理智 70／70，魔法 14／14，幸运 70。职业点上限 320（EDU×4），兴趣点上限 150（INT×2）。年龄 29。《申报》社会版记者，相机里有一张灯球停转前的空麦架。幸运最高，关键失败时适合烧幸运。强光手电可一次驱散走廊与密室的昏暗。"
+    }
+  ],
+  "aiNpcs": [
+    { "id": "npc_sp_baimudan", "name": "领班白牡丹", "roleHint": "百乐门领班，熟悉今晚的节目单，说话滴水不漏。" },
+    { "id": "npc_sp_laojin", "name": "萨克斯手老金", "roleHint": "驻场萨克斯，把没写完的夜曲又吹了一遍。" },
+    { "id": "npc_sp_taohong", "name": "替唱小桃红", "roleHint": "刚下台的替唱歌女，坚称自己就是今晚的头牌。" }
+  ],
+  "locations": [
+    {
+      "id": "loc_sp_floor",
+      "aliases": ["主池", "舞池", "乐池", "百乐门", "舞厅"],
+      "name": "百乐门舞厅主池",
+      "connectedTo": ["loc_sp_dressing", "loc_sp_boxes"],
+      "publicDescription": "弹簧地板仍在脚底下轻轻回弹。镜面灯球停在半圈，主唱麦架空着，谱架上摊着一份被划过的点歌单。乐池边缘，萨克斯的气息还没散。",
+      "gmNotes": "点歌单在麦架底座。白牡丹就在乐池栏杆旁，停电那一分钟她在场。不要在玩家开口前点明谁换了谁。"
+    },
+    {
+      "id": "loc_sp_dressing",
+      "aliases": ["化妆间", "后台", "镜台", "梳妆台"],
+      "name": "后台化妆间",
+      "connectedTo": ["loc_sp_floor", "loc_sp_records"],
+      "tensionHint": "灯泡围镜 · 脂粉未干",
+      "publicDescription": "一圈灯泡把镜台照得很亮。两支同色口红并排，其中一支没有盖。撕碎的请柬金边散在粉扑旁边，披肩搭在椅背上，还带着舞台的热气。",
+      "gmNotes": "唇印比白夜莺的口型更小。请柬金边能拼出包厢名字，但先让玩家自己对。小桃红若在此处，会抢着坐回镜前。"
+    },
+    {
+      "id": "loc_sp_records",
+      "aliases": ["唱片库", "留声机", "唱片室", "唱片架"],
+      "name": "留声机唱片库",
+      "connectedTo": ["loc_sp_dressing"],
+      "tensionHint": "昏暗节点 · 壁灯只剩一盏",
+      "publicDescription": "昏暗。靠墙的壁灯只剩一只灯丝还亮着，留声机的唱臂停在半空。架子下层落着薄灰，只有一张没有厂牌的醋酸片被抽出来过，边缘还温着。",
+      "gmNotes": "昏暗节点：视觉检定受罚，直到有人点亮手电。试听盘正面是未完成的《夜曲》，反面密纹倒放后是仓单数字，不是咒语。听反面时可要求理智检定。"
+    },
+    {
+      "id": "loc_sp_boxes",
+      "aliases": ["包厢走廊", "二楼", "二楼走廊", "丁香包厢", "走廊"],
+      "name": "二楼包厢走廊",
+      "connectedTo": ["loc_sp_floor", "loc_sp_penthouse"],
+      "tensionHint": "昏暗节点 · 走廊壁灯半灭",
+      "publicDescription": "昏暗的廊子。一半壁灯灭了，地毯吸住脚步。丁香包厢的门虚掩着，侍者托盘扣在墙边，托盘下压着一枚还带着体温的存衣铜牌。走廊尽头是一扇上了闩的窄门。",
+      "gmNotes": "昏暗节点。铜牌是顶层铁门的钥匙牌，不是普通存衣牌。窄门在铜牌线索公开前保持封锁。顾承泽此刻不在包厢里。"
+    },
+    {
+      "id": "loc_sp_penthouse",
+      "aliases": ["顶层密室", "密室", "顶层", "铁门", "阁楼"],
+      "name": "封锁的顶层密室",
+      "connectedTo": ["loc_sp_boxes"],
+      "lockedByClueId": "clue_sp_boxslip",
+      "tensionHint": "昏暗节点 · 窗帘紧闭的封锁密室",
+      "publicDescription": "昏暗，窗帘缝不进光。铁柜半开，柜后有人压着呼吸。桌上一叠未干的复写纸，窗缝里能听见苏州河方向的水声。",
+      "gmNotes": "锁定节点，需「丁香包厢的存衣铜牌」公开后才可进入。亦是昏暗节点。白夜莺还活着，蜷在铁柜后面。契约副本在复写纸里。若 gm_only 时钟走满而结局线索尚未成立，汽艇离岸，人被当作货物带走，这是坏结局。"
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_sp_closing",
+      "title": "百乐门封场倒计时",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "舞厅打烊，巡捕封门。现场若还没做选择，线索会被连夜清走。"
+    },
+    {
+      "id": "clk_sp_evac",
+      "title": "苏州河汽艇的离岸时刻",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "坏结局：汽艇离开苏州河码头。若白夜莺仍未被玩家选择公开或送走，她会和那叠复写纸一起离岸。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_sp_baimudan",
+      "name": "领班白牡丹",
+      "attitude": "wary",
+      "locationId": "loc_sp_floor",
+      "publicSummary": "旗袍盘扣一丝不苟的舞厅领班，反复说歌女只是去补妆，折扇却合得太紧。",
+      "personality": "笑得很标准。一提到空着的麦架，扇骨就会轻轻敲一下掌心。",
+      "favoredSkills": ["话术", "心理学", "说服"],
+      "memories": ["她把今晚的节目单改过一次。"],
+      "secretHint": "扇骨第三档里夹着一张未入账的封口银票，停电时她亲手把小桃红按上主唱位。",
+      "gmAgenda": "白牡丹收过顾承泽的封口银票，仍想把夜莺留在台上；被信任后才会指出无厂牌醋酸片在唱片库最下层。"
+    },
+    {
+      "id": "npc_sp_laojin",
+      "name": "萨克斯手老金",
+      "attitude": "neutral",
+      "locationId": "loc_sp_records",
+      "publicSummary": "驻场萨克斯，指腹全是老茧。他坚持把那首没写完的《夜曲》又吹了一遍，眼睛却不看主唱麦架。",
+      "personality": "话少，只在节拍上肯多说半句。急了就用哨片敲谱架。",
+      "favoredSkills": ["聆听", "心理学", "话术"],
+      "memories": ["他坚持把没写完的桥段又吹了一遍。"],
+      "secretHint": "他只对夜莺演示过倒扣唱针：第三乐句把弓子拖过四拍，仓单数字会从密纹里浮出来。",
+      "gmAgenda": "老金亲手刻过反面密纹，害怕巡捕把醋酸片当赃物抄走，因此只向肯跟他合拍的人承认自己知情。"
+    },
+    {
+      "id": "npc_sp_taohong",
+      "name": "替唱小桃红",
+      "attitude": "wary",
+      "locationId": "loc_sp_dressing",
+      "publicSummary": "妆是新的，耳后却有一道被拽过的红印。她一口咬定台上的人就是自己，声音却发飘。",
+      "personality": "先否认，再讨好。被问到包厢时会去摸披肩的左襟。",
+      "favoredSkills": ["心理学", "话术", "说服"],
+      "memories": ["她坚持台上的人就是她自己。"],
+      "secretHint": "金丝披肩左襟夹层缝着丁香铜牌，牌齿对的是顶层铁门而不是存衣钩。",
+      "gmAgenda": "小桃红的弟弟船票扣在顾承泽手里，她替唱是为了换船票，不是为了把夜莺推进密室。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_sp_setlist",
+      "title": "被划掉的第三支曲子",
+      "summary": "主唱麦架底座的点歌单把第三支《夜曲》划掉，旁边写着「换人，勿问」，墨水还没干。",
+      "triggerCondition": "在舞厅主池查看点歌单、麦架或乐谱",
+      "check": {
+        "keywords": ["点歌单", "曲目", "夜曲", "麦架", "乐谱", "主池", "舞池"],
+        "skills": ["侦查", "聆听", "话术"],
+        "difficulty": "regular",
+        "locationId": "loc_sp_floor",
+        "clockDelta": { "clockId": "clk_sp_closing", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_sp_vanity",
+      "title": "镜台上偏小的唇印",
+      "summary": "镜台两支同色口红只开了一支。撕碎请柬的金边拼回去是一间包厢的名字，唇印比头牌的口型更小。",
+      "triggerCondition": "在后台化妆间检查口红、唇印、请柬或披肩",
+      "check": {
+        "keywords": ["口红", "唇印", "请柬", "镜台", "化妆", "披肩", "后台"],
+        "skills": ["侦查", "心理学", "潜行"],
+        "difficulty": "regular",
+        "locationId": "loc_sp_dressing"
+      }
+    },
+    {
+      "id": "clue_sp_acetate",
+      "title": "没有厂牌的醋酸试听盘",
+      "summary": "唱片库底层有一张无厂牌醋酸片。正面是没写完的旋律，反面密纹倒放后读出一串外滩仓单数字。",
+      "triggerCondition": "在留声机唱片库查试听盘、唱针或架子最下层",
+      "check": {
+        "keywords": ["唱片", "试听盘", "留声机", "唱针", "醋酸", "倒放", "密纹"],
+        "skills": ["图书馆使用", "聆听", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_sp_records",
+        "requiresAny": ["clue_sp_setlist", "clue_sp_vanity"],
+        "sanFailureLoss": "1d3"
+      }
+    },
+    {
+      "id": "clue_sp_boxslip",
+      "title": "丁香包厢的存衣铜牌",
+      "summary": "二楼侍者托盘下压着一枚丁香包厢的存衣铜牌，牌背刻着顶层铁门的齿位，持牌才能叫开那扇封锁的窄门。",
+      "triggerCondition": "在二楼包厢走廊寻找铜牌、托盘或丁香包厢",
+      "check": {
+        "keywords": ["铜牌", "存衣", "包厢", "丁香", "钥匙", "收据", "走廊"],
+        "skills": ["话术", "心理学", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_sp_boxes",
+        "requires": "clue_sp_setlist"
+      }
+    },
+    {
+      "id": "clue_sp_contract",
+      "title": "铁柜里的复写仓单",
+      "summary": "顶层铁柜的复写纸把三名舞女写成待运的货。白夜莺蜷在柜后还活着，窗缝外是苏州河上未熄的舷灯。",
+      "triggerCondition": "在封锁的顶层密室打开铁柜或查看复写纸",
+      "check": {
+        "keywords": ["契约", "仓单", "铁柜", "密室", "顶层", "船票", "复写"],
+        "skills": ["图书馆使用", "法律", "侦查"],
+        "difficulty": "hard",
+        "locationId": "loc_sp_penthouse",
+        "requiresAll": ["clue_sp_acetate", "clue_sp_boxslip"],
+        "clockDelta": { "clockId": "clk_sp_evac", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_sp_ending_overture",
+      "title": "结局 · 重开的夜曲",
+      "summary": "你们在主池当众对上仓单与铜牌。买办被带走，白夜莺回到麦架前把《夜曲》唱完，灯球重新转起来。",
+      "triggerCondition": "掌握铁柜仓单后，在舞厅主池当众揭开此事",
+      "check": {
+        "keywords": ["揭穿", "当众", "重开", "主池", "麦克风", "报警", "唱完"],
+        "verbs": ["揭穿", "当众", "宣布", "报警", "演唱", "重开"],
+        "skills": ["话术", "说服", "威吓"],
+        "difficulty": "regular",
+        "locationId": "loc_sp_floor",
+        "requires": "clue_sp_contract"
+      }
+    },
+    {
+      "id": "clue_sp_ending_cadence",
+      "title": "结局 · 无人认领的夜曲",
+      "summary": "你们从化妆间巷口把白夜莺送上晨雾里的黄包车。醋酸片被掰断，明天的报纸没有这则新闻，谱架上只留一支无人认领的夜曲。",
+      "triggerCondition": "掌握铁柜仓单后，在后台化妆间悄悄把人送走",
+      "check": {
+        "keywords": ["送走", "后台", "静默", "巷口", "离开", "毁盘", "黄包车"],
+        "verbs": ["送", "带走", "掩护", "毁", "离开", "潜出"],
+        "skills": ["潜行", "心理学", "说服"],
+        "difficulty": "regular",
+        "locationId": "loc_sp_dressing",
+        "requires": "clue_sp_contract"
+      }
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_sp_switch",
+      "title": "点歌单和唇印是不是同一次换人",
+      "requiredClueIds": ["clue_sp_setlist", "clue_sp_vanity"],
+      "hint": "对照主池被划掉的第三支曲子，和化妆间那枚偏小的唇印。",
+      "summary": "灯球停转的那一分钟里，台上换了人。留下的墨水与唇印一起指向唱片库里那张没有厂牌的试听盘。",
+      "unlockClueId": "clue_sp_acetate",
+      "unlockClueTitle": "该去唱片库找的那张盘",
+      "unlockClueSummary": "点歌单的湿墨和偏小唇印互相印证，下一处要查的是留声机架最下层那张未编号醋酸片。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_sp_closing", "delta": 1 }
+    },
+    {
+      "id": "ded_sp_buyer",
+      "title": "试听盘和铜牌是不是在指同一个人",
+      "requiredClueIds": ["clue_sp_acetate", "clue_sp_boxslip"],
+      "hint": "把倒放密纹里的仓单数字，和丁香铜牌背面的齿位放在一起。",
+      "summary": "仓单数字与铜牌齿位属于同一个买办。顶层铁柜的副本能证明头牌还活着，人就在封锁门后。",
+      "unlockClueId": "clue_sp_contract",
+      "unlockClueTitle": "铁柜后还有呼吸",
+      "unlockClueSummary": "密纹数字对上牌齿之后，可以确定顶层铁柜夹层里的人仍然活着，复写纸写着封场前的一班水路。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_sp_evac", "delta": 1 }
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "一九三六年百乐门公开世情",
+      "keys": ["百乐门", "夜曲", "白夜莺", "上海", "舞厅", "愚园路"],
+      "content": "百乐门于 1933 年开在上海愚园路，以弹簧地板、镜面灯球和通宵爵士乐闻名。1936 年 8 月这个星期五，头牌歌女白夜莺在《夜曲》的间奏里离开了主唱位。舞厅还没封场，乐池、后台、唱片库和二楼走廊都还走得通。顶层有一扇上了闩的窄门。调查可以当众收场，也可以把人悄悄送出巷口。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 120,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】被划掉的第三支",
+      "keys": ["点歌单", "换人", "麦架", "第三支"],
+      "content": "SECRET_SP_SETLIST: 停电不到一分钟。白夜莺自己划掉第三支，把麦架让给小桃红，人从乐池侧门下了后台。笔迹是她的，不是领班代笔。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sp_setlist",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】偏小的唇印",
+      "keys": ["唇印", "请柬", "口红", "镜台"],
+      "content": "SECRET_SP_VANITY: 唇印属于小桃红。请柬金边拼全是「丁香包厢」。白夜莺把同色口红留给替唱，自己没再补妆。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sp_vanity",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】反面密纹",
+      "keys": ["试听盘", "醋酸", "倒放", "密纹", "仓单"],
+      "content": "SECRET_SP_ACETATE: 反面不是超自然录音。老金按白夜莺的要求，把外滩仓单号刻进密纹，倒放时像第三个人在唱歌。听的人可能短暂失神，但数字可以抄下来。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sp_acetate",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】铜牌才是钥匙",
+      "keys": ["铜牌", "丁香", "齿位", "铁门"],
+      "content": "SECRET_SP_BOXSLIP: 存衣铜牌的齿位对准顶层铁门。侍者以为那只是丁香包厢的号牌。公开这枚铜牌之后，封锁的顶层密室才进得去。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sp_boxslip",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】柜后还活着",
+      "keys": ["铁柜", "复写", "仓单", "密室"],
+      "content": "SECRET_SP_CONTRACT: 买办顾承泽把舞女写成待运的货。白夜莺发现后把自己反锁在柜后，等人把副本拿走。她没有受伤到不能走路。汽艇在苏州河，不在舞厅里。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sp_contract",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局 · 灯球重新转起",
+      "keys": ["揭穿", "当众", "重开", "报警"],
+      "content": "SECRET_SP_OVERTURE: 公开结局。仓单与铜牌在主池对上之后，巡捕带走顾承泽。白夜莺把《夜曲》唱完，百乐门当晚重新开灯。苏曼可以发稿，沈砚舟能结案。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sp_ending_overture",
+      "priority": 165,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局 · 巷口的黄包车",
+      "keys": ["送走", "黄包车", "毁盘", "静默"],
+      "content": "SECRET_SP_CADENCE: 私下结局。周慕白掩护，林晚晴找车。白夜莺掰断醋酸片，从化妆间巷口离开。报纸上没有这则新闻，乐谱上留下没写完的桥段。若离岸时钟已满且两个结局都未成立，改为坏结局：码头是空的。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sp_ending_cadence",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "coc_sp_blackout",
+      "ruleset": "coc7e-subset",
+      "kind": "hazard",
+      "title": "主灯球停在半空",
+      "subtitle": "百乐门 · 昏暗分支",
+      "description": "舞池正中的镜面灯球卡死，钨丝灯一排排熄灭。乐池只剩两簇烛火，弹簧地板在黑暗里仍旧轻轻回弹。",
+      "effectHint": "场景陷入昏暗。点亮随身手电可驱散；也可以循未完成的夜曲辨方向，或扶住铜栏把同伴留在一起。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "sp_listen_nocturne",
+          "label": "循未完成的夜曲辨方向",
+          "skill": "聆听",
+          "odds": "聆听 ≤ 技能值",
+          "cost": "在黑暗里多站一拍",
+          "payoff": "听清侧门方向，团队势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "sp_hold_rail",
+          "label": "扶住舞池铜栏稳住同伴",
+          "skill": "侦查",
+          "odds": "侦查 ≤ 技能值",
+          "cost": "暂停往前",
+          "payoff": "看清最近的出口，幸运 +3",
+          "successLuck": 3,
+          "failureLuck": -1
+        }
+      ]
+    },
+    {
+      "id": "coc_sp_soda",
+      "ruleset": "coc7e-subset",
+      "kind": "interlude",
+      "title": "乐池边的一杯苏打水",
+      "subtitle": "百乐门 · 爵士插曲",
+      "description": "谱架上被推来一杯加冰苏打。冰块碰杯壁的声音，刚好落在《夜曲》没写完的那个休止符上。",
+      "effectHint": "借这口苏打把已经拿到的线索对一对，或把桥段哼给同伴听。",
+      "choices": [
+        {
+          "id": "sp_share_soda",
+          "label": "把苏打分给同伴压惊",
+          "skill": "说服",
+          "odds": "说服 ≤ 技能值",
+          "cost": "在乐池边停下",
+          "payoff": "彼此稳住，生命 +1、羁绊 +1",
+          "successHp": 1,
+          "successBond": 1
+        },
+        {
+          "id": "sp_hum_bridge",
+          "label": "把夜曲的桥段哼完整",
+          "skill": "聆听",
+          "odds": "聆听 ≤ 技能值",
+          "cost": "暴露你们在听这首曲子",
+          "payoff": "旋律对上现场，团队势头 +1",
+          "successMomentum": 1,
+          "failureLuck": -1
+        }
+      ]
+    }
+  ]
+}
