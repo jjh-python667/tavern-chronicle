@@ -1,3 +1,4 @@
+import { AvatarBadge } from './AvatarBadge';
 import { useRoomPoints } from '../utils/useRoomPoints';
 import { useMemo, useState } from 'react';
 import { Compass, Footprints, Lock, Map as MapIcon, MapPin, ShieldOff, Users, X } from 'lucide-react';
@@ -281,6 +282,7 @@ export function ExplorationMap({ initialId, onClose, onOpenTacticalMap, onInvest
               {!selected.locked && (npcsByLocation.get(selected.id)?.length ?? 0) > 0 && (
                 <div className="pt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--accent)]">
                   <Users className="w-3 h-3 shrink-0" />
+                  {npcsByLocation.get(selected.id)?.map(name => <AvatarBadge key={name} name={name} size="sm"/>)}
                   <span>在场人物：{(npcsByLocation.get(selected.id) ?? []).join('、')}</span>
                 </div>
               )}

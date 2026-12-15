@@ -1,3 +1,4 @@
+import { MonsterSeal } from '../art/Plate';
 import type { RoomZone } from '../utils/battleZones';
 import { area, rangeText, type Shape } from '../utils/range';
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
@@ -158,7 +159,7 @@ export function MapCanvas({
   const [activeHotspotId, setActiveHotspotId] = useState<string | null>(null);
   const [doorId, setDoorId] = useState<string>();
   const door = doors.find(d => d.id === doorId);
-  const /* focus pulse */ [flash, setFlash] = useState(false);
+  const [flash, setFlash] = useState(false);
   const anchor = origin ?? board.tokens.find(t => t.id === selected) ?? board.tokens.find(t => actorId && t.actorId === actorId) ?? board.tokens.find(t => t.kind === 'pc');
   const [activeDoorNotice, setActiveDoorNotice] = useState<string | null>(null);
   const pointers = useRef(new Map<number, MapPoint>());
@@ -887,6 +888,7 @@ export function MapCanvas({
                 <text textAnchor="middle" dy=".35em" fontSize={r * 1.16} fill="white" fontWeight="600">
                   {Array.from(t.label)[0]}
                 </text>
+                {(actor?.isEnemy || t.kind === 'monster') && <MonsterSeal name={actor?.name ?? t.label} r={r}/>}
                 {labelY !== 0 && (
                   <text textAnchor="middle" y={labelY} pointerEvents="none" {...outline}>
                     {label}

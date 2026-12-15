@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -1949,6 +1949,14 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         detail: '连接超时或无法访问该地址，请检查 Base URL、API Key 与网络环境'
       };
     }
+  });
+
+  app.get('/api/artwork-slots', async () => {
+    const root = join(options.staticDir ?? join(process.cwd(), '../web/public'), 'assets', 'artwork');
+    return ['portraits', 'npcs', 'gear', 'handouts', 'community', 'bestiary'].flatMap(kind => {
+      const folder = join(root, kind);
+      return existsSync(folder) ? readdirSync(folder).filter(f => /^[a-z0-9_-]+\.(webp|jpg)$/i.test(f)).map(f => kind + '/' + f) : [];
+    });
   });
 
   if (options.staticDir && existsSync(options.staticDir)) {

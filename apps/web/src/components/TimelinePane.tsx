@@ -134,6 +134,11 @@ export function TimelinePane({
     editNarration,
     editEventText
   } = useAppStore();
+  useEffect(() => {
+    const show = () => locateRoom();
+    window.addEventListener('chronicle:show-board', show);
+    return () => window.removeEventListener('chronicle:show-board', show);
+  }, []);
   const [mapRoom, setMapRoom] = useState<string>();
   function locateRoom(id?: string) {
     setExploreOpen(false);

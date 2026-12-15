@@ -1,3 +1,4 @@
+import { Plate } from './Plate';
 import { createEnemyFromTemplate, listBestiaryByRuleset } from '@tavern/core/browser';
 import type { BestiaryTemplate, InvestigatorState } from '../types/api';
 
@@ -58,8 +59,9 @@ export default function BestiaryPanel({
         >
           <div className="min-w-0">
             <div className="font-semibold text-[11px] flex items-center gap-1.5">
+              <Plate inspect family="bestiary" name={tpl.id} className="size-10 rounded-full"/>
               <span>{tpl.name}</span>
-              <span className="px-1 py-0.2 rounded bg-[var(--danger)]/15 text-[var(--danger)] text-[9px]">
+              <span className="px-1 rounded text-[10px]" style={{color: tpl.threat === '低危' ? 'var(--success)' : tpl.threat === '中危' ? 'var(--accent)' : 'var(--danger)'}}>
                 {tpl.threat}
               </span>
               <span className="font-mono text-[10px] text-[var(--text-muted)]">

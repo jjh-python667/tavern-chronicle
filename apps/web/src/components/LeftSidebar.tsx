@@ -1,3 +1,4 @@
+import { Plate } from './Plate';
 import { toast } from '../components/Feedback';
 import { safeLocalGet, safeLocalSet } from '../utils/safeStorage';
 import { Suspense, lazy, useEffect, useState } from 'react';
@@ -446,6 +447,7 @@ export function LeftSidebar({
                           )}
                         </div>
                         <div className="text-[var(--text-muted)] leading-relaxed">{c.summary}</div>
+                        <Plate clueId={c.id}/>
                         {note && !editing && (
                           <div className="rounded border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] text-[var(--text-main)] leading-relaxed">
                             <span className="font-semibold">推理便签：</span>
@@ -887,8 +889,8 @@ export function LeftSidebar({
               {projectedState.discoveredClues.filter(c => !c.visibleSeatId).map((clue) => {
                 const selected = pickedClues.includes(clue.id);
                 return (
+                  <div key={clue.id}>
                   <button
-                    key={clue.id}
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setPickedClues((prev) => selected ? prev.filter((id) => id !== clue.id) : prev.length >= 3 ? prev : [...prev, clue.id])}
@@ -897,6 +899,7 @@ export function LeftSidebar({
                     <span className="font-semibold">{clue.title}</span>
                     <span className="mt-0.5 block text-[var(--text-muted)]">{clue.summary}</span>
                   </button>
+                  <Plate clueId={clue.id}/></div>
                 );
               })}
             </div>

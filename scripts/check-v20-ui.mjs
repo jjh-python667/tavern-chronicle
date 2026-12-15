@@ -44,17 +44,17 @@ try {
     'Expected Celadon Pawnshop poster in Welcome Hall'
   );
 
-  // 2. Open Art Gallery from Welcome Hall -> verify 36 artworks, category filters & lightbox ArrowRight + Escape
+  // 2. Open Art Gallery from Welcome Hall -> verify 134 artworks, category filters & lightbox ArrowRight + Escape
   await page.getByRole('button', { name: /插画图鉴/ }).click();
   await page.getByRole('dialog', { name: '插画与立绘图鉴' }).waitFor({ timeout: 8000 });
   const allTabText = await page.getByRole('button', { name: /全部典藏/ }).innerText();
-  assert(allTabText.includes('36'), `Expected 36 artworks in Art Gallery, got: ${allTabText}`);
+  assert(allTabText.includes('134'), `Expected 134 artworks in Art Gallery, got: ${allTabText}`);
 
-  // Switch to Portraits tab (14 portraits) and confirm images load
-  await page.getByRole('button', { name: /角色立绘 \(14\)/ }).click();
+  // Switch to Portraits tab (36 portraits) and confirm images load
+  await page.getByRole('button', { name: /角色立绘 \(36\)/ }).click();
   await page.waitForFunction(() => {
     const imgs = [...document.querySelectorAll('[aria-label="插画与立绘图鉴"] picture img')];
-    return imgs.length === 14 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+    return imgs.length === 36 && imgs.every((img) => img.complete && img.naturalWidth > 0);
   }, { timeout: 12000 });
 
   // Open lightbox on first portrait, press ArrowRight, then Escape (closes lightbox only, gallery stays open)
@@ -147,8 +147,8 @@ try {
 
   console.log(JSON.stringify({
     v20UiCheck: 'PASSED',
-    artGalleryTotal: 36,
-    artGalleryPortraitsLoaded: 14,
+    artGalleryTotal: 134,
+    artGalleryPortraitsLoaded: 36,
     artGalleryLightboxNavAndEsc: true,
     celadonPawnshopSceneAndPortraitZoom: true,
     beginnerAidsShuffleStartersCheatSheetAndOneClickItem: true,

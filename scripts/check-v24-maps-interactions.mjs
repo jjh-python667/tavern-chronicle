@@ -28,7 +28,7 @@ try {
   const errors = [];
   const failedHttp = [];
 
-  // ================= 1. Desktop (1280x800): Gallery(36), Orpheus Scene & Hotspots, Exploration Bridge & 12 Battlemaps =================
+  // ================= 1. Desktop (1280x800): Gallery(134), Orpheus Scene & Hotspots, Exploration Bridge & 12 Battlemaps =================
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
   const page = await ctx.newPage();
   page.setDefaultTimeout(12000);
@@ -50,7 +50,7 @@ try {
   await page.goto(baseUrl, { waitUntil: 'networkidle' });
   await page.getByRole('dialog', { name: '欢迎来到跑团编年史' }).waitFor();
 
-  // Check 4 <picture> posters invariant + Orpheus raster spotlight + Gallery (36)
+  // Check 4 <picture> posters invariant + Orpheus raster spotlight + Gallery (134)
   await page.waitForFunction(() => {
     const picPosters = document.querySelectorAll('picture img[src*="poster-"]');
     const orpheusThumb = document.querySelector('img[src*="poster-orpheus"]');
@@ -81,13 +81,13 @@ try {
     }
   });
 
-  await page.getByRole('button', { name: /插画图鉴 \(36\)/ }).click();
+  await page.getByRole('button', { name: /插画图鉴 \(134\)/ }).click();
   await page.getByRole('dialog', { name: '插画与立绘图鉴' }).waitFor();
   const galleryAllText = await page.getByRole('button', { name: /全部典藏/ }).innerText();
-  assert(galleryAllText.includes('36'), `Expected 36 artworks in gallery, got: ${galleryAllText}`);
+  assert(galleryAllText.includes('134'), `Expected 134 artworks in gallery, got: ${galleryAllText}`);
   await page.locator('[aria-label="插画与立绘图鉴"] img[src*="poster-orpheus"]').waitFor();
 
-  for (const name of ['剧本海报 (11)', '主场景原画 (11)', '角色立绘 (14)']) {
+  for (const name of ['剧本海报 (11)', '主场景原画 (11)', '角色立绘 (36)']) {
     await page.getByRole('button', { name, exact: true }).waitFor();
   }
   const artwork = page.locator('[aria-label="插画与立绘图鉴"] button.cursor-zoom-in').first();
@@ -344,7 +344,7 @@ try {
 
   console.log(JSON.stringify({
     v24MapsAndInteractions: 'PASSED',
-    galleryArtworks: 36,
+    galleryArtworks: 134,
     welcomeHallPicturePosters: 4,
     battlemapsLoaded: 12,
     sceneHotspots: 'verified',

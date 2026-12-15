@@ -1,3 +1,6 @@
+import { Plate } from './Plate';
+import { plates } from '../art/catalog';
+import { BATTLEMAP_PRESETS } from '../utils/battlemapPresets';
 import { useDialogFocus } from '../utils/useDialogFocus';
 import { ArtworkImage } from './ArtworkImage';
 import { useEffect, useMemo, useState } from 'react';
@@ -11,11 +14,14 @@ import {
 import { markOnboardingSeen } from '../utils/onboardingState';
 import type { SceneArtTheme } from './SceneIllustration';
 
-type GalleryTab = 'all' | 'poster' | 'scene' | 'portrait';
+const labels = { all: '全部典藏', poster: '剧本海报', scene: '主场景原画', portrait: '角色立绘',
+  battlemap: '战术战图', bestiary: '怪物志', gear: '道具图鉴', handouts: '物证样本', npcs: '人物志' };
+type GalleryTab = keyof typeof labels;
 
 interface ArtGalleryEntry {
   id: string;
-  category: 'poster' | 'scene' | 'portrait';
+  category: Exclude<GalleryTab, 'all'>;
+  engraved?: boolean;
   title: string;
   subtitle: string;
   webp: string;
@@ -102,6 +108,16 @@ function listArtGalleryEntries(): ArtGalleryEntry[] {
       aspect: 'square'
     });
   }
+  for (const p of plates) {
+    if (p.family === 'community') continue;
+    entries.push({ ...p, engraved: true, category: p.family === 'portraits' ? 'portrait' : p.family, alt: p.title, aspect: 'square' });
+  }
+  for (const map of BATTLEMAP_PRESETS) {
+    const meta = THEME_META[map.themes[0]];
+    entries.push({ id: map.id, title: map.title, category: 'battlemap', aspect: 'wide', webp: map.webp, src: map.src,
+      moduleId: meta?.moduleId, alt: map.subtitle,
+      subtitle: (meta?.title ?? '通用') + ' · ' + map.zones.length + ' 区域 · ' + map.hotspots.length + ' 探索点 · ' + map.lights.length + ' 光源' });
+  }
   return entries;
 }
 
@@ -114,7 +130,7 @@ export function ArtGalleryModal({
   isGuest: boolean;
   onClose: () => void;
 }) {
-  const { beginnerMode, launchTutorial, launchModule } = useAppStore();
+  const { campaignState, beginnerMode, launchTutorial, launchModule } = useAppStore();
   const [tab, setTab] = useState<GalleryTab>('all');
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [launchingId, setLaunchingId] = useState<string | null>(null);
@@ -122,15 +138,7 @@ export function ArtGalleryModal({
   const galleryRef = useDialogFocus(open);
   const lightboxRef = useDialogFocus(open && lightboxIdx !== null);
   const allEntries = useMemo(() => listArtGalleryEntries(), []);
-  const counts = useMemo(
-    () => ({
-      all: allEntries.length,
-      poster: allEntries.filter((e) => e.category === 'poster').length,
-      scene: allEntries.filter((e) => e.category === 'scene').length,
-      portrait: allEntries.filter((e) => e.category === 'portrait').length
-    }),
-    [allEntries]
-  );
+  // The gallery contains sample plates only. Campaign evidence is resolved in PlateView.
   const filtered = useMemo(
     () => (tab === 'all' ? allEntries : allEntries.filter((e) => e.category === tab)),
     [allEntries, tab]
@@ -187,12 +195,21 @@ export function ArtGalleryModal({
     }
   };
 
-  const tabs: Array<{ id: GalleryTab; label: string }> = [
-    { id: 'all', label: `全部典藏 (${counts.all})` },
-    { id: 'poster', label: `剧本海报 (${counts.poster})` },
-    { id: 'scene', label: `主场景原画 (${counts.scene})` },
-    { id: 'portrait', label: `角色立绘 (${counts.portrait})` }
-  ];
+  const tabs = (Object.keys(labels) as GalleryTab[]).map(id => ({
+    id, label: labels[id] + ' (' + allEntries.filter(e => id === 'all' || e.category === id).length + ')'
+  }));
+  async function deploy(id: string) {
+    const map = BATTLEMAP_PRESETS.find(p => p.id === id);
+    const store = useAppStore.getState();
+    if (!map || isGuest || !store.campaignState || store.mapBusy) return;
+    if (store.campaignState.projectedState.tacticalMap && !window.confirm('替换当前战图并重置棋子和迷雾？')) return;
+    const { width, height, grid, walls, lights } = map;
+    if (await store.mapCommand('SET_TACTICAL_MAP', { presetId: id, assetId: null, width, height, grid, walls, lights,
+      reset: true, usePresetDoors: true, dynamicVision: true })) {
+      onClose();
+      window.dispatchEvent(new Event('chronicle:show-board'));
+    }
+  }
 
   return (
     <div
@@ -216,11 +233,11 @@ export function ArtGalleryModal({
               <h2 className="font-chronicle text-base sm:text-lg font-bold text-[var(--text-main)] flex items-center gap-1.5">
                 <span>复古铜版水彩 · 插画与立绘图鉴</span>
                 <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[10px] font-mono">
-                  {counts.all} 幅原画
+                  {allEntries.length} 幅典藏
                 </span>
               </h2>
               <p className="text-[11px] text-[var(--text-muted)] truncate">
-                11 套官方剧本满覆独立海报与场景，叠加 14 幅角色水彩立绘；点击任意画作全屏赏析（支持 ← / → 翻页）
+                官方原画与铜版插画 · 点击放大，方向键翻页
               </p>
             </div>
           </div>
@@ -235,14 +252,21 @@ export function ArtGalleryModal({
         </div>
 
         {/* Filter Tabs */}
-        <div className="px-5 py-2.5 border-b border-[var(--border)] bg-[var(--bg-elevated)]/40 flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="px-5 py-2.5 border-b border-[var(--border)] bg-[var(--bg-elevated)]/40 flex overflow-x-auto items-center gap-1.5 shrink-0">
           {tabs.map((t) => (
             <button
               key={t.id}
+              onKeyDown={event => {
+                if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+                event.preventDefault();
+                const index = (tabs.indexOf(t) + (event.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length;
+                setTab(tabs[index].id);
+                (event.currentTarget.parentElement?.children[index] as HTMLElement)?.focus();
+              }}
               type="button"
               onClick={() => setTab(t.id)}
               aria-pressed={tab === t.id}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all ${
                 tab === t.id
                   ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-xs'
                   : 'border border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--accent)]/50'
@@ -274,16 +298,16 @@ export function ArtGalleryModal({
                     entry.aspect === 'square' ? 'aspect-square' : 'aspect-video'
                   }`}
                 >
-                  <ArtworkImage
+                  {entry.engraved ? <Plate name={entry.id} className="w-full h-full object-cover"/> : <ArtworkImage
                     webp={entry.webp}
                     src={entry.src}
                     alt={entry.alt}
                     loading="lazy"
                     decoding="async"
                     className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                  />
+                  />}
                   <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/60 text-amber-100 text-[10px] backdrop-blur-xs">
-                    {entry.category === 'poster' ? '海报' : entry.category === 'scene' ? '场景' : '立绘'}
+                    {labels[entry.category]}
                   </span>
                 </button>
                 <div className="p-2.5 flex items-center justify-between gap-2">
@@ -336,7 +360,9 @@ export function ArtGalleryModal({
                 </span>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                {activeEntry.moduleId && !isGuest && (
+                {activeEntry.category === 'battlemap' && campaignState && !isGuest ?
+                  <button className="text-amber-200 cursor-pointer" onClick={() => void deploy(activeEntry.id)}>⚡ 部署到当前战桌</button> :
+                  activeEntry.moduleId && !isGuest && (
                   <button
                     type="button"
                     disabled={Boolean(launchingId)}
@@ -367,14 +393,14 @@ export function ArtGalleryModal({
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
-              <ArtworkImage
+              {activeEntry.engraved ? <Plate name={activeEntry.id} className="max-w-full max-h-[65dvh] rounded-xl object-contain"/> : <ArtworkImage
                 webp={activeEntry.webp}
                 src={activeEntry.src}
                 alt={activeEntry.alt}
                 className={`rounded-2xl border border-white/15 shadow-2xl object-contain ${
                   activeEntry.aspect === 'square' ? 'max-h-[70dvh] w-auto' : 'max-h-[72dvh] w-full'
                 }`}
-              />
+              />}
               <button
                 type="button"
                 aria-label="下一幅插画"

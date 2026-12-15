@@ -1,3 +1,4 @@
+import { Plate } from './Plate';
 import { ArtworkBackdrop } from './ArtworkBackdrop';
 import type { SceneArtTheme } from './SceneIllustration';
 import { resolvePosterArtwork } from '../utils/artworkManifest';
@@ -771,6 +772,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                     className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 sm:p-4 hover:border-[var(--accent)]/60 transition-colors"
                   >
                     <div className="space-y-2">
+                      {mod.id.startsWith('mod_comm_') && <Plate name={mod.id} family="community" className="w-full h-32 object-cover rounded-xl"/>}
                       {covers[mod.id] && (
                         <div className="group/art relative overflow-hidden h-32 rounded-xl border border-[var(--border)]/80 ring-1 ring-inset ring-white/10 shadow-sm">
                           <ArtworkBackdrop

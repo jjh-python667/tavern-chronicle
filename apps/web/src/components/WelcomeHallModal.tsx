@@ -499,7 +499,7 @@ export function WelcomeHallModal({
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-main)] cursor-pointer"
                   >
                     <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
-                    <span>插画图鉴 (36)</span>
+                    <span>插画图鉴 (134)</span>
                   </button>
                 )}
                 <button

@@ -1,3 +1,4 @@
+import { Plate } from './Plate';
 import { useDialogFocus } from '../utils/useDialogFocus';
 import { ArtworkImage } from './ArtworkImage';
 import { lazy, Suspense, useEffect, useState } from 'react';
@@ -1081,6 +1082,7 @@ export function RightInspector({
                             return (
                               <div key={gear.id} className="flex items-center justify-between gap-1.5 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px] text-[var(--text-main)]">
                                 <div className="min-w-0 flex flex-wrap items-center gap-1">
+                                  <Plate inspect name={gear.name} family="gear" className="size-8 rounded"/>
                                   <span className="font-medium truncate">{gear.name}</span>
                                   <span className="rounded border border-[var(--border)] px-1 text-[10px] text-[var(--text-muted)] shrink-0">{gearEffectLabel(gear.effect)} {gear.uses}/{gear.maxUses}</span>
                                   {gear.uses <= 0 || gear.exhausted ? <span className="text-[10px] text-[var(--text-muted)] shrink-0">已用尽</span> : null}
@@ -1123,7 +1125,7 @@ export function RightInspector({
                                 key={`${it}-${index}`}
                                 className="inline-flex flex-wrap items-center gap-1 px-2 py-1 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[11px] text-[var(--text-main)]"
                               >
-                                <span>{it}</span>
+                                <Plate inspect name={it} family="gear" className="size-7 rounded"/><span>{it}</span>
                                 {catalog && canEditInv && !dead && !isStreaming && (
                                   <button
                                     type="button"
@@ -1421,13 +1423,13 @@ export function RightInspector({
               {inv.avatarDataUrl && inv.avatarDataUrl.startsWith('data:image/') ? (
                 <img src={inv.avatarDataUrl} alt={inv.name} className="w-full h-full object-cover" />
               ) : (() => {
-                const art = !inv.isEnemy ? resolvePortraitArtwork(inv.name) : null;
+                const art = !inv.isEnemy && !(inv.name === '沈砚' && /俄耳甫斯/.test(campaignState.campaign.name)) ? resolvePortraitArtwork(inv.name) : null;
                 if (art) {
                   return (
                     <ArtworkImage webp={art.webp} src={art.src} alt={art.alt} className="w-full h-full object-cover" />
                   );
                 }
-                return <AvatarBadge name={inv.name} isEnemy={Boolean(inv.isEnemy)} size="lg" />;
+                return <Plate name={inv.name} className="size-full object-cover" fallback={<AvatarBadge name={inv.name} isEnemy={Boolean(inv.isEnemy)} size="lg" />}/>;
               })()}
               <button
                 type="button"

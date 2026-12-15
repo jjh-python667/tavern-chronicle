@@ -1,3 +1,4 @@
+import { Plate } from './Plate';
 const trackText = (value: unknown) => String(value ?? '').replaceAll('loop_N_plus_1', '第 N+1 轮').replaceAll('loop_N', '第 N 轮');
 
 import { memo, useState } from 'react';
@@ -804,6 +805,7 @@ export const EventBadgeCard = memo(function EventBadgeCard({
         <div className="font-semibold text-[var(--accent)] flex flex-wrap items-center gap-1.5">
           <KeyRound className="w-3.5 h-3.5" />
           <span>✦ 发现关键线索：{String(p.title)}</span>
+          <Plate clueId={String(p.clueId)}/>
           {Boolean(p.failForward) && (
             <span className="px-1.5 py-0.5 rounded bg-[var(--warning)]/20 text-[var(--warning)] text-[10px]">
               带代价强行获取
