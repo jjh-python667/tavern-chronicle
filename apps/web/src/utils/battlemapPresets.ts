@@ -106,7 +106,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       },
       {
         id: 'orp_hs_welded',
-        x: 820,
+        x: 724,
         y: 255,
         title: '从内焊死的观测厅门缝',
         icon: '🔥',
@@ -234,7 +234,8 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'sa2_east_s', points: [{ x: 830, y: 595 }, { x: 830, y: 710 }] },
       { id: 'sa2_e_div_l', points: [{ x: 830, y: 410 }, { x: 960, y: 410 }] },
       { id: 'sa2_e_div_r', points: [{ x: 1035, y: 410 }, { x: 1210, y: 410 }] },
-      { id: 'sa2_alcove', points: [{ x: 520, y: 175 }, { x: 605, y: 175 }] }
+      { id: 'sa2_alcove', points: [{ x: 520, y: 90 }, { x: 520, y: 175 }, { x: 605, y: 175 }] },
+      { id: 'sa2_alcove_r', points: [{ x: 685, y: 175 }, { x: 760, y: 175 }, { x: 760, y: 90 }] }
     ],
     doors: [
       { id: 'sa2_d_gate', x1: 430, y1: 355, x2: 430, y2: 445, open: true, label: '钟楼拱形石门' },
@@ -302,7 +303,8 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'ws_outer_n', points: [{ x: 60, y: 110 }, { x: 1210, y: 110 }, { x: 1210, y: 520 }] },
       { id: 'ws_outer_s', points: [{ x: 1210, y: 600 }, { x: 1210, y: 690 }, { x: 60, y: 690 }, { x: 60, y: 110 }] },
       { id: 'ws_part_n', points: [{ x: 690, y: 110 }, { x: 690, y: 355 }] },
-      { id: 'ws_part_s', points: [{ x: 690, y: 440 }, { x: 690, y: 690 }] }
+      { id: 'ws_part_s', points: [{ x: 690, y: 440 }, { x: 690, y: 690 }] },
+      { id: 'ws_hatch', points: [{ x: 500, y: 565 }, { x: 470, y: 565 }, { x: 470, y: 650 }, { x: 605, y: 650 }, { x: 605, y: 565 }, { x: 575, y: 565 }] }
     ],
     doors: [
       { id: 'ws_d_partition', x1: 690, y1: 355, x2: 690, y2: 440, open: false, label: '前店后仓木门' },
@@ -386,7 +388,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
     hotspots: [
       {
         id: 'd4_hs_door',
-        x: 736,
+        x: 640,
         y: 312,
         title: '404 实验室反锁铁门',
         icon: '🚪',
@@ -441,7 +443,8 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'cp_right_wall_t', points: [{ x: 924, y: 42 }, { x: 924, y: 248 }] },
       { id: 'cp_right_wall_m', points: [{ x: 924, y: 326 }, { x: 924, y: 522 }] },
       { id: 'cp_right_wall_b', points: [{ x: 924, y: 598 }, { x: 924, y: 760 }] },
-      { id: 'cp_vault_div', points: [{ x: 932, y: 536 }, { x: 1126, y: 536 }] }
+      { id: 'cp_vault_div', points: [{ x: 924, y: 536 }, { x: 1126, y: 536 }] },
+      { id: 'cp_vault_end', points: [{ x: 1210, y: 536 }, { x: 1246, y: 536 }] }
     ],
     doors: [
       { id: 'cp_d_hall_n', x1: 356, y1: 248, x2: 356, y2: 326, open: true, label: '当铺正门屏风' },
@@ -487,8 +490,8 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
     ],
     spawnPoints: [
       { x: 192, y: 256 },
-      { x: 192, y: 384 },
-      { x: 256, y: 320 },
+      { x: 128, y: 384 },
+      { x: 256, y: 256 },
       { x: 256, y: 448 }
     ]
   },
@@ -608,7 +611,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { x: 192, y: 384 },
       { x: 256, y: 384 },
       { x: 192, y: 448 },
-      { x: 320, y: 384 }
+      { x: 320, y: 320 }
     ]
   },
   {
@@ -665,10 +668,10 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       }
     ],
     spawnPoints: [
-      { x: 256, y: 384 },
-      { x: 320, y: 384 },
-      { x: 448, y: 384 },
-      { x: 512, y: 384 }
+      { x: 256, y: 320 },
+      { x: 320, y: 320 },
+      { x: 256, y: 448 },
+      { x: 320, y: 448 }
     ]
   },
   {
@@ -841,7 +844,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
     ],
     spawnPoints: [
       { x: 320, y: 192 },
-      { x: 384, y: 256 },
+      { x: 384, y: 224 },
       { x: 320, y: 320 },
       { x: 384, y: 320 }
     ]
