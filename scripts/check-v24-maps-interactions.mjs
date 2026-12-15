@@ -157,6 +157,20 @@ try {
     assert.doesNotMatch(await res.text(), /event: error/);
   };
   await gm('ADD_INVESTIGATOR', { investigator: enemy });
+  await gm('CHANGE_SCENE', { location: '三楼配电箱检修间', time: '23:59:60', tension: '静默' });
+  const breaker = page.locator('[data-scene-hotspot="sh_orp_breaker_ctx"]');
+  await breaker.waitFor();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.waitForTimeout(350);
+  const pinDistance = await breaker.evaluate(pin => {
+    const a = pin.getBoundingClientRect();
+    const b = pin.nextElementSibling.getBoundingClientRect();
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await gm('CHANGE_SCENE', { location: '主甲板沙龙 · 迎新晚宴厅', time: '23:59:60', tension: '静默' });
+  await breaker.waitFor({ state: 'hidden' });
   // Switch to Veteran desktop -> KP 幕后, open ExplorationMap, verify bridge -> jump to 2D Tactical Table -> 1-Click Auto-Setup
   await page.locator('button[title*="当前为"]').first().click();
   await page.getByRole('button', { name: 'KP 幕后' }).click();
@@ -178,7 +192,9 @@ try {
   });
 
   const enemyTokens = await page.locator('g[data-token] title').filter({ hasText: enemy.name }).count();
+  console.log('enemy PC tokens', enemyTokens, 'breaker pin distance', pinDistance);
   assert.equal(enemyTokens, 0);
+  assert(pinDistance >= 28);
   // Toggle closed bulkhead door directly on SVG canvas -> turns dynamic vision raycast live
   const targetDoor = page.locator('svg[aria-label="战术画布"] g[data-door="orp_d_salon_inf"]');
   assert.equal(await targetDoor.getAttribute('data-door-open'), '0');

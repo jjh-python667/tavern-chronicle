@@ -375,7 +375,7 @@ export function getSceneHotspots(theme: SceneArtTheme, location: string): SceneH
     return [
       {
         id: 'sh_orp_breaker_ctx',
-        xPct: 26,
+        xPct: 82,
         yPct: 50,
         title: '德尔菲传感总闸断路器',
         icon: '🔌',
