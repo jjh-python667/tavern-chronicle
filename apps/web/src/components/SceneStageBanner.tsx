@@ -39,7 +39,8 @@ export function SceneStageBanner({
   tension,
   backdropDataUrl,
   canEditScene,
-  locate, onOpenSceneEditor,
+  locate,
+  onOpenSceneEditor,
   onInvestigateHotspot,
   onFillHotspotDraft
 }: SceneStageBannerProps) {
@@ -154,7 +155,7 @@ export function SceneStageBanner({
                 key={hs.id}
                 type="button"
                 data-scene-hotspot={hs.id}
-                aria-label={`探索场景热点：${hs.title}`}
+                aria-label={`探索场景热点：${hs.title}${visited.includes(hs.id) ? ' ✓ 已勘察' : ''}`}
                 aria-pressed={active}
                 title={hs.title}
                 onClick={() => {
@@ -162,10 +163,10 @@ export function SceneStageBanner({
                   setActiveHotspotId((cur) => (cur === hs.id ? null : hs.id));
                 }}
                 style={{ left: `${hs.xPct}%`, top: `clamp(58px, ${hs.yPct}%, calc(100% - 80px))` }}
-                className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full border backdrop-blur-xs flex items-center justify-center text-xs shadow-lg transition-all cursor-pointer ${
+                className={`pointer-events-auto touch-manipulation absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full border backdrop-blur-xs flex items-center justify-center text-xs shadow-lg transition-all cursor-pointer ${
                   active
-                    ? 'scale-110 border-sky-300 bg-sky-950/90 ring-2 ring-sky-400/60'
-                    : 'border-amber-300/75 bg-slate-950/75 hover:scale-110 hover:border-amber-200 hover:bg-slate-900/90'
+                    ? 'border-sky-300 bg-sky-950/90 ring-2 ring-sky-400/60'
+                    : 'border-amber-300/75 bg-slate-950/75 hover:border-amber-200 hover:bg-slate-900/90'
                 }`}
               >
                 <span aria-hidden="true">{visited.includes(hs.id) ? '✓' : hs.icon}</span>

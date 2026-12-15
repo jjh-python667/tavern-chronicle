@@ -255,7 +255,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
         y: 400,
         title: '黄铜星盘大钟主轴',
         icon: '🔭',
-        desc: '三圈黄金星轨正逆时针空转，其中一处刻槽明显缺失了某种楔形魔导晶核。',
+        desc: '三圈黄金星轨正逆时针空转，金属刻度在光线下泛着冷光。',
         suggestedAction: '我检查黄铜星盘中轴上空缺的镶嵌槽，辨认其法阵序列并尝试校准刻环。',
         checkHint: '奥秘 / 调查'
       },
@@ -415,7 +415,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
     id: 'map_celadon_pawnshop',
     zones: zones.map_celadon_pawnshop,
     title: '永安典当铺合院 · 正厅与樟木地库',
-    subtitle: '1933 江南雨夜 · 高柜当铺 / 青石天井 / 暗格地库',
+    subtitle: '1933 江南雨夜 · 高柜当铺 / 青石天井 / 樟木库房',
     rulesetHint: 'coc7e-subset',
     themes: ['celadon_town'],
     webp: mapAssetUrl('assets/battlemaps/map_celadon_pawnshop.webp'),
@@ -693,8 +693,8 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
         y: 345,
         title: '卡住的黄铜水磨大齿轮',
         icon: '⚙️',
-        desc: '齿轮咬合缝里卡着一根沾满松脂的夜枭灰羽，整个磨坊发出咯吱喘息。',
-        suggestedAction: '我仔细测量大齿轮间的卡顿位置，拔出那根灰羽查看是否系有偷窃者的记号。',
+        desc: '齿轮咬合缝里卡着几片不明碎屑，整个磨坊发出咯吱喘息。',
+        suggestedAction: '我仔细测量大齿轮间的卡顿位置，观察卡住的碎屑来自何处。',
         checkHint: '巧手 / 自然'
       },
       {
@@ -749,8 +749,8 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
         y: 394,
         title: '共鸣过载的以太水晶炉心',
         icon: '💎',
-        desc: '蓝绿色以太闪电顺着铜缆跳动，调压阀上被人塞了一枚逆转风向的青铜符石。',
-        suggestedAction: '我谨慎靠近以太炉心外栅，观察调压阀上青铜符石的卡死角度与能量脉冲频率。',
+        desc: '蓝绿色以太闪电顺着铜缆跳动，调压阀发出刺耳的声响。',
+        suggestedAction: '我谨慎靠近以太炉心外栅，观察调压阀的开合角度与能量脉冲频率。',
         checkHint: '奥秘 / 工具熟练'
       },
       {
@@ -775,7 +775,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
     id: 'map_tavern_crossroads',
     zones: zones.map_tavern_crossroads,
     title: '提灯者十字路口酒馆 · 炉火大厅与密窖',
-    subtitle: '通用奇幻 / 自由跑团 · 吧台酒桶 / 丝绒包厢 / 地下密道台阶',
+    subtitle: '通用奇幻 / 自由跑团 · 吧台酒桶 / 丝绒包厢 / 地下酒窖台阶',
     rulesetHint: 'dnd5e-subset',
     themes: [],
     webp: mapAssetUrl('assets/battlemaps/map_tavern_crossroads.webp'),

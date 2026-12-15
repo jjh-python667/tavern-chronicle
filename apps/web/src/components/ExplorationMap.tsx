@@ -5,6 +5,16 @@ import { Compass, Footprints, Lock, Map as MapIcon, MapPin, ShieldOff, Users, X 
 import { useAppStore } from '../store/useAppStore';
 import type { PublicLocationNode } from '../types/api';
 
+function NodeProgress({ id }: { id: string }) {
+  const { visited, points, roomId } = useRoomPoints(id);
+  if (!roomId) return null;
+  return <g transform="translate(47 18)" pointerEvents="none">
+    <title>已勘察 {visited.length}/{points.length}</title>
+    <rect x="-12" y="-7" width="24" height="14" rx="7" fill="var(--bg-panel)" stroke="var(--border-strong)"/>
+    <text y="3" fontSize="9" textAnchor="middle" fill="var(--text-main)">{visited.length}/{points.length}</text>
+  </g>;
+}
+
 interface ExplorationMapProps {
   onClose?: () => void;
   initialId?: string;
@@ -216,6 +226,7 @@ export function ExplorationMap({ initialId, onClose, onOpenTacticalMap, onInvest
                     strokeWidth={isSelected || loc.current ? 2.4 : 1.5}
                     strokeDasharray={loc.locked ? '4 3' : undefined}
                   />
+                  {!loc.locked && <NodeProgress id={loc.id}/> }
                   {locNpcs.length > 0 && !loc.locked && (
                     <g transform="translate(51, -18)">
                       <circle r="7.5" fill="var(--accent)" />
@@ -302,7 +313,7 @@ export function ExplorationMap({ initialId, onClose, onOpenTacticalMap, onInvest
                   🔍 勘察此处
                 </button>
               )}
-              {!selected.locked && roomId && <button className="text-xs text-[var(--accent)] cursor-pointer" onClick={() => onOpenTacticalMap?.(roomId)}>🗺️ 定位至战图房间 · 已勘察 {visited.length}/{points.length}</button>}
+              {(isGm || !selected.locked) && roomId && <button className="text-xs text-[var(--accent)] cursor-pointer" onClick={() => onOpenTacticalMap?.(roomId)}>🗺️ 定位至战图房间 · 已勘察 {visited.length}/{points.length}</button>}
               {onOpenTacticalMap && (
                 <button
                   type="button"
