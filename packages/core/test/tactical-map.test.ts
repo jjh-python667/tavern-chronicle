@@ -162,6 +162,31 @@ describe.each(['coc7e-subset', 'dnd5e-subset', 'freeform-tavern'])('%s tactical 
     expect(projectWorldStateForAudience(state, 'public_narrator').tacticalMap?.tokens.map(t => t.id)).toEqual(['pc1', 'pc2']);
   });
 
+  it('replays all legal door states and GM patch combinations deterministically', () => {
+    const values = [undefined, false, true];
+    for (const wasOpen of [false, true]) for (const wasLocked of [false, true]) for (const wasSecret of [false, true]) {
+      if (wasOpen && wasLocked) continue;
+      const door = { id: 'd', x1: 50, y1: 50, x2: 100, y2: 50, open: wasOpen, locked: wasLocked, secret: wasSecret };
+      const initial = pack.createInitialState();
+      const setup = pack.adjudicate(initial, command('SET_TACTICAL_MAP', { ...board, doors: [door] }), new FixedDiceSource());
+      const state = replayState(pack, initial, setup);
+      for (const open of values) for (const locked of values) for (const secret of values) {
+        const cmd = command('TOGGLE_MAP_DOOR', { id: door.id, open, locked, secret });
+        expect(pack.validate(state, cmd, gm).ok).toBe(!(open && locked));
+        if (open && locked) continue;
+        const events = pack.adjudicate(state, cmd, new FixedDiceSource());
+        expect(events).toMatchObject([{ eventType: 'MAP_DOOR_TOGGLED', visibility: 'gm_only' }]);
+        const next = replayState(pack, state, events);
+        const flip = open === undefined && locked === undefined && secret === undefined;
+        const opened = flip ? !wasOpen : !locked && (open ?? wasOpen);
+        expect(next.tacticalMap?.doors).toEqual([{
+          ...door, open: opened, locked: !opened && (locked ?? wasLocked), secret: secret ?? wasSecret
+        }]);
+        expect(replayState(pack, initial, [...setup, ...events])).toEqual(next);
+      }
+    }
+  });
+
   it('validates interactive doors, toggles open/locked/secret state, and projects secret doors as walls', () => {
     const initial = pack.createInitialState({ round: 2 });
     const events: EventDraft[] = [];
