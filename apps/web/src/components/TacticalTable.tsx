@@ -262,7 +262,7 @@ export function TacticalTable({
       });
       const placedTokens =
         targetPreset.spawnPoints.length >= pcs.length ? rawTokens : place(skeletonBoard, rawTokens);
-      await mapCommand('UPSERT_MAP_TOKEN', { tokens: placedTokens });
+      if (!await mapCommand('UPSERT_MAP_TOKEN', { tokens: placedTokens })) return;
     }
     switchTool('move');
     setViewStyle('canvas');

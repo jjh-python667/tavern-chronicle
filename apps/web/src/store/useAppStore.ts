@@ -1265,6 +1265,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ mapBusy: true, errorBanner: null });
     try {
       const mapActionId = generateActionId();
+      let appliedRevision: string | undefined;
       await streamPostSse('/api/campaigns/' + id + '/turns', {
         branchId, expectedRevisionId, action_id: mapActionId, commandId: mapActionId,
         directCommand: { actionType, payload, seatRole: gm ? 'gm' : 'player' }
@@ -1273,11 +1274,17 @@ export const useAppStore = create<AppStore>((set, get) => ({
           const current = get().campaignState;
           if (current?.campaign.id !== id || current.activeBranch.id !== branchId || get().viewMode !== viewMode ||
               ![expectedRevisionId, revision.id].includes(current.activeBranch.headRevisionId)) return;
+          appliedRevision = revision.id;
           set({ campaignState: withBoard(current, revision.id, state.tacticalMap) });
         },
         onError: msg => { throw new Error(msg); }
       });
-      return true;
+      // A chained setup may only place tokens on the board this request actually committed.
+      const current = get();
+      return appliedRevision !== undefined && current.activeCampaignId === id &&
+        current.campaignState?.campaign.id === id && current.campaignState.activeBranch.id === branchId &&
+        current.campaignState.activeBranch.headRevisionId === appliedRevision &&
+        current.viewMode === viewMode && current.seatSession === seatSession;
     } catch (err) {
       if (get().activeCampaignId === id) {
         set({ errorBanner: err instanceof Error ? err.message : '地图操作失败' });

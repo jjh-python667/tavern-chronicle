@@ -167,6 +167,45 @@ try {
   assert.equal(mOverflowMap, 0, `Expected 0 mobile overflow with doors panel, got ${mOverflowMap}`);
   await mCtx.close();
 
+  // Delay or reject a deployment step without changing the actual turn endpoint.
+  for (const fault of ['switch-view', 'reject-board', 'reject-tokens']) {
+    const probe = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    probe.setDefaultTimeout(12000);
+    probe.on('pageerror', err => errors.push(err.message));
+    await probe.goto(baseUrl, { waitUntil: 'networkidle' });
+    await probe.getByRole('button', { name: /启航旗舰本/ }).click();
+    await probe.getByRole('dialog', { name: '欢迎来到跑团编年史' }).waitFor({ state: 'hidden' });
+    await probe.keyboard.press('Escape');
+    await probe.locator('button[title*="当前为"]').first().click();
+    await probe.getByRole('button', { name: 'KP 幕后' }).click();
+    await probe.locator('button[title*="2D 战术"]').first().click();
+    const setup = probe.getByRole('button', { name: /一键部署本场战图/ });
+    const commands = [];
+    await probe.route('**/turns', async route => {
+      const action = route.request().postDataJSON().directCommand.actionType;
+      commands.push(action);
+      if (fault === 'reject-board' || action === 'UPSERT_MAP_TOKEN') {
+        await route.fulfill({ contentType: 'text/event-stream', body: 'event: error\ndata: {"error":"模拟入场失败"}\n\n' });
+        return;
+      }
+      const response = await route.fetch();
+      if (fault === 'switch-view') {
+        await probe.getByRole('button', { name: '玩家桌面' }).click();
+        await probe.locator('button[title*="2D 战术"]').first().waitFor();
+      }
+      await route.fulfill({ response });
+    });
+    const first = probe.waitForResponse('**/turns');
+    await setup.evaluate(btn => { btn.click(); btn.click(); });
+    await (await first).finished();
+    if (fault !== 'switch-view') await probe.getByText(/模拟入场失败/).first().waitFor();
+    await probe.waitForTimeout(300);
+    console.log(fault, commands, 'success toast', await probe.getByText(/已一键部署/).count());
+    assert.deepEqual(commands, fault !== 'reject-tokens' ? ['SET_TACTICAL_MAP'] : ['SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN']);
+    assert.equal(await probe.getByText(/已一键部署/).count(), 0);
+    await probe.close();
+  }
+
   assert.deepEqual(errors, []);
   assert.deepEqual(failedHttp, []);
 
