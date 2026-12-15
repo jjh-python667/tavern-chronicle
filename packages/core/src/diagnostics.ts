@@ -78,6 +78,7 @@ export function sanitizeDiagnosticsPayload<T>(input: T): T {
       return val;
     }
     if (Array.isArray(val)) {
+      if (keyHint && /headers$/i.test(keyHint)) return '[REDACTED_HEADER]';
       if (seen.has(val)) return '[CIRCULAR]';
       seen.add(val);
       return val.map((item) => walk(item));
@@ -158,10 +159,11 @@ export function formatDiagnosticsText(rawPayload: Record<string, unknown>): stri
 }
 
 function detectProviderLabel(provider: string, baseUrl = ''): string {
-  const u = baseUrl.toLowerCase();
+  let u = '';
+  try { u = new URL(baseUrl).host.toLowerCase(); } catch { /* use the provider fallback */ }
   if (provider === 'mock') return '离线演示引擎';
-  if (u.includes('11434') || u.includes('ollama')) return 'Ollama 本机模型';
-  if (u.includes('1234') || u.includes('lmstudio')) return 'LM Studio 本机模型';
+  if (u.endsWith(':11434') || u.includes('ollama')) return 'Ollama 本机模型';
+  if (u.endsWith(':1234') || u.includes('lmstudio')) return 'LM Studio 本机模型';
   if (u.includes('127.0.0.1') || u.includes('localhost')) return '本机离线推理服务';
   if (u.includes('deepseek')) return 'DeepSeek';
   if (u.includes('siliconflow')) return '硅基流动 (SiliconFlow)';
@@ -187,7 +189,6 @@ export function classifyLlmConnectionError(input: {
 }): LlmErrorGuidance {
   const providerLabel = detectProviderLabel(input.provider, input.baseUrl);
   const lower = input.rawError.toLowerCase();
-  const baseLower = (input.baseUrl ?? '').toLowerCase();
 
   let status = input.statusCode;
   if (!status) {
@@ -197,7 +198,7 @@ export function classifyLlmConnectionError(input: {
 
   // Upstreams sometimes echo arbitrary credentials in their response body.
   const sanitizedDetail = status ? 'HTTP ' + status : '';
-  const isLocalHost = baseLower.includes('127.0.0.1') || baseLower.includes('localhost') || baseLower.includes('11434');
+  const isLocalHost = providerLabel.includes('本机');
 
   // 1. Local Ollama / local runtime offline
   if (
@@ -213,7 +214,10 @@ export function classifyLlmConnectionError(input: {
       providerLabel,
       title: '本机模型服务未启动',
       summary: `无法连接到 ${providerLabel}，本机推理服务可能未运行。`,
-      actions: [
+      actions: providerLabel.startsWith('LM Studio') ? [
+        '打开 LM Studio，加载本机模型并启动本地服务。',
+        '核对服务端口和接口地址，再点击测试连接。'
+      ] : [
         '先打开 Ollama（系统托盘出现羊驼图标）或在终端运行 ollama serve。',
         '确认已至少下载一个中文模型（例如执行：ollama pull qwen2.5:7b）。',
         '启动后点击向导中的「扫描本机模型」自动选择已拉取的模型。'
@@ -236,7 +240,7 @@ export function classifyLlmConnectionError(input: {
       `核对 ${providerLabel} API Key 是否复制完整、首尾无多余空格或换行。`,
       '确认该密钥尚未被吊销，且所属账号已开通对应 API 调用权限。'
     ];
-    if (input.provider === 'anthropic' || input.provider === 'gemini' || baseLower.includes('openrouter')) {
+    if (input.provider === 'anthropic' || input.provider === 'gemini' || providerLabel === 'OpenRouter') {
       actions.push('若直连海外官方接口报 403，请确认网络区域支持或改用国内可直连的 DeepSeek / 硅基流动。');
     } else {
       actions.push('若使用中转站，请确认中转站密钥与所选协议（OpenAI 兼容 / Claude / Gemini）一致。');
