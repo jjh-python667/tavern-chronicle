@@ -552,7 +552,7 @@ export function TopBar({
 
                       {confirmDelete ? (
                         <div className="flex items-center justify-between gap-1.5 rounded border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-2 py-1.5">
-                          <span className="text-[11px] text-[var(--danger)] truncate">确认永久删除？</span>
+                          <span className="text-[11px] text-[var(--danger)] truncate">确认永久删除（不可恢复）？</span>
                           <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"

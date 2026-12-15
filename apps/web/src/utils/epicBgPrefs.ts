@@ -1,3 +1,5 @@
+import { safeLocalGet, safeLocalSet } from './safeStorage';
+
 const STORAGE_KEY = 'tavern_epic_bg_enabled';
 const MOOD_KEY = 'tavern_epic_bg_mood';
 const INTENSITY_KEY = 'tavern_epic_bg_intensity';
@@ -55,32 +57,20 @@ export function prefersReducedMotion(): boolean {
 
 export function isEpicBgEnabled(): boolean {
   if (prefersReducedMotion()) return false;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw === '0' || raw === 'false') return false;
-  } catch {
-    // ignore storage errors
-  }
+  const raw = safeLocalGet(STORAGE_KEY);
+  if (raw === '0' || raw === 'false') return false;
   return true;
 }
 
 export function getEpicBgMood(): EpicBgMood {
-  try {
-    const raw = window.localStorage.getItem(MOOD_KEY);
-    if (raw && raw in EPIC_BG_MOOD_LABELS) return raw as EpicBgMood;
-  } catch {
-    // ignore
-  }
+  const raw = safeLocalGet(MOOD_KEY);
+  if (raw && raw in EPIC_BG_MOOD_LABELS) return raw as EpicBgMood;
   return 'auto';
 }
 
 export function getEpicBgIntensity(): EpicBgIntensity {
-  try {
-    const raw = window.localStorage.getItem(INTENSITY_KEY);
-    if (raw === 'soft' || raw === 'standard' || raw === 'vivid') return raw;
-  } catch {
-    // ignore
-  }
+  const raw = safeLocalGet(INTENSITY_KEY);
+  if (raw === 'soft' || raw === 'standard' || raw === 'vivid') return raw;
   return 'standard';
 }
 
@@ -99,29 +89,17 @@ function notifyAll(): void {
 }
 
 export function setEpicBgEnabled(enabled: boolean): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, enabled ? '1' : '0');
-  } catch {
-    // ignore storage errors
-  }
+  safeLocalSet(STORAGE_KEY, enabled ? '1' : '0');
   notifyAll();
 }
 
 export function setEpicBgMood(mood: EpicBgMood): void {
-  try {
-    window.localStorage.setItem(MOOD_KEY, mood);
-  } catch {
-    // ignore storage errors
-  }
+  safeLocalSet(MOOD_KEY, mood);
   notifyAll();
 }
 
 export function setEpicBgIntensity(intensity: EpicBgIntensity): void {
-  try {
-    window.localStorage.setItem(INTENSITY_KEY, intensity);
-  } catch {
-    // ignore storage errors
-  }
+  safeLocalSet(INTENSITY_KEY, intensity);
   notifyAll();
 }
 

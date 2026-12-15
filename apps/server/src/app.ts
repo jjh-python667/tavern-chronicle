@@ -27,7 +27,10 @@ import {
   importWorldInfoJson,
   listRulesetPacks,
   parseMarkdownScenario,
+  sanitizeApiKey,
+  sanitizeBaseUrl,
   sanitizeDiagnosticsPayload,
+  sanitizeLlmSettingsInput,
   serializeModuleToMarkdown,
   validateModulePack
 } from '@tavern/core';
@@ -357,6 +360,9 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const { statusCode: status = 500, code } = err as { statusCode?: number; code?: string };
     if (code === 'FST_ERR_CTP_INVALID_JSON_BODY' || code === 'FST_ERR_CTP_EMPTY_JSON_BODY') {
       return reply.status(400).send({ error: '请求 JSON 格式无效' });
+    }
+    if (code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
+      return reply.status(413).send({ error: '上传文件体积超出限制，已安全中止导入，现有数据未受影响。' });
     }
     if (status >= 500) return reply.status(status).send({ error: '服务端处理请求失败' });
     return reply.status(status).send({ error: err instanceof Error ? err.message : '未知服务端错误' });
@@ -1361,18 +1367,53 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const b = Body.parse(req.body);
     let pack: ModulePack;
     if (b.kind === 'module_json') {
-      pack = ModulePackSchema.parse(b.payload);
+      if (!b.payload || typeof b.payload !== 'object' || Array.isArray(b.payload)) {
+        throw new ValidationFailedError('模组 JSON 格式无效：顶层必须为合法的模组对象，已安全中止导入。');
+      }
+      const rawJsonSize = Buffer.byteLength(JSON.stringify(b.payload), 'utf8');
+      if (rawJsonSize > 4 * 1024 * 1024) {
+        throw new ValidationFailedError('模组 JSON 体积超过 4 MiB 上限，已安全中止导入。');
+      }
+      const parsedMod = ModulePackSchema.safeParse(b.payload);
+      if (!parsedMod.success) {
+        throw new ValidationFailedError('模组 JSON 格式无效或缺少必要字段，已安全中止导入，未改动现有数据。');
+      }
+      pack = parsedMod.data;
     } else if (b.kind === 'docx_base64') {
-      const b64 = String(b.payload ?? '').replace(/^data:[^;]+;base64,/, '').trim();
+      if (typeof b.payload !== 'string') {
+        throw new ValidationFailedError('Word (.docx) 内容格式无效，请重新选择有效文件。');
+      }
+      const b64 = b.payload.replace(/^data:[^;]+;base64,/, '').trim();
       if (!b64) throw new ValidationFailedError('DOCX 文件内容不能为空');
+      if (b64.length > Math.ceil((8 * 1024 * 1024 * 4) / 3) + 128) {
+        throw new ValidationFailedError('Word (.docx) 文件超过 8 MiB 上限，已安全中止导入。');
+      }
       const buf = Buffer.from(b64, 'base64');
-      const result = await mammoth.convertToHtml({ buffer: buf });
-      const md = htmlToScenarioMarkdown(result.value);
+      if (buf.length > 8 * 1024 * 1024) {
+        throw new ValidationFailedError('Word (.docx) 文件超过 8 MiB 上限，已安全中止导入。');
+      }
+      // Valid .docx files are ZIP containers beginning with PK\x03\x04
+      if (buf.length < 4 || buf[0] !== 0x50 || buf[1] !== 0x4b || buf[2] !== 0x03 || buf[3] !== 0x04) {
+        throw new ValidationFailedError('Word (.docx) 文件已损坏或不是有效的 .docx 文档，已安全中止导入，未改动现有数据。');
+      }
+      let md = '';
+      try {
+        const result = await mammoth.convertToHtml({ buffer: buf });
+        md = htmlToScenarioMarkdown(result.value);
+      } catch {
+        throw new ValidationFailedError('Word (.docx) 文件已损坏或格式不受支持，已安全中止导入，未改动现有数据。');
+      }
       if (!md.trim()) throw new ValidationFailedError('未能从 DOCX 文档中提取出可读正文');
       pack = parseMarkdownScenario(md, b.titleHint);
     } else {
-      const rawText = String(b.payload ?? '');
+      if (typeof b.payload !== 'string') {
+        throw new ValidationFailedError('剧本文本格式无效，请传入纯文本内容。');
+      }
+      const rawText = b.payload;
       if (!rawText.trim()) throw new ValidationFailedError('剧本文本不能为空');
+      if (Buffer.byteLength(rawText, 'utf8') > 2 * 1024 * 1024) {
+        throw new ValidationFailedError('剧本文本超过 2 MiB 上限，已安全中止导入，未改动现有数据。');
+      }
       pack = parseMarkdownScenario(rawText, b.titleHint);
     }
     const saved = repo.saveCustomModulePack(pack);
@@ -1448,8 +1489,17 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       bytes = req.body;
     } else {
       const Body = z.object({ archiveBase64: z.base64().min(1) });
-      const b = Body.parse(req.body);
-      bytes = Buffer.from(b.archiveBase64, 'base64');
+      const parsedBody = Body.safeParse(req.body);
+      if (!parsedBody.success) {
+        throw new ValidationFailedError('存档文件格式无效，请选择完整的 .trpgarchive 存档包。');
+      }
+      bytes = Buffer.from(parsedBody.data.archiveBase64, 'base64');
+    }
+    if (!bytes.length) {
+      throw new ValidationFailedError('存档文件为空，已安全中止导入，现有战役未受影响。');
+    }
+    if (bytes.length > ARCHIVE_MAX_COMPRESSED_BYTES) {
+      throw new ValidationFailedError('存档文件超过 32 MiB 体积上限，已安全中止导入。');
     }
     const campaign = importCampaignArchive(repo, bytes);
     return { campaign };
@@ -1485,18 +1535,36 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
     if (b.kind === 'worldinfo_json') {
       if (!b.targetCampaignId) throw new ValidationFailedError('导入世界书需要指定目标战役');
-      const drafts = importWorldInfoJson(b.payload);
+      if (!b.payload || typeof b.payload !== 'object') {
+        throw new ValidationFailedError('世界书 JSON 格式无效，已安全中止导入，现有数据未受影响。');
+      }
+      let drafts: ReturnType<typeof importWorldInfoJson>;
+      try {
+        drafts = importWorldInfoJson(b.payload);
+      } catch (err) {
+        if (err instanceof ValidationFailedError) throw err;
+        throw new ValidationFailedError('导入的角色卡或世界书格式无效，已安全中止导入，现有数据未受影响。');
+      }
+      if (drafts.length === 0) {
+        throw new ValidationFailedError('世界书文件未包含任何有效条目，已安全中止导入，现有数据未受影响。');
+      }
       const created = repo.addLoreEntriesBatch(b.targetCampaignId, drafts);
       return { importedLoreCount: created.length, loreEntries: created };
     }
 
-    const parsed =
-      b.kind === 'png_base64'
-        ? importCharacterCard({
-            kind: 'png',
-            bytes: Buffer.from(String(b.payload).replace(/^data:image\/png;base64,/, ''), 'base64')
-          })
-        : importCharacterCard({ kind: 'json', data: b.payload });
+    let parsed: ReturnType<typeof importCharacterCard>;
+    try {
+      parsed =
+        b.kind === 'png_base64'
+          ? importCharacterCard({
+              kind: 'png',
+              bytes: Buffer.from(String(b.payload).replace(/^data:image\/png;base64,/, ''), 'base64')
+            })
+          : importCharacterCard({ kind: 'json', data: b.payload });
+    } catch (err) {
+      if (err instanceof ValidationFailedError) throw err;
+      throw new ValidationFailedError('导入的角色卡或世界书格式无效，已安全中止导入，现有数据未受影响。');
+    }
 
     if (b.createCampaign) {
       const userName = repo.getSettings().userPersonaName?.trim() || '旅者';
@@ -1539,7 +1607,10 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
   app.put('/api/settings', async (req) => {
     assertHost(req);
-    const next = LlmSettingsSchema.parse(req.body);
+    const bodyObj = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+      ? sanitizeLlmSettingsInput(req.body as Record<string, unknown>)
+      : req.body;
+    const next = LlmSettingsSchema.parse(bodyObj);
     return { settings: repo.saveSettings(next) };
   });
 
@@ -1602,7 +1673,10 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
   app.post('/api/settings/test', async (req) => {
     assertHost(req);
-    const cfg = LlmSettingsSchema.parse(req.body);
+    const bodyObj = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+      ? sanitizeLlmSettingsInput(req.body as Record<string, unknown>)
+      : req.body;
+    const cfg = LlmSettingsSchema.parse(bodyObj);
     const { narrator, gmIntent } = resolveAdapters(cfg);
 
     const runCheck = async (
@@ -1742,7 +1816,18 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       baseUrl: z.string().trim().min(1).max(500),
       apiKey: z.string().max(500).default('')
     });
-    const b = Body.parse(req.body);
+    const rawBody = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+      ? {
+          ...(req.body as Record<string, unknown>),
+          ...(typeof (req.body as Record<string, unknown>).baseUrl === 'string'
+            ? { baseUrl: sanitizeBaseUrl(String((req.body as Record<string, unknown>).baseUrl)) }
+            : {}),
+          ...(typeof (req.body as Record<string, unknown>).apiKey === 'string'
+            ? { apiKey: sanitizeApiKey(String((req.body as Record<string, unknown>).apiKey)) }
+            : {})
+        }
+      : req.body;
+    const b = Body.parse(rawBody);
 
     let parsedUrl: URL;
     try {
@@ -1754,8 +1839,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       throw new ValidationFailedError('Base URL 格式无效，仅支持 http:// 或 https://');
     }
 
-    const cleanBase = b.baseUrl.replace(/\/+$/, '');
-    const cleanKey = b.apiKey.trim();
+    const cleanBase = sanitizeBaseUrl(b.baseUrl).replace(/\/+$/, '');
+    const cleanKey = sanitizeApiKey(b.apiKey);
 
     const extractOpenAiStyleModels = (json: unknown): string[] => {
       const obj = json && typeof json === 'object' ? (json as Record<string, unknown>) : {};

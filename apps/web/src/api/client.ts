@@ -1,4 +1,5 @@
 import type { LlmSettings, SeatSession, SseHandlers, WsConnectionStatus, WsSyncStatus } from '../types/api';
+import { safeLocalGet, safeLocalRemove, safeLocalSet, safeSessionGet, safeSessionRemove, safeSessionSet } from '../utils/safeStorage';
 
 declare global {
   interface Window {
@@ -99,7 +100,7 @@ export function isTauriDesktop(): boolean {
 
 export function getStoredSeatSession(): SeatSession | null {
   try {
-    const raw = sessionStorage.getItem(SEAT_SESSION_KEY);
+    const raw = safeSessionGet(SEAT_SESSION_KEY);
     return raw ? (JSON.parse(raw) as SeatSession) : null;
   } catch {
     return null;
@@ -108,7 +109,7 @@ export function getStoredSeatSession(): SeatSession | null {
 
 export function getRecoverableSeatSession(): SeatSession | null {
   try {
-    const raw = localStorage.getItem(LAST_SEAT_SESSION_KEY);
+    const raw = safeLocalGet(LAST_SEAT_SESSION_KEY);
     return raw ? (JSON.parse(raw) as SeatSession) : null;
   } catch {
     return null;
@@ -116,17 +117,13 @@ export function getRecoverableSeatSession(): SeatSession | null {
 }
 
 export function storeSeatSession(session: SeatSession | null): void {
-  try {
-    if (session) {
-      const encoded = JSON.stringify(session);
-      sessionStorage.setItem(SEAT_SESSION_KEY, encoded);
-      localStorage.setItem(LAST_SEAT_SESSION_KEY, encoded);
-    } else {
-      sessionStorage.removeItem(SEAT_SESSION_KEY);
-      localStorage.removeItem(LAST_SEAT_SESSION_KEY);
-    }
-  } catch {
-    // ignore storage failures
+  if (session) {
+    const encoded = JSON.stringify(session);
+    safeSessionSet(SEAT_SESSION_KEY, encoded);
+    safeLocalSet(LAST_SEAT_SESSION_KEY, encoded);
+  } else {
+    safeSessionRemove(SEAT_SESSION_KEY);
+    safeLocalRemove(LAST_SEAT_SESSION_KEY);
   }
 }
 
@@ -200,88 +197,147 @@ export async function streamPostSse(
   path: string,
   body: unknown,
   handlers: SseHandlers,
-  options?: { signal?: AbortSignal }
+  options?: { signal?: AbortSignal; idleTimeoutMs?: number }
 ): Promise<void> {
   const base = await getApiBaseUrl();
-  const signal = options?.signal;
-  const res = await fetch(`${base}${path}`, {
-    method: 'POST',
-    headers: buildAuthHeaders(true),
-    body: JSON.stringify(body),
-    signal
-  });
-
-  if (!res.ok || !res.body) {
-    const errText = await res.text();
-    const message = res.headers.get("content-type")?.includes("application/json") ? JSON.parse(errText).error : errText;
-    throw new Error(message || `SSE 连接失败 (${res.status})`);
+  const callerSignal = options?.signal;
+  const internalAbort = new AbortController();
+  const onCallerAbort = () => internalAbort.abort();
+  if (callerSignal?.aborted) {
+    internalAbort.abort();
+  } else if (callerSignal) {
+    callerSignal.addEventListener('abort', onCallerAbort, { once: true });
   }
 
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder('utf8');
-  let buffer = '';
-  let sawDone = false;
-  let sawError = false;
-
-  const dispatchBlock = (block: string) => {
-    let eventName = 'message';
-    let dataLine = '';
-    for (const line of block.split(/\r?\n/)) {
-      if (line.startsWith('event:')) eventName = line.slice(6).trim();
-      else if (line.startsWith('data:')) dataLine += line.slice(5).trim();
-    }
-    if (!dataLine) return;
-    const data = JSON.parse(dataLine) as Record<string, unknown>;
-    if (eventName === 'stage') {
-      const stage =
-        data.stage === 'judging' || data.stage === 'narrating' || data.stage === 'idle'
-          ? data.stage
-          : 'narrating';
-      handlers.onStage?.({
-        stage,
-        label: String(data.label ?? ''),
-        ...(data.resetStream ? { resetStream: true } : {})
-      });
-    } else if (eventName === 'adjudicated') {
-      handlers.onAdjudicated?.(data as Parameters<NonNullable<SseHandlers['onAdjudicated']>>[0]);
-    } else if (eventName === 'narration_delta') {
-      handlers.onDelta?.(String(data.delta ?? ''));
-    } else if (eventName === 'done') {
-      sawDone = true;
-      handlers.onDone?.(data);
-    } else if (eventName === 'error') {
-      sawError = true;
-      handlers.onError?.(String(data.error ?? '发生未知错误'));
+  let idleTimedOut = false;
+  let idleTimer: number | null = null;
+  const idleMs = Math.max(5000, options?.idleTimeoutMs ?? 90_000);
+  const resetIdleTimer = () => {
+    if (idleTimer !== null) clearTimeout(idleTimer);
+    idleTimer = window.setTimeout(() => {
+      idleTimedOut = true;
+      internalAbort.abort();
+    }, idleMs);
+  };
+  const clearIdleTimer = () => {
+    if (idleTimer !== null) {
+      clearTimeout(idleTimer);
+      idleTimer = null;
     }
   };
 
   try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const parts = buffer.split(/\r?\n\r?\n/);
-      buffer = parts.pop() ?? '';
-      for (const part of parts) {
-        if (part.trim()) dispatchBlock(part);
+    resetIdleTimer();
+    const res = await fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: buildAuthHeaders(true),
+      body: JSON.stringify(body),
+      signal: internalAbort.signal
+    });
+
+    if (!res.ok || !res.body) {
+      clearIdleTimer();
+      const errText = await res.text().catch(() => '');
+      let parsedMsg = errText;
+      if (res.headers.get('content-type')?.includes('application/json') && errText) {
+        try {
+          parsedMsg = String((JSON.parse(errText) as { error?: string }).error || errText);
+        } catch {
+          parsedMsg = errText;
+        }
       }
+      throw new Error(parsedMsg || `连接失败 (${res.status})`);
     }
-  } catch (err) {
-    if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf8');
+    let buffer = '';
+    let sawDone = false;
+    let sawError = false;
+
+    const dispatchBlock = (block: string) => {
+      let eventName = 'message';
+      let dataLine = '';
+      for (const line of block.split(/\r?\n/)) {
+        if (line.startsWith('event:')) eventName = line.slice(6).trim();
+        else if (line.startsWith('data:')) dataLine += line.slice(5).trim();
+      }
+      if (!dataLine) return;
+      let data: Record<string, unknown>;
+      try {
+        data = JSON.parse(dataLine) as Record<string, unknown>;
+      } catch {
+        return;
+      }
+      if (eventName === 'stage') {
+        const stage =
+          data.stage === 'judging' || data.stage === 'narrating' || data.stage === 'idle'
+            ? data.stage
+            : 'narrating';
+        handlers.onStage?.({
+          stage,
+          label: String(data.label ?? ''),
+          ...(data.resetStream ? { resetStream: true } : {})
+        });
+      } else if (eventName === 'adjudicated') {
+        handlers.onAdjudicated?.(data as Parameters<NonNullable<SseHandlers['onAdjudicated']>>[0]);
+      } else if (eventName === 'narration_delta') {
+        handlers.onDelta?.(String(data.delta ?? ''));
+      } else if (eventName === 'done') {
+        sawDone = true;
+        handlers.onDone?.(data);
+      } else if (eventName === 'error') {
+        sawError = true;
+        handlers.onError?.(String(data.error ?? '发生未知错误'));
+      }
+    };
+
+    try {
+      while (true) {
+        resetIdleTimer();
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split(/\r?\n\r?\n/);
+        buffer = parts.pop() ?? '';
+        for (const part of parts) {
+          if (part.trim()) dispatchBlock(part);
+        }
+      }
+    } catch (err) {
+      if (idleTimedOut) {
+        try {
+          await reader.cancel();
+        } catch {
+          // ignore
+        }
+        const timeoutErr = '响应超时：模型长时间未继续输出，已自动解除锁定，可点击「安全重试」继续。';
+        handlers.onError?.(timeoutErr);
+        throw new Error(timeoutErr);
+      }
+      if (callerSignal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+        return;
+      }
+      throw err;
+    } finally {
+      clearIdleTimer();
+    }
+    if (callerSignal?.aborted) {
       return;
     }
-    throw err;
-  }
-  if (signal?.aborted) {
-    return;
-  }
-  if (buffer.trim()) {
-    dispatchBlock(buffer);
-  }
-  if (!sawDone && !sawError) {
-    const errMsg = '流式连接在完成前意外中断';
-    handlers.onError?.(errMsg);
-    throw new Error(errMsg);
+    if (buffer.trim()) {
+      dispatchBlock(buffer);
+    }
+    if (!sawDone && !sawError) {
+      const errMsg = '流式连接在完成前意外中断（空流或中途断流）';
+      handlers.onError?.(errMsg);
+      throw new Error(errMsg);
+    }
+  } finally {
+    clearIdleTimer();
+    if (callerSignal) {
+      callerSignal.removeEventListener('abort', onCallerAbort);
+    }
   }
 }
 
@@ -510,7 +566,13 @@ export async function connectCampaignWebSocket(
     open();
   };
 
-  const handleNetworkResume = () => {
+  let hiddenSince: number | null = null;
+  const handleNetworkOffline = () => {
+    if (closed) return;
+    hooks?.onStatusChange?.('reconnecting', null);
+    hooks?.onSyncStatusChange?.('reconnecting');
+  };
+  const handleNetworkResume = (forceSync = false) => {
     if (closed) return;
     if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
       retryAttempt = 0;
@@ -518,21 +580,33 @@ export async function connectCampaignWebSocket(
     } else if (ws.readyState === WebSocket.OPEN) {
       // Aggressive 3s liveness check after returning from sleep / background
       sendPing(3000);
+      if (forceSync) {
+        hooks?.onSyncStatusChange?.('syncing');
+        hooks?.onResyncRequired?.('visibility_resume');
+        markSyncedBriefly();
+      }
     }
   };
   const handleVisibility = () => {
-    if (document.visibilityState === 'visible') {
-      handleNetworkResume();
+    if (document.visibilityState === 'hidden') {
+      hiddenSince = Date.now();
+    } else if (document.visibilityState === 'visible') {
+      const hiddenMs = hiddenSince !== null ? Date.now() - hiddenSince : 0;
+      hiddenSince = null;
+      handleNetworkResume(hiddenMs >= 5000);
     }
   };
-  window.addEventListener('online', handleNetworkResume);
+  const onOnline = () => handleNetworkResume(true);
+  window.addEventListener('offline', handleNetworkOffline);
+  window.addEventListener('online', onOnline);
   document.addEventListener('visibilitychange', handleVisibility);
 
   open();
 
   const close = () => {
     closed = true;
-    window.removeEventListener('online', handleNetworkResume);
+    window.removeEventListener('offline', handleNetworkOffline);
+    window.removeEventListener('online', onOnline);
     document.removeEventListener('visibilitychange', handleVisibility);
     if (timer !== null) clearTimeout(timer);
     if (syncedFadeTimer !== null) clearTimeout(syncedFadeTimer);

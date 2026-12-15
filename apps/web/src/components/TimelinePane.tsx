@@ -119,6 +119,8 @@ export function TimelinePane({
     sendTyping,
     abortActiveStream,
     clearError,
+    lastFailedTurn,
+    retryLastFailedTurn,
     sendTurn,
     swipeRevision,
     selectNarration,
@@ -179,6 +181,7 @@ export function TimelinePane({
   const readingAnchorRef = useRef<{ revId: string; deltaTop: number } | null>(null);
   const prevBeginnerModeRef = useRef(beginnerMode);
   const typingIdleRef = useRef<number | null>(null);
+  const submitGuardRef = useRef(false);
   const reader = useReadingTools(campaignState?.timeline, shortcutsBlocked || Boolean(lightboxHandout),
     onToggleLeftRail, onToggleRightRail, onToggleZenMode);
   const { stage: scrollContainerRef, input: textareaRef } = reader;
@@ -283,12 +286,20 @@ export function TimelinePane({
   }, []);
 
   const acceptCheckRequest = useCallback((skillName: string, difficulty?: string) => {
+    if (submitGuardRef.current || isStreaming) return;
+    submitGuardRef.current = true;
     const diffFlag = difficulty === 'hard' ? ' 困难' : difficulty === 'extreme' ? ' 极难' : '';
-    void sendTurn({ input: `/rc ${skillName}${diffFlag}` });
-  }, [sendTurn]);
+    void sendTurn({ input: `/rc ${skillName}${diffFlag}` }).finally(() => {
+      submitGuardRef.current = false;
+    });
+  }, [sendTurn, isStreaming]);
   const handlePushRoll = useCallback((skillName: string) => {
-    void sendTurn({ input: `/rc ${skillName} 孤注一掷` });
-  }, [sendTurn]);
+    if (submitGuardRef.current || isStreaming) return;
+    submitGuardRef.current = true;
+    void sendTurn({ input: `/rc ${skillName} 孤注一掷` }).finally(() => {
+      submitGuardRef.current = false;
+    });
+  }, [sendTurn, isStreaming]);
 
   if (!campaignState) {
     return <main className="flex-1 flex items-center justify-center text-sm text-[var(--text-muted)]">正在加载战役时间线...</main>;
@@ -306,31 +317,42 @@ export function TimelinePane({
     ? selected.id : undefined;
   const selfActorId = seatSession?.seat.actorId ?? actingActorId ?? defaultActor?.id;
   const sendAction = async (text: string) => {
-    const ok = await sendTurn({ input: text, actingActorId });
-    if (ok) keys.remember(text);
-    return ok;
+    if (submitGuardRef.current || isStreaming) return false;
+    submitGuardRef.current = true;
+    try {
+      const ok = await sendTurn({ input: text, actingActorId });
+      if (ok) keys.remember(text);
+      return ok;
+    } finally {
+      submitGuardRef.current = false;
+    }
   };
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const text = input.trim();
-    if (!text || isStreaming) return;
+    if (!text || isStreaming || submitGuardRef.current) return;
     if (whisperTargetSeatId) {
       const target = seats.find((s) => s.id === whisperTargetSeatId);
       if (target) {
-        const ok = await sendTurn({
-          directCommand: {
-            actionType: 'WHISPER',
-            seatRole: !seatSession && (campaign.mode === 'human_gm' || viewMode === 'gm_debug') ? 'gm' : 'player',
-            payload: {
-              senderSeatId: 'self',
-              senderName: 'self',
-              targetSeatId: target.id,
-              targetName: target.name,
-              text
+        submitGuardRef.current = true;
+        try {
+          const ok = await sendTurn({
+            directCommand: {
+              actionType: 'WHISPER',
+              seatRole: !seatSession && (campaign.mode === 'human_gm' || viewMode === 'gm_debug') ? 'gm' : 'player',
+              payload: {
+                senderSeatId: 'self',
+                senderName: 'self',
+                targetSeatId: target.id,
+                targetName: target.name,
+                text
+              }
             }
-          }
-        });
-        if (ok) setInput('');
+          });
+          if (ok) setInput('');
+        } finally {
+          submitGuardRef.current = false;
+        }
         return;
       }
     }
@@ -345,6 +367,7 @@ export function TimelinePane({
     ? beginnerOptions.find((o) => o.id === helpPanel) ?? null
     : null;
   const triggerBeginnerOption = (opt: BeginnerActionOption) => {
+    if (submitGuardRef.current || isStreaming) return;
     playUiSoftTapSfx();
     setHelpPanel(null);
     if (opt.uiAction === 'open_clues') {
@@ -355,7 +378,10 @@ export function TimelinePane({
       return;
     }
     if (opt.directCommand) {
-      void sendTurn({ directCommand: { ...opt.directCommand, seatRole: actingActorId ? 'gm' : 'player' } });
+      submitGuardRef.current = true;
+      void sendTurn({ directCommand: { ...opt.directCommand, seatRole: actingActorId ? 'gm' : 'player' } }).finally(() => {
+        submitGuardRef.current = false;
+      });
       return;
     }
     void sendAction(opt.actionText);
@@ -737,11 +763,22 @@ export function TimelinePane({
       {/* Error Banner */}
       {errorBanner && (
         <div className="mx-auto w-full max-w-[780px] px-3 sm:px-6 pt-3">
-          <div className="rounded-lg border border-[var(--danger)]/60 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger)] flex items-center justify-between gap-2">
+          <div role="alert" className="rounded-lg border border-[var(--danger)]/60 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger)] flex items-center justify-between gap-2">
             <span>{errorBanner}</span>
-            <button type="button" onClick={clearError} className="underline cursor-pointer shrink-0">
-              关闭
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {lastFailedTurn && lastFailedTurn.campaignId === campaign.id && !isStreaming && (
+                <button
+                  type="button"
+                  onClick={() => void retryLastFailedTurn()}
+                  className="px-2 py-0.5 rounded border border-[var(--danger)]/60 bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] font-semibold cursor-pointer"
+                >
+                  安全重试
+                </button>
+              )}
+              <button type="button" onClick={clearError} className="underline cursor-pointer shrink-0">
+                关闭
+              </button>
+            </div>
           </div>
         </div>
       )}

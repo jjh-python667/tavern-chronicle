@@ -1,3 +1,4 @@
+import { safeLocalGet, safeLocalSet } from './safeStorage';
 import {
   getAudioPrefs,
   getEffectiveSfxGain,
@@ -23,20 +24,12 @@ function getSfxDestination(ctx: AudioContext): AudioNode {
 }
 
 export function getSfxEnabled(): boolean {
-  try {
-    const raw = window.localStorage.getItem(SFX_STORAGE_KEY);
-    return raw === null ? true : raw === 'true';
-  } catch {
-    return true;
-  }
+  const raw = safeLocalGet(SFX_STORAGE_KEY);
+  return raw === null ? true : raw === 'true';
 }
 
 export function setSfxEnabled(enabled: boolean): void {
-  try {
-    window.localStorage.setItem(SFX_STORAGE_KEY, String(enabled));
-  } catch {
-    // ignore storage failures
-  }
+  safeLocalSet(SFX_STORAGE_KEY, String(enabled));
 }
 
 export function getSfxVolume(): number {

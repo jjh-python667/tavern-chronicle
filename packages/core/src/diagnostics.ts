@@ -1,3 +1,5 @@
+import type { LlmSettings } from './types.js';
+
 export interface LlmErrorGuidance {
   category: 'auth' | 'quota' | 'timeout' | 'ollama_offline' | 'not_found' | 'format_or_url' | 'network' | 'unknown';
   providerLabel: string;
@@ -158,6 +160,60 @@ export function formatDiagnosticsText(rawPayload: Record<string, unknown>): stri
   return lines.join('\n');
 }
 
+/**
+ * Trims surrounding whitespace/newlines/quotes and strips accidental `Bearer ` prefixes from API keys.
+ */
+export function sanitizeApiKey(raw: string): string {
+  let clean = String(raw ?? '').replace(/[\r\n]+/g, ' ').trim();
+  if ((clean.startsWith('"') && clean.endsWith('"')) || (clean.startsWith("'") && clean.endsWith("'"))) {
+    clean = clean.slice(1, -1).trim();
+  }
+  while (/^bearer\s+/i.test(clean)) {
+    clean = clean.replace(/^bearer\s+/i, '').trim();
+  }
+  return clean;
+}
+
+/**
+ * Trims whitespace and newlines from API base URLs without mutating existing credentials/paths.
+ */
+export function sanitizeBaseUrl(raw: string): string {
+  return String(raw ?? '').replace(/[\r\n]+/g, '').trim();
+}
+
+/**
+ * Trims whitespace and newlines from model identifiers.
+ */
+export function sanitizeModelName(raw: string): string {
+  return String(raw ?? '').replace(/[\r\n]+/g, '').trim();
+}
+
+/**
+ * Normalizes LLM settings form or API payloads cleanly before schema validation or transport calls.
+ */
+export function sanitizeLlmSettingsInput<T extends Partial<LlmSettings>>(input: T): T {
+  const next = { ...input };
+  if (typeof next.apiKey === 'string') next.apiKey = sanitizeApiKey(next.apiKey);
+  if (typeof next.baseUrl === 'string') next.baseUrl = sanitizeBaseUrl(next.baseUrl);
+  if (typeof next.model === 'string') next.model = sanitizeModelName(next.model);
+  if (typeof next.gmIntentApiKey === 'string') next.gmIntentApiKey = sanitizeApiKey(next.gmIntentApiKey);
+  if (typeof next.gmIntentBaseUrl === 'string') next.gmIntentBaseUrl = sanitizeBaseUrl(next.gmIntentBaseUrl);
+  if (typeof next.gmIntentModel === 'string') next.gmIntentModel = sanitizeModelName(next.gmIntentModel);
+  if (Array.isArray(next.savedPresets)) {
+    next.savedPresets = next.savedPresets.map((p) => ({
+      ...p,
+      name: String(p.name ?? '').trim(),
+      baseUrl: sanitizeBaseUrl(p.baseUrl ?? ''),
+      apiKey: sanitizeApiKey(p.apiKey ?? ''),
+      model: sanitizeModelName(p.model ?? ''),
+      ...(typeof p.gmIntentBaseUrl === 'string' ? { gmIntentBaseUrl: sanitizeBaseUrl(p.gmIntentBaseUrl) } : {}),
+      ...(typeof p.gmIntentApiKey === 'string' ? { gmIntentApiKey: sanitizeApiKey(p.gmIntentApiKey) } : {}),
+      ...(typeof p.gmIntentModel === 'string' ? { gmIntentModel: sanitizeModelName(p.gmIntentModel) } : {})
+    }));
+  }
+  return next;
+}
+
 function detectProviderLabel(provider: string, baseUrl = ''): string {
   let u = '';
   try { u = new URL(baseUrl).host.toLowerCase(); } catch { /* use the provider fallback */ }
@@ -200,28 +256,35 @@ export function classifyLlmConnectionError(input: {
   const sanitizedDetail = status ? 'HTTP ' + status : '';
   const isLocalHost = providerLabel.includes('本机');
 
-  // 1. Local Ollama / local runtime offline
+  // 1. Local Ollama / LM Studio offline or local CORS rejection
   if (
     isLocalHost &&
     (lower.includes('econnrefused') ||
       lower.includes('fetch failed') ||
       lower.includes('failed to fetch') ||
       lower.includes('connect') ||
+      lower.includes('cors') ||
+      lower.includes('origin') ||
       lower.includes('服务未启动'))
   ) {
+    const corsBlocked = lower.includes('cors') || lower.includes('origin');
     return {
       category: 'ollama_offline',
       providerLabel,
-      title: '本机模型服务未启动',
-      summary: `无法连接到 ${providerLabel}，本机推理服务可能未运行。`,
-      actions: providerLabel.startsWith('LM Studio') ? [
-        '打开 LM Studio，加载本机模型并启动本地服务。',
-        '核对服务端口和接口地址，再点击测试连接。'
-      ] : [
-        '先打开 Ollama（系统托盘出现羊驼图标）或在终端运行 ollama serve。',
-        '确认已至少下载一个中文模型（例如执行：ollama pull qwen2.5:7b）。',
-        '启动后点击向导中的「扫描本机模型」自动选择已拉取的模型。'
-      ],
+      title: corsBlocked ? '本机模型跨域或访问被拦截' : '本机模型服务未启动',
+      summary: corsBlocked
+        ? `浏览器访问 ${providerLabel} 时被本地跨域策略拦截，或服务地址不可达。`
+        : `无法连接到 ${providerLabel}，本机推理服务可能未运行。`,
+      actions: providerLabel.startsWith('LM Studio')
+        ? [
+            '打开 LM Studio，加载本机模型并启用 CORS 后启动本地服务。',
+            '核对服务端口（默认 1234）和接口地址，再点击测试连接。'
+          ]
+        : [
+            '先打开 Ollama（系统托盘出现羊驼图标）或在终端运行 ollama serve；若遇跨域请设置环境变量 OLLAMA_ORIGINS=* 后重启。',
+            '确认已至少下载一个中文模型（例如执行：ollama pull qwen2.5:7b）。',
+            '启动后点击向导中的「扫描本机模型」自动选择已拉取的模型。'
+          ],
       sanitizedDetail
     };
   }
@@ -269,7 +332,7 @@ export function classifyLlmConnectionError(input: {
     return {
       category: 'quota',
       providerLabel,
-      title: '余额不足或触发限流（429）',
+      title: '余额不足或触发限流（402 / 429）',
       summary: `${providerLabel} 当前账号额度已用尽，或短时间请求频率达到上限。`,
       actions: [
         `登录 ${providerLabel} 控制台检查可用余额或免费额度是否已耗尽。`,
@@ -332,7 +395,29 @@ export function classifyLlmConnectionError(input: {
     };
   }
 
-  // 6. Incompatible response / HTML / CORS / Invalid URL
+  // 6a. Empty stream / unexpected mid-stream truncation
+  if (
+    lower.includes('空流') ||
+    lower.includes('empty stream') ||
+    lower.includes('empty response') ||
+    lower.includes('意外中断') ||
+    lower.includes('unexpected end') ||
+    lower.includes('stream interrupted')
+  ) {
+    return {
+      category: 'format_or_url',
+      providerLabel,
+      title: '模型返回为空或流式中断',
+      summary: `${providerLabel} 未返回有效文本，或响应在传输途中意外断开。`,
+      actions: [
+        '点击「安全重试」重新生成本轮旁白（已落地的骰点与状态不会重复扣除）。',
+        '若频繁中断，请在模型设置中核对模型名并适当调高稳定度或切换备用模型。'
+      ],
+      sanitizedDetail
+    };
+  }
+
+  // 6b. Incompatible response / HTML / CORS / Invalid URL
   if (
     lower.includes('<!doctype') ||
     lower.includes('<html') ||
@@ -355,23 +440,31 @@ export function classifyLlmConnectionError(input: {
     };
   }
 
-  // 7. General network / DNS / 5xx
+  // 7. General network / offline / DNS / 5xx
   if (
     (status && status >= 500) ||
+    lower.includes('offline') ||
+    lower.includes('err_internet_disconnected') ||
+    lower.includes('networkerror') ||
     lower.includes('enotfound') ||
     lower.includes('econnreset') ||
     lower.includes('fetch failed') ||
     lower.includes('failed to fetch') ||
     lower.includes('network')
   ) {
+    const isOffline = lower.includes('offline') || lower.includes('err_internet_disconnected');
     return {
       category: 'network',
       providerLabel,
-      title: '网络无法访问或上游服务波动',
-      summary: `暂时无法连通 ${providerLabel}，可能是 DNS/代理异常或服务商短时维护。`,
+      title: isOffline ? '当前网络已断开' : '网络无法访问或上游服务波动',
+      summary: isOffline
+        ? `当前设备处于离线状态，暂时无法访问 ${providerLabel}。`
+        : `暂时无法连通 ${providerLabel}，可能是 DNS/代理异常或服务商短时维护。`,
       actions: [
-        '检查 Base URL 域名拼写是否准确，并确认本机网络/代理设置正常。',
-        '稍候几秒后重试，或先切回「离线演示引擎」继续体验规则流程。'
+        isOffline
+          ? '请先检查 Wi-Fi 或移动网络，恢复连接后点击「安全重试」。'
+          : '检查 Base URL 域名拼写是否准确，并确认本机网络/代理设置正常。',
+        '也可以先切回「离线演示引擎」继续本地跑团，已填写的文本草稿不会丢失。'
       ],
       sanitizedDetail
     };
@@ -388,4 +481,13 @@ export function classifyLlmConnectionError(input: {
     ],
     sanitizedDetail
   };
+}
+
+/**
+ * Formats an upstream LLM / transport failure into a short Chinese reason plus one concrete action.
+ */
+export function formatUserFacingLlmError(input: Parameters<typeof classifyLlmConnectionError>[0]): string {
+  const g = classifyLlmConnectionError(input);
+  const firstAction = g.actions[0] ?? '请检查网络与模型设置后重试。';
+  return `${g.title}：${g.summary} 排查建议：${firstAction}`;
 }

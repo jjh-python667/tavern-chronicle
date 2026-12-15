@@ -1,4 +1,4 @@
-import type { LlmProviderKind, LlmSettings } from '@tavern/core';
+import { sanitizeApiKey, sanitizeBaseUrl, sanitizeModelName, type LlmProviderKind, type LlmSettings } from '@tavern/core';
 import type { LlmAdapter } from './adapter.js';
 import { AnthropicAdapter } from './anthropic.js';
 import { GeminiAdapter } from './gemini.js';
@@ -12,13 +12,16 @@ export function buildAdapter(
   model: string,
   contextWindowTokens?: number
 ): LlmAdapter {
+  const cleanUrl = sanitizeBaseUrl(baseUrl);
+  const cleanKey = sanitizeApiKey(apiKey);
+  const cleanModel = sanitizeModelName(model);
   switch (provider) {
     case 'openai-compat':
-      return new OpenAiCompatAdapter(baseUrl, apiKey, model, { contextWindowTokens });
+      return new OpenAiCompatAdapter(cleanUrl, cleanKey, cleanModel, { contextWindowTokens });
     case 'anthropic':
-      return new AnthropicAdapter(baseUrl, apiKey, model);
+      return new AnthropicAdapter(cleanUrl, cleanKey, cleanModel);
     case 'gemini':
-      return new GeminiAdapter(baseUrl, apiKey, model);
+      return new GeminiAdapter(cleanUrl, cleanKey, cleanModel);
     case 'mock':
     default:
       return new MockLlmAdapter();

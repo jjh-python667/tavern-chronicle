@@ -4,6 +4,9 @@ import {
   redactSensitiveText,
   classifyLlmConnectionError,
   getPlayStyleMeta,
+  sanitizeApiKey,
+  sanitizeBaseUrl,
+  sanitizeLlmSettingsInput,
   type LlmErrorGuidance
 } from '@tavern/core/browser';
 import {
@@ -188,8 +191,10 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   ];
 
   const handleFetchRemoteModels = async () => {
-    if (form.provider === 'mock' || !form.baseUrl.trim()) {
-      setRemoteStatus({ ok: false, detail: '请先选择在线或本机接口并填写 接口地址' });
+    const cleanUrl = sanitizeBaseUrl(form.baseUrl);
+    const cleanKey = sanitizeApiKey(form.apiKey);
+    if (form.provider === 'mock' || !cleanUrl) {
+      setRemoteStatus({ ok: false, detail: '请先选择在线或本机接口并填写接口地址' });
       return;
     }
     setRemoteBusy(true);
@@ -197,8 +202,8 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
     try {
       const res = await fetchRemoteModels({
         provider: form.provider,
-        baseUrl: form.baseUrl.trim(),
-        apiKey: form.apiKey
+        baseUrl: cleanUrl,
+        apiKey: cleanKey
       });
       setRemoteModels(res.models);
       setRemoteFilter('');
@@ -232,15 +237,17 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   };
 
   const handleTest = async () => {
+    const cleanForm = sanitizeLlmSettingsInput(form);
+    setForm(cleanForm);
     setBusy(true);
     setTestResult(null);
     try {
-      const res = (await testSettings(form)) as { ok: boolean; detail: string; guidance?: LlmErrorGuidance };
+      const res = (await testSettings(cleanForm)) as { ok: boolean; detail: string; guidance?: LlmErrorGuidance };
       if (!res.ok && !res.guidance) {
         res.guidance = classifyLlmConnectionError({
-          provider: form.provider,
-          baseUrl: form.baseUrl,
-          model: form.model,
+          provider: cleanForm.provider,
+          baseUrl: cleanForm.baseUrl,
+          model: cleanForm.model,
           rawError: res.detail
         });
       }
@@ -248,9 +255,9 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
     } catch (err) {
       const raw = err instanceof Error ? err.message : '测试失败';
       const guidance = classifyLlmConnectionError({
-        provider: form.provider,
-        baseUrl: form.baseUrl,
-        model: form.model,
+        provider: cleanForm.provider,
+        baseUrl: cleanForm.baseUrl,
+        model: cleanForm.model,
         rawError: raw
       });
       setTestResult({ ok: false, detail: `${guidance.title}：${guidance.summary}`, guidance });
@@ -344,9 +351,11 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanForm = sanitizeLlmSettingsInput(form);
+    setForm(cleanForm);
     setBusy(true);
     try {
-      await saveSettings(form);
+      await saveSettings(cleanForm);
       onClose();
     } catch (err) {
       setTestResult({ ok: false, detail: err instanceof Error ? err.message : '设置保存失败' });

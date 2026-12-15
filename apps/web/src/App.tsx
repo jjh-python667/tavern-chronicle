@@ -9,6 +9,7 @@ import { TopBar } from './components/TopBar';
 import type { OpeningIntroStyle } from './components/OpeningIntroOverlay';
 import { useAppStore } from './store/useAppStore';
 import { hasSeenOnboarding } from './utils/onboardingState';
+import { safeLocalGet, safeSessionGet } from './utils/safeStorage';
 
 const ArtGalleryModal = lazy(() => import('./components/ArtGalleryModal').then((m) => ({ default: m.ArtGalleryModal })));
 const CharacterSheetModal = lazy(() => import('./components/CharacterSheetModal').then((m) => ({ default: m.CharacterSheetModal })));
@@ -46,8 +47,8 @@ function resolveInitialOpeningIntro(): { open: boolean; style: OpeningIntroStyle
     }
     if (params.get('join')) return { open: false, style: null };
     if (navigator.webdriver) return { open: false, style: null };
-    if (window.sessionStorage.getItem('tavern_intro_played') === '1') return { open: false, style: null };
-    if (window.localStorage.getItem('tavern_intro_disabled') === '1') return { open: false, style: null };
+    if (safeSessionGet('tavern_intro_played') === '1') return { open: false, style: null };
+    if (safeLocalGet('tavern_intro_disabled') === '1') return { open: false, style: null };
     if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return { open: false, style: null };
     }

@@ -760,7 +760,11 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
               <button type="button" disabled={busy || !fog.length} onClick={() => updateFog(fog.slice(0, -1))}>
                 撤一步
               </button>
-              <button type="button" disabled={busy || !fog.length} onClick={() => updateFog([])}>
+              <button type="button" disabled={busy || !fog.length} onClick={() => {
+                if (window.confirm('确认清除地图上的所有战争迷雾吗？此操作无法撤销。')) {
+                  updateFog([]);
+                }
+              }}>
                 清除迷雾
               </button>
             </>
@@ -794,7 +798,11 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
               <button
                 type="button"
                 disabled={busy || (!walls.length && !lights.length)}
-                onClick={() => commitVisionBoard({ walls: [], lights: [], dynamicVision: false })}
+                onClick={() => {
+                  if (window.confirm('确认清空所有光墙与光源并关闭动态视野吗？此操作无法撤销。')) {
+                    commitVisionBoard({ walls: [], lights: [], dynamicVision: false });
+                  }
+                }}
               >
                 清空光墙
               </button>
@@ -843,7 +851,11 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
                 type="button"
                 title="移除棋子"
                 disabled={busy}
-                onClick={() => mapCommand('REMOVE_MAP_TOKEN', { id: token.id })}
+                onClick={() => {
+                  if (window.confirm('确认从地图移除该棋子吗？')) {
+                    mapCommand('REMOVE_MAP_TOKEN', { id: token.id });
+                  }
+                }}
               >
                 <Trash2 />
               </button>
@@ -963,7 +975,11 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
                             type="button"
                             disabled={busy}
                             title="移除棋子"
-                            onClick={() => void mapCommand('REMOVE_MAP_TOKEN', { id: t.id })}
+                            onClick={() => {
+                              if (window.confirm('确认从地图移除该棋子吗？')) {
+                                void mapCommand('REMOVE_MAP_TOKEN', { id: t.id });
+                              }
+                            }}
                             className="w-11 h-11 sm:w-7 sm:h-7 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--danger)] flex items-center justify-center"
                           >
                             <Trash2 className="w-3.5 h-3.5" />

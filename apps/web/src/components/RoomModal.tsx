@@ -324,7 +324,11 @@ export function RoomModal({
                   </button>
                   <button
                     type="button"
-                    onClick={() => rotateRoomCode()}
+                    onClick={() => {
+                      if (window.confirm('重置邀请码将使旧二维码和旧链接立即失效，确认继续吗？')) {
+                        rotateRoomCode();
+                      }
+                    }}
                     className="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] hover:border-[var(--accent)] cursor-pointer"
                     title="刷新邀请码"
                   >
@@ -690,7 +694,11 @@ export function RoomModal({
                         {s.role === 'player' && s.claimedBy && (
                           <button
                             type="button"
-                            onClick={() => void releaseSeat(s.id)}
+                            onClick={() => {
+                              if (window.confirm(`确认释放该席位并移出「${s.claimedBy || s.name}」吗？对方将立即断开连接。`)) {
+                                void releaseSeat(s.id);
+                              }
+                            }}
                             className="px-2 py-0.5 rounded border border-[var(--danger)]/50 text-[var(--danger)] hover:bg-[var(--danger)]/10 text-[10px] cursor-pointer"
                             title="踢出/释放该席位并注销其旧令牌"
                           >

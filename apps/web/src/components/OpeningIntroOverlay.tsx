@@ -3,6 +3,7 @@ import { Flame, MoonStar, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import { APP_ICON_URL } from '../utils/artworkManifest';
 import { getEffectiveSfxGain, getSharedAudioContext } from '../utils/audioMixer';
 import { getSfxEnabled } from '../utils/sfx';
+import { safeLocalGet, safeLocalRemove, safeLocalSet, safeSessionSet } from '../utils/safeStorage';
 import { useDialogFocus } from '../utils/useDialogFocus';
 
 export type OpeningIntroStyle = 'astrolabe' | 'eldritch' | 'ember';
@@ -126,21 +127,13 @@ interface Particle {
 
 function loadStoredStyle(initialOverride?: OpeningIntroStyle | null): OpeningIntroStyle {
   if (initialOverride && initialOverride in INTRO_THEMES) return initialOverride;
-  try {
-    const saved = window.localStorage.getItem(INTRO_STYLE_STORAGE_KEY);
-    if (saved === 'astrolabe' || saved === 'eldritch' || saved === 'ember') return saved;
-  } catch {
-    // ignore storage errors
-  }
+  const saved = safeLocalGet(INTRO_STYLE_STORAGE_KEY);
+  if (saved === 'astrolabe' || saved === 'eldritch' || saved === 'ember') return saved;
   return 'astrolabe';
 }
 
 function loadAutoPlayEnabled(): boolean {
-  try {
-    return window.localStorage.getItem(INTRO_DISABLED_STORAGE_KEY) !== '1';
-  } catch {
-    return true;
-  }
+  return safeLocalGet(INTRO_DISABLED_STORAGE_KEY) !== '1';
 }
 
 function playOpeningChime(spec: IntroThemeSpec, allowCreateContext: boolean): boolean {
@@ -254,11 +247,7 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
   const triggerExit = useCallback(
     (immediate = false) => {
       if (finishedRef.current) return;
-      try {
-        window.sessionStorage.setItem(INTRO_PLAYED_SESSION_KEY, '1');
-      } catch {
-        // ignore storage errors
-      }
+      safeSessionSet(INTRO_PLAYED_SESSION_KEY, '1');
       if (immediate || reducedMotion) {
         finishedRef.current = true;
         onFinish();
@@ -293,11 +282,7 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
     finishedRef.current = false;
     setExiting(false);
     setActIndex(0);
-    try {
-      window.sessionStorage.setItem(INTRO_PLAYED_SESSION_KEY, '1');
-    } catch {
-      // ignore
-    }
+    safeSessionSet(INTRO_PLAYED_SESSION_KEY, '1');
     return () => {
       if (exitTimerRef.current !== null) {
         window.clearTimeout(exitTimerRef.current);
@@ -352,11 +337,7 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
         const nextStyle = INTRO_STYLE_LIST[Number(e.key) - 1];
         if (nextStyle) {
           e.preventDefault();
-          try {
-            window.localStorage.setItem(INTRO_STYLE_STORAGE_KEY, nextStyle);
-          } catch {
-            // ignore
-          }
+          safeLocalSet(INTRO_STYLE_STORAGE_KEY, nextStyle);
           setStyleId(nextStyle);
           setRunSeed((n) => n + 1);
           if (document.activeElement instanceof HTMLElement) {
@@ -542,11 +523,7 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
 
   const handleSelectStyle = (next: OpeningIntroStyle, e: React.MouseEvent) => {
     e.stopPropagation();
-    try {
-      window.localStorage.setItem(INTRO_STYLE_STORAGE_KEY, next);
-    } catch {
-      // ignore
-    }
+    safeLocalSet(INTRO_STYLE_STORAGE_KEY, next);
     setStyleId(next);
     setRunSeed((n) => n + 1);
     const played = playOpeningChime(INTRO_THEMES[next], true);
@@ -557,15 +534,8 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
     e.stopPropagation();
     const next = !autoPlay;
     setAutoPlay(next);
-    try {
-      if (next) {
-        window.localStorage.removeItem(INTRO_DISABLED_STORAGE_KEY);
-      } else {
-        window.localStorage.setItem(INTRO_DISABLED_STORAGE_KEY, '1');
-      }
-    } catch {
-      // ignore
-    }
+    if (next) safeLocalRemove(INTRO_DISABLED_STORAGE_KEY);
+    else safeLocalSet(INTRO_DISABLED_STORAGE_KEY, '1');
   };
 
   const handleAuditionChime = (e: React.MouseEvent) => {

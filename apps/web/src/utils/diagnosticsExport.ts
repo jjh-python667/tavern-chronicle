@@ -1,8 +1,10 @@
 import { toast } from '../components/Feedback';
+import { getCapturedRuntimeIssues } from '../components/AppErrorBoundary';
 import { classifyLlmConnectionError, formatDiagnosticsText, sanitizeDiagnosticsPayload } from '@tavern/core/browser';
 import { apiJson, isTauriDesktop } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 import { getAudioPrefs } from './audioMixer';
+import { isStorageDegraded } from './safeStorage';
 
 export async function buildSanitizedDiagnosticsBundle(): Promise<Record<string, unknown>> {
   const st = useAppStore.getState();
@@ -42,8 +44,10 @@ export async function buildSanitizedDiagnosticsBundle(): Promise<Record<string, 
       wsStatus: st.wsStatus,
       wsSyncStatus: st.wsSyncStatus,
       wsLatencyMs: st.wsLatencyMs,
+      storageDegraded: isStorageDegraded(),
       audioPrefs
     },
+    recentRuntimeIssues: getCapturedRuntimeIssues(),
     activeCampaign: camp
       ? {
           id: camp.campaign.id,

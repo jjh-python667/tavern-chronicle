@@ -1,4 +1,5 @@
 import { toast } from '../components/Feedback';
+import { safeLocalGet, safeLocalSet } from '../utils/safeStorage';
 import { useEffect, useState } from 'react';
 import {
   BookMarked,
@@ -107,7 +108,7 @@ export function LeftSidebar({
   useEffect(() => {
     if (!activeCampId) return;
     try {
-      const raw = localStorage.getItem(`trpg_clue_notes_${activeCampId}`);
+      const raw = safeLocalGet(`trpg_clue_notes_${activeCampId}`);
       setClueNotes(raw ? (JSON.parse(raw) as Record<string, string>) : {});
     } catch {
       setClueNotes({});
@@ -120,10 +121,9 @@ export function LeftSidebar({
     else delete next[clueId];
     setClueNotes(next);
     if (activeCampId) {
-      try {
-        localStorage.setItem(`trpg_clue_notes_${activeCampId}`, JSON.stringify(next));
+      if (safeLocalSet(`trpg_clue_notes_${activeCampId}`, JSON.stringify(next))) {
         toast('线索备注已保存');
-      } catch {
+      } else {
         toast('存储空间不足，备注仅本次可见', 'warning');
       }
     }
@@ -356,7 +356,11 @@ export function LeftSidebar({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => deleteLore(entry.id)}
+                                onClick={() => {
+                                  if (window.confirm(`确认永久删除世界书条目「${entry.title}」吗？删除后无法恢复。`)) {
+                                    deleteLore(entry.id);
+                                  }
+                                }}
                                 className="p-1 text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
                                 title="删除条目"
                               >

@@ -329,7 +329,10 @@ export function RosterModal({ onClose }: { onClose: () => void }) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => void deleteFromRoster(rec.id)}
+                        onClick={() => {
+                          if (!window.confirm(`确认从跨团档案库永久删除「${rec.name}」吗？此操作不可撤销。`)) return;
+                          void deleteFromRoster(rec.id);
+                        }}
                         className="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--danger)] text-[var(--danger)] cursor-pointer"
                         title="从档案库删除"
                       >

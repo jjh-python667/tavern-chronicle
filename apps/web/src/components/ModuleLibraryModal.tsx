@@ -328,7 +328,18 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
       if (!activeCampaignId || !campaignState) {
         throw new Error('请先进入一个战役，再导入角色卡模版');
       }
-      const raw = JSON.parse(await file.text()) as unknown;
+      if (file.size === 0) {
+        throw new Error('角色卡文件为空，已安全中止导入，现有角色未受影响。');
+      }
+      if (file.size > 1024 * 1024) {
+        throw new Error('角色卡文件超过 1 MiB 体积上限，已安全中止导入。');
+      }
+      let raw: unknown;
+      try {
+        raw = JSON.parse(await file.text()) as unknown;
+      } catch {
+        throw new Error('角色卡文件不是有效的 JSON 格式，已安全中止导入，现有角色未受影响。');
+      }
       const parsed = parseImportedCharacterTemplate(raw, campaignState.campaign.rulesetPackId);
       if (!parsed.character) {
         throw new Error(parsed.error || '角色卡 JSON 格式无效：至少需要包含非空 name 字段');
@@ -356,7 +367,18 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
     setError(null);
     setStatus(null);
     try {
-      const raw = JSON.parse(await file.text()) as unknown;
+      if (file.size === 0) {
+        throw new Error('怪物包文件为空，已安全中止导入，现有图鉴未受影响。');
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        throw new Error('怪物包文件超过 2 MiB 体积上限，已安全中止导入。');
+      }
+      let raw: unknown;
+      try {
+        raw = JSON.parse(await file.text()) as unknown;
+      } catch {
+        throw new Error('怪物包不是有效的 JSON 格式，已安全中止导入，现有图鉴未受影响。');
+      }
       const fallbackRule = campaignState?.campaign.rulesetPackId === 'dnd5e-subset' ? 'dnd5e-subset' : 'coc7e-subset';
       const parsed = parseImportedBestiaryPack(raw, fallbackRule);
       if (parsed.templates.length === 0) {
@@ -377,8 +399,18 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
     setStatus(null);
     try {
       const lower = file.name.toLowerCase();
+      if (file.size === 0) {
+        throw new Error('所选文件为空，已安全中止导入，现有模组库未受影响。');
+      }
       if (lower.endsWith('.docx')) {
+        if (file.size > 8 * 1024 * 1024) {
+          throw new Error('Word (.docx) 文件超过 8 MiB 上限，已安全中止导入。');
+        }
         const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) {
+          throw new Error('该 .docx 文件已损坏或不是有效的 Word 文档，已安全中止导入，未覆盖原有数据。');
+        }
         const saved = await importModule({
           kind: 'docx_base64',
           payload: arrayBufferToBase64(buf),
@@ -387,12 +419,30 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
         setStatus(`成功解析 Word 剧本「${saved.title}」：自动分离公开地点与 ${saved.clues.length} 条 GM 秘密线索！`);
         setTab('browse');
       } else if (lower.endsWith('.json')) {
+        if (file.size > 4 * 1024 * 1024) {
+          throw new Error('模组 JSON 文件超过 4 MiB 上限，已安全中止导入。');
+        }
         const text = await file.text();
-        const saved = await importModule({ kind: 'module_json', payload: JSON.parse(text) });
+        let parsedJson: unknown;
+        try {
+          parsedJson = JSON.parse(text);
+        } catch {
+          throw new Error('模组 JSON 文件格式损坏或语法无效，已安全中止导入，现有模组库未受影响。');
+        }
+        if (!parsedJson || typeof parsedJson !== 'object' || Array.isArray(parsedJson)) {
+          throw new Error('模组 JSON 结构无效，缺少关键模组字段，已安全中止导入。');
+        }
+        const saved = await importModule({ kind: 'module_json', payload: parsedJson });
         setStatus(`成功导入模组包「${saved.title}」（包含 ${saved.loreEntries.length} 条世界书与 ${saved.clues.length} 条线索）`);
         setTab('browse');
       } else {
+        if (file.size > 2 * 1024 * 1024) {
+          throw new Error('剧本文本超过 2 MiB 上限，已安全中止导入。');
+        }
         const text = await file.text();
+        if (!text.trim()) {
+          throw new Error('剧本文本内容为空，已安全中止导入。');
+        }
         const saved = await importModule({
           kind: 'markdown',
           payload: text,
@@ -803,6 +853,9 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                     <button
                       type="button"
                       onClick={() => {
+                        if (!window.confirm('确认清空全部已导入的自定义怪物图鉴吗？此操作不可撤销，清空后需重新导入文件。')) {
+                          return;
+                        }
                         clearCustomBestiary();
                         setStatus('已清空自定义怪物图鉴包。');
                       }}

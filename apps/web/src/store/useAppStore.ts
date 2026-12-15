@@ -64,6 +64,7 @@ import {
   playSanShockSfx,
   setSfxEnabled
 } from '../utils/sfx';
+import { safeLocalGet, safeLocalRemove, safeLocalSet } from '../utils/safeStorage';
 
 function resolveEffectiveAudience(
   mode: UiViewMode,
@@ -76,8 +77,70 @@ function resolveEffectiveAudience(
 
 let stateRequestSeq = 0;
 let wsSessionSeq = 0;
+let turnSubmitLock = false;
+const lastQuickActionAt = new Map<string, number>();
 let realtime: Awaited<ReturnType<typeof connectCampaignWebSocket>> | null = null;
 type MapPing = { branchId: string; playerName: string; x: number; y: number; color: string; time: number };
+
+const DRAFT_KEY_PREFIX = 'trpg_draft_';
+function readPersistedDraft(campaignId: string): string {
+  return safeLocalGet(`${DRAFT_KEY_PREFIX}${campaignId}`) ?? '';
+}
+
+function writePersistedDraft(campaignId: string, text: string): void {
+  if (text.length > 0) {
+    safeLocalSet(`${DRAFT_KEY_PREFIX}${campaignId}`, text);
+  } else {
+    safeLocalRemove(`${DRAFT_KEY_PREFIX}${campaignId}`);
+  }
+}
+
+function isQuickDebounceBlocked(key: string, windowMs = 350): boolean {
+  const now = Date.now();
+  const prev = lastQuickActionAt.get(key) ?? 0;
+  if (now - prev < windowMs) return true;
+  lastQuickActionAt.set(key, now);
+  return false;
+}
+
+let errorBannerSeq = 0;
+
+function applyFriendlyTurnError(
+  raw: string,
+  getSettings: () => LlmSettings | null,
+  applyImmediate: (banner: string) => void,
+  updateBannerOnly: (banner: string) => void
+): void {
+  const seq = ++errorBannerSeq;
+  if (!raw) {
+    applyImmediate('本次行动响应失败，请检查网络或安全重试。');
+    return;
+  }
+  const looksUpstreamOrTransport =
+    /HTTP\s*(?:4\d\d|5\d\d)|\b(?:401|402|403|404|408|429|500|502|503|504)\b|timeout|timed out|aborted|fetch failed|failed to fetch|network|offline|unauthorized|invalid_api_key|quota|rate limit|not found|cors|<!doctype|<html|unexpected token|unexpected end|空流|意外中断|empty stream|empty response|econn|enotfound|响应超时/i.test(
+      raw
+    );
+  if (!looksUpstreamOrTransport) {
+    applyImmediate(raw);
+    return;
+  }
+  applyImmediate('连接或模型响应异常，请检查网络与模型设置后点击「安全重试」。');
+  const settings = getSettings();
+  const provider = settings?.provider && settings.provider !== 'mock' ? settings.provider : 'openai-compat';
+  void import('@tavern/core/browser')
+    .then(({ formatUserFacingLlmError }) => {
+      if (errorBannerSeq !== seq) return;
+      updateBannerOnly(
+        formatUserFacingLlmError({
+          provider,
+          baseUrl: settings?.baseUrl ?? '',
+          model: settings?.model ?? '',
+          rawError: raw
+        })
+      );
+    })
+    .catch(() => {});
+}
 
 function withBoard(st: CampaignStateResponse, headRevisionId: string, tacticalMap: TacticalMapState | undefined | null) {
   return { ...st, activeBranch: { ...st.activeBranch, headRevisionId },
@@ -92,40 +155,24 @@ const CUTSCENE_ENABLED_KEY = 'trpg_cutscene_enabled';
 const CUSTOM_BESTIARY_KEY = 'trpg_custom_bestiary_v1';
 
 function loadBeginnerMode(): boolean {
-  try {
-    return localStorage.getItem(BEGINNER_MODE_KEY) !== '0';
-  } catch {
-    return true;
-  }
+  return safeLocalGet(BEGINNER_MODE_KEY) !== '0';
 }
 
 function loadDiceAnimEnabled(): boolean {
-  try {
-    return localStorage.getItem(DICE_ANIM_KEY) !== '0';
-  } catch {
-    return true;
-  }
+  return safeLocalGet(DICE_ANIM_KEY) !== '0';
 }
 
 function loadVfxEnabled(): boolean {
-  try {
-    return localStorage.getItem(VFX_ENABLED_KEY) !== '0';
-  } catch {
-    return true;
-  }
+  return safeLocalGet(VFX_ENABLED_KEY) !== '0';
 }
 
 function loadCutsceneEnabled(): boolean {
-  try {
-    return localStorage.getItem(CUTSCENE_ENABLED_KEY) !== '0';
-  } catch {
-    return true;
-  }
+  return safeLocalGet(CUTSCENE_ENABLED_KEY) !== '0';
 }
 
 function loadCustomBestiary(): BestiaryTemplate[] {
   try {
-    const raw = localStorage.getItem(CUSTOM_BESTIARY_KEY);
+    const raw = safeLocalGet(CUSTOM_BESTIARY_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as BestiaryTemplate[]) : [];
@@ -371,8 +418,17 @@ interface AppStore {
   selfReady: boolean;
   typingMembers: Array<{ seatId: string; playerName: string; expiresAt: number }>;
   composerDrafts: Record<string, string>;
+  lastFailedTurn: {
+    campaignId: string;
+    options: {
+      input?: string;
+      actingActorId?: string;
+      directCommand?: { actionType: string; payload: Record<string, unknown>; seatRole?: 'player' | 'gm' };
+    };
+  } | null;
 
   setComposerDraft: (campaignId: string, text: string) => void;
+  retryLastFailedTurn: () => Promise<boolean>;
   setTheme: (theme: 'dark' | 'light') => void;
   toggleSfx: () => void;
   toggleBeginnerMode: () => void;
@@ -589,9 +645,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   cutsceneEnabled: loadCutsceneEnabled(),
   activeDiceStage: [],
   settledDiceIds: [],
-  diceFastMotion: (() => {
-    try { return localStorage.getItem('trpg_dice_fast') === '1'; } catch { return false; }
-  })(),
+  diceFastMotion: safeLocalGet('trpg_dice_fast') === '1',
   activeCutscene: null,
   vfxBursts: [],
   customBestiary: loadCustomBestiary(),
@@ -600,12 +654,20 @@ export const useAppStore = create<AppStore>((set, get) => ({
   selfReady: false,
   typingMembers: [],
   composerDrafts: {},
+  lastFailedTurn: null,
 
   setComposerDraft: (campaignId, text) => {
+    writePersistedDraft(campaignId, text);
     set((s) => {
       if ((s.composerDrafts[campaignId] ?? '') === text) return s;
       return { composerDrafts: { ...s.composerDrafts, [campaignId]: text } };
     });
+  },
+
+  retryLastFailedTurn: async () => {
+    const last = get().lastFailedTurn;
+    if (!last || last.campaignId !== get().activeCampaignId || get().isStreaming) return false;
+    return get().sendTurn(last.options);
   },
 
   setTheme: (theme) => {
@@ -622,41 +684,25 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   toggleBeginnerMode: () => {
     const next = !get().beginnerMode;
-    try {
-      localStorage.setItem(BEGINNER_MODE_KEY, next ? '1' : '0');
-    } catch {
-      // ignore storage errors
-    }
+    safeLocalSet(BEGINNER_MODE_KEY, next ? '1' : '0');
     set({ beginnerMode: next });
   },
 
   toggleDiceAnim: () => {
     const next = !get().diceAnimEnabled;
-    try {
-      localStorage.setItem(DICE_ANIM_KEY, next ? '1' : '0');
-    } catch {
-      // ignore storage errors
-    }
+    safeLocalSet(DICE_ANIM_KEY, next ? '1' : '0');
     set({ diceAnimEnabled: next, ...(next ? {} : { activeDiceStage: [] }) });
   },
 
   toggleVfx: () => {
     const next = !get().vfxEnabled;
-    try {
-      localStorage.setItem(VFX_ENABLED_KEY, next ? '1' : '0');
-    } catch {
-      // ignore storage errors
-    }
+    safeLocalSet(VFX_ENABLED_KEY, next ? '1' : '0');
     set({ vfxEnabled: next, ...(next ? {} : { vfxBursts: [] }) });
   },
 
   toggleCutscene: () => {
     const next = !get().cutsceneEnabled;
-    try {
-      localStorage.setItem(CUTSCENE_ENABLED_KEY, next ? '1' : '0');
-    } catch {
-      // ignore storage errors
-    }
+    safeLocalSet(CUTSCENE_ENABLED_KEY, next ? '1' : '0');
     set({ cutsceneEnabled: next, ...(next ? {} : { activeCutscene: null }) });
   },
 
@@ -688,21 +734,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
     for (const item of existing) byId.set(item.id, item);
     for (const item of templates) byId.set(item.id, item);
     const merged = Array.from(byId.values());
-    try {
-      localStorage.setItem(CUSTOM_BESTIARY_KEY, JSON.stringify(merged));
-    } catch {
-      // ignore storage errors
-    }
+    safeLocalSet(CUSTOM_BESTIARY_KEY, JSON.stringify(merged));
     set({ customBestiary: merged });
     return templates.length;
   },
 
   clearCustomBestiary: () => {
-    try {
-      localStorage.removeItem(CUSTOM_BESTIARY_KEY);
-    } catch {
-      // ignore storage errors
-    }
+    safeLocalRemove(CUSTOM_BESTIARY_KEY);
     set({ customBestiary: [] });
   },
 
@@ -716,7 +754,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   toggleDiceFast: () => set((s) => {
     const next = !s.diceFastMotion;
-    try { localStorage.setItem('trpg_dice_fast', next ? '1' : '0'); } catch { /* ignore */ }
+    safeLocalSet('trpg_dice_fast', next ? '1' : '0');
     return { diceFastMotion: next };
   }),
 
@@ -915,18 +953,21 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   createPoll: (question, options) => {
+    if (isQuickDebounceBlocked('poll_create')) return false;
     const sent = realtime?.send({ type: 'poll_create', action_id: generateActionId(), question, options });
     if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法发起队伍表决。' });
     return Boolean(sent);
   },
 
   votePoll: (optionId) => {
+    if (isQuickDebounceBlocked(`poll_vote:${optionId}`)) return false;
     const sent = realtime?.send({ type: 'poll_vote', action_id: generateActionId(), optionId });
     if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法投票。' });
     return Boolean(sent);
   },
 
   closePoll: () => {
+    if (isQuickDebounceBlocked('poll_close')) return false;
     return Boolean(realtime?.send({ type: 'poll_close', action_id: generateActionId() }));
   },
 
@@ -1014,7 +1055,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
-  clearError: () => set({ errorBanner: null }),
+  clearError: () => {
+    ++errorBannerSeq;
+    set({ errorBanner: null });
+  },
   clearPendingJoinCode: () => set({ pendingJoinCode: null }),
   clearGmDraft: () => set({ gmDraft: null }),
 
@@ -1287,14 +1331,21 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (get().activeCampaignId && get().activeCampaignId !== campaignId) return;
     const expectedAudience = resolveEffectiveAudience(get().viewMode, Boolean(get().seatSession));
     if (expectedAudience !== audience) return;
-    set({
-      campaignState: data,
-      activeCampaignId: campaignId,
-      activePoll: data.activePoll ?? null,
-      pendingAssists: data.pendingAssists ?? [],
-      oocMessages: data.oocMessages ?? get().oocMessages,
-      turnSpotlight: data.turnSpotlight ?? null,
-      onlineMembers: data.onlineMembers ?? get().onlineMembers
+    set((s) => {
+      const existingDraft = s.composerDrafts[campaignId];
+      const persisted = existingDraft === undefined ? readPersistedDraft(campaignId) : existingDraft;
+      return {
+        campaignState: data,
+        activeCampaignId: campaignId,
+        activePoll: data.activePoll ?? null,
+        pendingAssists: data.pendingAssists ?? [],
+        oocMessages: data.oocMessages ?? s.oocMessages,
+        turnSpotlight: data.turnSpotlight ?? null,
+        onlineMembers: data.onlineMembers ?? s.onlineMembers,
+        ...(existingDraft === undefined && persisted
+          ? { composerDrafts: { ...s.composerDrafts, [campaignId]: persisted } }
+          : {})
+      };
     });
   },
 
@@ -1302,6 +1353,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const prevId = get().activeCampaignId;
     const camp = get().campaigns.find((c) => c.id === campaignId);
     const nextMode: UiViewMode = !get().seatSession && camp?.mode === 'human_gm' ? 'gm_debug' : 'trpg';
+    ++errorBannerSeq;
     set({ selectedInvId: '', activeCampaignId: campaignId, campaignState: null, viewMode: nextMode, errorBanner: null, gmDraft: null });
     await get().loadCampaignState(campaignId, undefined, nextMode);
     await get().connectRealtime(campaignId, nextMode);
@@ -1363,9 +1415,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   sendTurn: async ({ input, directCommand, actingActorId }) => {
     const st = get().campaignState;
-    if (!st || get().isStreaming) return false;
+    if (!st || turnSubmitLock || get().isStreaming) return false;
+    turnSubmitLock = true;
     const startCampaignId = st.campaign.id;
     const startBranchId = st.activeBranch.id;
+    const retryPayload = { input, actingActorId, directCommand };
     let hadError = false;
     let adjudicated = false;
     const controller = new AbortController();
@@ -1376,6 +1430,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         ? '地下城主结算中…'
         : '守密人结算中…'
       : '判定规则与检定条件中…';
+    ++errorBannerSeq;
     set({
       isStreaming: true,
       turnStage: { stage: directCommand ? 'narrating' : 'judging', label: initialStageLabel },
@@ -1384,7 +1439,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
       remoteTurnStage: { stage: 'idle', label: '' },
       remoteStreamingText: '',
       remoteStreamingRevisionId: null,
-      errorBanner: null
+      errorBanner: null,
+      lastFailedTurn: null
     });
 
     // Single UUID action_id per user action submission so network/conflict retries are strictly idempotent
@@ -1432,7 +1488,16 @@ export const useAppStore = create<AppStore>((set, get) => ({
                 return;
               }
               hadError = true;
-              set({ errorBanner: msg });
+              applyFriendlyTurnError(
+                msg,
+                () => get().settings,
+                (errorBanner) =>
+                  set({
+                    errorBanner,
+                    ...(!adjudicated ? { lastFailedTurn: { campaignId: startCampaignId, options: retryPayload } } : {})
+                  }),
+                (errorBanner) => set({ errorBanner })
+              );
             }
           },
           { signal: controller.signal }
@@ -1463,10 +1528,21 @@ export const useAppStore = create<AppStore>((set, get) => ({
       return !hadError;
     } catch (err) {
       if (!controller.signal.aborted) {
-        set({ errorBanner: err instanceof Error ? err.message : '发送回合失败' });
+        const raw = err instanceof Error ? err.message : '发送回合失败';
+        applyFriendlyTurnError(
+          raw,
+          () => get().settings,
+          (errorBanner) =>
+            set({
+              errorBanner,
+              ...(!adjudicated ? { lastFailedTurn: { campaignId: startCampaignId, options: retryPayload } } : {})
+            }),
+          (errorBanner) => set({ errorBanner })
+        );
       }
       return adjudicated;
     } finally {
+      turnSubmitLock = false;
       if (activeStreamController === controller) {
         activeStreamController = null;
       }
@@ -1479,11 +1555,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   swipeRevision: async (revisionId) => {
     const st = get().campaignState;
-    if (!st || get().isStreaming) return;
+    if (!st || turnSubmitLock || get().isStreaming) return;
+    turnSubmitLock = true;
     const startCampaignId = st.campaign.id;
     const startBranchId = st.activeBranch.id;
     const controller = new AbortController();
     activeStreamController = controller;
+    ++errorBannerSeq;
     set({
       isStreaming: true,
       turnStage: {
@@ -1512,15 +1590,28 @@ export const useAppStore = create<AppStore>((set, get) => ({
               set((s) => ({ streamingText: s.streamingText + delta }));
             }
           },
-          onError: (msg) => set({ errorBanner: msg })
+          onError: (msg) =>
+            applyFriendlyTurnError(
+              msg,
+              () => get().settings,
+              (errorBanner) => set({ errorBanner }),
+              (errorBanner) => set({ errorBanner })
+            )
         },
         { signal: controller.signal }
       );
     } catch (err) {
       if (!controller.signal.aborted) {
-        set({ errorBanner: err instanceof Error ? err.message : '重写旁白失败' });
+        const raw = err instanceof Error ? err.message : '重写旁白失败';
+        applyFriendlyTurnError(
+          raw,
+          () => get().settings,
+          (errorBanner) => set({ errorBanner }),
+          (errorBanner) => set({ errorBanner })
+        );
       }
     } finally {
+      turnSubmitLock = false;
       if (activeStreamController === controller) {
         activeStreamController = null;
       }
@@ -1746,11 +1837,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     });
     await get().refreshCampaignList();
     set({ selectedInvId: '', viewMode: 'trpg', activeCampaignId: res.campaign.id, gmDraft: null, beginnerMode: true });
-    try {
-      localStorage.setItem(BEGINNER_MODE_KEY, '1');
-    } catch {
-      // ignore storage errors
-    }
+    safeLocalSet(BEGINNER_MODE_KEY, '1');
     await get().loadCampaignState(res.campaign.id, res.campaign.activeBranchId, 'trpg');
     await get().connectRealtime(res.campaign.id, 'trpg');
     get().triggerCutscene({
@@ -1763,6 +1850,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   drawDestinyCard: async (actorId) => {
+    if (isQuickDebounceBlocked('draw_destiny', 400)) return false;
     return get().sendTurn({
       directCommand: {
         actionType: 'DRAW_DESTINY',
@@ -1776,6 +1864,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   spendMomentum: async (actorId, purpose) => {
+    if (isQuickDebounceBlocked('spend_momentum', 400)) return false;
     const ok = await get().sendTurn({
       directCommand: {
         actionType: 'SPEND_MOMENTUM',
@@ -1989,6 +2078,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   importCampaignArchiveFile: async (file) => {
+    if (!file || file.size === 0) {
+      set({ errorBanner: '存档文件为空，已安全中止导入，现有战役未受影响。' });
+      return false;
+    }
+    if (file.size > 32 * 1024 * 1024) {
+      set({ errorBanner: '存档文件超过 32 MiB 体积上限，已安全中止导入。' });
+      return false;
+    }
     try {
       const res = await apiJson<{ campaign: Campaign }>('/api/campaigns/import-archive', {
         method: 'POST',
@@ -1999,7 +2096,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       await get().selectCampaign(res.campaign.id);
       return true;
     } catch (err) {
-      set({ errorBanner: err instanceof Error ? err.message : '导入 .trpgarchive 存档失败' });
+      set({ errorBanner: err instanceof Error ? err.message : '导入 .trpgarchive 存档失败，已安全中止，现有数据未受影响。' });
       return false;
     }
   },
@@ -2010,6 +2107,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const targetCampaignId = st.campaign.id;
     const targetBranchId = st.activeBranch.id;
     const targetRevId = st.activeBranch.headRevisionId;
+    ++errorBannerSeq;
     set({ isDrafting: true, errorBanner: null });
     try {
       const res = await apiJson<{ draftText: string; suggestedChecks: string[] }>(
@@ -2037,7 +2135,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
         }
       });
     } catch (err) {
-      set({ errorBanner: err instanceof Error ? err.message : 'AI 副手起草失败' });
+      const raw = err instanceof Error ? err.message : 'AI 副手起草失败';
+      applyFriendlyTurnError(
+        raw,
+        () => get().settings,
+        (errorBanner) => set({ errorBanner }),
+        (errorBanner) => set({ errorBanner })
+      );
     } finally {
       set({ isDrafting: false });
     }

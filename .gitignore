@@ -16,3 +16,4 @@ apps/desktop/src-tauri/binaries/
 .vite/
 .DS_Store
 Thumbs.db
+artifacts/

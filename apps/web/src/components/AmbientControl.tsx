@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Clapperboard, Dices, Music, SlidersHorizontal, Sparkles, Volume2, VolumeX, Wind } from 'lucide-react';
+import { safeLocalGet, safeLocalSet } from '../utils/safeStorage';
 import { useAppStore } from '../store/useAppStore';
 import {
   AMBIENT_PRESET_LABELS,
@@ -41,10 +42,10 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
     toggleVfx,
     toggleCutscene
   } = useAppStore();
-  const [size, setSize] = useState(() => localStorage.getItem('chronicle.reading') ?? 'standard');
+  const [size, setSize] = useState(() => safeLocalGet('chronicle.reading') ?? 'standard');
   useEffect(() => {
     document.documentElement.dataset.reading = size;
-    localStorage.setItem('chronicle.reading', size);
+    safeLocalSet('chronicle.reading', size);
   }, [size]);
   const [open, setOpen] = useState(false);
   const [enabled, setEnabled] = useState(false);

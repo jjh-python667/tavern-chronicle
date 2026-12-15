@@ -1,3 +1,5 @@
+import { safeLocalGet, safeLocalSet } from './safeStorage';
+
 const AUDIO_PREFS_KEY = 'tavern_audio_prefs_v1';
 const LEGACY_SFX_KEY = 'tavern_sfx_enabled';
 
@@ -45,7 +47,7 @@ function clamp01(v: number, fallback: number): number {
 function loadPrefs(): AudioMixerPrefs {
   if (typeof window === 'undefined') return { ...DEFAULT_PREFS };
   try {
-    const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
+    const raw = safeLocalGet(AUDIO_PREFS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AudioMixerPrefs>;
       return {
@@ -55,7 +57,7 @@ function loadPrefs(): AudioMixerPrefs {
       };
     }
     // Migrate legacy sfx toggle seamlessly
-    const legacy = window.localStorage.getItem(LEGACY_SFX_KEY);
+    const legacy = safeLocalGet(LEGACY_SFX_KEY);
     if (legacy === 'false') {
       return { ...DEFAULT_PREFS, sfxVolume: 0 };
     }
@@ -69,11 +71,7 @@ let cachedPrefs: AudioMixerPrefs = loadPrefs();
 
 function persistPrefs(): void {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify(cachedPrefs));
-  } catch {
-    // ignore storage failures
-  }
+  safeLocalSet(AUDIO_PREFS_KEY, JSON.stringify(cachedPrefs));
   for (const fn of listeners) {
     try {
       fn({ ...cachedPrefs });
@@ -144,6 +142,10 @@ export function getSharedAudioContext(allowCreate = true): AudioContext | null {
   if (typeof window === 'undefined') return null;
   installAudioGestureUnlock();
 
+  if (sharedCtx && sharedCtx.state === 'closed') {
+    sharedCtx = null;
+  }
+
   if (!sharedCtx) {
     if (!allowCreate) return null;
     const Ctor =
@@ -159,7 +161,10 @@ export function getSharedAudioContext(allowCreate = true): AudioContext | null {
 
   if (sharedCtx.state === 'suspended') {
     try {
-      void sharedCtx.resume().catch(() => {});
+      const p = sharedCtx.resume();
+      if (p && typeof p.catch === 'function') {
+        void p.catch(() => {});
+      }
     } catch {
       // ignore suspended resume failure prior to gesture
     }
