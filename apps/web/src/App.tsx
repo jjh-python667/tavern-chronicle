@@ -259,6 +259,7 @@ export function App() {
           <div className="flex-1 flex min-h-0 overflow-hidden">
             {desktopLeftOpen && <LeftSidebar />}
             <TimelinePane
+              onSheet={openCharacterSheetSafe}
               shortcutsBlocked={Boolean(introState.open || modal || showJoinModal || editingSheetInvId || activeCutscene || drawer !== 'none')}
               key={campaignState?.campaign.id}
               leftRailOpen={desktopLeftOpen || drawer === 'left'}

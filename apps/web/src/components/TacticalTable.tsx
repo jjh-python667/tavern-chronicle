@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { rangeText, type Shape } from '../utils/range';
+import { useEffect, useRef, useState } from 'react';
 import type { FogShape, MapDoor, MapLight, MapPoint, MapToken, MapWall, TacticalMapState } from '@tavern/core';
 import {
   ArrowDown,
@@ -138,24 +139,32 @@ function place(board: TacticalMapState, pieces: MapToken[]) {
 }
 
 export function TacticalTable({
-  state,
+  roomId, onExplore, onSheet, state,
   onInvestigateHotspot,
   onFillHotspotDraft
 }: {
+  roomId?: string;
+  onExplore?: (id: string) => void;
+  onSheet?: (id: string) => void;
   state: CampaignStateResponse;
   onInvestigateHotspot?: (action: string) => void;
   onFillHotspotDraft?: (draft: string) => void;
 }) {
-  const { viewMode, seatSession, mapBusy, isStreaming, mapCommand } = useAppStore();
+  const { selectInvestigator, selectedInvId, pingMap, viewMode, seatSession, mapBusy, isStreaming, mapCommand } = useAppStore();
   const { tacticalMap: board, investigators, rulesetPackId, scene } = state.projectedState;
   const gm = !seatSession && viewMode === 'gm_debug';
-  const actorId = seatSession ? seatSession.seat.actorId : state.seats.find((s) => s.role === 'player')?.actorId;
+  const actorId = seatSession ? seatSession.seat.actorId : selectedInvId || state.seats.find((s) => s.role === 'player')?.actorId;
   const file = useRef<HTMLInputElement>(null);
   const uvttFile = useRef<HTMLInputElement>(null);
 
   const [uploading, setUploading] = useState(false);
   const [snap, setSnap] = useState(true);
   const [polygon, setPolygon] = useState(false);
+  const [shape, setShape] = useState<Shape>('直线测距');
+  const [fromToken, setFromToken] = useState(false);
+  const [showZones, setShowZones] = useState(Boolean(roomId));
+  const [focusId, setFocusId] = useState(roomId);
+  const [strip, setStrip] = useState('');
   const [tool, setTool] = useState<Tool>('move');
   const [fullscreen, setFullscreen] = useState(false);
   const [showHotspots, setShowHotspots] = useState(true);
@@ -176,7 +185,18 @@ export function TacticalTable({
   const sortedPresets = sortBattlemapPresetsForTheme(currentTheme);
   const activePreset = resolveBattlemapPreset(board?.presetId);
 
+  const zones = (activePreset?.zones ?? []).filter(z => !z.locationId || gm ||
+    state.explorationLocations?.some(l => l.id === z.locationId && !l.locked));
+  const focusZone = focusId ? zones.find(z => z.locationId === focusId || z.id === focusId) : undefined;
+  useEffect(() => {
+    if (!roomId) return;
+    setViewStyle('canvas');
+    setFocusId(roomId);
+    setShowZones(true);
+  }, [roomId]);
+
   const switchTool = (mode: Tool, next?: Panel) => {
+    setFromToken(false);
     setTool(mode);
     setSelected(undefined);
     if (mode !== 'select') setSelectedIds([]);
@@ -679,6 +699,10 @@ export function TacticalTable({
               <Ruler />
               <span>测距</span>
             </button>
+            <select className="text-xs max-w-24 bg-[var(--bg-panel)]" aria-label="范围模板" value={shape}
+              onChange={e => { setShape(e.target.value as Shape); setTool('measure'); }}>
+              <option>直线测距</option><option>圆形半径</option><option>锥形扇区</option>
+            </select>
             <button type="button" title="标点 · Alt + 单击" aria-pressed={tool === 'ping'} onClick={() => switchTool('ping')}>
               <MapPin />
               <span>标点</span>
@@ -722,13 +746,16 @@ export function TacticalTable({
           </button>
         )}
 
+        {zones.length > 0 && <button aria-pressed={showZones} onClick={() => setShowZones(v => !v)}>区域铭牌</button>}
+        {['房间区域', '光源/机关', '战图热点'].map(label => <button key={label} aria-pressed={strip === label}
+          onClick={() => { setDoorsPanelOpen(false); setStrip(strip === label ? '' : label); }}>{label}</button>)}
         {visibleDoors.length > 0 && (
           <button
             type="button"
             aria-label={`门扇 (${visibleDoors.length})`}
             title="开关或管理地图门扇（关闭门扇将实时阻断动态视野）"
             aria-pressed={doorsPanelOpen}
-            onClick={() => setDoorsPanelOpen((v) => !v)}
+            onClick={() => { setStrip(''); setDoorsPanelOpen((v) => !v); }}
           >
             <DoorOpen />
             <span>门扇 ({visibleDoors.length})</span>
@@ -791,6 +818,41 @@ export function TacticalTable({
         )}
       </div>
 
+      {roomId && activePreset !== recommendedPreset && gm && <button className="text-xs p-1" onClick={() => void applyPresetBoard(recommendedPreset)}>部署对应战图 · {recommendedPreset.title}</button>}
+      {strip && <div className="map-tools max-h-32 overflow-y-auto" aria-label={strip}>
+        {strip === '房间区域' && zones.map(z => <div key={z.id} className="flex flex-wrap items-center text-xs">
+          <button title={z.hint} onClick={() => { setFocusId(z.id); setViewStyle('canvas'); setShowZones(true); setStrip(''); }}>{z.name}</button>
+          {z.locationId && <button onClick={() => onExplore?.(z.locationId!)}>探索地点 ↗</button>}
+        </div>)}
+        {strip === '光源/机关' && lights.filter(l => gm || !l.secret).map(l => {
+          const change = (patch = {}) => void mapCommand('TOGGLE_MAP_LIGHT', { id: l.id, ...patch });
+          return <div key={l.id} className="flex flex-wrap">
+            <button disabled={busy || (!gm && l.locked)} onClick={() => change()}>{l.enabled === false ? '○' : '☀'} {l.label ?? '光源'}</button>
+            {gm && <>
+              <button disabled={busy} onClick={() => change({ locked: !l.locked })}>{l.locked ? '解锁' : '锁定'}</button>
+              <button disabled={busy} onClick={() => change({ secret: !l.secret })}>{l.secret ? '显露' : '隐藏'}</button>
+            </>}
+          </div>;
+        })}
+        {strip === '战图热点' && activePreset?.hotspots.filter(h => gm || !h.secret).map(h =>
+          <div key={h.id} className="flex flex-wrap items-center text-xs">{h.title} {anchorToken && '距 ' + anchorToken.label + ' ' + rangeText(board.grid, anchorToken, h)}
+            <button disabled={busy} onClick={() => onInvestigateHotspot?.(h.suggestedAction)}>立即调查</button>
+            <button onClick={() => onFillHotspotDraft?.(h.suggestedAction)}>填入行动</button>
+            <button onClick={() => pingMap(h.x,h.y)}>标点</button>
+          </div>)}
+      </div>}
+      {token && <div className="map-tools" aria-label="棋子快捷操作">
+        {token.actorId && investigators[token.actorId] && <>
+          {!seatSession && !investigators[token.actorId].isEnemy && <button onClick={() => selectInvestigator(token.actorId!)}>设为行动者</button>}
+          {(!seatSession || actorId === token.actorId) && <button onClick={() => { setFullscreen(false); onSheet?.(token.actorId!); }}>角色卡</button>}
+        </>}
+        <button onClick={() => { setViewStyle('canvas'); setFromToken(true); setTool('measure'); }}>从此测距</button>
+        {gm && <>
+          <button disabled={busy} onClick={() => void mapCommand('UPSERT_MAP_TOKEN', { ...token, hidden: !token.hidden })}>{token.hidden ? '现身' : '隐身'}</button>
+          <button disabled={busy} onClick={() => void mapCommand('UPSERT_MAP_TOKEN', { ...token, locked: !token.locked })}>{token.locked ? '解锁' : '锁定'}</button>
+          <button disabled={busy} onClick={() => void mapCommand('REMOVE_MAP_TOKEN', { id: token.id })}>移出</button>
+        </>}
+      </div>}
       {selectedIds.length > 1 && viewStyle === 'canvas' && (
         <div className="px-3 py-1 bg-[var(--accent-soft)] border-t border-[var(--accent)]/30 text-[11px] text-[var(--accent)] flex items-center justify-center gap-3">
           <span>已框选 {selectedIds.length} 枚棋子 · 拖任意选中棋子即可齐步移动</span>
@@ -1177,6 +1239,10 @@ export function TacticalTable({
           key={`${board.assetId ?? board.presetId ?? 'grid'}`}
           campaignId={state.campaign.id}
           branchId={state.activeBranch.id}
+          shape={shape}
+          origin={fromToken ? token : undefined}
+          zones={showZones ? zones : []}
+          focusZone={focusZone}
           board={board}
           actors={investigators}
           gm={gm}

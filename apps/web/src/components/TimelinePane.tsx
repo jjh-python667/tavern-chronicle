@@ -68,7 +68,7 @@ import { playUiSoftTapSfx } from '../utils/sfx';
 const DynamicStageBackdrop = lazy(() => import('./DynamicStageBackdrop'));
 
 export function TimelinePane({
-  shortcutsBlocked = false,
+  onSheet, shortcutsBlocked = false,
   leftRailOpen = false,
   rightRailOpen = false,
   zenMode = false,
@@ -80,6 +80,7 @@ export function TimelinePane({
   onOpenModules,
   onOpenSettings
 }: {
+  onSheet?: (id: string) => void;
   shortcutsBlocked?: boolean;
   leftRailOpen?: boolean;
   rightRailOpen?: boolean;
@@ -800,6 +801,7 @@ export function TimelinePane({
         )}
         {mapOpen && (
           <TacticalTable
+            onSheet={onSheet}
             roomId={mapRoom}
             onExplore={(id) => { setMapRoom(id); setMapOpen(false); setExploreOpen(true); }}
             key={activeBranch.id}
