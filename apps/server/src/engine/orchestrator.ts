@@ -212,6 +212,8 @@ export class TurnOrchestrator {
           campaign,
           params.anchorRevision.id
         );
+        // Cached summaries are shared across the branch, not partitioned by track.
+        if (state.meta?.loopSlice?.enabled) return;
         const narMap = this.buildNarrationMap(params.branchId, ancestry);
 
         // Strictly isolated public_narrator view: zero GM secrets, zero /rh, zero private whispers
@@ -881,10 +883,9 @@ export class TurnOrchestrator {
     }
     const responseAudience = isMapAction(actionType) && params.isGmAuthorized && params.directCommand?.seatRole === 'gm'
       ? 'gm' : 'player';
-    const { visible: publicCommittedEvents } = filterEventsByAudience(
-      commitRes.events,
-      responseAudience,
-      actingSeat.id
+    const { visible: publicCommittedEvents } = filterEventsByLoopSlice(
+      filterEventsByAudience(commitRes.events, responseAudience, actingSeat.id).visible,
+      responseAudience === 'gm' ? undefined : resolveActiveLoopSliceId(commitRes.state, actingSeat.id)
     );
     const safePlayerState = projectWorldStateForAudience(commitRes.state, responseAudience, actingSeat.id);
     if (callerIsPlayerSeat && commitRes.idempotentHit && commitRes.revision.id !== branch.headRevisionId) {
@@ -1399,6 +1400,7 @@ export class TurnOrchestrator {
     const ctx = assembleContext({
       campaign,
       projectedState: projectWorldStateForAudience(state, 'public_narrator'),
+      activeLoopSliceId: resolveActiveLoopSliceId(state),
       revisionChain: ancestry,
       allAncestryEvents: allEvents,
       activeNarrationsByRevision: narMap,
@@ -1477,7 +1479,8 @@ export class TurnOrchestrator {
 
       const ctx = assembleContext({
         campaign,
-        projectedState: projectWorldStateForAudience(state, 'public_narrator'),
+        projectedState: projectWorldStateForAudience(state, 'public_narrator', undefined, 'shared'),
+        activeLoopSliceId: state.meta?.loopSlice?.enabled ? 'shared' : undefined,
         revisionChain: ancestry,
         allAncestryEvents: allEvents,
         activeNarrationsByRevision: narMap,

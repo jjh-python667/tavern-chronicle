@@ -899,6 +899,7 @@ export class Repository {
         if (check || cmd.actionType === 'SPEAK') {
           const interval = this.getSettings().autoSummaryInterval;
           if (interval && (currentState.round + 1) % interval === 0) {
+            drafts.forEach(tagSliceIfLocal);
             const summary = rollingDigest([...allEvents, ...drafts]);
             if (summary) apply({ actionType: 'UPDATE_SUMMARY', payload: { summary } });
           }

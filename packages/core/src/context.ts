@@ -48,7 +48,7 @@ export function rollingDigest(events: EventDraft[]): string {
   const lines: string[] = [];
   for (let i = events.length - 1; i >= 0 && lines.length < 18; i--) {
     const ev = events[i];
-    if (ev.visibility !== 'public') continue;
+    if (ev.visibility !== 'public' || ev.payload._loopSliceId || ev.payload.loopSliceId) continue;
     const p = ev.payload;
     if (ev.eventType === 'SUMMARY_UPDATED') {
       lines.unshift(...String(p.summary).split('\n').slice(-(18 - lines.length)));
@@ -641,10 +641,11 @@ export function assembleContext(input: AssembleContextInput): {
   const stateLedgerTokens = estimateTokens(stateLedgerBlock);
 
   // Tier 2: Rolling Summary (async LLM summary if available, otherwise deterministic state digest)
-  const asyncSummaryClean = input.asyncRollingSummary?.trim()
+  // Branch-wide summaries have no slice provenance. Use the filtered event history instead.
+  const asyncSummaryClean = !input.activeLoopSliceId && input.asyncRollingSummary?.trim()
     ? stripReasoningTags(input.asyncRollingSummary.trim())
     : '';
-  const stateDigestClean = input.projectedState.rollingSummary?.trim()
+  const stateDigestClean = !input.activeLoopSliceId && input.projectedState.rollingSummary?.trim()
     ? stripReasoningTags(input.projectedState.rollingSummary.trim())
     : '';
   const summarySource: 'async_llm' | 'state_digest' | 'none' = asyncSummaryClean

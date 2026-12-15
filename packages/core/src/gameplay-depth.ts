@@ -1,3 +1,4 @@
+import { resolveActiveLoopSliceId } from './meta-narrative.js';
 import type { DiceSource } from './dice.js';
 import {
   GEAR_CATALOG,
@@ -191,7 +192,10 @@ export function validateGameplay(state: WorldState, command: Command, seat: Seat
     if (unique.size !== parsed.data.clueIds.length) return { ok: false, error: '同一条线索不用重复点选' };
     for (const clueId of parsed.data.clueIds) {
       const clue = state.discoveredClues.find((row) => row.id === clueId);
-      const visible = clue && (seat.role === 'gm' || !clue.visibleSeatId || clue.visibleSeatId === seat.id);
+      const visible = clue && (seat.role === 'gm' || (
+        (!clue.visibleSeatId || clue.visibleSeatId === seat.id) &&
+        (!clue.loopSliceId || clue.loopSliceId === resolveActiveLoopSliceId(state, seat.id, parsed.data.actorId))
+      ));
       if (!visible) return { ok: false, error: '包含尚未发现的线索' };
       if (clue.visibleSeatId) return { ok: false, error: '请先让主持人公开线索，再提交公开推理' };
     }

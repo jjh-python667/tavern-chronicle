@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   FixedDiceSource,
   MODULE_ORPHEUS_ZERO_SECOND,
+  ORPHEUS_ENDING_MATRIX,
+  isCurrentLocationSensorOffline,
+  type ActionType,
   assembleContext,
   computePunchCardConflicts,
   type ChatMessage
@@ -42,6 +45,53 @@ function createOrpheusMockAdapter(capturedSysPrompts: string[]): LlmAdapter {
 }
 
 describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
+  it.each(ORPHEUS_ENDING_MATRIX)('reaches and replays GM resolution $id from the same initial fork', async ending => {
+    const { app, repo, orchestrator } = await createServerApp({ dbPath: ':memory:' });
+    try {
+      const pack = MODULE_ORPHEUS_ZERO_SECOND;
+      const camp = repo.createCampaignFromModule({ modulePack: pack, mode: 'human_gm' });
+      const campaignId = camp.id;
+      const root = repo.getBranch(camp.activeBranchId)!;
+      const branchId = repo.forkBranch({ campaignId, sourceBranchId: root.id, fromRevisionId: root.headRevisionId }).id;
+      const head = () => repo.getBranch(branchId)!.headRevisionId;
+      const seatId = repo.getSeats(campaignId).find(s => s.role === 'gm')!.id;
+      const state = () => repo.reconstructStateAtRevision(camp, head()).state;
+      const act = (actionType: ActionType, payload: Record<string, unknown>) => repo.commitCommandAtomic({
+        actionType, payload, commandId: 'ending_' + head(), campaignId, branchId, seatId, expectedRevisionId: head()
+      });
+      const offline = () => isCurrentLocationSensorOffline(state(), pack.locations);
+      if (ending.id === 'ending_dual_fold' || ending.id === 'ending_erase_orpheus') {
+        act('CHANGE_SCENE', { location: '三楼配电箱检修间', time: '23:59:60', tension: '静默' });
+        expect(offline()).toBe(true);
+        if (ending.id === 'ending_dual_fold') {
+          for (const clueId of ['clue_orp_reverse_field', 'clue_orp_blackbox']) {
+            const clue = pack.clues.find(c => c.id === clueId)!;
+            act('REVEAL_CLUE', { clueId, title: clue.title, summary: clue.summary });
+          }
+          const plan = await app.inject({ method: 'POST', url: '/api/campaigns/' + campaignId + '/blind-zone',
+            payload: { branchId, text: '两轮同时合闸' } });
+          expect(plan.statusCode).toBe(200);
+          expect(state().discoveredClues.map(c => c.id)).toEqual(expect.arrayContaining(['clue_orp_reverse_field', 'clue_orp_blackbox']));
+        }
+        act('CHANGE_SCENE', { location: '闰秒锚点核心舱', time: '23:59:60', tension: '终局' });
+        expect(offline()).toBe(true);
+      } else if (ending.id === 'ending_distortion_collapse') {
+        for (let i = 0; i < 8; i++) act('ADVANCE_CLOCK', { clockId: 'clk_orp_distortion', delta: 1 });
+        expect(state().clocks?.find(c => c.id === 'clk_orp_distortion')?.current).toBe(8);
+      } else {
+        expect(ending.id).toBe('ending_obey_delphi');
+        expect(offline()).toBe(false);
+        const denied = await app.inject({ method: 'POST', url: '/api/campaigns/' + campaignId + '/blind-zone',
+          payload: { branchId, text: '传感在线禁止发送' } });
+        expect(denied.statusCode).toBe(400);
+      }
+      await orchestrator.publishGmNarration({ campaignId, branchId, expectedRevisionId: head(), text: ending.summary });
+      const log = (id: string) => orchestrator.exportSessionLog(campaignId, id, 'player', undefined, 'markdown').body;
+      expect(log(branchId)).toContain(ending.summary);
+      expect(log(root.id)).not.toContain(ending.summary);
+    } finally { await app.close(); }
+  });
+
   it('deduplicates radio, claim and deposit even on stale-revision retries', async () => {
     const { app, repo } = await createServerApp({ dbPath: ':memory:' });
     try {
@@ -339,6 +389,18 @@ describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
         }
       });
 
+      const reveal = (clueId: string) => repo.commitCommandAtomic({
+        commandId: 'reveal_' + clueId, campaignId: camp.id, branchId: branch().id,
+        expectedRevisionId: branch().headRevisionId, seatId: gmSeat.id, actionType: 'REVEAL_CLUE',
+        payload: { clueId, title: clueId, summary: '本轮公开线索' }
+      });
+      reveal('clue_orp_manifest_count');
+      expect.soft(() => repo.commitCommandAtomic({
+        commandId: 'cross_deduction', campaignId: camp.id, branchId: branch().id,
+        expectedRevisionId: branch().headRevisionId, seatId: p2Seat.id, actionType: 'SUBMIT_DEDUCTION',
+        payload: { actorId: p2Seat.actorId, clueIds: ['clue_orp_manifest_count', 'clue_orp_tube_capsule'] }
+      })).toThrow('包含尚未发现的线索');
+
       const ancestry = repo.getRevisionAncestry(camp.id, branch().headRevisionId);
       const events = repo.getEventsForRevisions(ancestry.map((r) => r.id));
       const loopNCtx = assembleContext({
@@ -353,10 +415,12 @@ describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
         purpose: 'narrate',
         tokenLimit: 4096,
         maxOutputTokens: 256,
+        asyncRollingSummary: 'CROSS_SLICE_CACHED_SECRET',
         activeLoopSliceId: 'loop_N'
       });
       const loopNText = (loopNCtx.messages as ChatMessage[]).map((m) => m.content).join('\n');
       expect(loopNText).not.toContain('只在次轮切片才能摸到的焊枪残油细节');
+      expect(loopNText).not.toContain('CROSS_SLICE_CACHED_SECRET');
 
       // Fog-of-War check on guest view: hides gm_only clock, gmAgenda, and unpublished clueVersions
       const guestViewRes = await app.inject({
@@ -373,6 +437,9 @@ describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
       expect.soft(guestBodyText.includes(secret)).toBe(false);
       expect.soft(JSON.stringify(orchestrator.getCampaignView(camp.id, branch().id, 'player')).includes(secret)).toBe(false);
       expect(JSON.stringify(orchestrator.getCampaignView(camp.id, branch().id, 'player', p3Seat.id))).toContain(secret);
+      for (const format of ['markdown', 'html'] as const) {
+        expect(orchestrator.exportSessionLog(camp.id, branch().id, 'player', p2Seat.id, format).body).not.toContain(secret);
+      }
       expect(join4.seat.actorId).toBe('inv_orp_passenger');
       expect(gmSeat.role).toBe('gm');
 
@@ -383,6 +450,7 @@ describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
       expect(restoredGm.projectedState.meta?.loopSlice?.soloPartner?.active).toBe(false);
       expect(restoredGm.projectedState.meta?.blindZone?.sensorOfflineByLocation?.loc_orp_anchor_core).toBe(true);
       expect(Object.keys(restoredGm.projectedState.investigators)).toHaveLength(4);
+      expect(JSON.stringify(orchestrator.getCampaignView(imported.id, imported.activeBranchId, 'player'))).not.toContain(secret);
       repo.releaseSeat(camp.id, p3Seat.id);
       const partnerActive = () => orchestrator.getCampaignView(camp.id, branch().id, 'gm').projectedState.meta?.loopSlice?.soloPartner?.active;
       expect(partnerActive()).toBe(false);
