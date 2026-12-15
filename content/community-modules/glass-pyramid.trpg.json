@@ -1,0 +1,647 @@
+{
+  "id": "mod_comm_glass_pyramid",
+  "version": "1.0.0",
+  "title": "沙漏商队：玻璃金字塔的古墓诅咒",
+  "subtitle": "D&D 5e 异域沙漠遗迹探险 · 倒流的星沙与一口不能再睡的井",
+  "recommendedPlayers": "3-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["D&D 5e", "沙漠遗迹", "沙漏", "古墓", "社区模组"],
+  "rulesetPackId": "dnd5e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "赤日偏西，月牙绿洲的商队发现玻璃金字塔又近了一里。账册上有人在一夜之间老了一岁，沙丘上的脚印会自己往金字塔走。护卫、星盘学者、沙海斥候和太阳神牧师必须在沙暴吞掉绿洲之前，决定把星沙漏转正，还是让它碎在沙子里。",
+  "openingNarration": "月牙绿洲的集市还留着最后一截阴凉。驼铃停了，因为骆驼不肯再朝玻璃金字塔的方向跪。商队主萨丽玛把一只空水囊按在柜上：「再走一夜就到古商路。可队尾有三个人，睡前还是黑发，醒来鬓角全白了。」远处的金字塔在热浪里一闪，像有人把一整座陵墓造成了一只立着的沙漏。",
+  "scene": {
+    "location": "月牙绿洲集市",
+    "time": "赤日偏西 · 16:20",
+    "tension": "沙暴将至 · 遗迹探险"
+  },
+  "characterCard": {
+    "id": "char_gp_dm",
+    "name": "地下城主 · 沙漏商队",
+    "description": "玻璃沙漠里的月牙绿洲与一座会自己走近的玻璃金字塔。集市、沙丘、折光镜廊、沉沙墓室和星沙漏核心厅连成一条越走越暗的商路。",
+    "personality": "热、亮、把风和沙子写具体。先告诉玩家脚下能走哪，再让遗迹自己藏话。不替他们把镜子和墓志对完。",
+    "scenario": "沙暴到来前的玻璃沙漠。商队的睡眠正在变成沙子，玻璃金字塔的门还没有真正打开。",
+    "firstMes": "月牙绿洲的集市还留着最后一截阴凉。驼铃停了，因为骆驼不肯再朝玻璃金字塔的方向跪。商队主萨丽玛把一只空水囊按在柜上：「再走一夜就到古商路。可队尾有三个人，睡前还是黑发，醒来鬓角全白了。」远处的金字塔在热浪里一闪，像有人把一整座陵墓造成了一只立着的沙漏。",
+    "mesExample": "",
+    "narrativeGuidance": "把护卫、学者、斥候和牧师各自的事还给他们：开路、读星、找足迹、照看伤者。锁着的厅就写锁着，折光镜廊没光时就写昏暗，照明道具可以驱散。每次叙述留下两到三个能走、能问或能查的对象。未解锁的世界书不要提前说破，让玩家的选择决定沙漏被转正还是被砸碎。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_gp_hasan",
+      "name": "哈桑·沙盾",
+      "occupation": "商队护卫（人类战士 2 级）",
+      "level": 2,
+      "ac": 16,
+      "hp": 22,
+      "maxHp": 22,
+      "tempHp": 0,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 12,
+      "hitDice": { "current": 2, "max": 2, "die": "1d10" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["力量", "体质"],
+      "attributes": { "力量": 16, "敏捷": 13, "体质": 16, "智力": 10, "感知": 12, "魅力": 13 },
+      "skills": {
+        "近战攻击": 5,
+        "运动": 5,
+        "察觉": 3,
+        "游说": 3,
+        "洞悉": 3,
+        "隐匿": 1,
+        "医药": 1
+      },
+      "inventory": ["沙尘提灯", "治疗药水", "铜哨", "弯刀", "鳞甲"],
+      "gear": [
+        {
+          "id": "gear_gp_hasan_lamp",
+          "name": "沙尘提灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "gear_gp_hasan_potion",
+          "name": "治疗药水",
+          "kind": "consumable",
+          "uses": 1,
+          "maxUses": 1,
+          "effect": { "type": "heal_hp", "notation": "2d4+2" }
+        },
+        {
+          "id": "gear_gp_hasan_whistle",
+          "name": "铜哨",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_momentum" }
+        }
+      ],
+      "conditions": [],
+      "notes": "熟练豁免：力量、体质。先攻取敏捷。伤害加值 +3。【前排开路】AC 16、生命最高，负责顶沙暴、守集市出口和在核心厅搬动沉重的沙盘。提灯用来照亮没光的镜廊。"
+    },
+    {
+      "id": "inv_gp_leila",
+      "name": "莱拉·星纹",
+      "occupation": "星盘学者（高等精灵法师 2 级）",
+      "level": 2,
+      "ac": 12,
+      "hp": 12,
+      "maxHp": 12,
+      "tempHp": 0,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 11,
+      "hitDice": { "current": 2, "max": 2, "die": "1d6" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["智力", "感知"],
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "力量": 8, "敏捷": 14, "体质": 13, "智力": 17, "感知": 14, "魅力": 12 },
+      "skills": {
+        "奥秘": 6,
+        "调查": 6,
+        "历史": 5,
+        "察觉": 4,
+        "洞悉": 4,
+        "宗教": 3,
+        "隐匿": 2,
+        "游说": 2
+      },
+      "inventory": ["星光晶石", "法术卷轴", "治疗药水", "黄铜星盘", "墨水瓶"],
+      "gear": [
+        {
+          "id": "gear_gp_leila_crystal",
+          "name": "星光晶石",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "gear_gp_leila_scroll",
+          "name": "法术卷轴",
+          "kind": "consumable",
+          "uses": 1,
+          "maxUses": 1,
+          "effect": { "type": "grant_bonus_die" }
+        },
+        {
+          "id": "gear_gp_leila_potion",
+          "name": "治疗药水",
+          "kind": "consumable",
+          "uses": 1,
+          "maxUses": 1,
+          "effect": { "type": "heal_hp", "notation": "2d4+2" }
+        }
+      ],
+      "conditions": [],
+      "notes": "熟练豁免：智力、感知。1 环法术位 3。准备法术：侦测魔法、鉴定术、光亮术、护盾术。【读星与解谜】奥秘和调查最高，负责镜子角度、星盘刻度和核心厅的沙盘。生命较低，让护卫走在前面。星光晶石可在昏暗镜廊照明。"
+    },
+    {
+      "id": "inv_gp_karim",
+      "name": "卡里姆·风步",
+      "occupation": "沙海斥候（人类游侠 2 级）",
+      "level": 2,
+      "ac": 15,
+      "hp": 20,
+      "maxHp": 20,
+      "tempHp": 0,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 14,
+      "hitDice": { "current": 2, "max": 2, "die": "1d10" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["力量", "敏捷"],
+      "spellSlots": { "1": { "current": 2, "max": 2 } },
+      "attributes": { "力量": 12, "敏捷": 17, "体质": 14, "智力": 11, "感知": 15, "魅力": 10 },
+      "skills": {
+        "隐匿": 6,
+        "察觉": 5,
+        "生存": 5,
+        "调查": 4,
+        "运动": 4,
+        "洞悉": 4,
+        "游说": 1,
+        "奥秘": 1
+      },
+      "inventory": ["遮焰风灯", "治疗药水", "抓钩索", "短弓", "皮甲"],
+      "gear": [
+        {
+          "id": "gear_gp_karim_lamp",
+          "name": "遮焰风灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "gear_gp_karim_potion",
+          "name": "治疗药水",
+          "kind": "consumable",
+          "uses": 1,
+          "maxUses": 1,
+          "effect": { "type": "heal_hp", "notation": "2d4+2" }
+        },
+        {
+          "id": "gear_gp_karim_hook",
+          "name": "抓钩索",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_bonus_die" }
+        }
+      ],
+      "conditions": [],
+      "notes": "熟练豁免：力量、敏捷。1 环法术位 2。游侠法术：猎人印记、疗伤术。【找路与潜行】隐匿、察觉和生存最高，负责沙丘足迹、绕开流沙和在昏暗里探路。遮焰风灯不怕风，专给没光的廊道用。"
+    },
+    {
+      "id": "inv_gp_seti",
+      "name": "塞提·日冕",
+      "occupation": "太阳神牧师（人类牧师 2 级）",
+      "level": 2,
+      "ac": 16,
+      "hp": 17,
+      "maxHp": 17,
+      "tempHp": 0,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 13,
+      "hitDice": { "current": 2, "max": 2, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["感知", "魅力"],
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "力量": 14, "敏捷": 10, "体质": 14, "智力": 12, "感知": 17, "魅力": 14 },
+      "skills": {
+        "医药": 6,
+        "洞悉": 6,
+        "宗教": 5,
+        "察觉": 5,
+        "游说": 4,
+        "奥秘": 3,
+        "调查": 2
+      },
+      "inventory": ["日轮提灯", "治疗药水", "太阳圣徽", "鳞甲", "轻盾"],
+      "gear": [
+        {
+          "id": "gear_gp_seti_lamp",
+          "name": "日轮提灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "gear_gp_seti_potion",
+          "name": "治疗药水",
+          "kind": "consumable",
+          "uses": 1,
+          "maxUses": 1,
+          "effect": { "type": "heal_hp", "notation": "2d4+2" }
+        },
+        {
+          "id": "gear_gp_seti_symbol",
+          "name": "太阳圣徽",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_momentum" }
+        }
+      ],
+      "conditions": [],
+      "notes": "熟练豁免：感知、魅力。1 环法术位 3。准备法术：疗伤术、祝福术、侦测善恶、光亮术。【医治与墓志】医药、洞悉和宗教最高，负责读墓志、稳住受惊的商队，并把光带进没窗的墓室。日轮提灯可驱散折光昏暗。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_gp_pebble",
+      "name": "驼童小石",
+      "roleHint": "牵着两头不肯下跪的骆驼的孩子，记得哪顶帐篷夜里被换过位置，但不敢一个人进沙丘。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_gp_market",
+      "name": "月牙绿洲集市",
+      "aliases": ["集市", "绿洲", "月牙", "市集"],
+      "connectedTo": ["loc_gp_dune"],
+      "publicDescription": "井栏还是湿的。摊位上堆着玻璃砂、干椰枣和一本被风吹开的商队账册。萨丽玛站在柜后，骆驼全挤在背对金字塔的那一侧。沙丘路从集市北口伸出去。",
+      "gmNotes": "DM：账册上的改龄是真的。玩家未翻开账册前，不要指出是谁在挑队尾的人。"
+    },
+    {
+      "id": "loc_gp_dune",
+      "name": "琉璃沙丘入口",
+      "aliases": ["沙丘", "入口", "琉璃沙丘", "沙壁"],
+      "connectedTo": ["loc_gp_market", "loc_gp_mirror"],
+      "tensionHint": "玻璃砂发烫 · 脚印在挪",
+      "publicDescription": "沙丘表面结着一层薄玻璃。一串脚印通向看不出缝的沙壁，风一过，脚印就朝金字塔挪近一掌。沙壁的阴影里有一条只容一人侧身的镜廊口。",
+      "gmNotes": "DM：沙壁不是门。真正的入口是脚印尽头左侧那条镜廊，玩家找到足迹后再指给他们。"
+    },
+    {
+      "id": "loc_gp_mirror",
+      "name": "折光镜廊",
+      "aliases": ["镜廊", "折光", "立镜", "走廊"],
+      "connectedTo": ["loc_gp_dune", "loc_gp_tomb"],
+      "tensionHint": "折光昏暗",
+      "publicDescription": "三面比人高的立镜嵌在玻璃墙里，星光却照不进来。廊子几乎没有光，脚底的玻璃砂一响就碎成回声。伊本守着最里面那面镜子。没有灯的人在这里看不清刻度，点亮提灯或晶石才能把镜子看清楚。",
+      "gmNotes": "DM：此地是昏暗节点。第三面镜子被拧偏。视觉类检定受阻，直到玩家点亮沙尘提灯、星光晶石、遮焰风灯或日轮提灯。"
+    },
+    {
+      "id": "loc_gp_tomb",
+      "name": "沉沙墓室",
+      "aliases": ["墓室", "沉沙", "墓志", "陵室"],
+      "connectedTo": ["loc_gp_mirror", "loc_gp_core"],
+      "tensionHint": "沙没到踝 · 墓志未读完",
+      "publicDescription": "细沙没过脚踝。室心一块黑曜石墓志只露出上半，奈芙跪在石前，指尖按着还没读出的最后一行。墓室深处有一扇被沙半埋的圆厅门。",
+      "gmNotes": "DM：圆厅门在墓志日纹被确认前保持关闭。不要把核心厅里的沙盘方向提前说出来。"
+    },
+    {
+      "id": "loc_gp_core",
+      "name": "巨大星沙漏核心厅",
+      "aliases": ["核心厅", "星沙漏", "沙漏", "圆厅"],
+      "connectedTo": ["loc_gp_tomb"],
+      "lockedByClueId": "clue_gp_epitaph",
+      "tensionHint": "沙在倒着流",
+      "publicDescription": "整座圆厅就是一只立着的玻璃沙漏。金砂从下盘往上盘走，左盘该亮的位置是暗的，右盘却积着一层不该有的夜色。厅心的沙盘大到需要两个人才转得动。",
+      "gmNotes": "DM：沙漏被对调了左右盘。转正是朝阳回左盘；砸碎会停咒，但睡者不再醒来。玩家选择前不要宣布哪一边是对的。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_gp_ledger",
+      "title": "少了一夜的商队账册",
+      "summary": "月牙集市的账册里，三名脚夫的年龄在同一夜被改老了一岁，备注只写着玻璃金字塔又收走了一个晚上。",
+      "triggerCondition": "在月牙绿洲集市检查商队账册或向摊主核对名册",
+      "check": {
+        "keywords": ["账册", "集市", "脚夫", "年龄", "绿洲", "名册"],
+        "skills": ["调查", "察觉", "游说"],
+        "difficulty": "regular",
+        "locationId": "loc_gp_market",
+        "clockDelta": { "clockId": "clk_gp_storm", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_gp_tracks",
+      "title": "会自己移动的琉璃足迹",
+      "summary": "沙丘入口的玻璃砂上有一串脚印，终点停在一面看不出门缝的沙壁前。脚印每隔一刻钟就向金字塔挪近一掌。",
+      "triggerCondition": "在琉璃沙丘入口追踪脚印或查看沙壁",
+      "check": {
+        "keywords": ["沙丘", "脚印", "足迹", "沙壁", "入口"],
+        "skills": ["察觉", "生存", "调查"],
+        "difficulty": "regular",
+        "locationId": "loc_gp_dune",
+        "requires": "clue_gp_ledger"
+      }
+    },
+    {
+      "id": "clue_gp_angle",
+      "title": "第三面镜子被拧偏的角度",
+      "summary": "折光镜廊里有三面立镜。前两面把星光送向墓道，第三面被拧偏了四分之一圈，所以后面的墓门一直是黑的。",
+      "triggerCondition": "在折光镜廊检查立镜、刻度或星光的去向",
+      "check": {
+        "keywords": ["镜子", "折光", "镜廊", "角度", "星光", "立镜"],
+        "skills": ["奥秘", "调查", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_gp_mirror",
+        "requires": "clue_gp_tracks"
+      }
+    },
+    {
+      "id": "clue_gp_epitaph",
+      "title": "朝阳在左盘的墓志",
+      "summary": "沉沙墓室的墓志写着，星沙漏要在朝阳照到左盘时转正。墓志末行是一枚日纹，对上之后，核心厅的圆门才会从沙子里露出来。",
+      "triggerCondition": "在沉沙墓室阅读墓志或辨认日纹",
+      "check": {
+        "keywords": ["墓志", "铭文", "墓室", "日纹", "左盘"],
+        "skills": ["宗教", "历史", "调查"],
+        "difficulty": "regular",
+        "locationId": "loc_gp_tomb",
+        "requires": "clue_gp_angle",
+        "revealsLocationId": "loc_gp_core"
+      }
+    },
+    {
+      "id": "clue_gp_heart",
+      "title": "倒流的星沙",
+      "summary": "核心厅的巨大沙漏正在从下往上流。左盘该接光，右盘该留夜。有人把两盘对调了，商队睡去的时间才会变成厅心里的沙子。",
+      "triggerCondition": "在星沙漏核心厅观察左右沙盘和沙流的方向",
+      "check": {
+        "keywords": ["沙漏", "星沙", "左盘", "右盘", "核心", "沙盘"],
+        "skills": ["奥秘", "察觉", "宗教"],
+        "difficulty": "regular",
+        "locationId": "loc_gp_core",
+        "requires": "clue_gp_epitaph",
+        "clockDelta": { "clockId": "clk_gp_reverse", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_gp_ending_dawn",
+      "title": "尾声 · 朝阳回到左盘",
+      "summary": "沙漏被转回朝阳在左的位置。倒流停下，被收走的年纪回到睡着的人身上，月牙绿洲的井水重新发亮。",
+      "triggerCondition": "在核心厅按墓志把星沙漏转正",
+      "check": {
+        "keywords": ["朝阳", "转正", "归位", "左盘", "唤醒"],
+        "verbs": ["转", "校准", "归位", "唤醒", "扶正"],
+        "skills": ["奥秘", "宗教", "运动"],
+        "difficulty": "regular",
+        "locationId": "loc_gp_core",
+        "requiresAll": ["clue_gp_heart", "clue_gp_angle", "clue_gp_epitaph"]
+      }
+    },
+    {
+      "id": "clue_gp_ending_shatter",
+      "title": "尾声 · 碎掉的玻璃金字塔",
+      "summary": "星沙漏被砸碎。人不再在一夜之间变老，可已经睡进去的人没有醒来，金字塔开始往沙里塌，绿洲少了一口井。",
+      "triggerCondition": "在核心厅砸碎星沙漏",
+      "check": {
+        "keywords": ["砸碎", "打碎", "塌", "井", "碎片"],
+        "verbs": ["砸", "打碎", "摧毁", "砍", "破坏"],
+        "skills": ["运动", "宗教"],
+        "difficulty": "regular",
+        "locationId": "loc_gp_core",
+        "requiresAll": ["clue_gp_epitaph", "clue_gp_tracks"]
+      }
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_gp_storm",
+      "title": "沙暴吞没绿洲",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "沙暴吞掉月牙绿洲。若星沙漏仍在倒流，商队被埋进玻璃砂。这是第三种收束：绿洲沉没。"
+    },
+    {
+      "id": "clk_gp_reverse",
+      "title": "星沙漏倒流（仅DM）",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "倒流走满后，被收走的年纪无法退回，朝阳结局关闭，这一夜只剩砸碎或让绿洲沉没。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_gp_salima",
+      "name": "商队主萨丽玛",
+      "attitude": "wary",
+      "locationId": "loc_gp_market",
+      "publicSummary": "包着靛蓝头巾的商队主，催大家天亮前把水囊灌满，绝口不提谁在夜里老了一岁。",
+      "gmAgenda": "她每夜从队尾挑一个睡得最沉的人，把那人的一年倒进星沙漏，换金字塔当晚不压到这口井。",
+      "personality": "笑得很快，每句话都停在再走一夜。",
+      "favoredSkills": ["游说", "洞悉"],
+      "memories": ["催大家在天亮前灌满水囊"],
+      "secretHint": "问她队尾第三顶帐篷时，她会下意识去摸腰间那只灌满玻璃砂的小沙漏。"
+    },
+    {
+      "id": "npc_gp_ibn",
+      "name": "镜匠伊本",
+      "attitude": "wary",
+      "locationId": "loc_gp_mirror",
+      "publicSummary": "手指上全是玻璃粉的老镜匠，守着第三面立镜，不许任何人用手去转。",
+      "gmAgenda": "他收了一袋金砂，把第三面镜子拧偏四分之一圈，让墓门保持无光，直到沙暴自己把路埋上。",
+      "personality": "说话像在数刻度，被当成同行时会多给半个角度。",
+      "favoredSkills": ["奥秘", "调查"],
+      "memories": ["不许任何人用手转第三面镜子"],
+      "secretHint": "他工具袋夹层有一张写着朝阳左、夜砂右的旧校镜图，图角被金砂染黄。"
+    },
+    {
+      "id": "npc_gp_nef",
+      "name": "墓语者奈芙",
+      "attitude": "neutral",
+      "locationId": "loc_gp_tomb",
+      "publicSummary": "跪在墓志前的年轻祭司学徒，能把古字读出声，但读到最后一行就自己停住。",
+      "gmAgenda": "她知道末行要在真正的朝阳里诵出才开得了圆厅，也知道砸碎沙漏会把她的老师永远留在沙子里。",
+      "personality": "声音很稳，读到不该读完的句子时会把指尖按进石缝。",
+      "favoredSkills": ["宗教", "洞悉"],
+      "memories": ["在墓志前跪到沙漏的下一刻"],
+      "secretHint": "墓志最后一行不该用灯读，要等一缕真正的朝阳落到左盘才出声。"
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_gp_night",
+      "title": "账册上少的那一夜和沙丘脚印是不是同一条路",
+      "requiredClueIds": ["clue_gp_ledger", "clue_gp_tracks"],
+      "hint": "把集市账册里被改老的名字，和沙丘上会移动的脚印对照。",
+      "summary": "账册少掉的那一夜和沙丘上自己挪动的脚印是同一条路，玻璃金字塔在把人的睡眠收成沙子。",
+      "unlockClueId": "clue_gp_angle",
+      "unlockClueTitle": "被拧偏的第三面镜",
+      "unlockClueSummary": "墓道发黑不是因为没有灯，是第三面镜子被拧偏了四分之一圈。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_gp_storm", "delta": 1 }
+    },
+    {
+      "id": "ded_gp_sunrise",
+      "title": "镜子的角度和墓志是不是在说同一次朝阳",
+      "requiredClueIds": ["clue_gp_angle", "clue_gp_epitaph"],
+      "hint": "把镜廊里被拧偏的那面镜子，和墓室墓志上的朝阳放在一起看。",
+      "summary": "第三面镜子要对着墓志写的朝阳，左盘才会重新接住光；对调过的两盘才是这场沉睡的原因。",
+      "unlockClueId": "clue_gp_ending_dawn",
+      "unlockClueTitle": "把朝阳放回左盘",
+      "unlockClueSummary": "维持镜子的正确角度，把星沙漏转回朝阳在左，沉睡的人就能醒来。",
+      "momentumReward": 1,
+      "bondReward": 1
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "玻璃沙漠与月牙绿洲公开背景",
+      "keys": ["玻璃沙漠", "绿洲", "金字塔", "商队", "沙漏", "集市"],
+      "content": "玻璃沙漠在古商路的尽头，白天热得能把沙烤成薄玻璃，傍晚沙暴会从金字塔方向压向月牙绿洲。商队靠这口井补给。D&D 5e 采用 1d20 加技能调整值对比难度等级，常规 12、困难 15，掷得越高越容易成功。受伤可用治疗药水、牧师法术或短休恢复。普通交谈不造成伤害。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 100,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】账册里被收走的一夜",
+      "keys": ["账册", "脚夫", "年龄", "集市"],
+      "content": "SECRET_GP_LEDGER：三名脚夫的一年被倒进了星沙漏。萨丽玛知道这件事，玩家只先看到账册。不要在这一步指出队尾帐篷。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gp_ledger",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】脚印是沙漏在收路",
+      "keys": ["脚印", "沙丘", "沙壁"],
+      "content": "SECRET_GP_TRACKS：脚印会动，是因为金字塔在把商路连同睡眠一起收进来。沙壁没有门，入口在左侧镜廊。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gp_tracks",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】第三面镜子的四分之一圈",
+      "keys": ["镜子", "角度", "镜廊"],
+      "content": "SECRET_GP_ANGLE：伊本把第三面镜子拧偏了四分之一圈。转回来之后，星光会照进墓室。镜廊是昏暗节点，先点灯再读刻度。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gp_angle",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】墓志日纹打开圆厅",
+      "keys": ["墓志", "日纹", "左盘"],
+      "content": "SECRET_GP_EPITAPH：墓志末行的日纹就是核心厅的锁。朝阳应在左盘。读完之前不要描述厅心里沙流的方向。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gp_epitaph",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】左右沙盘被对调",
+      "keys": ["沙漏", "星沙", "右盘"],
+      "content": "SECRET_GP_HEART：左盘接光、右盘留夜才是原状。现在两盘对调，所以睡眠变成向上走的沙子。转盘需要两个人合力。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gp_heart",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局甲 · 朝阳回到左盘",
+      "keys": ["朝阳", "转正", "归位"],
+      "content": "SECRET_GP_END_DAWN：转回朝阳在左，倒流停止，被收走的年纪回到睡者身上，绿洲的井保住。这是清醒结局，不要再追加守护者战。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gp_ending_dawn",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局乙 · 碎掉的金字塔",
+      "keys": ["砸碎", "塌", "井"],
+      "content": "SECRET_GP_END_SHATTER：砸碎沙漏会停下变老，但已经睡进去的人醒不来，金字塔塌进沙里，绿洲少一口井。这是有效结局。沙暴时钟走满且沙漏仍倒流，则是第三种收束：绿洲被玻璃砂埋没。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gp_ending_shatter",
+      "priority": 168,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "dnd_gp_blackout",
+      "ruleset": "dnd5e-subset",
+      "kind": "hazard",
+      "title": "折光镜廊的星光同时熄灭",
+      "subtitle": "沙漏商队 · 折光昏暗",
+      "description": "三面立镜里的星光像被沙子掐灭。镜廊陷入伸手不见五指的昏暗，只剩脚底玻璃砂一声一声地碎。",
+      "effectHint": "场景陷入折光昏暗，视觉类检定受阻。点亮沙尘提灯、星光晶石、遮焰风灯或日轮提灯可驱散。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "gp_listen_sand",
+          "label": "顺着玻璃砂的碎声摸过去",
+          "skill": "察觉",
+          "odds": "1d20 + 察觉 ≥ DC 12",
+          "cost": "暂时看不见刻度",
+          "payoff": "摸到第三面镜子的位置，势头 +1",
+          "difficulty": "regular",
+          "successMomentum": 1,
+          "failureHp": -2
+        },
+        {
+          "id": "gp_light_now",
+          "label": "先点亮随身的灯",
+          "skill": "调查",
+          "odds": "1d20 + 调查 ≥ DC 12",
+          "cost": "在暗处停一步",
+          "payoff": "看清镜框上的刻度，羁绊 +1",
+          "difficulty": "regular",
+          "successBond": 1,
+          "failureHp": -1
+        }
+      ]
+    },
+    {
+      "id": "dnd_gp_grain",
+      "ruleset": "dnd5e-subset",
+      "kind": "twist",
+      "title": "有一粒沙子正在倒着爬",
+      "subtitle": "沙漏商队 · 分支",
+      "description": "水囊沿上粘着一粒玻璃砂，它正从下往上爬。同伴看着你：把它放回沙漏，还是现在就捏碎。",
+      "effectHint": "放回左盘，或捏碎这一粒。两种选择会把这一夜带向不同的收束。",
+      "choices": [
+        {
+          "id": "gp_return_grain",
+          "label": "把这一粒放回左盘",
+          "skill": "奥秘",
+          "odds": "1d20 + 奥秘 ≥ DC 12",
+          "cost": "在沙漏前多留一刻",
+          "payoff": "对上朝阳该在的那边，势头 +1",
+          "difficulty": "regular",
+          "successMomentum": 1
+        },
+        {
+          "id": "gp_crush_grain",
+          "label": "现在就捏碎它",
+          "skill": "宗教",
+          "odds": "1d20 + 宗教 ≥ DC 12",
+          "cost": "可能弄断还在走的沙流",
+          "payoff": "这一粒停了，同伴确认你还在，羁绊 +1",
+          "difficulty": "regular",
+          "successBond": 1,
+          "failureHp": -2
+        }
+      ]
+    }
+  ]
+}
