@@ -1,0 +1,573 @@
+{
+  "id": "mod_comm_dragonbone_library",
+  "version": "1.0.0",
+  "title": "龙骨图书馆：失控的活体魔典",
+  "subtitle": "奥术解谜战斗 · D&D 5e 短团 · 3-4人",
+  "recommendedPlayers": "3-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["D&D 5e", "奥术解谜", "图书馆", "社区模组", "多结局"],
+  "rulesetPackId": "dnd5e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "金龙肋骨砌成的图书馆里，一本活体魔典开始自己翻页，把馆员的名字写进目录。阅览灯一盏盏熄灭。你们要在它把整座馆写成一页之前，查清真名是被撕开的，并决定把它重新装订，还是把龙息请回骨头里。",
+  "openingNarration": "龙肋阅览大厅的吊灯只剩三盏。书架像肋骨一样弯过来，一本没有封面的厚书悬浮在中央阅读台上，自己翻过一页，又翻回来。目录牌上多了一行还在滴墨的字：下一格将写入到访者。漂浮书梯在中庭空转，墨水的气味从侧廊渗出来。禁书铁笼那边有人敲了两下锁。",
+  "scene": {
+    "location": "龙肋阅览大厅",
+    "time": "薄暮 · 闭馆钟之后",
+    "tension": "奥术警戒"
+  },
+  "characterCard": {
+    "id": "char_db_dm",
+    "name": "地下城主 · 龙骨图书馆",
+    "description": "一座用古龙肋骨搭成的奥术图书馆。书会自己走路，墨水会写字，核心穹顶里的魔典正在找一个能填进空白的名字。",
+    "personality": "节奏明快，先给可调查的物件，再给战斗压力。检定用 d20 对 DC，失败给代价，不把路堵死。",
+    "scenario": "活体魔典失控，小队要在翻页完成前查清被撕开的真名，并在两种收束里选一种。",
+    "firstMes": "闭馆钟已经敲过。龙肋大厅里那本没有封面的书自己翻页，目录牌上正在写下你们的名字。",
+    "mesExample": "",
+    "narrativeGuidance": "四名冒险者分别擅长抄录、扛伤、炼金和博物。昏暗地点先给声音和气味。两条收束都成立：用真名把魔典装订回目录，或把龙息请回龙骨让藏书沉寂。翻页时钟走满是坏结局，到访者会被写进目录。未解锁的世界书不要念出来。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "hero_db_eileen",
+      "name": "艾琳·页脊",
+      "occupation": "奥术书记官 (法师 Lv.2)",
+      "level": 2,
+      "ac": 12,
+      "hp": 14,
+      "maxHp": 14,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 11,
+      "tempHp": 0,
+      "hitDice": { "current": 2, "max": 2, "die": "1d6" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["智力", "感知"],
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "力量": 8, "敏捷": 14, "体质": 13, "智力": 17, "感知": 12, "魅力": 10 },
+      "skills": {
+        "奥秘": 5,
+        "调查": 5,
+        "历史": 5,
+        "察觉": 3,
+        "洞悉": 3,
+        "游说": 2,
+        "隐匿": 2,
+        "近战攻击": 2,
+        "医药": 1,
+        "运动": -1
+      },
+      "inventory": ["书记提灯", "抄录鹅毛笔", "治疗药水", "空白抄本"],
+      "gear": [
+        { "id": "gear_db_eileen_lamp", "name": "书记提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_db_eileen_quill", "name": "抄录鹅毛笔", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_db_eileen_potion", "name": "治疗药水", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "heal_hp", "notation": "2d4+2" } }
+      ],
+      "conditions": [],
+      "notes": "【抄录与解谜】力量8 敏捷14 体质13 智力17 感知12 魅力10。调整值 -1/+2/+1/+3/+1/+0。熟练+2。AC 12，生命14，生命骰2d6，豁免智力与感知。1环法术位3。奥秘+5、调查+5。书记提灯驱散昏暗，鹅毛笔给下一次检定优势，治疗药水回复2d4+2。"
+    },
+    {
+      "id": "hero_db_shi",
+      "name": "石垣",
+      "occupation": "魔盾护卫 (战士 Lv.2)",
+      "level": 2,
+      "ac": 18,
+      "hp": 20,
+      "maxHp": 20,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 10,
+      "tempHp": 2,
+      "hitDice": { "current": 2, "max": 2, "die": "1d10" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["力量", "体质"],
+      "spellSlots": { "1": { "current": 2, "max": 2 } },
+      "attributes": { "力量": 16, "敏捷": 12, "体质": 15, "智力": 12, "感知": 11, "魅力": 13 },
+      "skills": {
+        "近战攻击": 5,
+        "运动": 5,
+        "奥秘": 3,
+        "游说": 3,
+        "察觉": 2,
+        "洞悉": 2,
+        "隐匿": 1,
+        "调查": 1,
+        "医药": 0
+      },
+      "inventory": ["魔盾提灯", "盾油", "治疗药水", "链甲与盾"],
+      "gear": [
+        { "id": "gear_db_shi_lamp", "name": "魔盾提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_db_shi_oil", "name": "盾油", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_db_shi_potion", "name": "治疗药水", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "heal_hp", "notation": "2d4+2" } }
+      ],
+      "conditions": [],
+      "notes": "【前排与护盾术】力量16 敏捷12 体质15 智力12 感知11 魅力13。调整值 +3/+1/+2/+1/+0/+1。熟练+2。AC 18（链甲16+盾2），生命20，临时生命2，生命骰2d10，豁免力量与体质。1环法术位2，用来放护盾术。近战攻击+5，运动+5。魔盾提灯驱暗。"
+    },
+    {
+      "id": "hero_db_mo",
+      "name": "墨小满",
+      "occupation": "炼金学徒 (魔匠学徒 Lv.2)",
+      "level": 2,
+      "ac": 14,
+      "hp": 17,
+      "maxHp": 17,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 13,
+      "tempHp": 0,
+      "hitDice": { "current": 2, "max": 2, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["体质", "智力"],
+      "spellSlots": { "1": { "current": 2, "max": 2 } },
+      "attributes": { "力量": 10, "敏捷": 14, "体质": 14, "智力": 16, "感知": 13, "魅力": 11 },
+      "skills": {
+        "奥秘": 5,
+        "调查": 5,
+        "医药": 5,
+        "隐匿": 4,
+        "察觉": 3,
+        "洞悉": 3,
+        "近战攻击": 2,
+        "游说": 2,
+        "自然": 1,
+        "运动": 0
+      },
+      "inventory": ["炼金提灯", "稳定药剂", "墨水试纸", "镶钉皮甲"],
+      "gear": [
+        { "id": "gear_db_mo_lamp", "name": "炼金提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_db_mo_paper", "name": "墨水试纸", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_db_mo_tonic", "name": "稳定药剂", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } }
+      ],
+      "conditions": [],
+      "notes": "【活墨与急救】力量10 敏捷14 体质14 智力16 感知13 魅力11。调整值 0/+2/+2/+3/+1/0。熟练+2。AC 14，生命17，生命骰2d8，豁免体质与智力。1环法术位2。奥秘+5、调查+5、医药+5。炼金提灯驱散墨色昏暗，试纸给检定优势，稳定药剂回复生命。"
+    },
+    {
+      "id": "hero_db_tai",
+      "name": "苔纹",
+      "occupation": "德鲁伊博物学家 (德鲁伊 Lv.2)",
+      "level": 2,
+      "ac": 14,
+      "hp": 17,
+      "maxHp": 17,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 12,
+      "tempHp": 0,
+      "hitDice": { "current": 2, "max": 2, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["智力", "感知"],
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "力量": 12, "敏捷": 14, "体质": 14, "智力": 12, "感知": 17, "魅力": 11 },
+      "skills": {
+        "自然": 5,
+        "察觉": 5,
+        "洞悉": 5,
+        "医药": 5,
+        "隐匿": 4,
+        "奥秘": 3,
+        "调查": 3,
+        "近战攻击": 3,
+        "运动": 3,
+        "游说": 2
+      },
+      "inventory": ["萤火提灯", "良莓药膏", "兽语骨哨", "皮甲"],
+      "gear": [
+        { "id": "gear_db_tai_lamp", "name": "萤火提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_db_tai_whistle", "name": "兽语骨哨", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } },
+        { "id": "gear_db_tai_balm", "name": "良莓药膏", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } }
+      ],
+      "conditions": [],
+      "notes": "【博物与安抚】力量12 敏捷14 体质14 智力12 感知17 魅力11。调整值 +1/+2/+2/+1/+3/0。熟练+2。AC 14，生命17，生命骰2d8，豁免智力与感知。1环法术位3。自然+5、察觉+5、洞悉+5、医药+5。萤火提灯驱暗，骨哨推进一步团队势头，药膏治疗。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_db_veylan_ai",
+      "name": "馆长维兰",
+      "roleHint": "守着龙肋大厅的老馆长，说话像在念目录。他知道哪一架书不该被打开，但会把话说到一半。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_db_hall",
+      "name": "龙肋阅览大厅",
+      "aliases": ["大厅", "阅览大厅", "龙肋大厅"],
+      "connectedTo": ["loc_db_atrium", "loc_db_cage"],
+      "publicDescription": "肋骨状的书架围成圆形大厅，中央阅读台上悬浮着一本自己翻页的厚书。目录牌还在滴墨。拱门一边通向漂浮书梯，一边通向禁书铁笼。",
+      "tensionHint": "目录正在写字",
+      "gmNotes": "维兰在这里。索引残页是第一层线索。不要在大厅说出完整真名，也不要说穹顶已经能进。"
+    },
+    {
+      "id": "loc_db_atrium",
+      "name": "漂浮书梯中庭",
+      "aliases": ["中庭", "书梯", "漂浮书梯"],
+      "connectedTo": ["loc_db_hall", "loc_db_ink"],
+      "publicDescription": "没有扶手的书梯悬在井里，每隔几息自己上升半格。梯侧铜片发着低鸣。井壁侧门通向墨味很重的炼金间。",
+      "tensionHint": "书梯空转",
+      "gmNotes": "口令只念到一半。成功检定给出残响，不要补全后半句。"
+    },
+    {
+      "id": "loc_db_ink",
+      "name": "墨水炼金间",
+      "aliases": ["炼金间", "墨水间", "墨池"],
+      "connectedTo": ["loc_db_atrium", "loc_db_cage"],
+      "publicDescription": "没有窗。黑墨把红铜灯吃掉一半，房间处于墨色昏暗，池面自己写字又自己沉下去。未点灯时，视觉检定更难。",
+      "tensionHint": "墨色昏暗",
+      "gmNotes": "这是昏暗节点。瑟拉在池边。活墨线索成立前，只描述湿痕，不给出装订步骤。"
+    },
+    {
+      "id": "loc_db_cage",
+      "name": "禁书铁笼区",
+      "aliases": ["铁笼", "禁书区", "笼子"],
+      "connectedTo": ["loc_db_hall", "loc_db_ink", "loc_db_dome"],
+      "publicDescription": "一排铁笼锁着会咬人的书。第三只笼子的锁孔是龙骨纹，笼后有一扇关死的圆拱，门楣写着核心穹顶。",
+      "tensionHint": "铁笼轻响",
+      "gmNotes": "卡尔挡在第三笼前。骨钥线索成立前，穹顶门打不开。他的腰带钥匙开的是普通笼，不是这扇门。"
+    },
+    {
+      "id": "loc_db_dome",
+      "name": "活体魔典核心穹顶",
+      "aliases": ["穹顶", "核心", "魔典穹顶"],
+      "connectedTo": ["loc_db_cage"],
+      "lockedByClueId": "clue_db_key",
+      "publicDescription": "锁打开后是一段没有灯的旋梯。穹顶昏暗，龙骨在头顶合拢，活体魔典摊在心腔一样的石台上，缺了一页，页边还在自己长出新的句子。",
+      "tensionHint": "锁死 · 穹顶昏暗",
+      "gmNotes": "锁定节点，兼昏暗节点。真名只在魔典线索成立后对玩家完整公布。两种结局都在这里收束，不要替他们选。"
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_db_pages",
+      "title": "活体魔典翻页",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "魔典翻到最后一格，把在场者的名字写进目录。若尚未收束，进入坏结局：图书馆封门，人变成脚注，两种收束都来不及。"
+    },
+    {
+      "id": "clk_db_seal",
+      "title": "龙骨禁制（仅DM）",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "禁制认在场者为入侵目录的新词条。此后装订会遭书页反噬，只能改走放归龙息，或接受被写进目录的坏结局。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_db_veylan",
+      "name": "馆长维兰",
+      "attitude": "wary",
+      "locationId": "loc_db_hall",
+      "publicSummary": "守了四十年龙肋大厅的老馆长。他让你们先看目录，不要碰那本自己翻页的书，话说到真名就停住。",
+      "gmAgenda": "KP-AGENDA-VEY: 他撕走真名上半是为了保住馆长职位，希望冒险者装订魔典而不是把龙息放走。",
+      "personality": "句子像目录编号。被追问时先推眼镜，再把话题拐回借阅规则。",
+      "favoredSkills": ["洞悉", "游说", "奥秘"],
+      "secretHint": "HINT-DB-VEY: 馆长袖口夹着被撕下的上半页，真名的上一截是奥瑞，他不肯当着书架把后半念完。"
+    },
+    {
+      "id": "npc_db_sera",
+      "name": "墨匠瑟拉",
+      "attitude": "neutral",
+      "locationId": "loc_db_ink",
+      "publicSummary": "炼金间的年轻墨匠，围裙上全是干了的黑渍。她守着那池会写字的墨，反复说先别把手伸进去。",
+      "gmAgenda": "KP-AGENDA-SERA: 她想在穹顶开门前把活墨倒进排水槽，因为墨水里混着她自己的一滴血。",
+      "personality": "说话很快，提到血或全名时会去盖墨池的盖子。",
+      "favoredSkills": ["奥秘", "医药", "洞悉"],
+      "secretHint": "HINT-DB-SERA: 墨池只在有人流血或把全名念完时才会把字固定，否则句子会沉回池底。"
+    },
+    {
+      "id": "npc_db_karl",
+      "name": "铁笼看守卡尔",
+      "attitude": "wary",
+      "locationId": "loc_db_cage",
+      "publicSummary": "披着旧锁甲的禁书看守，站在第三只铁笼前。他的腰带上有一串钥匙，但那串对笼后的圆拱没有反应。",
+      "gmAgenda": "KP-AGENDA-KARL: 铁笼看守被禁制逼着阻止任何人在穹顶念出完整真名，除非先报出龙骨的沉睡口令。",
+      "personality": "先把戟横过来，再回答。只要对方不碰第三笼，语气会松半寸。",
+      "favoredSkills": ["运动", "洞悉", "游说"],
+      "secretHint": "HINT-DB-KARL: 骨钥不在他腰带上，而在第三只铁笼的石台凹槽里，笼门机关听合上目录四个字。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_db_index",
+      "title": "被撕去一角的龙肋索引",
+      "summary": "大厅目录被撕去一角。残页上只剩半句「真名分上下两截」，铅笔箭头指向中庭的漂浮书梯。",
+      "triggerCondition": "在龙肋阅览大厅搜查目录牌、阅读台或残页，通过调查或察觉",
+      "check": {
+        "keywords": ["目录", "索引", "残页", "大厅", "阅读台", "牌子"],
+        "skills": ["调查", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_db_hall"
+      }
+    },
+    {
+      "id": "clue_db_ladder",
+      "title": "书梯铜片上的半句口令",
+      "summary": "漂浮书梯自己上升时，梯侧铜片嗡嗡响。把耳朵贴上去，能听见一句被掐断的口令，后半截消失在井里。",
+      "triggerCondition": "在漂浮书梯中庭聆听铜片、检查书梯或口令残响，通过奥秘、察觉或洞悉",
+      "check": {
+        "keywords": ["书梯", "铜片", "口令", "中庭", "残响"],
+        "skills": ["奥秘", "察觉", "洞悉"],
+        "difficulty": "regular",
+        "locationId": "loc_db_atrium",
+        "clockDelta": { "clockId": "clk_db_pages", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_db_ink",
+      "title": "会自己写字的活墨",
+      "summary": "昏暗的墨池自己写字，句子眨眼就沉回去。湿痕留下五个字：下半截在穹顶。",
+      "triggerCondition": "已经看过索引或书梯口令后，在墨水炼金间检查墨池或湿痕",
+      "check": {
+        "keywords": ["墨水", "墨池", "湿痕", "炼金", "写字"],
+        "skills": ["奥秘", "调查", "医药"],
+        "difficulty": "regular",
+        "locationId": "loc_db_ink",
+        "requiresAny": ["clue_db_index", "clue_db_ladder"]
+      }
+    },
+    {
+      "id": "clue_db_key",
+      "title": "第三笼石台上的骨钥",
+      "summary": "第三只铁笼的石台凹槽里嵌着一枚龙骨钥匙，纹路和笼后圆拱的锁孔一致，拿下它才能打开核心穹顶。",
+      "triggerCondition": "看过大厅索引后，在禁书铁笼区搜查第三笼、石台或锁孔",
+      "check": {
+        "keywords": ["骨钥", "铁笼", "石台", "锁孔", "第三笼"],
+        "skills": ["调查", "察觉", "隐匿"],
+        "difficulty": "regular",
+        "locationId": "loc_db_cage",
+        "requires": "clue_db_index",
+        "revealsLocationId": "loc_db_dome"
+      }
+    },
+    {
+      "id": "clue_db_codex",
+      "title": "活体魔典缺掉的真名页",
+      "summary": "穹顶石台上的魔典缺了一页。页边烧着完整真名「奥瑞龙·页眠」，空白处正在试写到访者的名字。",
+      "triggerCondition": "打开穹顶并确认活墨之后，检查魔典、缺页或页边",
+      "check": {
+        "keywords": ["魔典", "缺页", "真名", "穹顶", "页边"],
+        "skills": ["奥秘", "洞悉", "自然"],
+        "difficulty": "regular",
+        "locationId": "loc_db_dome",
+        "requiresAll": ["clue_db_key", "clue_db_ink"],
+        "clockDelta": { "clockId": "clk_db_seal", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_db_end_bind",
+      "title": "结局 · 用真名重新装订",
+      "summary": "把活墨按「奥瑞龙·页眠」涂回缺页并装订。魔典合拢，龙骨图书馆恢复成安静的目录，书不再写人的名字。",
+      "triggerCondition": "同时掌握活墨与真名缺页后，在核心穹顶把魔典装订回去",
+      "check": {
+        "keywords": ["装订", "真名", "合拢", "目录", "涂回"],
+        "verbs": ["装订", "涂", "合上", "缝", "绑定"],
+        "skills": ["奥秘", "调查"],
+        "difficulty": "regular",
+        "locationId": "loc_db_dome",
+        "requiresAll": ["clue_db_ink", "clue_db_codex"],
+        "clockDelta": { "clockId": "clk_db_pages", "delta": -2 }
+      }
+    },
+    {
+      "id": "clue_db_end_release",
+      "title": "结局 · 把龙息请回龙骨",
+      "summary": "顺着书梯那半句口令，把龙息从书页请回肋骨。书架变回骨骸，魔典化为石雕，馆不再困人，藏书也随之沉寂。",
+      "triggerCondition": "听过书梯口令并看见真名缺页后，在核心穹顶放归龙息",
+      "check": {
+        "keywords": ["龙息", "放归", "沉睡", "石雕", "肋骨"],
+        "verbs": ["放", "请", "归", "唱", "放开"],
+        "skills": ["自然", "医药", "奥秘"],
+        "difficulty": "regular",
+        "locationId": "loc_db_dome",
+        "requiresAll": ["clue_db_ladder", "clue_db_codex"],
+        "clockDelta": { "clockId": "clk_db_pages", "delta": -2 }
+      }
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_db_true_name",
+      "title": "索引残页和书梯口令是不是同一句真名",
+      "requiredClueIds": ["clue_db_index", "clue_db_ladder"],
+      "hint": "把大厅索引的半句和中庭书梯的残响对在一起。",
+      "summary": "DED-SUM-DB1: 索引写明真名被拆成上下两截，书梯铜片只响出上半的节奏，下半截被活墨收进炼金间的池底。",
+      "unlockClueId": "clue_db_ink",
+      "unlockClueTitle": "池底收着的下半截",
+      "unlockClueSummary": "DED-UNL-DB1: 炼金间的活墨不是普通染料，它把真名的下半截写成湿痕，眨眼又沉回去。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_db_rebind",
+      "title": "活墨和缺页能不能把魔典重新装订",
+      "requiredClueIds": ["clue_db_ink", "clue_db_codex"],
+      "hint": "把炼金间的活墨和穹顶缺页拼成可以合拢的一页。",
+      "summary": "DED-SUM-DB2: 湿痕与穹顶缺页的烧边能对上，按页边那行完整真名把墨涂回去，魔典会自己合拢并停止写名。",
+      "unlockClueId": "clue_db_end_bind",
+      "unlockClueTitle": "涂回真名的装订法",
+      "unlockClueSummary": "DED-UNL-DB2: 在穹顶用活墨把缺页装订回魔典，书会合上，龙骨馆恢复成只供查阅的目录。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_db_pages", "delta": 1 }
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "龙骨图书馆公开背景",
+      "keys": ["龙骨", "图书馆", "魔典", "书梯", "阅览"],
+      "content": "龙骨图书馆建在一头古金龙的肋骨之内。漂浮书梯连接阅览大厅与侧廊，墨水炼金间没有窗，禁书锁在铁笼里，核心穹顶平时不开。检定用 1d20 加技能调整值，常规 DC 12，困难 DC 15。昏暗时视觉检定处于劣势，提灯可以驱散。普通交谈不掉生命。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 100,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】索引只给出上半句",
+      "keys": ["索引", "残页", "目录", "大厅"],
+      "content": "SECRET-DB-INDEX: 残页是维兰撕的。它只证明真名被拆开，并指向书梯。不要在这条线索里念出完整真名。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_db_index",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】书梯残响的节奏",
+      "keys": ["书梯", "铜片", "口令", "中庭"],
+      "content": "SECRET-DB-LADDER: 铜片重复的是真名上半的音节节奏，后半被井壁吸走。听到残响会让翻页时钟前进一步，因为魔典听见有人在找它。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_db_ladder",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】活墨里的下半截",
+      "keys": ["活墨", "墨池", "湿痕", "瑟拉"],
+      "content": "SECRET-DB-INK: 湿痕是真名的下半截。瑟拉的血混在池里，所以魔典认这池墨。倒掉墨水会失去装订结局的材料，但人还活着。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_db_ink",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】第三笼的骨钥",
+      "keys": ["骨钥", "铁笼", "石台", "卡尔"],
+      "content": "SECRET-DB-KEY: 骨钥在第三笼石台凹槽，不在卡尔腰带上。钥匙只开穹顶，不开其他笼子。门后没有埋伏的龙，只有缺页的魔典。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_db_key",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】页边的完整真名",
+      "keys": ["真名", "缺页", "穹顶", "奥瑞龙"],
+      "content": "SECRET-DB-CODEX: 完整真名是奥瑞龙·页眠，烧在缺页页边。魔典正用到访者的名字填空。看见这一页时，仅 DM 的禁制时钟前进一步。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_db_codex",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局甲 · 装订成目录",
+      "keys": ["装订", "合拢", "目录", "真名"],
+      "content": "SECRET-DB-BIND: 结局甲用活墨把真名涂回缺页。魔典沉睡，图书馆继续开放，维兰保住职位，瑟拉的血不再被书页呼叫。不要和放归同时发生。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_db_end_bind",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局乙 · 龙息归骨",
+      "keys": ["龙息", "放归", "石雕", "沉寂"],
+      "content": "SECRET-DB-RELEASE: 结局乙用书梯口令把龙息请回肋骨。魔典成石，书架不再困人，藏书沉寂。翻页时钟走满则是坏结局，人被写成脚注，两种收束都失效。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_db_end_release",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "dnd_db_inkdark",
+      "ruleset": "dnd5e-subset",
+      "kind": "hazard",
+      "title": "阅览灯被墨水吞没",
+      "subtitle": "龙骨图书馆 · 昏暗",
+      "description": "一滴黑墨从空书架上落下，三盏吊灯同时灭了。书梯还在升，人已经看不见梯级。",
+      "effectHint": "场景陷入昏暗。可以摸黑辨认书梯，或贴墙潜到还亮着的侧廊。提灯可以驱散昏暗。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "feel_rungs",
+          "label": "摸黑数书梯的级",
+          "skill": "察觉",
+          "odds": "1d20 + 察觉 ≥ DC 12",
+          "cost": "暂时看不见",
+          "payoff": "数清下一级的位置，势头 +1",
+          "difficulty": "regular",
+          "successMomentum": 1,
+          "failureHp": -2
+        },
+        {
+          "id": "hug_wall",
+          "label": "贴墙潜向侧廊",
+          "skill": "隐匿",
+          "odds": "1d20 + 隐匿 ≥ DC 12",
+          "cost": "离开队伍半步",
+          "payoff": "摸到还温的门环",
+          "difficulty": "regular",
+          "successLuck": 1,
+          "failureHp": -1
+        }
+      ]
+    },
+    {
+      "id": "dnd_db_namepage",
+      "ruleset": "dnd5e-subset",
+      "kind": "twist",
+      "title": "书页翻到一个空名字",
+      "subtitle": "龙骨图书馆 · 分支",
+      "description": "悬浮的魔典猛地翻开一页。那一行没有姓名，只有一道还在变宽的空白，像在等谁把字补上。",
+      "effectHint": "把空白读完，或劝馆长把书合上。两条都会把故事带向不同的收束。",
+      "choices": [
+        {
+          "id": "read_blank",
+          "label": "把那行空白读完",
+          "skill": "奥秘",
+          "odds": "1d20 + 奥秘 ≥ DC 12",
+          "cost": "多看一个呼吸",
+          "payoff": "确认它在等一个被拆开的名字，势头 +1",
+          "difficulty": "regular",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "ask_close",
+          "label": "请馆长把书合上",
+          "skill": "游说",
+          "odds": "1d20 + 游说 ≥ DC 12",
+          "cost": "打断他的目录",
+          "payoff": "书页暂停，羁绊 +1",
+          "difficulty": "regular",
+          "successBond": 1,
+          "failureHp": -1
+        }
+      ]
+    }
+  ]
+}
