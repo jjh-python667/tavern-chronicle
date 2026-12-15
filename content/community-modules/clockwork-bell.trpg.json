@@ -1,0 +1,587 @@
+{
+  "id": "mod_comm_clockwork_bell",
+  "version": "1.0.0",
+  "title": "发条钟表城：停摆大本钟的十二齿轮",
+  "subtitle": "D&D 5e 蒸汽朋克机关城轻冒险 · 十二响停摆 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["D&D 5e", "蒸汽朋克", "机关城", "钟楼", "社区模组"],
+  "rulesetPackId": "dnd5e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "机关城「十二响」的大本钟停在十一与十二之间。蒸汽、升降梯和夜市都跟着乱了拍。十二枚主齿轮里有一枚不在原位。封井之前，你们得从黄铜广场走到钟顶核心，把城市的节拍找回来。",
+  "openingNarration": "正午过了，十二响却没有来。黄铜齿轮广场中央的大本钟停在十一与十二的夹缝里，时针缺了一颗齿，分针还在轻轻打颤。蒸汽井的排气不再按四拍走，而是一声长、一声短。钟表匠工会的拱门半掩着，档案阁的灯比往常暗。悬挂钟摆的机房传来空壳碰壁的闷响。报时人铜雀把号角搁在臂弯里，只说：「钟只是歇一歇。先别上顶层。」顶层那扇黄铜核心门，闩还扣着。",
+  "scene": {
+    "location": "黄铜齿轮广场",
+    "time": "停摆日 · 第十二响缺席",
+    "tension": "蒸汽乱拍 · 钟停在夹缝"
+  },
+  "characterCard": {
+    "id": "char_cb_dm",
+    "name": "地下城主 · 十二响",
+    "description": "一座靠大本钟节拍驱动的蒸汽机关城。齿轮、阀门和唱诗班的钟鸣本该合在同一个拍子上，今天正午的第十二响没有落下。",
+    "personality": "明亮、有金属敲击感。先写黄铜、白汽和节拍，再让玩家自己决定把钟敲响，还是悄悄把齿轮装回去。",
+    "scenario": "机关城十二响的大本钟停摆。广场、动力井、工会档案阁、钟摆机房和顶层核心都还连着，顶层门上了闩。",
+    "firstMes": "正午过了，十二响却没有来。黄铜齿轮广场的大本钟停在十一与十二之间，时针缺了一颗齿。蒸汽井的排气乱了拍。报时人铜雀把号角搁在臂弯里：「钟只是歇一歇。先别上顶层。」",
+    "mesExample": "",
+    "narrativeGuidance": "保持蒸汽朋克的明快节奏，用齿轮咬合、蒸汽和钟鸣写场面。未公开的线索不要提前说破。玩家走到核心之后，让他们选择当众让钟重鸣，或按旧图纸悄悄校准。若封井的时钟走满，再把场面收到焊死的井口。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_cb_qi",
+      "name": "祁衡",
+      "occupation": "发条机关师",
+      "level": 3,
+      "ac": 16,
+      "hp": 24,
+      "maxHp": 24,
+      "tempHp": 0,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 12,
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "hitDice": { "current": 3, "max": 3, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["体质", "智力"],
+      "attributes": { "力量": 10, "敏捷": 14, "体质": 14, "智力": 16, "感知": 12, "魅力": 10, "STR": 10, "DEX": 14, "CON": 14, "INT": 16, "WIS": 12, "CHA": 10 },
+      "skills": {
+        "奥秘": 5,
+        "调查": 5,
+        "察觉": 3,
+        "历史": 5,
+        "巧手": 4,
+        "洞悉": 3,
+        "游说": 2,
+        "隐匿": 2,
+        "运动": 2,
+        "医药": 3,
+        "近战攻击": 4,
+        "远程攻击": 4,
+        "敏捷豁免": 2,
+        "体质豁免": 4,
+        "智力豁免": 5
+      },
+      "inventory": ["魔导照明晶", "风语药剂", "星尘罗盘", "发条脉冲扳手", "齿轮卡尺", "机关师护目镜"],
+      "gear": [
+        { "id": "inv_cb_qi_lamp", "name": "魔导照明晶", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_cb_qi_potion", "name": "风语药剂", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "inv_cb_qi_compass", "name": "星尘罗盘", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "defaultAttack": { "name": "发条脉冲扳手", "skillOrBonus": 4, "damage": "1d8+2" },
+      "conditions": [],
+      "notes": "奇械师 3。力量 10（+0）敏捷 14（+2）体质 14（+2）智力 16（+3）感知 12（+1）魅力 10（+0）。熟练加值 +2。护甲 16（胸甲+敏捷）。先攻 +2。速度 30 尺。生命 24（8+2，其后每级 5+2）。生命骰 3d8。豁免：体质 +4、智力 +5。法术位 1 环 3/3。法术攻击 +5，法术豁免 DC 13。戏法：修复术、法师之手。已准备：侦测魔法、鉴定术、油腻术、疗伤术。照明晶可驱散昏暗，星尘罗盘给下一次检定一枚奖励骰。"
+    },
+    {
+      "id": "inv_cb_huo",
+      "name": "霍铮",
+      "occupation": "蒸汽巡警",
+      "level": 3,
+      "ac": 16,
+      "hp": 31,
+      "maxHp": 31,
+      "tempHp": 0,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 10,
+      "spellSlots": { "1": { "current": 2, "max": 2 } },
+      "hitDice": { "current": 3, "max": 3, "die": "1d10" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["力量", "体质"],
+      "attributes": { "力量": 16, "敏捷": 14, "体质": 16, "智力": 12, "感知": 10, "魅力": 10, "STR": 16, "DEX": 14, "CON": 16, "INT": 12, "WIS": 10, "CHA": 10 },
+      "skills": {
+        "运动": 5,
+        "察觉": 4,
+        "调查": 3,
+        "奥秘": 3,
+        "游说": 2,
+        "洞悉": 2,
+        "隐匿": 2,
+        "医药": 2,
+        "威吓": 4,
+        "近战攻击": 5,
+        "远程攻击": 4,
+        "力量豁免": 5,
+        "体质豁免": 5,
+        "敏捷豁免": 2
+      },
+      "inventory": ["魔导照明晶", "风语药剂", "铜哨信号", "蒸汽短铳", "黄铜警棍", "巡警哨牌"],
+      "gear": [
+        { "id": "inv_cb_huo_lamp", "name": "魔导照明晶", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_cb_huo_potion", "name": "风语药剂", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "inv_cb_huo_whistle", "name": "铜哨信号", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } }
+      ],
+      "defaultAttack": { "name": "蒸汽短铳", "skillOrBonus": 4, "damage": "1d10+2" },
+      "conditions": [],
+      "notes": "战士 3（魔能骑士）。力量 16（+3）敏捷 14（+2）体质 16（+3）智力 12（+1）感知 10（+0）魅力 10（+0）。熟练加值 +2。护甲 16（链甲）。先攻 +2。速度 30 尺。生命 31（10+3，其后每级 6+3）。生命骰 3d10。战斗风格：射击。豁免：力量 +5、体质 +5。法术位 1 环 2/2。法术攻击 +3，法术豁免 DC 11。戏法：火焰箭、剑刃防护。已知：护盾术、雷鸣波、警报术。铜哨可推一把团队势头，照明晶可驱暗。"
+    },
+    {
+      "id": "inv_cb_mi",
+      "name": "米雀",
+      "occupation": "飞檐巧手",
+      "level": 3,
+      "ac": 16,
+      "hp": 24,
+      "maxHp": 24,
+      "tempHp": 0,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 14,
+      "spellSlots": { "1": { "current": 2, "max": 2 } },
+      "hitDice": { "current": 3, "max": 3, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["敏捷", "智力"],
+      "attributes": { "力量": 8, "敏捷": 18, "体质": 14, "智力": 14, "感知": 12, "魅力": 10, "STR": 8, "DEX": 18, "CON": 14, "INT": 14, "WIS": 12, "CHA": 10 },
+      "skills": {
+        "隐匿": 8,
+        "巧手": 8,
+        "察觉": 3,
+        "调查": 5,
+        "奥秘": 5,
+        "游说": 2,
+        "洞悉": 3,
+        "运动": 1,
+        "医药": 1,
+        "近战攻击": 6,
+        "远程攻击": 6,
+        "敏捷豁免": 6,
+        "智力豁免": 4
+      },
+      "inventory": ["魔导照明晶", "治疗药水", "烟雾弹", "飞爪绳钩", "细剑", "钟楼屋顶地图"],
+      "gear": [
+        { "id": "inv_cb_mi_lamp", "name": "魔导照明晶", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_cb_mi_potion", "name": "治疗药水", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "inv_cb_mi_smoke", "name": "烟雾弹", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "defaultAttack": { "name": "细剑", "skillOrBonus": 6, "damage": "1d8+4" },
+      "conditions": [],
+      "notes": "游荡者 3（诡术师）。力量 8（-1）敏捷 18（+4）体质 14（+2）智力 14（+2）感知 12（+1）魅力 10（+0）。熟练加值 +2。护甲 16（镶钉皮甲+敏捷）。先攻 +4。速度 30 尺。生命 24（8+2，其后每级 5+2）。生命骰 3d8。偷袭 2d6。专精：隐匿 +8、巧手 +8。豁免：敏捷 +6、智力 +4。法术位 1 环 2/2。法术攻击 +4，法术豁免 DC 12。戏法：法师之手、次级幻影、魔法伎俩。已知：易容术、伪装术、跳跃术。飞爪可走屋檐，照明晶可驱散机房昏暗。"
+    },
+    {
+      "id": "inv_cb_wanyin",
+      "name": "晚吟",
+      "occupation": "钟楼唱诗祭司",
+      "level": 3,
+      "ac": 18,
+      "hp": 24,
+      "maxHp": 24,
+      "tempHp": 0,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 11,
+      "spellSlots": { "1": { "current": 4, "max": 4 }, "2": { "current": 2, "max": 2 } },
+      "hitDice": { "current": 3, "max": 3, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["感知", "魅力"],
+      "attributes": { "力量": 14, "敏捷": 10, "体质": 14, "智力": 12, "感知": 16, "魅力": 13, "STR": 14, "DEX": 10, "CON": 14, "INT": 12, "WIS": 16, "CHA": 13 },
+      "skills": {
+        "察觉": 5,
+        "洞悉": 5,
+        "医药": 5,
+        "宗教": 3,
+        "游说": 3,
+        "调查": 3,
+        "奥秘": 3,
+        "隐匿": 0,
+        "运动": 4,
+        "近战攻击": 4,
+        "感知豁免": 5,
+        "魅力豁免": 3,
+        "敏捷豁免": 0
+      },
+      "inventory": ["魔导照明晶", "治疗药水", "圣水", "唱诗手铃", "链甲", "黄铜小盾"],
+      "gear": [
+        { "id": "inv_cb_wan_lamp", "name": "魔导照明晶", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_cb_wan_potion", "name": "治疗药水", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "inv_cb_wan_water", "name": "圣水", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "restore_san", "amount": 2 } }
+      ],
+      "defaultAttack": { "name": "唱诗手铃", "skillOrBonus": 4, "damage": "1d8+2" },
+      "conditions": [],
+      "notes": "牧师 3（生命领域）。力量 14（+2）敏捷 10（+0）体质 14（+2）智力 12（+1）感知 16（+3）魅力 13（+1）。熟练加值 +2。护甲 18（链甲+盾）。先攻 +0。速度 30 尺。生命 24（8+2，其后每级 5+2）。生命骰 3d8。豁免：感知 +5、魅力 +3。法术位 1 环 4/4、2 环 2/2。法术攻击 +5，法术豁免 DC 13。戏法：圣火术、神导术、奇术。已准备：疗伤术、祝福术、侦测魔法、援助术、次级复原术、守护之链。手铃能对上钟鸣，照明晶可驱暗。"
+    }
+  ],
+  "aiNpcs": [
+    { "id": "npc_cb_tongque", "name": "报时人铜雀", "roleHint": "守在广场铜亭里的报时人，号角搁在臂弯，坚持说钟只是歇一歇。" },
+    { "id": "npc_cb_pu", "name": "档案员蒲先生", "roleHint": "工会档案阁的老管理员，袖口沾着蓝图墨，说话前先推眼镜。" },
+    { "id": "npc_cb_fu", "name": "巡井工阿釜", "roleHint": "动力井的巡井工，护目镜挂在脖子上，不让生人靠近北阀。" }
+  ],
+  "locations": [
+    {
+      "id": "loc_cb_plaza",
+      "aliases": ["广场", "齿轮广场", "黄铜广场", "钟下"],
+      "name": "黄铜齿轮广场",
+      "connectedTo": ["loc_cb_well", "loc_cb_archive", "loc_cb_pendulum"],
+      "publicDescription": "巨大的黄铜齿环铺成广场。大本钟的时针停在十一与十二之间，缺了一颗齿，齿孔还闪着新锉痕。铜亭里，报时人的号角没有举起。",
+      "gmNotes": "缺齿在时针根部，可以当场查看。铜雀就在铜亭。不要在玩家开口前说明齿轮被谁卸走。"
+    },
+    {
+      "id": "loc_cb_well",
+      "aliases": ["动力井", "蒸汽井", "井台", "北阀"],
+      "name": "蒸汽动力井",
+      "connectedTo": ["loc_cb_plaza", "loc_cb_archive"],
+      "tensionHint": "昏暗节点 · 井壁只剩汽灯",
+      "publicDescription": "昏暗。井壁的汽灯一明一灭，白汽贴着铜梯往上爬。北阀的压力表针跳得没有规律，铭牌上的蜡封被揭开过一角。",
+      "gmNotes": "昏暗节点，视觉检定受罚，直到有人点亮照明晶。压力铭牌被动过，但先让玩家自己读数。阿釜守在北阀旁。"
+    },
+    {
+      "id": "loc_cb_archive",
+      "aliases": ["档案阁", "工会", "蓝图室", "档案室"],
+      "name": "钟表匠工会档案阁",
+      "connectedTo": ["loc_cb_plaza", "loc_cb_well"],
+      "tensionHint": "墨香 · 抽屉半开",
+      "publicDescription": "高架上全是齿轮蓝图。第三排有一只抽屉没关严，蓝图夹露出一截白边。蒲先生坐在高柜后，眼镜链轻轻碰着柜台。",
+      "gmNotes": "缺页就在这只抽屉的夹层，但要先有广场或动力井的线索，玩家才对得上编号。此处光线足够，不是昏暗节点。"
+    },
+    {
+      "id": "loc_cb_pendulum",
+      "aliases": ["钟摆机房", "机房", "悬挂钟摆", "配重间"],
+      "name": "悬挂钟摆机房",
+      "connectedTo": ["loc_cb_plaza", "loc_cb_core"],
+      "tensionHint": "昏暗节点 · 配重阴影扫过铁梯",
+      "publicDescription": "昏暗。一只巨大的钟摆悬在铁梯中间，配重壳轻轻碰壁，声音是空的。铁梯向上，尽头是一扇上了闩的黄铜门。",
+      "gmNotes": "昏暗节点。配重被换成空心铜壳。查看配重可得到开启顶层的线索。门在线索公开前保持封锁。"
+    },
+    {
+      "id": "loc_cb_core",
+      "aliases": ["顶层核心", "钟顶", "大本钟", "核心", "十二齿轮"],
+      "name": "停摆大本钟顶层核心",
+      "connectedTo": ["loc_cb_pendulum"],
+      "lockedByClueId": "clue_cb_weight",
+      "tensionHint": "昏暗节点 · 十二个凹槽里空了一格",
+      "publicDescription": "昏暗，钟室内没有汽灯。环形托架上十一个齿轮还咬着，第十二个凹槽是空的，槽底留着新鲜的铜屑。窄窗外是停住的城市。",
+      "gmNotes": "锁定节点，需「被换掉的钟摆配重」公开后才能进入。亦是昏暗节点。第十二齿轮就在槽边的暗匣里，没有被毁。若 gm_only 时钟走满而两个结局都未成立，下层井被焊死，这是坏结局。"
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_cb_freeze",
+      "title": "城市停摆倒计时",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "升降梯、夜市和井压一起停住。若还没做选择，主齿轮会被下一班检修清走。"
+    },
+    {
+      "id": "clk_cb_baron",
+      "title": "蒸汽男爵的封井令",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "坏结局：下层动力井被焊死。若第十二齿轮仍未装回，大本钟保持停摆，城市失去正午的节拍。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_cb_tongque",
+      "name": "报时人铜雀",
+      "attitude": "wary",
+      "locationId": "loc_cb_plaza",
+      "publicSummary": "守在铜亭里的报时人，号角搁在臂弯，反复说钟只是歇一歇，眼睛却不去看缺齿的时针。",
+      "personality": "句子很短。一提到第十二响，手指就会按住号角的夹层。",
+      "favoredSkills": ["游说", "洞悉", "察觉"],
+      "memories": ["他今天没有吹响正午的号角。"],
+      "secretHint": "他的报时号角夹层贴着一张未登记的停摆许可，号数对应广场时针缺的那颗齿。",
+      "gmAgenda": "铜雀收过贺琅的停摆许可，仍想让钟重新响；信任后会指出动力井北阀的压力铭牌被动过。"
+    },
+    {
+      "id": "npc_cb_pu",
+      "name": "档案员蒲先生",
+      "attitude": "neutral",
+      "locationId": "loc_cb_archive",
+      "publicSummary": "工会档案阁的老管理员，袖口沾着蓝图墨。他允许人查图纸，但第三排抽屉要他自己抽。",
+      "personality": "先推眼镜，再回答。听到齿轮编号就会放慢语速。",
+      "favoredSkills": ["调查", "奥秘", "洞悉"],
+      "memories": ["他今天把第三排抽屉推上过一次。"],
+      "secretHint": "缺页没有丢，夹在档案阁第三排星图抽屉的蓝图夹层里，画着第十二齿轮的凹槽。",
+      "gmAgenda": "蒲先生把账页藏起来是为了阻止贺琅改井，只肯交给能读齿轮编号的人。"
+    },
+    {
+      "id": "npc_cb_fu",
+      "name": "巡井工阿釜",
+      "attitude": "wary",
+      "locationId": "loc_cb_well",
+      "publicSummary": "动力井的巡井工，护目镜挂在脖子上，用手挡住北阀，说压力表今天不准。",
+      "personality": "嗓门大，急的时候会先拍铜梯。不肯对空着手的人下井。",
+      "favoredSkills": ["运动", "察觉", "游说"],
+      "memories": ["他不许生人碰北阀。"],
+      "secretHint": "北阀要先逆时针半圈再推到底，配重被换成了空心铜壳，真正的摆锤在顶层。",
+      "gmAgenda": "阿釜看见空心配重被吊上钟摆机房，怕巡警问罪，所以只对肯跟他下井的人说实话。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_cb_tooth",
+      "title": "时针上的新鲜缺齿",
+      "summary": "广场时针根部缺了一颗齿，齿孔里有新锉痕，旁边刻着一个很小的「十二」。",
+      "triggerCondition": "在黄铜齿轮广场查看时针、缺齿或钟面",
+      "check": {
+        "keywords": ["时针", "缺齿", "齿孔", "钟面", "广场", "齿轮"],
+        "skills": ["察觉", "调查", "奥秘"],
+        "difficulty": "regular",
+        "locationId": "loc_cb_plaza",
+        "clockDelta": { "clockId": "clk_cb_freeze", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_cb_pressure",
+      "title": "北阀上被动过的压力铭牌",
+      "summary": "动力井北阀的蜡封被揭开，铭牌上的标准节拍被人改成一长一短，改动的时间就在今天午前。",
+      "triggerCondition": "在蒸汽动力井检查北阀、压力表或铭牌",
+      "check": {
+        "keywords": ["北阀", "压力", "铭牌", "蒸汽", "井", "蜡封"],
+        "skills": ["察觉", "调查", "运动"],
+        "difficulty": "regular",
+        "locationId": "loc_cb_well"
+      }
+    },
+    {
+      "id": "clue_cb_ledger",
+      "title": "档案阁缺掉的一页齿轮账",
+      "summary": "第三排抽屉的夹层里有一页被抽走又塞回的账，编号停在第十二枚主齿轮，备注只写「勿装回钟面」。",
+      "triggerCondition": "在工会档案阁查第三排抽屉、蓝图或齿轮账",
+      "check": {
+        "keywords": ["档案", "抽屉", "蓝图", "账页", "编号", "工会"],
+        "skills": ["调查", "奥秘", "洞悉"],
+        "difficulty": "regular",
+        "locationId": "loc_cb_archive",
+        "requiresAny": ["clue_cb_tooth", "clue_cb_pressure"]
+      }
+    },
+    {
+      "id": "clue_cb_weight",
+      "title": "被换掉的钟摆配重",
+      "summary": "钟摆上的配重是空心铜壳，真摆锤不在里面。壳内夹着一枚能对上顶层黄铜门的齿片。",
+      "triggerCondition": "在悬挂钟摆机房检查配重、铜壳或铁梯",
+      "check": {
+        "keywords": ["配重", "钟摆", "铜壳", "机房", "铁梯", "空心"],
+        "skills": ["察觉", "运动", "调查"],
+        "difficulty": "regular",
+        "locationId": "loc_cb_pendulum",
+        "requires": "clue_cb_tooth"
+      }
+    },
+    {
+      "id": "clue_cb_twelfth",
+      "title": "第十二齿轮还在凹槽边",
+      "summary": "顶层核心的第十二个凹槽是空的，齿轮本身躺在槽边暗匣里，齿口完好，还能咬回托架。",
+      "triggerCondition": "在停摆大本钟顶层核心查看凹槽、暗匣或十二齿轮",
+      "check": {
+        "keywords": ["凹槽", "暗匣", "第十二", "核心", "齿轮", "托架"],
+        "skills": ["奥秘", "调查", "察觉"],
+        "difficulty": "hard",
+        "locationId": "loc_cb_core",
+        "requiresAll": ["clue_cb_ledger", "clue_cb_weight"],
+        "clockDelta": { "clockId": "clk_cb_baron", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_cb_ending_chime",
+      "title": "结局 · 十二响重鸣",
+      "summary": "你们在广场把第十二齿轮装回钟面。大本钟连敲十二下，全城蒸汽回到正拍，封井的命令在钟声里失效。",
+      "triggerCondition": "找到第十二齿轮后，在黄铜齿轮广场当众让钟重鸣",
+      "check": {
+        "keywords": ["重鸣", "当众", "敲钟", "广场", "十二响", "装回"],
+        "verbs": ["敲", "装回", "当众", "宣布", "重鸣"],
+        "skills": ["游说", "洞悉", "奥秘"],
+        "difficulty": "regular",
+        "locationId": "loc_cb_plaza",
+        "requires": "clue_cb_twelfth"
+      }
+    },
+    {
+      "id": "clue_cb_ending_quiet",
+      "title": "结局 · 无声校准",
+      "summary": "你们按档案阁的旧图纸，在无人围观时把齿轮归位。钟没有当众大响，但井压恢复了四拍，夜市的灯重新按点亮起。",
+      "triggerCondition": "找到第十二齿轮后，在档案阁按旧图纸悄悄校准",
+      "check": {
+        "keywords": ["校准", "悄悄", "图纸", "档案阁", "归位", "无声"],
+        "verbs": ["校准", "归位", "悄悄", "藏", "对准"],
+        "skills": ["隐匿", "调查", "洞悉"],
+        "difficulty": "regular",
+        "locationId": "loc_cb_archive",
+        "requires": "clue_cb_twelfth"
+      }
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_cb_pair",
+      "title": "缺齿和压力铭牌是不是同一次拆卸",
+      "requiredClueIds": ["clue_cb_tooth", "clue_cb_pressure"],
+      "hint": "把广场时针上的缺齿，和动力井北阀的压力铭牌对照。",
+      "summary": "广场缺齿和井下乱拍出自同一次拆卸。下一页该翻的，是工会档案阁里被抽走的那张齿轮编号。",
+      "unlockClueId": "clue_cb_ledger",
+      "unlockClueTitle": "该去档案阁找的那一页",
+      "unlockClueSummary": "缺齿与北阀铭牌互相印证之后，档案阁第三排抽屉里那页缺账会写出主齿轮的编号。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_cb_freeze", "delta": 1 }
+    },
+    {
+      "id": "ded_cb_heart",
+      "title": "缺页和空心配重是不是指向同一只手",
+      "requiredClueIds": ["clue_cb_ledger", "clue_cb_weight"],
+      "hint": "把档案阁缺掉的编号，和钟摆机房那只空心配重放在一起。",
+      "summary": "缺页编号与空心配重指向同一只手。第十二齿轮还在顶层凹槽边上，没有被熔掉。",
+      "unlockClueId": "clue_cb_twelfth",
+      "unlockClueTitle": "凹槽边还留着的齿轮",
+      "unlockClueSummary": "账页和配重合上以后，可以确定顶层核心的空槽仍能装回那枚完好的主齿轮。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_cb_baron", "delta": 1 }
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "十二响机关城公开世情",
+      "keys": ["十二响", "大本钟", "齿轮", "蒸汽", "机关城", "钟楼"],
+      "content": "机关城十二响靠大本钟的节拍分配蒸汽。钟正常时，动力井、升降梯和夜市灯都走四拍。今天正午的第十二响没有落下，时针停在十一与十二之间。广场、动力井、工会档案阁和钟摆机房仍然走得通。顶层核心的黄铜门上了闩。事情可以在广场当众收场，也可以按旧图纸悄悄校准。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 120,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】时针缺齿",
+      "keys": ["缺齿", "时针", "十二", "广场"],
+      "content": "SECRET_CB_TOOTH: 齿是今天午前锉掉的，为了让钟面咬不住第十二下。锉痕方向朝上，人是从钟摆机房那侧下来的。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_cb_tooth",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】北阀乱拍",
+      "keys": ["北阀", "铭牌", "压力", "蒸汽"],
+      "content": "SECRET_CB_PRESSURE: 铭牌被改成一长一短，是为了让井压在停摆时空出来。阿釜知道原节拍，但还没决定要不要说。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_cb_pressure",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】夹层里的缺页",
+      "keys": ["缺页", "抽屉", "编号", "档案"],
+      "content": "SECRET_CB_LEDGER: 蒲先生把第十二齿轮的账页塞回夹层，备注「勿装回钟面」是别人后加的。原图仍标明凹槽位置。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_cb_ledger",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】空心铜壳",
+      "keys": ["配重", "铜壳", "齿片", "钟摆"],
+      "content": "SECRET_CB_WEIGHT: 空心壳是为了让钟摆看起来还在动。壳内齿片对的是顶层黄铜门。公开这枚齿片后，核心才能进去。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_cb_weight",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】齿轮还在",
+      "keys": ["凹槽", "暗匣", "第十二", "核心"],
+      "content": "SECRET_CB_TWELFTH: 主齿轮没有被熔。它躺在槽边暗匣里，齿口完好。装回去就能恢复咬合，不需要再铸一枚。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_cb_twelfth",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局 · 十二响重鸣",
+      "keys": ["重鸣", "当众", "敲钟", "十二响"],
+      "content": "SECRET_CB_CHIME: 公开结局。齿轮在广场钟面复位，十二响落下，全城看见是谁改了节拍。封井令失效，夜市按点亮灯。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_cb_ending_chime",
+      "priority": 165,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局 · 无声校准",
+      "keys": ["校准", "悄悄", "归位", "图纸"],
+      "content": "SECRET_CB_QUIET: 私下结局。按档案阁旧图把齿轮归位，钟不当众大响，井压仍回到四拍。若封井时钟已满且两个结局都未成立，改为坏结局：井口焊死。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_cb_ending_quiet",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "dnd_cb_soot",
+      "ruleset": "dnd5e-subset",
+      "kind": "hazard",
+      "title": "井口喷出一团煤灰",
+      "subtitle": "十二响 · 昏暗分支",
+      "description": "动力井突然喷出一团温热的煤灰，汽灯同时灭了。铜梯只剩扶手的轮廓，齿轮广场的反光也暗了下去。",
+      "effectHint": "场景陷入昏暗。点亮魔导照明晶可驱散；也可以抓住铜梯，或在灰里看清阀门方向。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "cb_grab_ladder",
+          "label": "抓住铜梯不让同伴滑进井口",
+          "skill": "运动",
+          "odds": "1d20 + 运动 ≥ DC 12",
+          "cost": "在井沿多停一拍",
+          "payoff": "稳住阵脚，团队势头 +1",
+          "successMomentum": 1,
+          "failureHp": -2
+        },
+        {
+          "id": "cb_read_valve",
+          "label": "在煤灰里看清北阀方向",
+          "skill": "察觉",
+          "odds": "1d20 + 察觉 ≥ DC 12",
+          "cost": "眯眼对着热汽",
+          "payoff": "看清最近的落脚点，生命 +2",
+          "successHp": 2,
+          "failureHp": -1
+        }
+      ]
+    },
+    {
+      "id": "dnd_cb_hum",
+      "ruleset": "dnd5e-subset",
+      "kind": "interlude",
+      "title": "钟楼里漏出的半声钟鸣",
+      "subtitle": "十二响 · 机关插曲",
+      "description": "停摆的大本钟忽然漏出半声很低的鸣响，像有人在核心里用手指弹了一下齿轮。声音刚好停在本该是第十二拍的地方。",
+      "effectHint": "用唱诗的方式应和这半声，或用机关知识把节拍数完。",
+      "choices": [
+        {
+          "id": "cb_answer_chime",
+          "label": "用唱诗应和这半声",
+          "skill": "游说",
+          "odds": "1d20 + 游说 ≥ DC 12",
+          "cost": "在钟下站定",
+          "payoff": "节拍对齐，羁绊 +1、生命 +2",
+          "successHp": 2,
+          "successBond": 1
+        },
+        {
+          "id": "cb_count_teeth",
+          "label": "按齿轮齿数把节拍数完",
+          "skill": "奥秘",
+          "odds": "1d20 + 奥秘 ≥ DC 12",
+          "cost": "暴露你们在听这口钟",
+          "payoff": "数清缺的是第十二齿，团队势头 +1",
+          "successMomentum": 1,
+          "failureHp": 0
+        }
+      ]
+    }
+  ]
+}
