@@ -1,0 +1,593 @@
+{
+  "id": "mod_comm_amber_heist",
+  "version": "1.0.0",
+  "title": "琥珀酒馆劫案：盗贼公会的三把钥匙",
+  "subtitle": "D&D 5e 城市潜行劫案喜剧 · 节庆夜里把公会的玩笑偷回来 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "90-150分钟",
+  "tags": ["D&D 5e", "城市潜行", "劫案喜剧", "盗贼公会", "社区模组"],
+  "rulesetPackId": "dnd5e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "镀码头的琥珀酒馆今夜挤满婚礼散场的客人。盗贼公会把那顶只在干杯时才戴的琥珀冠锁进酿酒窖下面的金库，又在昨晚的祝酒里弄丢了三把钥匙：一把装成啤酒龙头，一把被学徒拿去当锅盖，第三把根本不是金属，而是一段三拍祝酒歌。城卫换岗之前，你们可以悄悄用上漆萝卜换走冠冕，也可以当众把这首歌敬完，让整场劫案变成公会自己喝彩的笑话。",
+  "openingNarration": "琥珀酒馆的吊灯被欢呼撞得直晃。有人还在喊昨晚那句没唱完的祝酒词，有人已经把婚礼蛋糕抹到了冒险者告示板上。老板娘玛拉把一条湿抹布拍在你们桌上，压低声音，眼里却全是笑：「公会那顶琥珀冠不见了。不是被英雄偷的，是被我们自己喝丢的。三把钥匙散在大堂、后厨和酒窖里。城卫下一班脚步已经到街角了——你们要是动作轻一点，这单子还能写成喜剧。」",
+  "scene": {
+    "location": "琥珀酒馆大堂",
+    "time": "镀码头节庆夜 · 19:40",
+    "tension": "欢闹掩护 · 城卫将至"
+  },
+  "characterCard": {
+    "id": "char_ah_dm",
+    "name": "地下城主 · 琥珀酒馆",
+    "description": "一座把盗贼公会开成酒馆的城市据点。啤酒、煤烟和祝酒歌比刀剑更忙，金库藏在酿酒窖底下，靠三把离谱的钥匙开门。",
+    "personality": "明快、爱抖包袱、尊重潜行与交涉。失败写成滑稽的险些露馅，不写成血腥惩罚。未解锁的钥匙真相只留给地下城主。",
+    "scenario": "节庆夜里，四名 1 到 2 级冒险者要在城卫换岗前凑齐盗贼公会的三把钥匙，并决定琥珀冠是悄悄换走还是当众敬回。",
+    "firstMes": "琥珀酒馆的吊灯被欢呼撞得直晃。老板娘玛拉把湿抹布拍在你们桌上：公会的琥珀冠喝丢了，三把钥匙散在大堂、后厨和酒窖里，城卫下一班已经到了街角。",
+    "mesExample": "",
+    "narrativeGuidance": "保持城市劫案喜剧的节奏：喧闹是掩护，出糗是代价，不要把失败写成死亡惩罚。轮流把高光交给潜行、交涉、破门和施法。烟囱道和金库暗室默认昏暗，玩家点亮提灯或照明晶后再写清视野。在对应线索解锁前，不要说出龙头与锅盖是钥匙、祝酒歌的第三拍方向，也不要替玩家选定萝卜换冠或当众干杯。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "hero_ah_sila",
+      "name": "茜拉·快指",
+      "occupation": "半身人盗贼 (Lv.2)",
+      "level": 2,
+      "ac": 15,
+      "hp": 17,
+      "maxHp": 17,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 15,
+      "tempHp": 0,
+      "hitDice": { "current": 2, "max": 2, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["敏捷", "智力"],
+      "spellSlots": { "1": { "current": 1, "max": 1 } },
+      "attributes": { "力量": 10, "敏捷": 17, "体质": 14, "智力": 12, "感知": 13, "魅力": 14 },
+      "skills": {
+        "隐匿": 7,
+        "手上技巧": 7,
+        "察觉": 5,
+        "调查": 4,
+        "运动": 4,
+        "游说": 4,
+        "近战攻击": 6,
+        "敏捷豁免": 5,
+        "洞悉": 3,
+        "奥秘": 1
+      },
+      "defaultAttack": { "name": "细剑", "skillOrBonus": 6, "damage": "1d8+3" },
+      "inventory": ["细剑", "兜帽提灯", "盗贼工具组", "烟雾弹", "偷来的易容卷轴"],
+      "gear": [
+        { "id": "hero_ah_sila_lamp", "name": "兜帽提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "hero_ah_sila_tools", "name": "盗贼工具组", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "grant_bonus_die" } },
+        { "id": "hero_ah_sila_smoke", "name": "烟雾弹", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "conditions": [],
+      "notes": "【潜行与开锁】AC 15（镶钉皮甲，敏捷 +3）。近战攻击 +6，细剑 1d8+3。熟练加值 +2。1 环法术位 1（偷来的易容卷轴，不是职业法术）。生命骰 2d8。适合烟囱、金库与掉包；头灯能照亮昏暗节点。"
+    },
+    {
+      "id": "hero_ah_bordo",
+      "name": "博尔多·金嗓",
+      "occupation": "人类吟游诗人 (Lv.2)",
+      "level": 2,
+      "ac": 13,
+      "hp": 15,
+      "maxHp": 15,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 14,
+      "tempHp": 0,
+      "hitDice": { "current": 2, "max": 2, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["敏捷", "魅力"],
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "力量": 8, "敏捷": 14, "体质": 13, "智力": 12, "感知": 12, "魅力": 16 },
+      "skills": {
+        "游说": 6,
+        "表演": 6,
+        "洞悉": 5,
+        "察觉": 5,
+        "隐匿": 4,
+        "近战攻击": 4,
+        "调查": 3,
+        "奥秘": 3,
+        "魅力豁免": 5,
+        "敏捷豁免": 4,
+        "运动": 1
+      },
+      "defaultAttack": { "name": "刺剑", "skillOrBonus": 4, "damage": "1d6+2" },
+      "inventory": ["刺剑", "鲁特琴", "演出提灯", "铜哨信号", "蜂蜜麦酒药剂"],
+      "gear": [
+        { "id": "hero_ah_bordo_lamp", "name": "演出提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "hero_ah_bordo_whistle", "name": "铜哨信号", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } },
+        { "id": "hero_ah_bordo_ale", "name": "蜂蜜麦酒药剂", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } }
+      ],
+      "conditions": [],
+      "notes": "【交涉、表演与法术】AC 13。近战攻击 +4，刺剑 1d6+2。1 环法术位 3/3，准备戏法与魅惑、睡眠、无声幻影。生命骰 2d8。负责把城卫和公会都唱进节奏里，也能用提灯驱散金库的黑暗。"
+    },
+    {
+      "id": "hero_ah_bran",
+      "name": "铁勺·布兰",
+      "occupation": "矮人战士 (Lv.1)",
+      "level": 1,
+      "ac": 16,
+      "hp": 13,
+      "maxHp": 13,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 12,
+      "tempHp": 0,
+      "hitDice": { "current": 1, "max": 1, "die": "1d10" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["力量", "体质"],
+      "spellSlots": { "1": { "current": 1, "max": 1 } },
+      "attributes": { "力量": 16, "敏捷": 12, "体质": 16, "智力": 10, "感知": 13, "魅力": 11 },
+      "skills": {
+        "近战攻击": 5,
+        "运动": 5,
+        "察觉": 3,
+        "洞悉": 3,
+        "调查": 2,
+        "隐匿": 1,
+        "游说": 0,
+        "力量豁免": 5,
+        "体质豁免": 5
+      },
+      "defaultAttack": { "name": "酒馆战锤", "skillOrBonus": 5, "damage": "1d8+3" },
+      "inventory": ["酒馆战锤", "链甲", "木盾", "防风油灯", "治疗药水", "铁勺口哨"],
+      "gear": [
+        { "id": "hero_ah_bran_lamp", "name": "防风油灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "hero_ah_bran_potion", "name": "治疗药水", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "hero_ah_bran_whistle", "name": "铁勺口哨", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } }
+      ],
+      "conditions": [],
+      "notes": "【前排与破门】AC 16（链甲与木盾）。近战攻击 +5，酒馆战锤 1d8+3。生命骰 1d10。没有职业施法，那 1 个 1 环法术位是酒馆赠的祝福麦酒，只能喊一次祝酒术。他以为自己是来搬酒桶的，结果最适合挡在金库机关前面，并用油灯照亮昏暗通道。"
+    },
+    {
+      "id": "hero_ah_ili",
+      "name": "雾灯·伊莉",
+      "occupation": "提夫林法师 (Lv.1)",
+      "level": 1,
+      "ac": 12,
+      "hp": 8,
+      "maxHp": 8,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 13,
+      "tempHp": 0,
+      "hitDice": { "current": 1, "max": 1, "die": "1d6" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["智力", "感知"],
+      "spellSlots": { "1": { "current": 2, "max": 2 } },
+      "attributes": { "力量": 8, "敏捷": 14, "体质": 14, "智力": 16, "感知": 12, "魅力": 12 },
+      "skills": {
+        "奥秘": 5,
+        "调查": 5,
+        "察觉": 3,
+        "洞悉": 3,
+        "隐匿": 4,
+        "游说": 3,
+        "近战攻击": 2,
+        "智力豁免": 5,
+        "感知豁免": 3,
+        "运动": 0
+      },
+      "defaultAttack": { "name": "火焰箭", "skillOrBonus": 5, "damage": "1d10" },
+      "inventory": ["奥术法杖", "魔导照明晶", "法师护甲卷轴", "治疗药水", "公会笑话抄本"],
+      "gear": [
+        { "id": "hero_ah_ili_crystal", "name": "魔导照明晶", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "hero_ah_ili_scroll", "name": "法师护甲卷轴", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "hero_ah_ili_potion", "name": "治疗药水", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "heal_hp", "notation": "2d4+2" } }
+      ],
+      "conditions": [],
+      "notes": "【奥秘、调查与远程施法】AC 12。火焰箭命中 +5，伤害 1d10。1 环法术位 2/2，法术书含法师护甲、侦测魔法、易容术。生命骰 1d6，站在后排。照明晶专门用来看清金库暗室里的齿轮笑话。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_ah_mara_ai",
+      "name": "老板娘玛拉",
+      "roleHint": "琥珀酒馆的老板娘，笑声比城卫的哨子还响。她请你们喝酒，但把吧台龙头看得很紧。"
+    },
+    {
+      "id": "npc_ah_tip_ai",
+      "name": "后厨学徒小费",
+      "roleHint": "满脸煤灰的学徒，很想被盗贼公会记住名字，说话时总把锅盖抱在怀里。"
+    },
+    {
+      "id": "npc_ah_tun_ai",
+      "name": "酿酒师老桶",
+      "roleHint": "胡子上沾着麦芽的酿酒师。他坚持地下那扇门只是私藏酒橱，而且每三句就要人干杯。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_ah_hall",
+      "name": "琥珀酒馆大堂",
+      "aliases": ["大堂", "酒馆", "吧台"],
+      "connectedTo": ["loc_ah_kitchen", "loc_ah_cellar"],
+      "publicDescription": "橡木吧台被婚礼彩带缠住，啤酒龙头亮得反常。左边的弹簧门通向热气腾腾的后厨，吧台后方一块松动的地板盖住了下酒窖的梯子。",
+      "tensionHint": "欢呼声刚好盖过城卫的脚步",
+      "gmNotes": "开场地点。龙头是第一把钥匙，但玩家查到之前只表现为不好用的啤酒开关。玛拉在吧台后面。"
+    },
+    {
+      "id": "loc_ah_kitchen",
+      "name": "喧闹后厨",
+      "aliases": ["后厨", "厨房", "灶台"],
+      "connectedTo": ["loc_ah_hall", "loc_ah_chimney"],
+      "publicDescription": "煎锅、订单和学徒的喊声叠在一起。炉灶上方的烟道黑乎乎的，一块写着今日特供的菜单被油点粘在横梁上，锅盖却不在钩子上。",
+      "tensionHint": "油烟与订单铃",
+      "gmNotes": "小费在这里。菜单指出烟囱道。未读菜单前，烟道看起来只是排烟口。"
+    },
+    {
+      "id": "loc_ah_chimney",
+      "name": "屋顶烟囱道",
+      "aliases": ["烟囱", "烟道", "屋顶"],
+      "connectedTo": ["loc_ah_kitchen"],
+      "lockedByClueId": "clue_ah_menu",
+      "publicDescription": "窄烟道里几乎没有灯，只有灶火从脚下漏上来的一点橙光。煤灰沾满砖缝，一块还温着的铜锅盖卡在第三块活动砖后面。",
+      "tensionHint": "煤灰里的昏暗通道",
+      "gmNotes": "昏暗节点。需先从后厨菜单得知第三块砖。锅盖是第二把钥匙。头灯或照明晶在这里应该被用上。"
+    },
+    {
+      "id": "loc_ah_cellar",
+      "name": "地下酿酒窖",
+      "aliases": ["酒窖", "酿酒窖", "地窖"],
+      "connectedTo": ["loc_ah_hall", "loc_ah_vault"],
+      "publicDescription": "麦芽与橡木桶的甜味压过了楼上的喧闹。最里面一只空桶被推开半步，桶后是一扇刻着笑脸齿轮的铁门，门上没有钥匙孔，只有三道浅浅的音槽。",
+      "tensionHint": "桶沿轻响 · 铁门无孔",
+      "gmNotes": "老桶在酒窖。账本说明第三把钥匙是歌。金库门在读到完整祝酒歌之前保持锁死。"
+    },
+    {
+      "id": "loc_ah_vault",
+      "name": "机关重重的金库暗室",
+      "aliases": ["金库", "暗室", "酒橱"],
+      "connectedTo": ["loc_ah_cellar"],
+      "lockedByClueId": "clue_ah_song",
+      "publicDescription": "灯一次只亮一盏。笑气齿轮沿墙慢转，丝绒垫上坐着那顶过分闪亮的琥珀冠，旁边还放着一颗某人忘了拿走的上漆萝卜。",
+      "tensionHint": "昏暗齿轮与一声即将出口的笑",
+      "gmNotes": "昏暗且锁定。唱对三拍或用两把铜钥匙顶住音槽后才开门。垫上的萝卜是掉包结局的道具，不要提前说它能换冠。"
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_ah_watch",
+      "title": "城卫换岗倒计时",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "城卫推开酒馆大门查噪音。大堂的笑话再好，也得先把钥匙从台面上拿开。"
+    },
+    {
+      "id": "clk_ah_guild",
+      "title": "公会三钥匙归位",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "三把钥匙在公会暗语里重新凑齐。下一队推门的人会被金库当成正式会员，笑气机关改为鼓掌。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_ah_mara",
+      "name": "老板娘玛拉",
+      "attitude": "wary",
+      "locationId": "loc_ah_hall",
+      "publicSummary": "笑声很大的老板娘，擦杯子时总把啤酒龙头按得特别紧，还不停给你们添免费花生。",
+      "personality": "先请你喝一杯，再把正经问题挡回去。夸她的酒馆，她会多说半句。",
+      "favoredSkills": ["游说", "洞悉", "察觉"],
+      "memories": ["她坚持那只龙头是祖传的，不许客人乱拧。"],
+      "secretHint": "密示玛拉把公会小徽记压在杯垫第二层，只给会在吧台敲三下的人看。",
+      "gmAgenda": "密程玛拉要把这场劫案维持成喝醉的打赌，好让城卫最后只记一笔噪音。"
+    },
+    {
+      "id": "npc_ah_tip",
+      "name": "后厨学徒小费",
+      "attitude": "neutral",
+      "locationId": "loc_ah_kitchen",
+      "publicSummary": "满脸煤灰的学徒，胳膊底下夹着锅盖，很想让人相信他已经是盗贼公会的一员。",
+      "personality": "一夸刀工就站直，一提城卫就缩到蒸笼后面。",
+      "favoredSkills": ["隐匿", "游说", "察觉"],
+      "memories": ["他发誓锅盖昨晚还挂在钩子上。"],
+      "secretHint": "密示小费曾把第二把钥匙当成锅盖炖进汤里，又从烟囱里捞了回来。",
+      "gmAgenda": "密程小费想用烟囱捷径换一枚公会徽章，哪怕那枚徽章只是老板娘胸针上拆下来的。"
+    },
+    {
+      "id": "npc_ah_tun",
+      "name": "酿酒师老桶",
+      "attitude": "wary",
+      "locationId": "loc_ah_cellar",
+      "publicSummary": "胡子上沾着麦芽的酿酒师，用木勺敲桶沿，反复说铁门后面只是他的私藏酒橱。",
+      "personality": "每三句就非要人干杯。谁跟得上拍子，他就把谁当自己人。",
+      "favoredSkills": ["察觉", "调查", "洞悉"],
+      "memories": ["他拒绝把空桶完全推开。"],
+      "secretHint": "密示老桶哼歌时第三拍要往左收，往右会让笑气喷进酒窖。",
+      "gmAgenda": "密程老桶是笑气齿轮的作者，他盼着有人终于唱对，好证明自己不只会酿酸酒。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_ah_tap",
+      "title": "吧台龙头上的第一把钥匙",
+      "summary": "大堂那只不好用的啤酒龙头可以整支拧下来。齿纹不是开关，而是一把被当成水龙头用的铜钥匙。",
+      "triggerCondition": "在琥珀酒馆大堂检查啤酒龙头、吧台或杯垫",
+      "check": {
+        "keywords": ["龙头", "吧台", "啤酒", "杯垫", "开关", "大堂", "钥匙"],
+        "skills": ["调查", "察觉", "手上技巧"],
+        "difficulty": "regular",
+        "locationId": "loc_ah_hall",
+        "clockDelta": { "clockId": "clk_ah_watch", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_ah_menu",
+      "title": "特供菜单上的烟囱记号",
+      "summary": "后厨菜单的油点旁边写着一行小字：烟囱第三块砖可以活动，失踪的锅盖就卡在那里。顺着灶台就能爬进屋顶烟道。",
+      "triggerCondition": "在喧闹后厨查看菜单、灶台或问学徒锅盖去哪了",
+      "check": {
+        "keywords": ["菜单", "特供", "后厨", "灶台", "锅盖", "烟囱", "学徒"],
+        "skills": ["察觉", "洞悉", "游说"],
+        "difficulty": "regular",
+        "locationId": "loc_ah_kitchen",
+        "revealsLocationId": "loc_ah_chimney"
+      }
+    },
+    {
+      "id": "clue_ah_flue",
+      "title": "烟道里温着的锅盖钥匙",
+      "summary": "屋顶烟囱道又黑又窄。第三块活动砖后卡着一只铜锅盖，内侧齿纹和吧台龙头是一套，煤灰脚印说明公会习惯从屋顶绕开大街。",
+      "triggerCondition": "进入屋顶烟囱道，在昏暗里摸第三块砖或找回锅盖",
+      "check": {
+        "keywords": ["烟囱", "烟道", "砖", "锅盖", "煤灰", "屋顶", "脚印"],
+        "skills": ["隐匿", "运动", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_ah_chimney",
+        "requires": "clue_ah_menu",
+        "clockDelta": { "clockId": "clk_ah_guild", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_ah_cask",
+      "title": "酒桶账本里的第三拍",
+      "summary": "酿酒窖的账本不记酒，只记拍子。第三把钥匙不是金属：铁门上的三道音槽要靠一段祝酒歌，龙头钥匙只能先把空桶后面的门缝顶开。",
+      "triggerCondition": "在地下酿酒窖查看账本、空桶或无孔铁门，且已经拿到龙头钥匙的线索",
+      "check": {
+        "keywords": ["账本", "酒桶", "酒窖", "铁门", "音槽", "拍子", "酿酒"],
+        "skills": ["调查", "奥秘", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_ah_cellar",
+        "requires": "clue_ah_tap"
+      }
+    },
+    {
+      "id": "clue_ah_song",
+      "title": "三拍祝酒歌与笑气齿轮",
+      "summary": "把锅盖钥匙、龙头钥匙和酒桶账本对上之后，桶壁上的刻痕合成一首三拍祝酒歌。唱完它，金库会把你们当成来取冠的自己人，而不是来砸门的客人。",
+      "triggerCondition": "在酿酒窖把两把铜钥匙和账本拍子合在一起",
+      "check": {
+        "keywords": ["祝酒", "歌", "三拍", "齿轮", "笑气", "刻痕", "对上"],
+        "skills": ["奥秘", "表演", "洞悉"],
+        "difficulty": "regular",
+        "locationId": "loc_ah_cellar",
+        "requiresAll": ["clue_ah_flue", "clue_ah_cask"],
+        "revealsLocationId": "loc_ah_vault"
+      }
+    },
+    {
+      "id": "clue_ah_end_swap",
+      "title": "结局 · 萝卜换冠",
+      "summary": "琥珀冠被换成那颗上漆萝卜，丝绒垫还保持原样。你们从后厨的订单高峰里鱼贯离开，城卫进门时只看见一场仍在继续的婚礼余兴。",
+      "triggerCondition": "已经打开金库后，在昏暗暗室里用萝卜掉包琥珀冠并悄悄撤离",
+      "check": {
+        "keywords": ["萝卜", "掉包", "琥珀冠", "丝绒", "金库", "撤离", "换"],
+        "verbs": ["换", "偷", "掉包", "拿走", "撤离"],
+        "skills": ["隐匿", "手上技巧", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_ah_vault",
+        "requires": "clue_ah_song",
+        "clockDelta": { "clockId": "clk_ah_watch", "delta": -1 }
+      }
+    },
+    {
+      "id": "clue_ah_end_toast",
+      "title": "结局 · 当众干杯",
+      "summary": "你们把琥珀冠端回大堂，当众唱完那首被喝丢的祝酒歌。公会先是沉默，随即鼓起掌来，城卫也跟着碰杯。冠冕回到垫上，这场劫案被写成了节庆夜最好的笑话。",
+      "triggerCondition": "已经打开金库后，把琥珀冠带回大堂当众敬酒并揭开这场乌龙",
+      "check": {
+        "keywords": ["干杯", "归还", "揭穿", "大堂", "鼓掌", "笑话", "敬酒"],
+        "verbs": ["敬", "还", "唱", "揭穿", "干杯"],
+        "skills": ["游说", "表演", "洞悉"],
+        "difficulty": "regular",
+        "locationId": "loc_ah_vault",
+        "requires": "clue_ah_song",
+        "clockDelta": { "clockId": "clk_ah_guild", "delta": 1 }
+      }
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_ah_pair",
+      "title": "龙头和锅盖是不是同一套钥匙",
+      "requiredClueIds": ["clue_ah_tap", "clue_ah_flue"],
+      "hint": "把大堂啤酒龙头的齿纹和烟囱里那只铜锅盖的凹槽对一下。",
+      "summary": "龙头和锅盖是同一套铜模铸出来的，两把凑齐才够顶开酒窖空桶后面的门缝。",
+      "unlockClueId": "clue_ah_song",
+      "unlockClueTitle": "还差酒窖里的第三拍",
+      "unlockClueSummary": "两把铜钥匙对上之后，酒桶侧面还刻着一段没唱完的三拍祝酒。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_ah_vault",
+      "title": "祝酒歌和酒桶账本能不能关上笑气",
+      "requiredClueIds": ["clue_ah_song", "clue_ah_cask"],
+      "hint": "把酒窖账本里的拍子和祝酒歌的第三句放在一起哼。",
+      "summary": "密链乙判定三拍祝酒的第三下要向左收，笑气齿轮才会把金库门当成自己人。",
+      "unlockClueId": "clue_ah_end_swap",
+      "unlockClueTitle": "萝卜换冠的空档",
+      "unlockClueSummary": "密链乙收束为趁笑声最大时把琥珀冠换成上漆萝卜，再从后厨鱼贯离开。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_ah_guild", "delta": 1 }
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "琥珀酒馆与三把钥匙的公开笑话",
+      "keys": ["琥珀酒馆", "盗贼公会", "琥珀冠", "镀码头", "三把钥匙", "城卫"],
+      "content": "镀码头的琥珀酒馆表面上卖蜂蜜麦酒和婚礼蛋糕，熟客都知道盗贼公会把这里当联络点。公开的说法只到这里：琥珀冠锁在酒窖附近，三把钥匙在昨晚的干杯里散了，城卫讨厌噪音但喜欢免费花生。龙头、锅盖和祝酒歌各自是什么、金库如何开门、以及萝卜换冠还是当众干杯，都要等线索解锁后再告诉玩家。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 120,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】龙头钥匙的齿纹",
+      "keys": ["龙头", "吧台", "杯垫"],
+      "content": "秘密龙头：这把铜钥匙能顶开酒窖空桶后的门缝，但单用它敲不开金库。玛拉知道，可她只在玩家敲三下吧台或通过交涉后才承认。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ah_tap",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】菜单指向的活动砖",
+      "keys": ["菜单", "烟囱", "第三块砖"],
+      "content": "秘密菜单：第三块砖是公会屋顶入口。读到菜单后烟囱道才算打开。小费会嘴硬说锅盖只是厨具。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ah_menu",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】锅盖钥匙与煤灰捷径",
+      "keys": ["锅盖", "烟道", "煤灰"],
+      "content": "秘密烟道：锅盖内侧齿纹与龙头成对。烟囱道没有照明，煤灰会把没点灯的人变成一团会走路的黑影，城卫若在屋顶看见会加一格换岗。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ah_flue",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】账本只记拍子",
+      "keys": ["账本", "音槽", "酒桶"],
+      "content": "秘密账本：铁门没有钥匙孔。账本记载第三把钥匙是三拍祝酒，方向细节先不要说全，等祝酒歌线索解锁。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ah_cask",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】三拍歌打开金库",
+      "keys": ["祝酒", "三拍", "笑气", "金库"],
+      "content": "秘密祝酒：第三拍向左收，齿轮就把访客登记成会员，笑气改为彩纸。向右收会喷一次无害但非常丢脸的笑气。唱对后金库暗室解锁，室内仍然昏暗。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ah_song",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】萝卜换冠的悄悄结局",
+      "keys": ["萝卜", "掉包", "丝绒"],
+      "content": "秘密掉包：丝绒垫上的上漆萝卜是公会自己留的备用笑话。换冠成功则城卫什么也查不到，公会次日会送来一箱蜂蜜麦酒当作学费。不要把它演成血腥追逐。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ah_end_swap",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】当众干杯的揭晓结局",
+      "keys": ["干杯", "归还", "鼓掌"],
+      "content": "秘密干杯：把冠冕端回大堂并唱完祝酒，公会会鼓掌认账，城卫把事件记成节庆表演。冠冕留下，队伍获得名誉会员的花生徽章。这是光明结局，不是失败。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ah_end_toast",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "dnd_ah_soot",
+      "ruleset": "dnd5e-subset",
+      "kind": "hazard",
+      "title": "烟囱倒灌的一整斗煤灰",
+      "subtitle": "琥珀酒馆 · 昏暗突袭",
+      "description": "楼下有人把炉门开得太猛，煤灰顺着烟道倒灌下来。提灯一盏接一盏被呛灭，屋顶和后厨门口同时陷入伸手难辨的昏暗。",
+      "effectHint": "场景陷入昏暗。点亮随身提灯或照明晶可恢复视野；也可以闭气往上爬，或借煤灰潜回后厨。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "climb_dark",
+          "label": "闭气摸向第三块砖",
+          "skill": "运动",
+          "odds": "1d20 + 运动 ≥ DC 12",
+          "cost": "满嘴煤灰",
+          "payoff": "先摸到锅盖的位置，势头 +1",
+          "difficulty": "regular",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "soot_sneak",
+          "label": "借煤灰潜回灶台后面",
+          "skill": "隐匿",
+          "odds": "1d20 + 隐匿 ≥ DC 12",
+          "cost": "变成一团会走路的黑影",
+          "payoff": "没人把你当成闯入者，羁绊 +1",
+          "difficulty": "regular",
+          "successBond": 1,
+          "failureHp": -1
+        }
+      ]
+    },
+    {
+      "id": "dnd_ah_toast",
+      "ruleset": "dnd5e-subset",
+      "kind": "twist",
+      "title": "被硬拉进的一轮免费干杯",
+      "subtitle": "琥珀酒馆 · 分支命运",
+      "description": "老桶不知从哪挤出来，把木勺当成指挥棒。全酒馆突然要跟他喝一口，节拍只给你们三下，唱错就会变成今晚最响的笑话。",
+      "effectHint": "跟着唱，可能对上金库的拍子；或者把酒故意洒向门缝，看看音槽亮不亮。",
+      "choices": [
+        {
+          "id": "sing_along",
+          "label": "跟着唱满三拍",
+          "skill": "表演",
+          "odds": "1d20 + 表演 ≥ DC 12",
+          "cost": "成为全场焦点",
+          "payoff": "听清缺掉的那一拍，势头 +1",
+          "difficulty": "regular",
+          "successMomentum": 1,
+          "failureLuck": -1
+        },
+        {
+          "id": "spill_test",
+          "label": "把酒洒向铁门音槽",
+          "skill": "察觉",
+          "odds": "1d20 + 察觉 ≥ DC 12",
+          "cost": "浪费一杯好酒",
+          "payoff": "看清哪一道槽会发光，羁绊 +1",
+          "difficulty": "regular",
+          "successBond": 1,
+          "failureHp": 0
+        }
+      ]
+    }
+  ]
+}
