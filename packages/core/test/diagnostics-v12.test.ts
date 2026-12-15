@@ -161,3 +161,15 @@ describe('Phase 5: Sanitized Diagnostics Redaction & 30s AI Setup Error Guidance
     expect(badHtml.category).toBe('format_or_url');
   });
 });
+
+it('redacts tuple-style headers and does not mistake a query parameter for an LM Studio port', () => {
+  expect.soft(JSON.stringify(sanitizeDiagnosticsPayload({
+    headers: [['Authorization', 'Basic opaque'], ['X-Custom', 'private-value']]
+  }))).not.toMatch(/opaque|private-value/);
+  expect(classifyLlmConnectionError({
+    provider: 'openai-compat', baseUrl: 'http://localhost:1234/v1', rawError: 'ECONNREFUSED'
+  }).actions.join('')).toContain('LM Studio');
+  expect(classifyLlmConnectionError({
+    provider: 'openai-compat', baseUrl: 'https://api.moonshot.cn/v1?project=1234', rawError: '401'
+  }).providerLabel).toContain('Kimi');
+});

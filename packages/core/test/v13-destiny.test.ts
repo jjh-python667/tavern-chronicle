@@ -279,3 +279,39 @@ describe('v1.3 destiny tension, choices, intervene, and roll bands', () => {
     expect(greystone.destinyEvents?.length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('v2.1 lighting and hidden card boundaries', () => {
+  const moduleDestinyEvents = BUILTIN_MODULE_PACKS.flatMap(m => m.destinyEvents ?? []);
+  for (const [cardId, visibility] of [['coc_lh_blackout', 'public'], ['coc_cp_lantern_out', 'gm_only']]) {
+    for (const prior of ['sceneDarkness', 'illuminated'] as const) {
+      it(cardId + ' restores ' + prior + ' on replay', () => {
+        const initial = world({ moduleDestinyEvents, [prior]: true });
+        const drawn = play(initial, 'DRAW_DESTINY', { cardId, visibility }, gm);
+        const reveal = visibility === 'gm_only' ? play(drawn.state, 'REVEAL_DESTINY_EVENT', {}, gm) : null;
+        const active = reveal?.state ?? drawn.state;
+        expect(active.sceneDarkness).toBe(true);
+        expect(active.illuminated).toBe(false);
+        const undo = play(active, 'INTERVENE_DESTINY', { payWith: 'luck', actorId: 'inv_a' }, gm);
+        expect(undo.ok).toBe(true);
+        expect(undo.state[prior]).toBe(true);
+        expect(replayState(Coc7eSubsetRuleset, initial, [
+          ...drawn.drafts, ...(reveal?.drafts ?? []), ...undo.drafts
+        ])).toEqual(undo.state);
+      });
+    }
+  }
+  it('keeps subsequent lighting when a blackout is replaced', () => {
+    const drawn = play(world({ moduleDestinyEvents, sceneDarkness: true }), 'DRAW_DESTINY', { cardId: 'coc_lh_blackout' }, gm);
+    const undo = play({ ...drawn.state, sceneDarkness: false, illuminated: true }, 'INTERVENE_DESTINY', { payWith: 'luck' }, gm);
+    expect(undo.state).toMatchObject({ sceneDarkness: false, illuminated: true });
+  });
+  it('cannot spend public resources or resolve choices before reveal, even as GM', () => {
+    const hidden = play(world({ moduleDestinyEvents }), 'DRAW_DESTINY', { cardId: 'coc_cp_lantern_out', visibility: 'gm_only' }, gm);
+    expect(hidden.state.sceneDarkness).toBeFalsy();
+    expect(play(hidden.state, 'RESOLVE_DESTINY_CHOICE', { choiceId: 'listen_opera' }, gm).ok).toBe(false);
+    expect(play(hidden.state, 'INTERVENE_DESTINY', { payWith: 'luck', actorId: 'inv_a' }, gm).ok).toBe(false);
+  });
+  it('rejects a catalog name supplied as an unowned item id before settlement', () => {
+    expect(play(world(), 'USE_ITEM', { actorId: 'inv_a', itemId: '防风煤油灯' }, gm).ok).toBe(false);
+  });
+});
