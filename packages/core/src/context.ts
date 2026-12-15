@@ -1,8 +1,9 @@
 import { isMapEvent } from './tactical-map.js';
 import { moduleDetails } from './modules/schema.js';
 import { getPlayStyleMeta } from './play-modes.js';
-import { filterEventsByAudience, filterLoreByAudience } from './projection.js';
+import { filterEventsByAudience, filterEventsByLoopSlice, filterLoreByAudience } from './projection.js';
 import { ATTITUDE_LABELS_CN } from './gameplay-depth.js';
+import { formatDirectorPromptDirectives, type DirectorDirective } from './director.js';
 import type {
   AudienceScope,
   Campaign,
@@ -155,6 +156,9 @@ export interface AssembleContextInput {
   narrationTone?: NarrationTone;
   asyncRollingSummary?: string | null;
   excludedCrossBranchCount?: number;
+  activeLoopSliceId?: string;
+  directorDirective?: DirectorDirective | null;
+  narrativeFilterPrompt?: string | null;
 }
 
 function dramaSuffix(p: Record<string, unknown>): string {
@@ -264,6 +268,18 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
       return `[预兆] 张力现在是 ${String(p.omenTensionAfter ?? '')}/6`;
     case 'MOMENTUM_SPENT':
       return `[消耗团队势头] ${String(p.actorName ?? p.actorId)} 消耗 1 点团队势头：${String(p.purpose ?? '')}`;
+    case 'TRUTH_BREACH_DETECTED':
+      return `[底层物理校验] ${String(p.title ?? '')}: ${String(p.message ?? '')}`;
+    case 'ANCHOR_ITEM_DEPOSITED':
+      return `[锚点传输管投递] ${String(p.actorName ?? p.actorId)} 从 ${String(p.fromSliceId ?? '')} 存入「${String(p.itemName ?? '')}」${p.note ? `（留言:${String(p.note)}）` : ''}`;
+    case 'ANCHOR_ITEM_CLAIMED':
+      return `[锚点传输管提取] ${String(p.actorName ?? p.actorId)} 取出跨轨物品「${String(p.itemName ?? '')}」`;
+    case 'ECHO_RESONANCE_TRIGGERED':
+      return `[残响共鸣] 「${String(p.title ?? '')}」提示：${String(p.resonanceHint ?? '')}`;
+    case 'SENSOR_ZONE_UPDATED':
+      return `[传感器状态] ${p.offline ? '进入物理盲区' : '恢复传感器监控'}`;
+    case 'LOOP_SLICE_ASSIGNED':
+      return `[轮回切片分配] 切换至轨道 ${String(p.sliceId ?? '')}`;
     default:
       return `[事件 ${ev.eventType}] ${JSON.stringify(p)}`;
   }
@@ -273,7 +289,8 @@ export function formatAuthoritativeStateLedger(
   state: WorldState,
   audience: AudienceScope,
   seatId?: string,
-  scenePublicDescription?: string
+  scenePublicDescription?: string,
+  activeLoopSliceId?: string
 ): string {
   const isGm = audience === 'gm';
   const lines: string[] = [
@@ -302,9 +319,11 @@ export function formatAuthoritativeStateLedger(
     if (inv.pendingBonusDie) details.push(inv.name + ' 的下一次检定有一枚奖励骰');
   }
 
-  // Defense-in-depth: strictly filter seat-scoped clues even if caller passed an unprojected WorldState
+  // Defense-in-depth: strictly filter seat-scoped & loop-slice-scoped clues
   const visibleClues = state.discoveredClues.filter(
-    (c) => isGm || c.visibleSeatId == null || (audience === 'player' && seatId !== undefined && c.visibleSeatId === seatId)
+    (c) =>
+      (isGm || c.visibleSeatId == null || (audience === 'player' && seatId !== undefined && c.visibleSeatId === seatId)) &&
+      (!activeLoopSliceId || !c.loopSliceId || c.loopSliceId === activeLoopSliceId)
   );
   if (visibleClues.length > 0) {
     const clues = [...visibleClues].reverse();
@@ -381,6 +400,16 @@ export function formatAuthoritativeStateLedger(
       lines.push(`桌面气氛: ${state.openDestiny.atmosphereLine}`);
     }
   }
+  if (state.meta?.loopSlice?.enabled) {
+    if (activeLoopSliceId) {
+      const sliceLabel = state.meta.loopSlice.slices.find((s) => s.id === activeLoopSliceId)?.label ?? activeLoopSliceId;
+      lines.push(`当前轮回切片: ${sliceLabel} (${activeLoopSliceId})`);
+    }
+    const pendingVault = state.meta.loopSlice.anchorVault.filter((a) => !a.claimedByActorId);
+    if (pendingVault.length > 0) {
+      details.push(`${state.meta.loopSlice.anchorVaultName}待取物品: ${pendingVault.map((a) => a.itemName).join('、')}`);
+    }
+  }
   if (isGm && state.secretNotes.length > 0) {
     lines.push(`GM 秘密笔记: ${state.secretNotes.map((n) => `${n.title}:${n.content}`).join('; ')}`);
   }
@@ -423,7 +452,9 @@ function buildNarrationSystemPrompt(input: AssembleContextInput): string {
       ? [
           '5) 【新手友好模式】保持故事代入感，在结尾用自然简短的一两句顺带点出 2~3 个当下可行的调查/行动方向及大致风险（不剧透暗线）。'
         ]
-      : [])
+      : []),
+    ...(input.directorDirective ? [formatDirectorPromptDirectives(input.directorDirective)].filter(Boolean) : []),
+    ...(input.narrativeFilterPrompt?.trim() ? [input.narrativeFilterPrompt.trim()] : [])
   ].join('\n');
 }
 
@@ -488,10 +519,14 @@ export function assembleContext(input: AssembleContextInput): {
   telemetry: ContextTelemetry;
 } {
   const headRev = input.revisionChain[input.revisionChain.length - 1];
-  const { visible: visibleEvents, excludedCount: excludedEventSecrets } = filterEventsByAudience(
+  const { visible: audienceEvents, excludedCount: excludedEventSecrets } = filterEventsByAudience(
     input.allAncestryEvents,
     input.audience,
     input.seatId
+  );
+  const { visible: visibleEvents, excludedCount: excludedCrossSliceCount } = filterEventsByLoopSlice(
+    audienceEvents,
+    input.activeLoopSliceId
   );
   const { visibleLore, excludedSecretCount: excludedLoreSecrets } = filterLoreByAudience(
     input.loreEntries,
@@ -592,7 +627,8 @@ export function assembleContext(input: AssembleContextInput): {
     input.projectedState,
     input.audience,
     input.seatId,
-    input.purpose === 'narrate' ? scene?.publicDescription : undefined
+    input.purpose === 'narrate' ? scene?.publicDescription : undefined,
+    input.activeLoopSliceId
   );
   const stateLedgerBlock = fit(rawStateLedger, Math.floor(available * 0.42));
   const stateLedgerTokens = estimateTokens(stateLedgerBlock);
@@ -784,7 +820,8 @@ export function assembleContext(input: AssembleContextInput): {
       droppedLoreTitles,
       loreTriggerReasons: selectedReasons,
       excludedSecretCount: excludedEventSecrets + excludedLoreSecrets,
-      excludedCrossBranchCount: input.excludedCrossBranchCount ?? 0
+      excludedCrossBranchCount: input.excludedCrossBranchCount ?? 0,
+      ...(excludedCrossSliceCount > 0 ? { excludedCrossSliceCount } : {})
     }
   };
 }

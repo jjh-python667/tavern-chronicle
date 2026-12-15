@@ -55,6 +55,7 @@ export const ModuleLocationSchema = z.object({
   aliases: z.array(z.string().min(1)).optional(),
   connectedTo: z.array(z.string().min(1)).optional(),
   lockedByClueId: z.string().min(1).optional(),
+  sensorOffline: z.boolean().optional(),
   tensionHint: z.string().optional(),
   gmNotes: z.string().default('')
 });
@@ -64,6 +65,15 @@ export const ModuleClueSchema = z.object({
   title: z.string().min(1),
   summary: z.string(),
   triggerCondition: z.string().default(''),
+  critical: z.boolean().optional(),
+  failForwardCost: z.object({
+    stat: z.enum(['hp', 'san', 'luck']).optional(),
+    amount: z.number().int().min(1).max(6).optional(),
+    clockId: z.string().min(1).optional(),
+    clockDelta: z.number().int().min(1).max(4).optional()
+  }).optional(),
+  loopSliceId: z.string().min(1).optional(),
+  contradictsWith: z.array(z.string().min(1)).optional(),
   check: z.object({
     verbs: z.array(z.string().min(1)).optional(),
     keywords: z.array(z.string().min(1)).min(1),
@@ -85,6 +95,7 @@ export const ModuleClockSchema = z.object({
   current: z.number().int().min(0).max(24).default(0),
   max: z.number().int().min(1).max(24).default(6),
   visibility: z.enum(['public', 'gm_only']).default('public'),
+  nonLethal: z.boolean().optional(),
   onCompleteNote: z.string().optional()
 });
 
@@ -124,6 +135,81 @@ export const ModuleAiNpcSchema = z.object({
   roleHint: z.string().default('')
 });
 
+export const DirectorHintSchema = z.object({
+  id: z.string().min(1),
+  clueId: z.string().min(1).optional(),
+  trickId: z.string().min(1).optional(),
+  tier: z.enum(['L1', 'L2', 'L3']),
+  text: z.string().min(1),
+  requiresClueIds: z.array(z.string().min(1)).optional(),
+  suppressIfClueIds: z.array(z.string().min(1)).optional()
+});
+
+const NarrativeStageSchema = z.enum(['disguised', 'glitching', 'exposed']);
+
+export const ModuleMetaNarrativeSchema = z.object({
+  loopSlice: z.object({
+    enabled: z.boolean().default(false),
+    slices: z.array(z.object({ id: z.string().min(1), label: z.string().min(1), description: z.string().optional() })).default([]),
+    defaultSliceId: z.string().min(1),
+    anchorVaultName: z.string().optional(),
+    initialSeatSlices: z.record(z.string(), z.string()).optional()
+  }).optional(),
+  narrativeFilter: z.object({
+    enabled: z.boolean().default(false),
+    personaName: z.string().optional(),
+    initialStage: NarrativeStageSchema.default('disguised'),
+    stagePrompts: z.object({
+      disguised: z.string(),
+      glitching: z.string(),
+      exposed: z.string()
+    }),
+    truthBreaches: z.array(z.object({
+      id: z.string().min(1),
+      title: z.string().min(1),
+      message: z.string().min(1),
+      triggerOnExtremeSkill: z.string().optional(),
+      triggerOnClueId: z.string().optional()
+    })).optional()
+  }).optional(),
+  logMutation: z.object({
+    enabled: z.boolean().default(false),
+    maxPunchCards: z.number().int().min(1).max(16).optional(),
+    clueVersions: z.record(z.string(), z.object({
+      alphaSummary: z.string().min(1),
+      betaSummary: z.string().min(1),
+      betaTitle: z.string().optional(),
+      triggerCondition: z.object({
+        onClueId: z.string().optional(),
+        onClockId: z.string().optional(),
+        minClockValue: z.number().int().optional(),
+        onStage: NarrativeStageSchema.optional()
+      }).optional()
+    })).default({})
+  }).optional(),
+  blindZone: z.object({
+    enabled: z.boolean().default(false),
+    channelLabel: z.string().optional(),
+    sensorOfflineByLocation: z.record(z.string(), z.boolean()).optional(),
+    globalSensorOffline: z.boolean().optional()
+  }).optional(),
+  contradictionBoard: z.object({
+    enabled: z.boolean().default(false),
+    pairs: z.array(z.object({
+      id: z.string().min(1),
+      title: z.string().min(1),
+      clueAId: z.string().min(1),
+      clueBId: z.string().min(1),
+      conflictLabel: z.string().optional(),
+      resonanceHint: z.string().min(1)
+    })).default([]),
+    resonanceCost: z.object({
+      stat: z.enum(['luck', 'san', 'none']),
+      amount: z.number().int().min(0).max(20)
+    }).optional()
+  }).optional()
+});
+
 export const ModulePackSchema = z.object({
   id: z.string().min(1),
   version: z.string().default('1.0.0'),
@@ -150,7 +236,9 @@ export const ModulePackSchema = z.object({
   npcTracks: z.array(ModuleNpcTrackSchema).default([]),
   loreEntries: z.array(LoreEntryInputSchema).default([]),
   destinyEvents: z.array(DestinyCardSchema).optional(),
-  deductions: z.array(DeductionSchema).optional()
+  deductions: z.array(DeductionSchema).optional(),
+  directorHints: z.array(DirectorHintSchema).optional(),
+  metaNarrative: ModuleMetaNarrativeSchema.optional()
 });
 
 export function moduleDetails(card: CharacterCard | null) {
@@ -160,7 +248,9 @@ export function moduleDetails(card: CharacterCard | null) {
     clocks: ModuleClockSchema.array().safeParse(card?.rawExtensions.clocks).data ?? [],
     npcTracks: ModuleNpcTrackSchema.array().safeParse(card?.rawExtensions.npcTracks).data ?? [],
     destinyEvents: DestinyCardSchema.array().safeParse(card?.rawExtensions.destinyEvents).data ?? [],
-    deductions: DeductionSchema.array().safeParse(card?.rawExtensions.deductions).data ?? []
+    deductions: DeductionSchema.array().safeParse(card?.rawExtensions.deductions).data ?? [],
+    directorHints: DirectorHintSchema.array().safeParse(card?.rawExtensions.directorHints).data ?? [],
+    metaNarrative: ModuleMetaNarrativeSchema.safeParse(card?.rawExtensions.metaNarrative).data ?? null
   };
 }
 

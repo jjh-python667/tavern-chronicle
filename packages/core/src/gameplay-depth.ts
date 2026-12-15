@@ -115,7 +115,9 @@ export function depthSeed(seed?: Partial<WorldState>): Partial<WorldState> {
     ...(seed?.sceneDarkness ? { sceneDarkness: true } : {}),
     ...(typeof seed?.consecutiveFailures === 'number' ? { consecutiveFailures: seed.consecutiveFailures } : {}),
     ...(seed?.npcTrustAdvances ? { npcTrustAdvances: { ...seed.npcTrustAdvances } } : {}),
-    ...(seed?.npcSocialHits ? { npcSocialHits: { ...seed.npcSocialHits } } : {})
+    ...(seed?.npcSocialHits ? { npcSocialHits: { ...seed.npcSocialHits } } : {}),
+    ...(seed?.director !== undefined ? { director: structuredClone(seed.director) } : {}),
+    ...(seed?.meta !== undefined ? { meta: structuredClone(seed.meta) } : {})
   };
 }
 

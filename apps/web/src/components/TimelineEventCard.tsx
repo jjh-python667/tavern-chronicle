@@ -799,12 +799,70 @@ export const EventBadgeCard = memo(function EventBadgeCard({
   if (ev.eventType === 'CLUE_REVEALED') {
     return (
       <div className="chronicle-beat-in rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/12 via-[var(--bg-panel)] to-[var(--bg-panel)] px-3.5 py-2.5 text-xs space-y-1 shadow-xs">
-        <div className="font-semibold text-[var(--accent)] flex items-center gap-1.5">
+        <div className="font-semibold text-[var(--accent)] flex flex-wrap items-center gap-1.5">
           <KeyRound className="w-3.5 h-3.5" />
-          ✦ 发现关键线索：{String(p.title)}
+          <span>✦ 发现关键线索：{String(p.title)}</span>
+          {Boolean(p.failForward) && (
+            <span className="px-1.5 py-0.5 rounded bg-[var(--warning)]/20 text-[var(--warning)] text-[10px]">
+              带代价强行获取
+            </span>
+          )}
         </div>
         <div className="text-[var(--text-main)]/90 leading-relaxed">{String(p.summary)}</div>
         {renderBeginnerNote()}
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'TRUTH_BREACH_DETECTED') {
+    return (
+      <div className="rounded-xl border-2 border-[var(--danger)] bg-[var(--danger)]/12 px-3.5 py-2.5 text-xs font-mono space-y-1 shadow-xs">
+        <div className="font-bold text-[var(--danger)] flex flex-wrap items-center justify-between gap-2">
+          <span>[底层物理校验 · 不可覆写]</span>
+          <span>{String(p.title ?? '异常读数')}</span>
+        </div>
+        <div className="text-[var(--text-main)] leading-relaxed">{String(p.message ?? '')}</div>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'ANCHOR_ITEM_DEPOSITED' || ev.eventType === 'ANCHOR_ITEM_CLAIMED') {
+    const deposited = ev.eventType === 'ANCHOR_ITEM_DEPOSITED';
+    return (
+      <div className="rule-card rule-line">
+        <span className="font-semibold text-[var(--accent)]">
+          {deposited ? '📮 跨轨传输存入' : '📦 跨轨传输取走'} · {String(p.itemName ?? '')}
+        </span>
+        <span className="text-[var(--text-muted)]">
+          {String(p.actorName ?? '')}
+          {deposited && p.fromSliceId ? ` (${String(p.fromSliceId)})` : ''}
+        </span>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'PUNCH_CARD_RECORDED') {
+    return (
+      <div className="rule-card rule-line">
+        <span className="font-semibold text-[var(--accent)]">
+          🔖 已打孔留存校验快照 · {String(p.title ?? p.clueId ?? '')}
+        </span>
+        <span className="font-mono text-[10px] text-[var(--text-muted)]">{String(p.recordedHash ?? '')}</span>
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'ECHO_RESONANCE_TRIGGERED') {
+    const costAmt = Number(p.costAmount ?? 0);
+    return (
+      <div className="rounded-xl border border-[var(--accent)]/55 bg-[var(--accent-soft)]/35 px-3.5 py-2.5 text-xs space-y-1">
+        <div className="font-semibold text-[var(--accent)] flex items-center justify-between gap-2">
+          <span>⚡ 线索残响共鸣 · {String(p.title ?? '')}</span>
+          <span className="font-mono text-[10px] text-[var(--text-muted)]">
+            {costAmt > 0 ? `消耗 ${costAmt} ${String(p.costStat ?? '')}` : '免费触发'}
+          </span>
+        </div>
+        <div className="text-[var(--text-main)] leading-relaxed">{String(p.resonanceHint ?? '')}</div>
       </div>
     );
   }

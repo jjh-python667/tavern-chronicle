@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import {
+  DEDUCTION_DIFFICULTY_LIST,
   PLAY_STYLE_LIST,
   redactSensitiveText,
   classifyLlmConnectionError,
@@ -31,7 +32,7 @@ import { copyTextSafe } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 import { downloadSanitizedDiagnostics } from '../utils/diagnosticsExport';
 import { toast } from './Feedback';
-import type { CampaignMode, CampaignPlayStyle, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings, LocalRuntimeDiscovery } from '../types/api';
+import type { CampaignMode, CampaignPlayStyle, DeductionDifficulty, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings, LocalRuntimeDiscovery } from '../types/api';
 
 function ModalShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
@@ -1298,6 +1299,8 @@ export function NewCampaignModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [mode, setMode] = useState<CampaignMode>('ai_gm');
   const [playStyle, setPlayStyle] = useState<CampaignPlayStyle>('classic');
+  const [directorEnabled, setDirectorEnabled] = useState(true);
+  const [deductionDifficulty, setDeductionDifficulty] = useState<DeductionDifficulty>('classic_mystery');
   const [rulesetPackId, setRulesetPackId] = useState<'coc7e-subset' | 'dnd5e-subset'>('coc7e-subset');
   const [investigatorName, setInvestigatorName] = useState('沈砚');
   const [investigatorOccupation, setInvestigatorOccupation] = useState('考古学者');
@@ -1312,6 +1315,8 @@ export function NewCampaignModal({ onClose }: { onClose: () => void }) {
       name: name.trim(),
       mode,
       playStyle,
+      directorEnabled: deductionDifficulty === 'abyss_hardcore' ? false : directorEnabled,
+      deductionDifficulty,
       rulesetPackId,
       investigatorName,
       investigatorOccupation,
@@ -1406,6 +1411,45 @@ export function NewCampaignModal({ onClose }: { onClose: () => void }) {
             <strong className="text-[var(--text-main)]">机制与后果：</strong>
             {getPlayStyleMeta(playStyle).howItWorks} {getPlayStyleMeta(playStyle).consequence}
           </div>
+          <details className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/60 px-3 py-2 text-xs">
+            <summary className="cursor-pointer font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]">
+              更多设置（动态导演与推理档位）
+            </summary>
+            <div className="mt-2 space-y-2">
+              <div className="grid grid-cols-3 gap-1.5">
+                {DEDUCTION_DIFFICULTY_LIST.map((d) => {
+                  const active = d.id === deductionDifficulty;
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => {
+                        setDeductionDifficulty(d.id);
+                        if (d.directorForcedOff) setDirectorEnabled(false);
+                      }}
+                      className={`rounded-lg border p-1.5 text-left cursor-pointer ${
+                        active ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] bg-[var(--bg-panel)]'
+                      }`}
+                    >
+                      <div className="text-[11px] font-semibold">{d.badge} {d.name}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              <label className="flex items-center justify-between gap-2 text-[11px]">
+                <span>启用动态导演（卡关轻扶助，不改骰子概率）</span>
+                <input
+                  type="checkbox"
+                  disabled={deductionDifficulty === 'abyss_hardcore'}
+                  checked={deductionDifficulty !== 'abyss_hardcore' && directorEnabled}
+                  onChange={(e) => setDirectorEnabled(e.target.checked)}
+                />
+              </label>
+              {deductionDifficulty === 'abyss_hardcore' && (
+                <div className="text-[10px] text-[var(--warning)]">深渊硬核档将强制锁定动态导演关闭。</div>
+              )}
+            </div>
+          </details>
         </div>
 
         <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2.5">

@@ -1,6 +1,5 @@
 import { Feedback, DeskSkeleton } from './components/Feedback';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { CinematicCutsceneOverlay } from './components/CinematicCutsceneOverlay';
 import { LeftSidebar } from './components/LeftSidebar';
 import type { GuideTab } from './components/OnboardingGuideModal';
 import { RightInspector, type RightInspectorTab } from './components/RightInspector';
@@ -13,6 +12,7 @@ import { safeLocalGet, safeSessionGet } from './utils/safeStorage';
 
 const ArtGalleryModal = lazy(() => import('./components/ArtGalleryModal').then((m) => ({ default: m.ArtGalleryModal })));
 const CharacterSheetModal = lazy(() => import('./components/CharacterSheetModal').then((m) => ({ default: m.CharacterSheetModal })));
+const CinematicCutsceneOverlay = lazy(() => import('./components/CinematicCutsceneOverlay').then((m) => ({ default: m.CinematicCutsceneOverlay })));
 const JoinRoomModal = lazy(() => import('./components/JoinRoomModal').then((m) => ({ default: m.JoinRoomModal })));
 const NewCampaignModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.NewCampaignModal })));
 const SettingsModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.SettingsModal })));
@@ -390,7 +390,11 @@ export function App() {
       <Suspense fallback={null}>
         <TableVfxLayer />
       </Suspense>
-      <CinematicCutsceneOverlay />
+      {activeCutscene && (
+        <Suspense fallback={null}>
+          <CinematicCutsceneOverlay />
+        </Suspense>
+      )}
     </div>
   );
 }

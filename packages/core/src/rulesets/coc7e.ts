@@ -2,6 +2,8 @@ import { MAP_ACTIONS } from '../schemas.js';
 import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
 import { SCENARIO_ACTIONS, adjudicateScenario, applyScenarioEvent, isScenarioAction, isScenarioEvent, validateScenario } from '../scenario-state.js';
 import { GAMEPLAY_ACTIONS, adjudicateGameplay, applyGameplayEvent, depthSeed, evaluateNpcSocialOutcome, isGameplayAction, isGameplayEvent, noteResolvedCheck, resolveCheckModifiers, validateGameplay } from '../gameplay-depth.js';
+import { DIRECTOR_ACTIONS, adjudicateDirectorAction, applyDirectorEvent, isDirectorAction, isDirectorEvent, validateDirectorAction } from '../director.js';
+import { META_ACTIONS, adjudicateMetaAction, applyMetaEvent, isMetaAction, isMetaEvent, validateMetaAction } from '../meta-narrative.js';
 import { installRollFeel } from '../roll-feel.js';
 import {
   AddInvestigatorPayloadSchema,
@@ -96,6 +98,8 @@ export const Coc7eSubsetRuleset: RulesetPack = {
       ...MAP_ACTIONS,
       ...SCENARIO_ACTIONS,
       ...GAMEPLAY_ACTIONS,
+      ...DIRECTOR_ACTIONS,
+      ...META_ACTIONS,
       'SPEAK',
       'ATTEMPT_CHECK',
       'SAN_CHECK',
@@ -152,6 +156,8 @@ export const Coc7eSubsetRuleset: RulesetPack = {
     if (isMapAction(command.actionType)) return validateMap(state, command, seat);
     if (isScenarioAction(command.actionType)) return validateScenario(state, command, seat);
     if (isGameplayAction(command.actionType)) return validateGameplay(state, command, seat);
+    if (isDirectorAction(command.actionType)) return validateDirectorAction(state, command, seat);
+    if (isMetaAction(command.actionType)) return validateMetaAction(state, command, seat);
     switch (command.actionType) {
       case 'SPEAK': {
         const res = SpeakPayloadSchema.safeParse(command.payload);
@@ -371,6 +377,8 @@ export const Coc7eSubsetRuleset: RulesetPack = {
     if (isMapAction(command.actionType)) return adjudicateMap(command.actionType, command.payload);
     if (isScenarioAction(command.actionType)) return adjudicateScenario(state, command, rng);
     if (isGameplayAction(command.actionType)) return adjudicateGameplay(state, command, rng);
+    if (isDirectorAction(command.actionType)) return adjudicateDirectorAction(state, command);
+    if (isMetaAction(command.actionType)) return adjudicateMetaAction(state, command);
     switch (command.actionType) {
       case 'SPEAK': {
         const p = SpeakPayloadSchema.parse(command.payload);
@@ -521,7 +529,9 @@ export const Coc7eSubsetRuleset: RulesetPack = {
               title: p.title,
               summary: p.summary,
               unlockLoreIds: p.unlockLoreIds ?? [],
-              targetSeatId
+              targetSeatId,
+              ...(p.loopSliceId ? { loopSliceId: p.loopSliceId } : {}),
+              ...(p.failForward ? { failForward: true } : {})
             }
           }
         ];
@@ -864,6 +874,8 @@ export const Coc7eSubsetRuleset: RulesetPack = {
     if (isMapEvent(event.eventType)) return applyMapEvent(state, event);
     if (isScenarioEvent(event.eventType)) return applyScenarioEvent(state, event);
     if (isGameplayEvent(event.eventType)) return applyGameplayEvent(state, event);
+    if (isDirectorEvent(event.eventType)) return applyDirectorEvent(state, event);
+    if (isMetaEvent(event.eventType)) return applyMetaEvent(state, event);
     const next: WorldState = structuredClone(state);
     switch (event.eventType) {
       case 'DIALOGUE_SPOKEN': {
@@ -1030,7 +1042,15 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         if (clueId) {
           const existing = next.discoveredClues.find((c) => c.id === clueId);
           if (!existing) {
-            next.discoveredClues.push({ id: clueId, title, summary, visibleSeatId: targetSeatId });
+            next.discoveredClues.push({
+              id: clueId,
+              title,
+              summary,
+              visibleSeatId: targetSeatId,
+              ...(typeof event.payload.loopSliceId === 'string' && event.payload.loopSliceId
+                ? { loopSliceId: event.payload.loopSliceId }
+                : {})
+            });
           } else if (existing.visibleSeatId && !targetSeatId) {
             existing.title = title;
             existing.summary = summary;

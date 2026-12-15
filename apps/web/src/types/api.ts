@@ -6,6 +6,9 @@ import type {
   CampaignPlayStyle,
   CharacterCard,
   ContextTelemetry,
+  DeductionDifficulty,
+  DirectorState,
+  DirectorTier,
   GameEvent,
   HandoutRecord,
   InitiativeEntry,
@@ -15,8 +18,10 @@ import type {
   LlmProviderKind,
   LlmSettings,
   LoreEntry,
+  MetaNarrativeState,
   ModulePack,
   Narration,
+  NarrativeFilterStage,
   PublicLocationNode,
   Revision,
   RosterCharacterRecord,
@@ -54,6 +59,15 @@ export interface OocChatMessage {
   seatId: string;
   playerName: string;
   audience: 'gm' | 'player';
+  text: string;
+  createdAt: number;
+}
+
+export interface BlindZoneMessage {
+  id: string;
+  seatId: string;
+  playerName: string;
+  actorId?: string | null;
   text: string;
   createdAt: number;
 }
@@ -225,6 +239,7 @@ export interface CampaignStateResponse {
   activePoll?: TablePoll | null;
   pendingAssists?: TableAssist[];
   oocMessages?: OocChatMessage[];
+  blindZoneMessages?: BlindZoneMessage[];
   turnSpotlight?: TurnSpotlight | null;
   onlineMembers: OnlineMember[];
   lastTelemetry: ContextTelemetry | null;
@@ -275,6 +290,9 @@ export type {
   CampaignPlayStyle,
   CharacterCard,
   ContextTelemetry,
+  DeductionDifficulty,
+  DirectorState,
+  DirectorTier,
   GameEvent,
   HandoutRecord,
   InitiativeEntry,
@@ -284,8 +302,10 @@ export type {
   LlmProviderKind,
   LlmSettings,
   LoreEntry,
+  MetaNarrativeState,
   ModulePack,
   Narration,
+  NarrativeFilterStage,
   PublicLocationNode,
   Revision,
   RosterCharacterRecord,

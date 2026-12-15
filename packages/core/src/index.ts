@@ -28,3 +28,5 @@ export * from './templates.js';
 export * from './diagnostics.js';
 export * from './gameplay-depth.js';
 export * from './oracle-sparks.js';
+export * from './director.js';
+export * from './meta-narrative.js';

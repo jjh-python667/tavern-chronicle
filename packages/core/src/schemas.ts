@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const CampaignModeSchema = z.enum(['tavern', 'ai_gm', 'human_gm']);
 export const CampaignPlayStyleSchema = z.enum(['story', 'classic', 'roguelike', 'oneshot']);
+export const DeductionDifficultySchema = z.enum(['story_immersion', 'classic_mystery', 'abyss_hardcore']);
 export const CheckDifficultySchema = z.enum(['regular', 'hard', 'extreme']);
 export const MAP_ACTIONS = [
   'SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN', 'MOVE_MAP_TOKEN', 'REMOVE_MAP_TOKEN', 'UPDATE_MAP_FOG'
@@ -115,7 +116,17 @@ export const ActionTypeSchema = z.enum([
   'REVEAL_DESTINY_EVENT',
   'NUDGE_OMEN',
   'USE_ITEM',
-  'SUBMIT_DEDUCTION'
+  'SUBMIT_DEDUCTION',
+  'UPDATE_DIRECTOR_CONFIG',
+  'ASSIGN_LOOP_SLICE',
+  'DEPOSIT_ANCHOR_ITEM',
+  'CLAIM_ANCHOR_ITEM',
+  'SET_NARRATIVE_FILTER',
+  'EMIT_TRUTH_BREACH',
+  'PUNCH_CLUE_CARD',
+  'MUTATE_CLUE_VERSION',
+  'TOGGLE_SENSOR_ZONE',
+  'TRIGGER_ECHO_RESONANCE'
 ]);
 
 export const SpeakPayloadSchema = z.object({
@@ -189,7 +200,9 @@ export const RevealCluePayloadSchema = z.object({
   title: z.string().min(1),
   summary: z.string().min(1),
   unlockLoreIds: z.array(z.string()).optional(),
-  targetSeatId: z.string().nullable().optional()
+  targetSeatId: z.string().nullable().optional(),
+  loopSliceId: z.string().min(1).optional(),
+  failForward: z.boolean().optional()
 });
 
 export const WhisperPayloadSchema = z.object({

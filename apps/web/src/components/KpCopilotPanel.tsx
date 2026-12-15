@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
+import { DEDUCTION_DIFFICULTY_LIST, DIRECTOR_TIER_LABELS } from '@tavern/core/browser';
 import { Bot, ChevronDown, ChevronUp, Image as ImageIcon, Send, Sparkles, Target } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
+import type { DeductionDifficulty, NarrativeFilterStage } from '../types/api';
 
 export default function KpCopilotPanel() {
   const { campaignState, gmDraft, isDrafting, clearGmDraft, requestGmDraft, publishGmNarration,
-    requestCheck, shareHandout, isStreaming } = useAppStore();
+    requestCheck, shareHandout, isStreaming, updateDirectorConfig, sendTurn } = useAppStore();
   const seats = campaignState?.seats ?? [];
   const playerTargetSeats = seats.filter((s) => s.role === 'player' || s.role === 'ai_npc');
   const [gmHint, setGmHint] = useState('');
   const [gmText, setGmText] = useState('');
   const [gmTargetSeatId, setGmTargetSeatId] = useState('');
   const [kpExpanded, setKpExpanded] = useState(false);
-  const [kpTab, setKpTab] = useState<'draft' | 'check' | 'handout'>('draft');
+  const [kpTab, setKpTab] = useState<'draft' | 'check' | 'handout' | 'director'>('draft');
   const [reqTargetSeatId, setReqTargetSeatId] = useState('all');
   const [reqSkillName, setReqSkillName] = useState('侦查');
   const [reqDifficulty, setReqDifficulty] = useState<'regular' | 'hard' | 'extreme'>('regular');
@@ -82,6 +84,15 @@ export default function KpCopilotPanel() {
                 }`}
               >
                 🖼️ 发图片线索
+              </button>
+              <button
+                type="button"
+                onClick={() => setKpTab('director')}
+                className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
+                  kpTab === 'director' ? 'bg-[var(--warning)] text-black font-semibold' : 'text-[var(--text-muted)]'
+                }`}
+              >
+                🎬 隐形导演
               </button>
             </div>
           </div>
@@ -335,6 +346,196 @@ export default function KpCopilotPanel() {
           </div>
         </form>
       )}
+
+      {kpTab === 'director' && (() => {
+        const dir = campaignState?.projectedState.director;
+        const meta = campaignState?.projectedState.meta;
+        const diff = dir?.deductionDifficulty ?? campaignState?.campaign.deductionDifficulty ?? 'classic_mystery';
+        const isLockedHardcore = diff === 'abyss_hardcore' || dir?.lockedReason === 'abyss_hardcore';
+        const isLockedDisabled = !isLockedHardcore && (dir?.lockedReason === 'disabled' || dir?.enabled === false);
+        const tierLabel = dir ? DIRECTOR_TIER_LABELS[dir.tier] : DIRECTOR_TIER_LABELS.BALANCED;
+        const silentPairs = Object.entries(dir?.signals.silentPlayerTurns ?? {}).filter(([, v]) => v > 0);
+        const dirDirective = dir?.activeDirective;
+
+        return (
+          <div className="space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border)] font-semibold text-[var(--text-main)]">
+                  当前水位：{tierLabel}
+                </span>
+                {isLockedHardcore && (
+                  <span className="px-2 py-0.5 rounded bg-[var(--danger)]/15 text-[var(--danger)] font-semibold text-[11px]">
+                    深渊硬核锁定 BALANCED（零扶助）
+                  </span>
+                )}
+                {isLockedDisabled && (
+                  <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-muted)] text-[11px]">
+                    动态导演已关闭
+                  </span>
+                )}
+              </div>
+              <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                冷却：{dir && dir.cooldownRemaining > 0 ? `还需 ${dir.cooldownRemaining} 轮` : '已就绪'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5">
+              <label className="flex items-center justify-between gap-2 cursor-pointer">
+                <span className="font-medium text-[var(--text-main)]">启用动态导演（隐形微调）</span>
+                <input
+                  type="checkbox"
+                  disabled={isLockedHardcore || isStreaming}
+                  checked={!isLockedHardcore && (dir?.enabled ?? campaignState?.campaign.directorEnabled ?? true)}
+                  onChange={(e) => void updateDirectorConfig({ directorEnabled: e.target.checked })}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-muted)] shrink-0">推理档位</span>
+                <select
+                  disabled={isStreaming}
+                  value={diff}
+                  onChange={(e) =>
+                    void updateDirectorConfig({ deductionDifficulty: e.target.value as DeductionDifficulty })
+                  }
+                  className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px]"
+                >
+                  {DEDUCTION_DIFFICULTY_LIST.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.badge} {d.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {dir && (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
+                  <div className="rounded border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5">
+                    <div className="text-[var(--text-muted)]">无关键线索轮次</div>
+                    <div className="font-mono font-semibold text-[var(--text-main)]">{dir.signals.turnsSinceKeyClue}</div>
+                  </div>
+                  <div className="rounded border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5">
+                    <div className="text-[var(--text-muted)]">连续失败</div>
+                    <div className="font-mono font-semibold text-[var(--text-main)]">{dir.signals.recentFailStreak}</div>
+                  </div>
+                  <div className="rounded border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5">
+                    <div className="text-[var(--text-muted)]">全队平均资源</div>
+                    <div className="font-mono font-semibold text-[var(--text-main)]">
+                      {Math.round(dir.signals.avgResourceRatio * 100)}%
+                    </div>
+                  </div>
+                  <div className="rounded border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5">
+                    <div className="text-[var(--text-muted)]">静默玩家席位</div>
+                    <div className="font-mono font-semibold text-[var(--text-main)] truncate">
+                      {silentPairs.length > 0 ? silentPairs.map(([s, n]) => `${s}:${n}`).join(', ') : '无'}
+                    </div>
+                  </div>
+                </div>
+
+                {dirDirective && (
+                  <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] p-2 space-y-1 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span>
+                        <strong>Fail-Forward：</strong>
+                        {dirDirective.failForwardEnabled ? '开启（关键线索带代价给牌）' : '关闭'}
+                      </span>
+                      <span>
+                        <strong>节奏修正：</strong>
+                        时钟 {dirDirective.pacingAdjustment.clockDeltaMod >= 0 ? `+${dirDirective.pacingAdjustment.clockDeltaMod}` : dirDirective.pacingAdjustment.clockDeltaMod}
+                      </span>
+                      {dirDirective.spotlightTarget && (
+                        <span className="text-[var(--accent)]">
+                          <strong>聚光灯：</strong>
+                          {dirDirective.spotlightTarget.actorName}（已静默 {dirDirective.spotlightTarget.silentTurns} 轮）
+                        </span>
+                      )}
+                    </div>
+                    {dirDirective.activeHint && (
+                      <div className="text-[var(--accent)]">
+                        <strong>解锁提示 [{dirDirective.activeHint.tier}]：</strong>
+                        {dirDirective.activeHint.text}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {dir.history.length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-semibold text-[var(--text-muted)]">介入变更记录 ({dir.history.length})</div>
+                    <div className="max-h-28 overflow-y-auto space-y-1 pr-1">
+                      {dir.history.slice(-8).reverse().map((h, idx) => (
+                        <div key={idx} className="rounded border border-[var(--border)]/70 bg-[var(--bg-elevated)] px-2 py-1 text-[10px]">
+                          <span className="font-mono font-semibold">R{h.round}</span> · {h.fromTier} → {h.toTier} · {h.reason}
+                          {h.levers.length > 0 && <span className="text-[var(--text-muted)]">（{h.levers.join('；')}）</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {meta && (meta.narrativeFilter?.enabled || meta.blindZone?.enabled || meta.loopSlice?.enabled) && (
+              <div className="rounded-lg border border-[var(--warning)]/35 bg-[var(--warning)]/5 p-2 space-y-1.5 text-[11px]">
+                <div className="font-semibold text-[var(--warning)]">元叙事控制台（仅 KP 可见）</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {meta.narrativeFilter?.enabled && (
+                    <label className="inline-flex items-center gap-1.5">
+                      <span>叙述滤镜：</span>
+                      <select
+                        disabled={isStreaming}
+                        value={meta.narrativeFilter.stage}
+                        onChange={(e) =>
+                          void sendTurn({
+                            directCommand: {
+                              actionType: 'SET_NARRATIVE_FILTER',
+                              seatRole: 'gm',
+                              payload: { stage: e.target.value as NarrativeFilterStage }
+                            }
+                          })
+                        }
+                        className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-0.5"
+                      >
+                        <option value="disguised">伪装 (disguised)</option>
+                        <option value="glitching">裂隙 (glitching)</option>
+                        <option value="exposed">撕破面具 (exposed)</option>
+                      </select>
+                    </label>
+                  )}
+                  {meta.blindZone?.enabled && (
+                    <button
+                      type="button"
+                      disabled={isStreaming}
+                      onClick={() =>
+                        void sendTurn({
+                          directCommand: {
+                            actionType: 'TOGGLE_SENSOR_ZONE',
+                            seatRole: 'gm',
+                            payload: {
+                              global: !meta.blindZone?.globalSensorOffline,
+                              offline: !meta.blindZone?.globalSensorOffline
+                            }
+                          }
+                        })
+                      }
+                      className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] cursor-pointer"
+                    >
+                      全局传感器：{meta.blindZone.globalSensorOffline ? '已离线（盲区开启）' : '在线监控'}
+                    </button>
+                  )}
+                  {meta.loopSlice?.enabled && (
+                    <span className="text-[var(--text-muted)]">
+                      轮回切片：{Object.entries(meta.loopSlice.seatSlices).map(([k, v]) => `${k}=${v}`).join(' · ') || meta.loopSlice.defaultSliceId}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
         </div>
       )}
     </div>

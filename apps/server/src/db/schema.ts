@@ -7,6 +7,8 @@ export function initSchema(db: DatabaseSync): void {
       name TEXT NOT NULL,
       mode TEXT NOT NULL,
       play_style TEXT NOT NULL DEFAULT 'classic',
+      director_enabled INTEGER NOT NULL DEFAULT 1,
+      deduction_difficulty TEXT NOT NULL DEFAULT 'classic_mystery',
       ruleset_pack_id TEXT NOT NULL,
       ruleset_version TEXT NOT NULL,
       active_branch_id TEXT NOT NULL,
@@ -223,5 +225,11 @@ export function initSchema(db: DatabaseSync): void {
   const campColNames = new Set(campCols.map((c) => c.name));
   if (!campColNames.has('play_style')) {
     db.exec("ALTER TABLE campaigns ADD COLUMN play_style TEXT NOT NULL DEFAULT 'classic'");
+  }
+  if (!campColNames.has('director_enabled')) {
+    db.exec('ALTER TABLE campaigns ADD COLUMN director_enabled INTEGER NOT NULL DEFAULT 1');
+  }
+  if (!campColNames.has('deduction_difficulty')) {
+    db.exec("ALTER TABLE campaigns ADD COLUMN deduction_difficulty TEXT NOT NULL DEFAULT 'classic_mystery'");
   }
 }

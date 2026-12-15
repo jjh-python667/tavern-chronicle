@@ -1,7 +1,7 @@
 import { toast } from '../components/Feedback';
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { getPlayStyleMeta } from '@tavern/core/browser';
+import { getDeductionDifficultyMeta, getPlayStyleMeta } from '@tavern/core/browser';
 import {
   Check,
   CheckCircle2,
@@ -311,6 +311,22 @@ export function RoomModal({
                   {allowJoin ? '开放加入' : '已锁定'}
                 </button>
               </div>
+              {(() => {
+                const diffMeta = getDeductionDifficultyMeta(campaignState?.campaign.deductionDifficulty);
+                const dirOn =
+                  campaignState?.campaign.deductionDifficulty !== 'abyss_hardcore' &&
+                  campaignState?.campaign.directorEnabled !== false;
+                return (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[var(--text-main)]">
+                      {diffMeta.badge} {diffMeta.name}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[var(--text-muted)]">
+                      动态导演：{dirOn ? '开启' : '关闭'}
+                    </span>
+                  </div>
+                );
+              })()}
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-2xl font-bold tracking-widest text-[var(--accent)]">{roomCode}</span>
                 <div className="flex gap-1.5">

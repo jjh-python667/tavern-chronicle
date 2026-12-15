@@ -22,6 +22,8 @@ const ArchivePayloadSchema = z.object({
     name: z.string().min(1),
     mode: z.enum(['tavern', 'ai_gm', 'human_gm']),
     play_style: z.enum(['story', 'classic', 'roguelike', 'oneshot']).optional(),
+    director_enabled: z.number().int().min(0).max(1).optional().default(1),
+    deduction_difficulty: z.enum(['story_immersion', 'classic_mystery', 'abyss_hardcore']).optional().default('classic_mystery'),
     ruleset_pack_id: z.string().min(1),
     ruleset_version: z.string().min(1),
     active_branch_id: z.string().min(1),
@@ -247,7 +249,9 @@ const snapshotSchema = z.object({
   sceneDarkness: z.boolean().optional(),
   consecutiveFailures: z.number().int().min(0).optional(),
   npcTrustAdvances: z.record(z.string(), z.number().int().min(0)).optional(),
-  npcSocialHits: z.record(z.string(), z.number().int().min(0)).optional()
+  npcSocialHits: z.record(z.string(), z.number().int().min(0)).optional(),
+  director: z.record(z.string(), z.unknown()).optional(),
+  meta: z.record(z.string(), z.unknown()).optional()
 });
 
 // Remap structural references only. User-authored prose and actor/skill dictionary keys are local to a campaign.
@@ -263,6 +267,11 @@ function prepareHistory(data: ArchiveData, seatMap: Map<string, string>, assetMa
   function remap(json: string, eventType?: string) {
     return JSON.parse(json, (key, value) => {
       if (eventType === 'CHECK_REQUESTED' && key === 'targetSeatId' && value === 'all') return value;
+      if ((key === 'seatSlices' || key === 'silentPlayerTurns') && value && typeof value === 'object' && !Array.isArray(value)) {
+        return Object.fromEntries(
+          Object.entries(value as Record<string, unknown>).map(([k, v]) => [seatMap.get(k) ?? k, v])
+        );
+      }
       const ids = references.get(key);
       return ids && typeof value === 'string' ? requireReference(ids, value) : value;
     });
@@ -393,6 +402,8 @@ export function exportCampaignArchive(repo: Repository, campaignId: string): {
       name: String(campRow.name),
       mode: String(campRow.mode),
       play_style: String(campRow.play_style || 'classic'),
+      director_enabled: campRow.director_enabled === undefined ? 1 : Number(campRow.director_enabled) ? 1 : 0,
+      deduction_difficulty: String(campRow.deduction_difficulty || 'classic_mystery'),
       ruleset_pack_id: String(campRow.ruleset_pack_id),
       ruleset_version: String(campRow.ruleset_version),
       active_branch_id: String(campRow.active_branch_id),
@@ -561,13 +572,15 @@ function restoreCampaign(repo: Repository, data: ArchiveData): Campaign {
     }
 
     db.prepare(
-      `INSERT INTO campaigns (id, name, mode, play_style, ruleset_pack_id, ruleset_version, active_branch_id, character_id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO campaigns (id, name, mode, play_style, director_enabled, deduction_difficulty, ruleset_pack_id, ruleset_version, active_branch_id, character_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       newCampaignId,
       data.campaign.name,
       data.campaign.mode,
       data.campaign.play_style ?? 'classic',
+      data.campaign.deduction_difficulty === 'abyss_hardcore' ? 0 : (data.campaign.director_enabled ?? 1),
+      data.campaign.deduction_difficulty ?? 'classic_mystery',
       data.campaign.ruleset_pack_id,
       data.campaign.ruleset_version,
       newActiveBranchId,

@@ -5,6 +5,7 @@ import { resolvePosterArtwork } from '../utils/artworkManifest';
 import { useEffect, useState } from 'react';
 import type { ModuleValidationReport } from '@tavern/core';
 import {
+  DEDUCTION_DIFFICULTY_LIST,
   PLAY_STYLE_LIST,
   TEMPLATE_BESTIARY_PACK_JSON,
   TEMPLATE_CHARACTER_JSON,
@@ -34,7 +35,7 @@ import {
 } from 'lucide-react';
 import { apiJson, copyTextSafe, generateClientId } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
-import type { CampaignMode, CampaignPlayStyle, ModuleListItem, ModulePack } from '../types/api';
+import type { CampaignMode, CampaignPlayStyle, DeductionDifficulty, ModuleListItem, ModulePack } from '../types/api';
 import { MODE_EXPLAINERS } from '../utils/beginnerGuide';
 import { ModuleEditor } from './ModuleEditor';
 
@@ -237,6 +238,8 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
   const [moduleSearch, setModuleSearch] = useState('');
   const [launchModeByMod, setLaunchModeByMod] = useState<Record<string, CampaignMode>>({});
   const [launchPlayStyle, setLaunchPlayStyle] = useState<CampaignPlayStyle>('classic');
+  const [launchDirectorEnabled, setLaunchDirectorEnabled] = useState(true);
+  const [launchDeductionDiff, setLaunchDeductionDiff] = useState<DeductionDifficulty>('classic_mystery');
   const [mdText, setMdText] = useState('');
   const [mdTitle, setMdTitle] = useState('');
   const [copiedTpl, setCopiedTpl] = useState(false);
@@ -297,7 +300,9 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
     try {
       await launchModule(modId, {
         mode: launchModeByMod[modId] ?? fallbackMode,
-        playStyle: launchPlayStyle
+        playStyle: launchPlayStyle,
+        directorEnabled: launchDeductionDiff === 'abyss_hardcore' ? false : launchDirectorEnabled,
+        deductionDifficulty: launchDeductionDiff
       });
       onClose();
     } catch (err) {
@@ -630,6 +635,43 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                   <strong className="text-[var(--text-main)]">模式说明：</strong>
                   {getPlayStyleMeta(launchPlayStyle).howItWorks} {getPlayStyleMeta(launchPlayStyle).consequence}
                 </div>
+                <details className="pt-1 border-t border-[var(--border)]/60 text-[11px]">
+                  <summary className="cursor-pointer font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]">
+                    更多设置（动态导演与推理档位）
+                  </summary>
+                  <div className="mt-2 space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                      {DEDUCTION_DIFFICULTY_LIST.map((d) => {
+                        const active = d.id === launchDeductionDiff;
+                        return (
+                          <button
+                            key={d.id}
+                            type="button"
+                            onClick={() => {
+                              setLaunchDeductionDiff(d.id);
+                              if (d.directorForcedOff) setLaunchDirectorEnabled(false);
+                            }}
+                            className={`rounded-lg border p-2 text-left cursor-pointer ${
+                              active ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] bg-[var(--bg-panel)]'
+                            }`}
+                          >
+                            <div className="text-[11px] font-semibold">{d.badge} {d.name}</div>
+                            <div className="text-[10px] text-[var(--text-muted)] leading-snug mt-0.5">{d.tagline}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <label className="flex items-center justify-between gap-2 text-[11px]">
+                      <span>动态导演（卡关时分级线索/代价推进，严禁暗改骰子）</span>
+                      <input
+                        type="checkbox"
+                        disabled={launchDeductionDiff === 'abyss_hardcore'}
+                        checked={launchDeductionDiff !== 'abyss_hardcore' && launchDirectorEnabled}
+                        onChange={(e) => setLaunchDirectorEnabled(e.target.checked)}
+                      />
+                    </label>
+                  </div>
+                </details>
               </div>
 
               <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/70 px-3.5 py-2.5 text-[11px] text-[var(--text-muted)] leading-relaxed grid grid-cols-1 sm:grid-cols-2 gap-2">

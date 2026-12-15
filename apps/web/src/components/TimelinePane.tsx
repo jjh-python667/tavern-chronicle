@@ -44,12 +44,13 @@ import { useAppStore } from '../store/useAppStore';
 import { AmbientControl } from './AmbientControl';
 import { ClockDial } from './ClockDial';
 import { DiceStageOverlay } from './DiceStageOverlay';
-import { PartyPollBar } from './PartyPollBar';
 import { SceneStageBanner } from './SceneStageBanner';
 import { ChronicleProse } from './ChronicleProse';
 import { EventBadgeCard } from './TimelineEventCard';
 
+const PartyPollBar = lazy(() => import('./PartyPollBar').then((m) => ({ default: m.PartyPollBar })));
 const KpCopilotPanel = lazy(() => import('./KpCopilotPanel'));
+const BlindZoneChannel = lazy(() => import('./BlindZoneChannel'));
 const TutorialQuestHud = lazy(() => import('./TutorialQuestHud').then((m) => ({ default: m.TutorialQuestHud })));
 const ExplorationMap = lazy(() => import('./ExplorationMap').then((m) => ({ default: m.ExplorationMap })));
 const TacticalTable = lazy(() => import('./TacticalTable').then((m) => ({ default: m.TacticalTable })));
@@ -1264,10 +1265,18 @@ export function TimelinePane({
             <Suspense fallback={null}><KpCopilotPanel /></Suspense>
           )}
 
-          <PartyPollBar
-            composerOpen={pollComposerOpen}
-            onCloseComposer={() => setPollComposerOpen(false)}
-          />
+          {projectedState.meta?.blindZone?.enabled && (
+            <Suspense fallback={null}><BlindZoneChannel /></Suspense>
+          )}
+
+          {(activePoll || pollComposerOpen) && (
+            <Suspense fallback={null}>
+              <PartyPollBar
+                composerOpen={pollComposerOpen}
+                onCloseComposer={() => setPollComposerOpen(false)}
+              />
+            </Suspense>
+          )}
 
           {typingMembers.length > 0 && (
             <div className="flex items-center gap-1.5 text-[11px] text-[var(--accent)] px-1">

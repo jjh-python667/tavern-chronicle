@@ -8,7 +8,8 @@ import {
   filterEventsByAudience,
   moduleDetails,
   parseSlashCommand,
-  projectWorldStateForAudience
+  projectWorldStateForAudience,
+  resolveActiveLoopSliceId
 } from '@tavern/core';
 import type {
   ActionType,
@@ -655,7 +656,13 @@ export class TurnOrchestrator {
             'UPDATE_NPC_ATTITUDE',
             'DRAW_DESTINY',
             'REVEAL_DESTINY_EVENT',
-            'NUDGE_OMEN'
+            'NUDGE_OMEN',
+            'UPDATE_DIRECTOR_CONFIG',
+            'ASSIGN_LOOP_SLICE',
+            'SET_NARRATIVE_FILTER',
+            'EMIT_TRUTH_BREACH',
+            'MUTATE_CLUE_VERSION',
+            'TOGGLE_SENSOR_ZONE'
           ].includes(actionType)
         ) {
           throw new ForbiddenError(`玩家席位无权直接执行 ${actionType}`);
@@ -678,7 +685,11 @@ export class TurnOrchestrator {
           'RESOLVE_DESTINY_CHOICE',
           'INTERVENE_DESTINY',
           'USE_ITEM',
-          'SUBMIT_DEDUCTION'
+          'SUBMIT_DEDUCTION',
+          'DEPOSIT_ANCHOR_ITEM',
+          'CLAIM_ANCHOR_ITEM',
+          'PUNCH_CLUE_CARD',
+          'TRIGGER_ECHO_RESONANCE'
         ].includes(actionType)
       ) {
         if (callerIsPlayerSeat || !payload.actorId) {
@@ -743,7 +754,8 @@ export class TurnOrchestrator {
         payload = { actorId: defaultActorId, actorName: actingActorName, text: parsed.text };
       } else {
         // Path A: Natural language AI-GM Two-Phase Intent Proposal (GM audience)
-        const intent = prepareIntent(characterCard, loreEntries, state, defaultActorId, parsed.text);
+        const activeSliceId = resolveActiveLoopSliceId(state, seatId, defaultActorId);
+        const intent = prepareIntent(characterCard, loreEntries, state, defaultActorId, parsed.text, activeSliceId);
         const skipJudge = canSkipRedundantJudgeCall({
           isSingleModel: isSingleModelPreset(settings),
           hasAdapterOverride: Boolean(this.adapterOverride),
@@ -780,7 +792,8 @@ export class TurnOrchestrator {
             userPersonaName: settings.userPersonaName,
             userPersonaDesc: settings.userPersonaDesc,
             asyncRollingSummary: asyncSummary,
-            excludedCrossBranchCount
+            excludedCrossBranchCount,
+            activeLoopSliceId: activeSliceId
           });
 
           let proposal: IntentProposal;
@@ -916,7 +929,17 @@ export class TurnOrchestrator {
       'UPDATE_NPC_ATTITUDE',
       'DRAW_DESTINY',
       'SPEND_MOMENTUM',
-      'NUDGE_OMEN'
+      'NUDGE_OMEN',
+      'UPDATE_DIRECTOR_CONFIG',
+      'ASSIGN_LOOP_SLICE',
+      'SET_NARRATIVE_FILTER',
+      'EMIT_TRUTH_BREACH',
+      'MUTATE_CLUE_VERSION',
+      'TOGGLE_SENSOR_ZONE',
+      'PUNCH_CLUE_CARD',
+      'DEPOSIT_ANCHOR_ITEM',
+      'CLAIM_ANCHOR_ITEM',
+      'TRIGGER_ECHO_RESONANCE'
     ].includes(actionType);
     const skipAiNarratorForHumanGm =
       campaign.mode === 'human_gm';
@@ -995,6 +1018,13 @@ export class TurnOrchestrator {
     emit({ event: 'stage', data: { stage: 'narrating', label: narratingLabel } });
     this.hub?.broadcastStageStatus(campaign.id, branch.id, 'narrating', narratingLabel);
 
+    const updatedSliceId = resolveActiveLoopSliceId(commitRes.state, actingSeat.id, defaultActorId);
+    const nf = commitRes.state.meta?.narrativeFilter;
+    const narrativeFilterPrompt =
+      nf?.enabled && nf.stagePrompts?.[nf.stage]
+        ? `[元叙事叙述滤镜 · ${nf.personaName || '叙事中枢'} (${nf.stage})]\n${nf.stagePrompts[nf.stage]}`
+        : null;
+
     const baseNarratorLimit = resolveContextWindowForRole(settings, 'narrator');
     const buildNarratorCtx = (tokenLimit: number, extraSystemHint?: string) =>
       assembleContext({
@@ -1018,7 +1048,10 @@ export class TurnOrchestrator {
         narrationLength: settings.narrationLength,
         narrationTone: settings.narrationTone,
         asyncRollingSummary: activeAsyncSummary,
-        excludedCrossBranchCount
+        excludedCrossBranchCount,
+        activeLoopSliceId: updatedSliceId,
+        directorDirective: commitRes.state.director?.activeDirective ?? null,
+        narrativeFilterPrompt
       });
 
     let finalTelemetry: ContextTelemetry | null = null;
@@ -1134,6 +1167,20 @@ export class TurnOrchestrator {
     emit({ event: 'stage', data: { stage: 'narrating', label: swipeLabel } });
 
     const baseSwipeLimit = resolveContextWindowForRole(settings, 'narrator');
+    const swipeCmdRec = rev.commandId ? this.repo.getCommandRecord(rev.commandId) : null;
+    const swipeActorId = revEvents
+      .map((e) => e.payload.actorId)
+      .find((v): v is string => typeof v === 'string' && v.length > 0);
+    const swipeSliceFromEvent = revEvents
+      .map((e) => e.payload._loopSliceId)
+      .find((v): v is string => typeof v === 'string' && v.length > 0);
+    const swipeLoopSliceId =
+      swipeSliceFromEvent ?? resolveActiveLoopSliceId(state, swipeCmdRec?.seatId, swipeActorId);
+    const swipeNf = state.meta?.narrativeFilter;
+    const swipeNarrativeFilterPrompt =
+      swipeNf?.enabled && swipeNf.stagePrompts?.[swipeNf.stage]
+        ? `[元叙事叙述滤镜 · ${swipeNf.personaName || '叙事中枢'} (${swipeNf.stage})]\n${swipeNf.stagePrompts[swipeNf.stage]}`
+        : null;
     const swipeResult = await this.generateResilientNarration({
       adapter: adapters.narrator,
       settings,
@@ -1164,7 +1211,10 @@ export class TurnOrchestrator {
           narrationLength: settings.narrationLength,
           narrationTone: settings.narrationTone,
           asyncRollingSummary: activeAsyncSummary,
-          excludedCrossBranchCount: Math.max(0, totalCampaignRevs - ancestry.length)
+          excludedCrossBranchCount: Math.max(0, totalCampaignRevs - ancestry.length),
+          activeLoopSliceId: swipeLoopSliceId,
+          directorDirective: state.director?.activeDirective ?? null,
+          narrativeFilterPrompt: swipeNarrativeFilterPrompt
         }),
       onDelta: (delta) => {
         emit({ event: 'narration_delta', data: { delta } });
@@ -1554,7 +1604,13 @@ export class TurnOrchestrator {
 
     const projectedState = projectWorldStateForAudience(state, audience, effectiveSeatId);
     if (audience !== 'gm') {
-      projectedState.discoveredClues = Array.from(visibleClueMap.values());
+      const stateClueById = new Map(projectedState.discoveredClues.map((c) => [c.id, c]));
+      projectedState.discoveredClues = Array.from(visibleClueMap.values()).map((c) => {
+        const live = stateClueById.get(c.id);
+        return live
+          ? { ...c, title: live.title, summary: live.summary, ...(live.loopSliceId ? { loopSliceId: live.loopSliceId } : {}) }
+          : c;
+      });
       projectedState.handouts = Array.from(visibleHandoutMap.values());
     }
 
@@ -1588,6 +1644,7 @@ export class TurnOrchestrator {
     const narrations = this.repo.getNarrationsByRevision(ancestry.map(r => r.id), edits);
     const byRevision = new Map<string, typeof visibleEvents>();
     for (const e of visibleEvents) {
+      if (e.eventType === 'DIRECTOR_UPDATED' || e.eventType === 'DIRECTOR_CONFIG_UPDATED') continue;
       const group = byRevision.get(e.revisionId) ?? [];
       group.push(edits.has(e.id) ? { ...e, payload: { ...e.payload, text: edits.get(e.id) } } : e);
       byRevision.set(e.revisionId, group);
@@ -1635,6 +1692,7 @@ export class TurnOrchestrator {
       oocMessages: this.hub?.getOocMessages(campaign.id) ?? [],
       turnSpotlight: this.hub?.getTurnSpotlight(campaign.id, activeBranch.id) ?? null,
       onlineMembers: this.hub?.getOnlineMembers(campaign.id) ?? [],
+      blindZoneMessages: this.hub?.getBlindZoneMessages(campaign.id, activeBranch.id) ?? [],
       lastTelemetry: audience === 'gm' ? this.getLastTelemetry(campaign.id) : null
     };
   }
@@ -1730,6 +1788,8 @@ export class TurnOrchestrator {
             lines.push(`> 🃏 **命运事件卡**：【${String(p.title)}】${String(p.summary ?? '')}`);
           } else if (ev.eventType === 'MOMENTUM_SPENT') {
             lines.push(`> 🔥 **燃放势头**：${String(p.actorName)} 消耗 1 点团队势头（${String(p.purpose ?? '强化检定')}）`);
+          } else if (ev.eventType === 'TRUTH_BREACH_DETECTED') {
+            lines.push(`> 🟥 **底层物理校验**：${String(p.title)} —— ${String(p.message)}`);
           }
         }
         if (item.activeNarration) {
@@ -1737,6 +1797,15 @@ export class TurnOrchestrator {
           if (cleanNar) {
             lines.push('', cleanNar);
           }
+        }
+        lines.push('');
+      }
+
+      const directorLog = audience === 'gm' ? (view.projectedState.director?.history ?? []) : [];
+      if (directorLog.length > 0) {
+        lines.push('## 隐形导演介入日志 (AI Director)', '');
+        for (const h of directorLog) {
+          lines.push(`- 回合 ${h.round} · ${h.fromTier} -> ${h.toTier} · ${h.reason}（${h.levers.join('；')}）`);
         }
         lines.push('');
       }

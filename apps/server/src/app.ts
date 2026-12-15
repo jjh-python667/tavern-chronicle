@@ -12,6 +12,7 @@ import {
   isMapAction,
   CampaignModeSchema,
   CampaignPlayStyleSchema,
+  DeductionDifficultySchema,
   DEMO_COC_INVESTIGATOR,
   InvestigatorStateSchema,
   LiveDiceSource,
@@ -25,7 +26,9 @@ import {
   generateDnd5eHero,
   importCharacterCard,
   importWorldInfoJson,
+  isCurrentLocationSensorOffline,
   listRulesetPacks,
+  moduleDetails,
   parseMarkdownScenario,
   sanitizeApiKey,
   sanitizeBaseUrl,
@@ -625,6 +628,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       name: z.string().min(1),
       mode: z.enum(['ai_gm', 'human_gm']),
       playStyle: CampaignPlayStyleSchema.optional(),
+      directorEnabled: z.boolean().optional(),
+      deductionDifficulty: DeductionDifficultySchema.optional(),
       rulesetPackId: z.enum(['coc7e-subset', 'dnd5e-subset']),
       investigatorName: z.string().optional(),
       investigatorOccupation: z.string().optional(),
@@ -649,6 +654,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       name: b.name,
       mode: b.mode,
       playStyle: b.playStyle ?? 'classic',
+      directorEnabled: b.directorEnabled,
+      deductionDifficulty: b.deductionDifficulty,
       rulesetPackId: b.rulesetPackId,
       investigator,
       openingNarration: b.openingNarration
@@ -688,6 +695,87 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     }
     hub.broadcastRefresh(id, campaign.activeBranchId);
     return { campaign };
+  });
+
+  app.patch('/api/campaigns/:id/director', async (req) => {
+    assertHost(req);
+    const { id } = req.params as { id: string };
+    const Body = z.object({
+      directorEnabled: z.boolean().optional(),
+      deductionDifficulty: DeductionDifficultySchema.optional()
+    });
+    const b = Body.parse(req.body ?? {});
+    const existing = repo.getCampaign(id);
+    if (!existing) throw new NotFoundError(`找不到战役: ${id}`);
+    const campaign = repo.updateCampaignDirectorConfig(id, b);
+    const branch = repo.getBranch(campaign.activeBranchId);
+    const seats = repo.getSeats(id);
+    const gmSeat = seats.find((s) => s.role === 'gm') ?? seats[0];
+    if (branch && gmSeat) {
+      const commitRes = repo.commitCommandAtomic({
+        commandId: `cmd_dir_${randomUUID().slice(0, 10)}`,
+        campaignId: id,
+        branchId: branch.id,
+        expectedRevisionId: branch.headRevisionId,
+        seatId: gmSeat.id,
+        actionType: 'UPDATE_DIRECTOR_CONFIG',
+        payload: {
+          enabled: campaign.directorEnabled,
+          deductionDifficulty: campaign.deductionDifficulty
+        }
+      });
+      hub.broadcastHeadUpdated(id, branch.id, commitRes.revision.id);
+      hub.broadcastAdjudicated(id, {
+        branchId: branch.id,
+        revision: commitRes.revision,
+        events: commitRes.events,
+        state: commitRes.state
+      });
+    }
+    hub.broadcastRefresh(id, campaign.activeBranchId);
+    return { campaign };
+  });
+
+  app.get('/api/campaigns/:id/blind-zone', async (req) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    const camp = repo.getCampaign(id);
+    if (!camp) throw new NotFoundError(`找不到战役: ${id}`);
+    const query = req.query as { branchId?: string };
+    const branchId =
+      caller.kind === 'seat' ? camp.activeBranchId : (query.branchId || camp.activeBranchId);
+    return { messages: hub.getBlindZoneMessages(id, branchId) };
+  });
+
+  app.post('/api/campaigns/:id/blind-zone', async (req) => {
+    const { id } = req.params as { id: string };
+    const caller = resolveCaller(req, id);
+    const camp = repo.getCampaign(id);
+    if (!camp) throw new NotFoundError(`找不到战役: ${id}`);
+    const Body = z.object({
+      text: z.string().trim().min(1).max(320),
+      branchId: z.string().min(1).optional()
+    });
+    const b = Body.parse(req.body);
+    const branchId =
+      caller.kind === 'seat' ? camp.activeBranchId : (b.branchId || camp.activeBranchId);
+    const branch = repo.getBranch(branchId);
+    if (!branch || branch.campaignId !== id) throw new NotFoundError(`找不到分支: ${branchId}`);
+    const { state } = repo.reconstructStateAtRevision(camp, branch.headRevisionId);
+    const charCard = repo.getCharacter(camp.characterId);
+    const locations = moduleDetails(charCard).locations;
+    if (!isCurrentLocationSensorOffline(state, locations)) {
+      throw new ValidationFailedError('当前区域传感器仍在线，尚未进入物理盲区频道');
+    }
+    const seats = repo.getSeats(id);
+    const actingSeat = seats.find((s) => s.id === caller.seatId) ?? seats.find((s) => s.role === 'player') ?? seats[0];
+    const message = hub.postBlindZoneHttpMessage(id, branch.id, {
+      seatId: actingSeat?.id ?? 'host',
+      playerName: caller.playerName,
+      actorId: actingSeat?.actorId ?? null,
+      text: b.text
+    });
+    return { message };
   });
 
   app.patch('/api/campaigns/:id/character', async (req) => {
@@ -933,6 +1021,21 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         if (msg.type === 'offer_assist') hub.offerAssist(connection, msg);
         if (msg.type === 'consume_assist') hub.consumeAssist(connection, msg);
         if (msg.type === 'ooc_chat') hub.sendOocChat(connection, msg);
+        if (msg.type === 'blind_zone_chat') {
+          const campNow = repo.getCampaign(id);
+          const brNow = campNow ? repo.getBranch(connection.branchId) : null;
+          let offlineOk = false;
+          if (campNow && brNow && brNow.campaignId === id) {
+            const { state: stNow } = repo.reconstructStateAtRevision(campNow, brNow.headRevisionId);
+            const charNow = repo.getCharacter(campNow.characterId);
+            offlineOk = isCurrentLocationSensorOffline(stNow, moduleDetails(charNow).locations);
+          }
+          const seatObj = repo.getSeats(id).find((s) => s.id === connection.seatId);
+          hub.sendBlindZoneChat(connection, msg, {
+            allowWhenSensorOffline: offlineOk,
+            actorId: seatObj?.actorId ?? null
+          });
+        }
         if (msg.type === 'table_reaction') hub.sendReaction(connection, msg);
         if (msg.type === 'turn_spotlight') hub.setTurnSpotlight(connection, msg, caller.isHost || caller.isGmAuthorized);
       } catch {
@@ -993,6 +1096,12 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         'DRAW_DESTINY',
         'REVEAL_DESTINY_EVENT',
         'NUDGE_OMEN',
+        'UPDATE_DIRECTOR_CONFIG',
+        'ASSIGN_LOOP_SLICE',
+        'SET_NARRATIVE_FILTER',
+        'EMIT_TRUTH_BREACH',
+        'MUTATE_CLUE_VERSION',
+        'TOGGLE_SENSOR_ZONE',
         'SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN', 'REMOVE_MAP_TOKEN', 'UPDATE_MAP_FOG'
       ].includes(body.directCommand.actionType)
     ) {
@@ -1426,7 +1535,9 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const Body = z.object({
       name: z.string().optional(),
       mode: CampaignModeSchema.optional(),
-      playStyle: CampaignPlayStyleSchema.optional()
+      playStyle: CampaignPlayStyleSchema.optional(),
+      directorEnabled: z.boolean().optional(),
+      deductionDifficulty: DeductionDifficultySchema.optional()
     });
     const b = Body.parse(req.body ?? {});
     const mod = repo.getModulePack(moduleId);
@@ -1435,7 +1546,9 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       modulePack: mod,
       name: b.name,
       mode: b.mode,
-      playStyle: b.playStyle
+      playStyle: b.playStyle,
+      directorEnabled: b.directorEnabled,
+      deductionDifficulty: b.deductionDifficulty
     });
     return { campaign };
   });
@@ -1443,14 +1556,18 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   app.post('/api/tutorial/launch', async (req) => {
     assertHost(req);
     const Body = z.object({
-      playStyle: CampaignPlayStyleSchema.optional()
+      playStyle: CampaignPlayStyleSchema.optional(),
+      directorEnabled: z.boolean().optional(),
+      deductionDifficulty: DeductionDifficultySchema.optional()
     });
     const b = Body.parse(req.body ?? {});
     const campaign = repo.createCampaignFromModule({
       modulePack: TUTORIAL_MODULE_PACK,
       name: TUTORIAL_MODULE_PACK.title,
       mode: 'ai_gm',
-      playStyle: b.playStyle ?? 'story'
+      playStyle: b.playStyle ?? 'story',
+      directorEnabled: b.directorEnabled,
+      deductionDifficulty: b.deductionDifficulty
     });
     return { campaign };
   });

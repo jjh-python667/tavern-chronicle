@@ -1,3 +1,6 @@
+import type { DeductionDifficulty, DirectorAction, DirectorState } from './director.js';
+import type { MetaAction, MetaNarrativeState } from './meta-narrative.js';
+
 export type CampaignMode = 'tavern' | 'ai_gm' | 'human_gm';
 export type CampaignPlayStyle = 'story' | 'classic' | 'roguelike' | 'oneshot';
 export type SeatRole = 'gm' | 'player' | 'ai_npc';
@@ -14,6 +17,8 @@ export interface Campaign {
   name: string;
   mode: CampaignMode;
   playStyle?: CampaignPlayStyle;
+  directorEnabled?: boolean;
+  deductionDifficulty?: DeductionDifficulty;
   rulesetPackId: string;
   rulesetVersion: string;
   activeBranchId: string;
@@ -99,7 +104,9 @@ export type ActionType =
   | 'REVEAL_DESTINY_EVENT'
   | 'NUDGE_OMEN'
   | 'USE_ITEM'
-  | 'SUBMIT_DEDUCTION';
+  | 'SUBMIT_DEDUCTION'
+  | DirectorAction
+  | MetaAction;
 
 export interface Command {
   commandId: string;
@@ -230,6 +237,7 @@ export interface DiscoveredClue {
   title: string;
   summary: string;
   visibleSeatId?: string | null;
+  loopSliceId?: string;
 }
 
 export interface HandoutRecord {
@@ -369,6 +377,10 @@ export interface WorldState {
   npcTrustAdvances?: Record<string, number>;
   /** Deterministic count of social check successes per NPC toward attitude shift. */
   npcSocialHits?: Record<string, number>;
+  /** AI Director dynamic difficulty state (GM-only in multiplayer projection). */
+  director?: DirectorState;
+  /** Optional 4 meta-narrative extension hooks state. */
+  meta?: MetaNarrativeState;
   rollingSummary?: string;
   secretNotes: SecretNote[];
   facts: string[];
@@ -469,4 +481,5 @@ export interface ContextTelemetry {
   loreTriggerReasons?: Array<{ title: string; reason: string }>;
   excludedSecretCount: number;
   excludedCrossBranchCount: number;
+  excludedCrossSliceCount?: number;
 }

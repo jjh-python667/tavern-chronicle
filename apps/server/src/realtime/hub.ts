@@ -49,6 +49,15 @@ export interface OocChatMessage {
   createdAt: number;
 }
 
+export interface BlindZoneMessage {
+  id: string;
+  seatId: string;
+  playerName: string;
+  actorId?: string | null;
+  text: string;
+  createdAt: number;
+}
+
 export interface TurnSpotlight {
   branchId: string;
   targetSeatId: string;
@@ -115,6 +124,7 @@ export class RealtimeHub {
   private readonly polls = new Map<string, TablePoll>();
   private readonly assists = new Map<string, TableAssist[]>();
   private readonly oocMessages = new Map<string, OocChatMessage[]>();
+  private readonly blindZoneMessages = new Map<string, BlindZoneMessage[]>();
   private readonly spotlights = new Map<string, TurnSpotlight>();
   private readonly lastChatByConn = new WeakMap<RoomConnection, number>();
   private readonly lastReactionByConn = new WeakMap<RoomConnection, number>();
@@ -177,6 +187,9 @@ export class RealtimeHub {
     this.oocMessages.delete(campaignId);
     this.wsActionCache.clearRoom(campaignId);
     const prefix = `${campaignId}:`;
+    for (const key of this.blindZoneMessages.keys()) {
+      if (key.startsWith(prefix)) this.blindZoneMessages.delete(key);
+    }
     for (const key of this.polls.keys()) {
       if (key.startsWith(prefix)) this.polls.delete(key);
     }
@@ -1091,5 +1104,78 @@ export class RealtimeHub {
       targetSeatId: targetSeatId ?? null
     }));
     this.dispatchEntry(campaignId, entry);
+  }
+
+  getBlindZoneMessages(campaignId: string, branchId: string): BlindZoneMessage[] {
+    return (this.blindZoneMessages.get(this.scopeKey(campaignId, branchId)) ?? []).map((m) => ({ ...m }));
+  }
+
+  /**
+   * Ephemeral physical blind-zone teammate chat: syncs live over WebSocket between players
+   * when sensors are offline, and is NEVER written to the database event log or AI context.
+   */
+  sendBlindZoneChat(
+    sender: RoomConnection,
+    msg: Record<string, unknown>,
+    opts?: { allowWhenSensorOffline?: boolean; actorId?: string | null }
+  ): BlindZoneMessage | null {
+    const room = this.rooms.get(sender.campaignId);
+    if (!room?.has(sender)) return null;
+    if (opts?.allowWhenSensorOffline === false) return null;
+    const idem = this.checkWsActionIdempotency(sender, 'blind_zone_chat', msg);
+    if (idem.deduplicated) return null;
+
+    const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 320) : '';
+    if (!text) return null;
+    const entryObj: BlindZoneMessage = {
+      id: `bz_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      seatId: sender.seatId,
+      playerName: sender.playerName,
+      actorId: opts?.actorId ?? null,
+      text,
+      createdAt: Date.now()
+    };
+    const key = this.scopeKey(sender.campaignId, sender.branchId);
+    const next = [...(this.blindZoneMessages.get(key) ?? []), entryObj].slice(-60);
+    this.blindZoneMessages.set(key, next);
+
+    const frame = this.appendEvent(sender.campaignId, (room_seq, room_epoch) => ({
+      kind: 'direct_msg',
+      room_seq,
+      room_epoch,
+      branchId: sender.branchId,
+      message: { type: 'blind_zone_message', branchId: sender.branchId, message: entryObj }
+    }));
+    this.dispatchEntry(sender.campaignId, frame);
+    this.commitWsActionAck(sender, 'blind_zone_chat', idem.actionId, idem.cacheKey, frame.room_seq, frame.room_epoch);
+    return entryObj;
+  }
+
+  postBlindZoneHttpMessage(
+    campaignId: string,
+    branchId: string,
+    input: { seatId: string; playerName: string; actorId?: string | null; text: string }
+  ): BlindZoneMessage {
+    const clean = input.text.trim().slice(0, 320);
+    const entryObj: BlindZoneMessage = {
+      id: `bz_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      seatId: input.seatId,
+      playerName: input.playerName,
+      actorId: input.actorId ?? null,
+      text: clean,
+      createdAt: Date.now()
+    };
+    const key = this.scopeKey(campaignId, branchId);
+    const next = [...(this.blindZoneMessages.get(key) ?? []), entryObj].slice(-60);
+    this.blindZoneMessages.set(key, next);
+    const frame = this.appendEvent(campaignId, (room_seq, room_epoch) => ({
+      kind: 'direct_msg',
+      room_seq,
+      room_epoch,
+      branchId,
+      message: { type: 'blind_zone_message', branchId, message: entryObj }
+    }));
+    this.dispatchEntry(campaignId, frame);
+    return entryObj;
   }
 }

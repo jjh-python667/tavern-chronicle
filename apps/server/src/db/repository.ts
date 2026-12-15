@@ -10,11 +10,16 @@ import {
   MODULE_GREYSTONE_RUINS,
   ModulePackSchema,
   TUTORIAL_MODULE_PACK,
+  createInitialDirectorState,
+  createInitialMetaState,
+  evaluateAutoMetaTriggers,
+  evaluateDirectorStep,
   generateCoc7eInvestigator,
   generateDnd5eHero,
   getRulesetPack,
   moduleDetails,
   projectWorldStateForAudience,
+  resolveActiveLoopSliceId,
   revealDeductionClue,
   rollingDigest,
   replayState,
@@ -27,6 +32,7 @@ import type {
   CampaignPlayStyle,
   CharacterCard,
   Command,
+  DeductionDifficulty,
   DiceSource,
   GameEvent,
   InvestigatorState,
@@ -232,6 +238,8 @@ export class Repository {
       name: String(r.name),
       mode: r.mode as CampaignMode,
       playStyle: (r.play_style as CampaignPlayStyle) || 'classic',
+      directorEnabled: r.director_enabled === undefined ? true : Number(r.director_enabled) !== 0,
+      deductionDifficulty: (r.deduction_difficulty as DeductionDifficulty) || 'classic_mystery',
       rulesetPackId: String(r.ruleset_pack_id),
       rulesetVersion: String(r.ruleset_version),
       activeBranchId: String(r.active_branch_id),
@@ -248,6 +256,8 @@ export class Repository {
       name: String(r.name),
       mode: r.mode as CampaignMode,
       playStyle: (r.play_style as CampaignPlayStyle) || 'classic',
+      directorEnabled: r.director_enabled === undefined ? true : Number(r.director_enabled) !== 0,
+      deductionDifficulty: (r.deduction_difficulty as DeductionDifficulty) || 'classic_mystery',
       rulesetPackId: String(r.ruleset_pack_id),
       rulesetVersion: String(r.ruleset_version),
       activeBranchId: String(r.active_branch_id),
@@ -275,6 +285,29 @@ export class Repository {
     if (!camp) throw new NotFoundError(`找不到战役: ${campaignId}`);
     this.db.prepare('UPDATE campaigns SET play_style = ? WHERE id = ?').run(playStyle, campaignId);
     return { ...camp, playStyle };
+  }
+
+  updateCampaignDirectorConfig(
+    campaignId: string,
+    patch: { directorEnabled?: boolean; deductionDifficulty?: DeductionDifficulty }
+  ): Campaign {
+    const camp = this.getCampaign(campaignId);
+    if (!camp) throw new NotFoundError(`找不到战役: ${campaignId}`);
+    const nextDifficulty: DeductionDifficulty = patch.deductionDifficulty ?? camp.deductionDifficulty ?? 'classic_mystery';
+    const nextEnabled =
+      nextDifficulty === 'abyss_hardcore'
+        ? false
+        : patch.directorEnabled !== undefined
+          ? patch.directorEnabled
+          : (camp.directorEnabled ?? true);
+    this.db
+      .prepare('UPDATE campaigns SET director_enabled = ?, deduction_difficulty = ? WHERE id = ?')
+      .run(nextEnabled ? 1 : 0, nextDifficulty, campaignId);
+    return {
+      ...camp,
+      directorEnabled: nextEnabled,
+      deductionDifficulty: nextDifficulty
+    };
   }
 
   updateCharacterCard(
@@ -758,18 +791,105 @@ export class Repository {
       }
 
       const drafts = ruleset.adjudicate(currentState, cmd, rng);
+      const activeSliceId = currentState.meta?.loopSlice?.enabled
+        ? resolveActiveLoopSliceId(
+            currentState,
+            seat.id,
+            typeof cmd.payload.actorId === 'string' ? cmd.payload.actorId : (seat.actorId ?? undefined)
+          )
+        : undefined;
+      const SLICE_LOCAL_EVENTS = new Set([
+        'DIALOGUE_SPOKEN',
+        'SKILL_CHECK_RESOLVED',
+        'SAN_CHECK_RESOLVED',
+        'CLUE_REVEALED',
+        'DEDUCTION_SOLVED',
+        'FACT_ESTABLISHED',
+        'GM_SECRET_RECORDED',
+        'COC_COMBAT_RESOLVED',
+        'DND_ATTACK_RESOLVED',
+        'SAVING_THROW_RESOLVED',
+        'SPELL_CAST',
+        'PUNCH_CARD_RECORDED'
+      ]);
+      const tagSliceIfLocal = (draft: { eventType: string; payload: Record<string, unknown> }) => {
+        if (
+          activeSliceId &&
+          SLICE_LOCAL_EVENTS.has(draft.eventType) &&
+          draft.payload.crossSlice !== true &&
+          !draft.payload._loopSliceId
+        ) {
+          draft.payload._loopSliceId = activeSliceId;
+        }
+      };
+
       if (campaign.mode === 'ai_gm') {
         const gm = seats.find(s => s.role === 'gm');
-        const apply = (effect: Consequence | { actionType: 'UPDATE_SUMMARY'; payload: { summary: string } }) => {
+        const clockMod = currentState.director?.activeDirective?.pacingAdjustment?.clockDeltaMod ?? 0;
+        const apply = (
+          effect:
+            | Consequence
+            | { actionType: 'UPDATE_SUMMARY'; payload: { summary: string } }
+            | { actionType: 'ADJUST_STAT'; payload: { actorId: string; stat: 'hp' | 'san' | 'mp' | 'luck'; delta: number; reason?: string } }
+        ) => {
           if (!gm) throw new ValidationFailedError('未找到主持席位');
-          const followup = { ...cmd, ...effect, seatId: gm.id };
+          let effPayload: Record<string, unknown> = effect.payload as Record<string, unknown>;
+          if (effect.actionType === 'ADVANCE_CLOCK' && 'nonLethal' in effect && effect.nonLethal && Number(effPayload.delta) > 0 && clockMod !== 0) {
+            const adjustedDelta = Math.max(0, Number(effPayload.delta) + clockMod);
+            if (adjustedDelta === 0) return;
+            effPayload = { ...effPayload, delta: adjustedDelta };
+          }
+          const followup = { ...cmd, actionType: effect.actionType, payload: effPayload, seatId: gm.id };
           const valid = ruleset.validate(currentState, followup, gm);
           if (!valid.ok) throw new ValidationFailedError(valid.error);
           drafts.push(...ruleset.adjudicate(currentState, followup, rng));
         };
         // Effects are server-only arguments, never deserialized from a player command.
         const check = drafts.find(e => e.eventType === 'SKILL_CHECK_RESOLVED' || e.eventType === 'SAN_CHECK_RESOLVED');
-        if (check?.payload.success === true || cmd.actionType === 'SPEAK') effects.forEach(apply);
+        if (check?.payload.success === true || cmd.actionType === 'SPEAK') {
+          effects.forEach(apply);
+        } else if (
+          check &&
+          check.payload.success === false &&
+          currentState.director?.activeDirective?.failForwardEnabled === true
+        ) {
+          const criticalClues = effects.filter(
+            (e): e is Extract<Consequence, { actionType: 'REVEAL_CLUE' }> =>
+              e.actionType === 'REVEAL_CLUE' && Boolean(e.critical)
+          );
+          for (const clueEff of criticalClues) {
+            apply({
+              actionType: 'REVEAL_CLUE',
+              payload: { ...clueEff.payload, failForward: true },
+              critical: true,
+              failForwardCost: clueEff.failForwardCost,
+              loopSliceId: clueEff.loopSliceId
+            });
+            const cost = clueEff.failForwardCost;
+            if (cost?.clockId && currentState.clocks?.some((c) => c.id === cost.clockId)) {
+              apply({
+                actionType: 'ADVANCE_CLOCK',
+                payload: { clockId: cost.clockId, delta: cost.clockDelta ?? 1, reason: '强行推进代价' }
+              });
+            } else {
+              const targetActorId = String(check.payload.actorId ?? seat.actorId ?? '');
+              const targetActor = currentState.investigators[targetActorId];
+              if (targetActor) {
+                const stat: 'hp' | 'san' | 'luck' =
+                  cost?.stat ?? (campaign.rulesetPackId === 'dnd5e-subset' ? 'hp' : 'san');
+                const curVal = Number(targetActor[stat] ?? 0);
+                const amt = cost?.amount ?? 1;
+                const safeDeduct = Math.min(amt, Math.max(0, curVal - 1));
+                if (safeDeduct > 0) {
+                  apply({
+                    actionType: 'ADJUST_STAT',
+                    payload: { actorId: targetActorId, stat, delta: -safeDeduct, reason: '导演 Fail-Forward 代价' }
+                  });
+                }
+              }
+            }
+          }
+        }
         if (check || cmd.actionType === 'SPEAK') {
           const interval = this.getSettings().autoSummaryInterval;
           if (interval && (currentState.round + 1) % interval === 0) {
@@ -777,6 +897,49 @@ export class Repository {
             if (summary) apply({ actionType: 'UPDATE_SUMMARY', payload: { summary } });
           }
         }
+      }
+
+      for (const d of drafts) {
+        tagSliceIfLocal(d);
+      }
+
+      // Deterministic auto meta-narrative triggers (truth breaches & silent alpha->beta history mutations)
+      let simulatedAfterDrafts = currentState;
+      for (const d of drafts) {
+        simulatedAfterDrafts = ruleset.reduce(simulatedAfterDrafts, d);
+      }
+      const autoMetaDrafts = evaluateAutoMetaTriggers(simulatedAfterDrafts, drafts);
+      for (const mDraft of autoMetaDrafts) {
+        drafts.push(mDraft);
+        simulatedAfterDrafts = ruleset.reduce(simulatedAfterDrafts, mDraft);
+      }
+
+      // Evaluate AI Director step deterministically after gameplay turns (purely event-sourced, never touches RNG)
+      const DIRECTOR_TURN_ACTIONS = new Set([
+        'SPEAK',
+        'ATTEMPT_CHECK',
+        'SAN_CHECK',
+        'RESOLVE_COC_COMBAT',
+        'RESOLVE_DND_ATTACK',
+        'SUBMIT_DEDUCTION',
+        'USE_ITEM'
+      ]);
+      if (simulatedAfterDrafts.director && DIRECTOR_TURN_ACTIONS.has(cmd.actionType)) {
+        const charCard = campaign.characterId ? this.getCharacter(campaign.characterId) : null;
+        const moduleHints = moduleDetails(charCard).directorHints;
+        const { next: nextDirector } = evaluateDirectorStep(simulatedAfterDrafts.director, {
+          round: simulatedAfterDrafts.round,
+          state: simulatedAfterDrafts,
+          eventsInTurn: drafts,
+          seats,
+          actingSeatId: seat.id,
+          moduleHints
+        });
+        drafts.push({
+          visibility: 'gm_only',
+          eventType: 'DIRECTOR_UPDATED',
+          payload: { director: nextDirector }
+        });
       }
       const now = new Date().toISOString();
       const newRevId = `rev_${randomUUID().slice(0, 12)}`;
@@ -1167,6 +1330,8 @@ export class Repository {
     name: string;
     mode: CampaignMode;
     playStyle?: CampaignPlayStyle;
+    directorEnabled?: boolean;
+    deductionDifficulty?: DeductionDifficulty;
     rulesetPackId: string;
     characterCard?: CharacterCard;
     investigator?: InvestigatorState;
@@ -1180,6 +1345,7 @@ export class Repository {
     npcTracks?: WorldState['npcTracks'];
     moduleDestinyEvents?: WorldState['moduleDestinyEvents'];
     deductions?: WorldState['deductions'];
+    meta?: WorldState['meta'];
   }): Campaign {
     return withTransaction(this.db, () => {
       const ruleset = getRulesetPack(input.rulesetPackId);
@@ -1187,6 +1353,8 @@ export class Repository {
       const branchId = `br_${randomUUID().slice(0, 8)}`;
       const rootRevId = `rev_${randomUUID().slice(0, 10)}`;
       const now = new Date().toISOString();
+      const deductionDifficulty: DeductionDifficulty = input.deductionDifficulty ?? 'classic_mystery';
+      const directorEnabled = deductionDifficulty === 'abyss_hardcore' ? false : (input.directorEnabled ?? true);
 
       let charId: string | null = null;
       if (input.characterCard) {
@@ -1196,13 +1364,15 @@ export class Repository {
 
       this.db
         .prepare(
-          'INSERT INTO campaigns (id, name, mode, play_style, ruleset_pack_id, ruleset_version, active_branch_id, character_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+          'INSERT INTO campaigns (id, name, mode, play_style, director_enabled, deduction_difficulty, ruleset_pack_id, ruleset_version, active_branch_id, character_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )
         .run(
           campaignId,
           input.name,
           input.mode,
           input.playStyle ?? 'classic',
+          directorEnabled ? 1 : 0,
+          deductionDifficulty,
           ruleset.manifest.packId,
           ruleset.manifest.version,
           branchId,
@@ -1280,7 +1450,9 @@ export class Repository {
         ...(input.moduleDestinyEvents && input.moduleDestinyEvents.length > 0
           ? { moduleDestinyEvents: input.moduleDestinyEvents }
           : {}),
-        ...(input.deductions && input.deductions.length > 0 ? { deductions: input.deductions } : {})
+        ...(input.deductions && input.deductions.length > 0 ? { deductions: input.deductions } : {}),
+        director: createInitialDirectorState({ enabled: directorEnabled, deductionDifficulty }),
+        ...(input.meta ? { meta: input.meta } : {})
       });
       this.db
         .prepare('INSERT INTO snapshots (revision_id, campaign_id, state_json, created_at) VALUES (?, ?, ?, ?)')
@@ -1689,6 +1861,8 @@ export class Repository {
     name?: string;
     mode?: CampaignMode;
     playStyle?: CampaignPlayStyle;
+    directorEnabled?: boolean;
+    deductionDifficulty?: DeductionDifficulty;
   }): Campaign {
     const mod = params.modulePack;
     if (mod.rulesetPackId === 'freeform-tavern' || (params.mode ?? mod.defaultMode) === 'tavern') {
@@ -1711,7 +1885,9 @@ export class Repository {
         clocks: mod.clocks ?? [],
         npcTracks: mod.npcTracks ?? [],
         destinyEvents: mod.destinyEvents ?? [],
-        deductions: mod.deductions ?? []
+        deductions: mod.deductions ?? [],
+        ...(mod.directorHints && mod.directorHints.length > 0 ? { directorHints: mod.directorHints } : {}),
+        ...(mod.metaNarrative ? { metaNarrative: mod.metaNarrative } : {})
       },
       specVersion: 'custom'
     };
@@ -1726,6 +1902,8 @@ export class Repository {
       name: params.name?.trim() || mod.title,
       mode,
       playStyle: params.playStyle ?? 'classic',
+      directorEnabled: params.directorEnabled,
+      deductionDifficulty: params.deductionDifficulty,
       rulesetPackId: mod.rulesetPackId,
       characterCard: charCard,
       presetInvestigators: presets,
@@ -1736,7 +1914,8 @@ export class Repository {
       clocks: mod.clocks,
       npcTracks: mod.npcTracks,
       moduleDestinyEvents: mod.destinyEvents,
-      deductions: mod.deductions
+      deductions: mod.deductions,
+      meta: createInitialMetaState(mod.metaNarrative)
     });
   }
 
@@ -1814,6 +1993,8 @@ export class Repository {
       npcTracks: (state.npcTracks ?? details.npcTracks).map((n) => ({ ...n, gmAgenda: n.gmAgenda ?? '' })),
       destinyEvents: details.destinyEvents.length > 0 ? details.destinyEvents : state.moduleDestinyEvents,
       deductions: state.deductions ?? details.deductions,
+      ...(details.directorHints.length > 0 ? { directorHints: details.directorHints } : {}),
+      ...(details.metaNarrative ? { metaNarrative: details.metaNarrative } : {}),
       loreEntries: lore.map((l) => ({
         title: l.title,
         keys: l.keys,

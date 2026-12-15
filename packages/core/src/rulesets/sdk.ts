@@ -38,7 +38,13 @@ const GM_ONLY_SAMPLE_COMMANDS: CommandSample[] = [
   { actionType: 'UPDATE_NPC_ATTITUDE', payload: { npcId: 'n1', name: 'NPC', attitude: 'wary' } },
   { actionType: 'DRAW_DESTINY', payload: {} },
   { actionType: 'REVEAL_DESTINY_EVENT', payload: {} },
-  { actionType: 'NUDGE_OMEN', payload: { delta: 1 } }
+  { actionType: 'NUDGE_OMEN', payload: { delta: 1 } },
+  { actionType: 'UPDATE_DIRECTOR_CONFIG', payload: { enabled: false, deductionDifficulty: 'abyss_hardcore' } },
+  { actionType: 'ASSIGN_LOOP_SLICE', payload: { seatId: 'seat_contract_player', sliceId: 'loop_N' } },
+  { actionType: 'SET_NARRATIVE_FILTER', payload: { stage: 'glitching' } },
+  { actionType: 'EMIT_TRUTH_BREACH', payload: { title: '物理校验', message: '时间线异常' } },
+  { actionType: 'MUTATE_CLUE_VERSION', payload: { clueId: 'c1', version: 'beta' } },
+  { actionType: 'TOGGLE_SENSOR_ZONE', payload: { locationId: 'loc1', offline: true } }
 ];
 
 const PLAYER_SAMPLES: CommandSample[] = [

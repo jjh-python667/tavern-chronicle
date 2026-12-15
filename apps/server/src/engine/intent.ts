@@ -2,10 +2,28 @@ import { moduleDetails } from '@tavern/core';
 import type { CharacterCard, CheckDifficulty, LoreEntry, WorldState } from '@tavern/core';
 import type { IntentProposal, ProposeIntentInput } from '../llm/adapter.js';
 
-export type Consequence = {
-  actionType: 'REVEAL_CLUE' | 'CHANGE_SCENE' | 'ADVANCE_CLOCK';
-  payload: Record<string, unknown>;
-};
+export type Consequence =
+  | {
+      actionType: 'REVEAL_CLUE';
+      payload: Record<string, unknown>;
+      critical?: boolean;
+      failForwardCost?: {
+        stat?: 'hp' | 'san' | 'luck';
+        amount?: number;
+        clockId?: string;
+        clockDelta?: number;
+      };
+      loopSliceId?: string;
+    }
+  | {
+      actionType: 'CHANGE_SCENE';
+      payload: Record<string, unknown>;
+    }
+  | {
+      actionType: 'ADVANCE_CLOCK';
+      payload: Record<string, unknown>;
+      nonLethal?: boolean;
+    };
 
 const difficultyOrder: CheckDifficulty[] = ['regular', 'hard', 'extreme'];
 
@@ -35,9 +53,9 @@ export function canSkipRedundantJudgeCall(params: {
 // Only IDs survive a proposal. All display text and restrictions come from the campaign.
 export function prepareIntent(
   card: CharacterCard | null, lore: LoreEntry[], state: WorldState,
-  actorId: string, text: string
+  actorId: string, text: string, activeLoopSliceId?: string
 ) {
-  const { locations, clues } = moduleDetails(card);
+  const { locations, clues, clocks } = moduleDetails(card);
   const isCoc = state.rulesetPackId === 'coc7e-subset';
   const availableSkills = Object.keys(state.investigators[actorId]?.skills ?? {});
   if (isCoc && state.investigators[actorId] && !availableSkills.includes('幸运')) availableSkills.push('幸运');
@@ -80,6 +98,7 @@ export function prepareIntent(
     if (gate?.requiresAll && !gate.requiresAll.every((reqId) => publicDiscovered.has(reqId))) continue;
     if (gate?.requiresAny && gate.requiresAny.length > 0 && !gate.requiresAny.some((reqId) => publicDiscovered.has(reqId))) continue;
     if (gate?.locationId && !locations.some(l => l.id === gate.locationId && l.name === state.scene.location)) continue;
+    if (activeLoopSliceId && clue?.loopSliceId && clue.loopSliceId !== activeLoopSliceId) continue;
     if (gate?.clockDelta && !state.clocks?.some(clock => clock.id === gate.clockDelta?.clockId)) continue;
     if (gate?.revealsLocationId) {
       const targetLocation = locations.find((location) => location.id === gate.revealsLocationId);
@@ -123,14 +142,24 @@ export function prepareIntent(
     const entry = lore.find(l => l.enabled && l.visibility === 'gm_secret' && l.unlockClueId === requested);
     let sceneChanged = false;
     if (candidate && entry && (gate ? matchesCheck : entry.keys.some(k => k.trim() && text.includes(k.trim())))) {
-      effects.push({ actionType: 'REVEAL_CLUE', payload: {
-        clueId: candidate.clueId, title: candidate.title,
-        summary: clue?.summary || '发现了「' + candidate.title + '」。'
-      } });
+      effects.push({
+        actionType: 'REVEAL_CLUE',
+        payload: {
+          clueId: candidate.clueId,
+          title: candidate.title,
+          summary: clue?.summary || '发现了「' + candidate.title + '」。',
+          ...(clue?.loopSliceId ? { loopSliceId: clue.loopSliceId } : {})
+        },
+        ...(clue?.critical ? { critical: true } : {}),
+        ...(clue?.failForwardCost ? { failForwardCost: clue.failForwardCost } : {}),
+        ...(clue?.loopSliceId ? { loopSliceId: clue.loopSliceId } : {})
+      });
       if (gate?.clockDelta) {
+        const clkDef = clocks.find((clk) => clk.id === gate.clockDelta?.clockId);
         effects.push({
           actionType: 'ADVANCE_CLOCK',
-          payload: { clockId: gate.clockDelta.clockId, delta: gate.clockDelta.delta }
+          payload: { clockId: gate.clockDelta.clockId, delta: gate.clockDelta.delta },
+          ...(clkDef?.nonLethal ? { nonLethal: true } : {})
         });
       }
       if (gate?.revealsLocationId) {

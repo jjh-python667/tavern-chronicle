@@ -14,12 +14,14 @@ import {
 } from '../api/client';
 import type {
   BestiaryTemplate,
+  BlindZoneMessage,
   Campaign,
   CampaignMode,
   CampaignPlayStyle,
   CampaignStateResponse,
   CampaignsListResponse,
   CutsceneBanner,
+  DeductionDifficulty,
   DiceStageRoll,
   GameEvent,
   InitiativeState,
@@ -382,6 +384,7 @@ interface AppStore {
   pendingJoinCode: string | null;
   onlineMembers: OnlineMember[];
   oocMessages: OocChatMessage[];
+  blindZoneMessages: BlindZoneMessage[];
   oocUnreadCount: number;
   oocOpen: boolean;
   turnSpotlight: TurnSpotlight | null;
@@ -453,6 +456,7 @@ interface AppStore {
   resetAllReady: () => boolean;
   sendTyping: (active: boolean) => void;
   sendOocMessage: (text: string) => boolean;
+  sendBlindZoneMessage: (text: string) => Promise<boolean>;
   setOocOpen: (open: boolean) => void;
   sendTableReaction: (emoji: string, label: string) => boolean;
   setTurnSpotlight: (targetSeatId: string | null, targetName?: string, note?: string) => boolean;
@@ -493,6 +497,8 @@ interface AppStore {
     name: string;
     mode: CampaignMode;
     playStyle?: CampaignPlayStyle;
+    directorEnabled?: boolean;
+    deductionDifficulty?: DeductionDifficulty;
     rulesetPackId: string;
     investigatorName?: string;
     investigatorOccupation?: string;
@@ -501,6 +507,7 @@ interface AppStore {
   }) => Promise<void>;
   renameCampaign: (name: string) => Promise<boolean>;
   setCampaignPlayStyle: (playStyle: CampaignPlayStyle) => Promise<boolean>;
+  updateDirectorConfig: (patch: { directorEnabled?: boolean; deductionDifficulty?: DeductionDifficulty }) => Promise<boolean>;
   deleteCampaign: (campaignId: string) => Promise<boolean>;
   updateCharacterCard: (patch: {
     name?: string;
@@ -522,7 +529,7 @@ interface AppStore {
 
   // Phase 2 Actions
   loadModules: () => Promise<void>;
-  launchModule: (moduleId: string, options?: { name?: string; mode?: CampaignMode; playStyle?: CampaignPlayStyle }) => Promise<void>;
+  launchModule: (moduleId: string, options?: { name?: string; mode?: CampaignMode; playStyle?: CampaignPlayStyle; directorEnabled?: boolean; deductionDifficulty?: DeductionDifficulty }) => Promise<void>;
   launchTutorial: () => Promise<void>;
   drawDestinyCard: (actorId?: string) => Promise<boolean>;
   spendMomentum: (actorId: string, purpose?: string) => Promise<boolean>;
@@ -624,6 +631,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   pendingJoinCode: null,
   onlineMembers: [],
   oocMessages: [],
+  blindZoneMessages: [],
   oocUnreadCount: 0,
   oocOpen: false,
   turnSpotlight: null,
@@ -1009,6 +1017,30 @@ export const useAppStore = create<AppStore>((set, get) => ({
     return Boolean(sent);
   },
 
+  sendBlindZoneMessage: async (text) => {
+    const clean = text.trim();
+    const st = get().campaignState;
+    if (!clean || !st) return false;
+    if (realtime?.send({ type: 'blind_zone_chat', action_id: generateActionId(), text: clean })) {
+      return true;
+    }
+    try {
+      const res = await apiJson<{ message: BlindZoneMessage }>(`/api/campaigns/${st.campaign.id}/blind-zone`, {
+        method: 'POST',
+        body: JSON.stringify({ text: clean, branchId: st.activeBranch.id })
+      });
+      set((s) => ({
+        blindZoneMessages: s.blindZoneMessages.some((m) => m.id === res.message.id)
+          ? s.blindZoneMessages
+          : [...s.blindZoneMessages, res.message].slice(-60)
+      }));
+      return true;
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : '物理盲区频道发送失败' });
+      return false;
+    }
+  },
+
   setOocOpen: (open) => {
     set((s) => ({ oocOpen: open, ...(open ? { oocUnreadCount: 0 } : { oocUnreadCount: s.oocUnreadCount }) }));
   },
@@ -1094,6 +1126,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
                 oocMessages: [...s.oocMessages, incoming].slice(-40),
                 oocUnreadCount: s.oocOpen ? 0 : s.oocUnreadCount + 1
               };
+            });
+          } else if (msg.type === 'blind_zone_message' && msg.message && typeof msg.message === 'object') {
+            const incoming = msg.message as BlindZoneMessage;
+            set((s) => {
+              if (s.blindZoneMessages.some((m) => m.id === incoming.id)) return s;
+              return { blindZoneMessages: [...s.blindZoneMessages, incoming].slice(-60) };
             });
           } else if (msg.type === 'table_reaction') {
             if (msg.replay === true) return;
@@ -1340,6 +1378,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         activePoll: data.activePoll ?? null,
         pendingAssists: data.pendingAssists ?? [],
         oocMessages: data.oocMessages ?? s.oocMessages,
+        blindZoneMessages: data.blindZoneMessages ?? [],
         turnSpotlight: data.turnSpotlight ?? null,
         onlineMembers: data.onlineMembers ?? s.onlineMembers,
         ...(existingDraft === undefined && persisted
@@ -1737,6 +1776,24 @@ export const useAppStore = create<AppStore>((set, get) => ({
       return true;
     } catch (err) {
       set({ errorBanner: err instanceof Error ? err.message : '切换游玩模式失败' });
+      return false;
+    }
+  },
+
+  updateDirectorConfig: async (patch) => {
+    const st = get().campaignState;
+    if (!st) return false;
+    try {
+      await apiJson<{ campaign: Campaign }>(`/api/campaigns/${st.campaign.id}/director`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch)
+      });
+      await get().refreshCampaignList();
+      await get().loadCampaignState(st.campaign.id, st.activeBranch.id);
+      toast('已更新导演与推理档位设置', 'info');
+      return true;
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : '更新导演设置失败' });
       return false;
     }
   },

@@ -1,6 +1,6 @@
 import { toast } from '../components/Feedback';
 import { safeLocalGet, safeLocalSet } from '../utils/safeStorage';
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   BookMarked,
   Bot,
@@ -27,6 +27,8 @@ import { ClockDial } from './ClockDial';
 import { AvatarBadge } from './AvatarBadge';
 import { useAppStore } from '../store/useAppStore';
 import type { CampaignPlayStyle, HandoutRecord } from '../types/api';
+
+const MetaNarrativeDrawerSection = lazy(() => import('./MetaNarrativeDrawerSection'));
 
 export type LeftSidebarTab = 'clues' | 'lore' | 'plot' | 'memory';
 
@@ -513,6 +515,12 @@ export function LeftSidebar({
                 </div>
               )}
             </div>
+
+            {projectedState.meta && (
+              <Suspense fallback={null}>
+                <MetaNarrativeDrawerSection />
+              </Suspense>
+            )}
 
             {/* Handouts Gallery */}
             {handouts.length > 0 && (

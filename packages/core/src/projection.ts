@@ -1,4 +1,5 @@
 import { projectDeductions, projectNpcForAudience } from './gameplay-depth.js';
+import { projectMetaForAudience } from './meta-narrative.js';
 import type { RulesetPack } from './rulesets/interface.js';
 import type { AudienceScope, GameEvent, LoreEntry, WorldState } from './types.js';
 
@@ -86,6 +87,34 @@ export function filterLoreByAudience(
 }
 
 /**
+ * Filters timeline events by loopSlice when twin-track asynchronous slicing is active.
+ * Anchor vault transfers, truth breach system notices, and explicit crossSlice entries pass through.
+ */
+export function filterEventsByLoopSlice(
+  events: GameEvent[],
+  activeLoopSliceId?: string
+): { visible: GameEvent[]; excludedCount: number } {
+  if (!activeLoopSliceId) {
+    return { visible: events, excludedCount: 0 };
+  }
+  const visible: GameEvent[] = [];
+  let excludedCount = 0;
+  for (const ev of events) {
+    if (ev.payload?.crossSlice === true) {
+      visible.push(ev);
+      continue;
+    }
+    const evSlice = typeof ev.payload?._loopSliceId === 'string' ? ev.payload._loopSliceId : '';
+    if (!evSlice || evSlice === activeLoopSliceId) {
+      visible.push(ev);
+    } else {
+      excludedCount += 1;
+    }
+  }
+  return { visible, excludedCount };
+}
+
+/**
  * Strips GM-only world state (secretNotes) for player or public_narrator views.
  */
 export function projectWorldStateForAudience(
@@ -96,37 +125,47 @@ export function projectWorldStateForAudience(
   if (audience === 'gm') {
     return state;
   }
+  const { director: _director, ...base } = state;
+  const visibleClues = base.discoveredClues.filter(
+    (c) => !c.visibleSeatId || (audience === 'player' && Boolean(seatId) && c.visibleSeatId === seatId)
+  );
+  const visibleClueIds = new Set(visibleClues.map((c) => c.id));
+  const projectedMeta = projectMetaForAudience(
+    base.meta,
+    visibleClueIds,
+    false,
+    state.director?.deductionDifficulty
+  );
   return {
-    ...state,
-    ...(state.tacticalMap ? { tacticalMap: {
-      ...state.tacticalMap,
-      tokens: state.tacticalMap.tokens.filter(t => !t.hidden)
+    ...base,
+    ...(base.tacticalMap ? { tacticalMap: {
+      ...base.tacticalMap,
+      tokens: base.tacticalMap.tokens.filter(t => !t.hidden)
     } } : {}),
     secretNotes: [],
-    discoveredClues: state.discoveredClues.filter(
-      (c) => !c.visibleSeatId || (audience === 'player' && Boolean(seatId) && c.visibleSeatId === seatId)
-    ),
-    handouts: state.handouts
-      ? state.handouts.filter(
+    discoveredClues: visibleClues,
+    handouts: base.handouts
+      ? base.handouts.filter(
           (h) => !h.visibleSeatId || (audience === 'player' && Boolean(seatId) && h.visibleSeatId === seatId)
         )
       : undefined,
-    ...(state.clocks
+    ...(base.clocks
       ? {
-          clocks: state.clocks
+          clocks: base.clocks
             .filter((clock) => clock.visibility === 'public')
             .map(({ onCompleteNote: _onCompleteNote, ...clock }) => clock)
         }
       : {}),
-    ...(state.npcTracks
+    ...(base.npcTracks
       ? {
-          npcTracks: state.npcTracks.map((npc) => projectNpcForAudience(npc, false))
+          npcTracks: base.npcTracks.map((npc) => projectNpcForAudience(npc, false))
         }
       : {}),
-    ...(state.deductions ? { deductions: projectDeductions(state, false) } : {}),
-    ...(state.recentDestinyIds ? { recentDestinyIds: [] } : {}),
-    ...(state.moduleDestinyEvents ? { moduleDestinyEvents: [] } : {}),
-    ...(state.openDestiny ? { openDestiny: projectOpenDestiny(state.openDestiny, false) } : {})
+    ...(base.deductions ? { deductions: projectDeductions(state, false) } : {}),
+    ...(projectedMeta !== undefined ? { meta: projectedMeta } : {}),
+    ...(base.recentDestinyIds ? { recentDestinyIds: [] } : {}),
+    ...(base.moduleDestinyEvents ? { moduleDestinyEvents: [] } : {}),
+    ...(base.openDestiny ? { openDestiny: projectOpenDestiny(base.openDestiny, false) } : {})
   };
 }
 
