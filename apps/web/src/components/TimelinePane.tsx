@@ -133,6 +133,12 @@ export function TimelinePane({
     editNarration,
     editEventText
   } = useAppStore();
+  const [mapRoom, setMapRoom] = useState<string>();
+  function locateRoom(id?: string) {
+    setExploreOpen(false);
+    setMapRoom(id);
+    setMapOpen(true);
+  }
   const [mapOpen, setMapOpen] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
   const [pollComposerOpen, setPollComposerOpen] = useState(false);
@@ -602,6 +608,7 @@ export function TimelinePane({
                 type="button"
                 aria-expanded={mapOpen}
                 onClick={() => {
+                  setMapRoom(undefined);
                   setMapOpen((v) => !v);
                   if (!mapOpen) setExploreOpen(false);
                 }}
@@ -779,16 +786,13 @@ export function TimelinePane({
 
       <Suspense fallback={null}>
         {exploreOpen && (
-          <ExplorationMap
+          <ExplorationMap initialId={mapRoom}
             onClose={() => setExploreOpen(false)}
-            onOpenTacticalMap={() => {
-              setExploreOpen(false);
-              setMapOpen(true);
-            }}
+            onOpenTacticalMap={locateRoom}
             onInvestigateLocation={(action) => {
               if (submitGuardRef.current || isStreaming) return;
               submitGuardRef.current = true;
-              void sendTurn({ input: action }).finally(() => {
+              void sendTurn({ input: action, actingActorId }).finally(() => {
                 submitGuardRef.current = false;
               });
             }}
@@ -796,12 +800,14 @@ export function TimelinePane({
         )}
         {mapOpen && (
           <TacticalTable
+            roomId={mapRoom}
+            onExplore={(id) => { setMapRoom(id); setMapOpen(false); setExploreOpen(true); }}
             key={activeBranch.id}
             state={campaignState}
             onInvestigateHotspot={(action) => {
               if (submitGuardRef.current || isStreaming) return;
               submitGuardRef.current = true;
-              void sendTurn({ input: action }).finally(() => {
+              void sendTurn({ input: action, actingActorId }).finally(() => {
                 submitGuardRef.current = false;
               });
             }}
@@ -944,6 +950,7 @@ export function TimelinePane({
           className="chronicle-stage-bg relative z-10 flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
         >
         <SceneStageBanner
+          locate={locateRoom}
           campaignName={campaign.name}
           rulesetPackId={campaign.rulesetPackId}
           location={projectedState.scene.location}
@@ -954,7 +961,7 @@ export function TimelinePane({
           onInvestigateHotspot={(action) => {
             if (submitGuardRef.current || isStreaming) return;
             submitGuardRef.current = true;
-            void sendTurn({ input: action }).finally(() => {
+            void sendTurn({ input: action, actingActorId }).finally(() => {
               submitGuardRef.current = false;
             });
           }}

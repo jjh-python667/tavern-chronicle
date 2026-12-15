@@ -1,3 +1,4 @@
+import { useRoomPoints } from '../utils/useRoomPoints';
 import { useMemo, useState } from 'react';
 import { Compass, Footprints, Lock, Map as MapIcon, MapPin, ShieldOff, Users, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
@@ -5,13 +6,14 @@ import type { PublicLocationNode } from '../types/api';
 
 interface ExplorationMapProps {
   onClose?: () => void;
-  onOpenTacticalMap?: () => void;
+  initialId?: string;
+  onOpenTacticalMap?: (id?: string) => void;
   onInvestigateLocation?: (action: string) => void;
 }
 
-export function ExplorationMap({ onClose, onOpenTacticalMap, onInvestigateLocation }: ExplorationMapProps) {
+export function ExplorationMap({ initialId, onClose, onOpenTacticalMap, onInvestigateLocation }: ExplorationMapProps) {
   const { campaignState, seatSession, viewMode, isStreaming, sendTurn, changeScene } = useAppStore();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialId ?? null);
 
   const locations = campaignState?.explorationLocations ?? [];
   const currentLoc = locations.find((l) => l.current) ?? locations[0] ?? null;
@@ -46,6 +48,7 @@ export function ExplorationMap({ onClose, onOpenTacticalMap, onInvestigateLocati
     return { width, height, coords };
   }, [locations]);
 
+  const { visited, points, roomId } = useRoomPoints(selectedId ?? currentLoc?.id ?? '');
   const npcsByLocation = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const npc of campaignState?.projectedState.npcTracks ?? []) {
@@ -297,10 +300,11 @@ export function ExplorationMap({ onClose, onOpenTacticalMap, onInvestigateLocati
                   🔍 勘察此处
                 </button>
               )}
+              {!selected.locked && roomId && <button className="text-xs text-[var(--accent)] cursor-pointer" onClick={() => onOpenTacticalMap?.(roomId)}>🗺️ 定位至战图房间 · 已勘察 {visited.length}/{points.length}</button>}
               {onOpenTacticalMap && (
                 <button
                   type="button"
-                  onClick={onOpenTacticalMap}
+                  onClick={() => onOpenTacticalMap()}
                   className="px-2.5 py-1.5 rounded-lg border border-[var(--accent)]/45 bg-[var(--accent-soft)] text-[var(--accent)] font-medium text-xs inline-flex items-center gap-1 cursor-pointer hover:brightness-110"
                 >
                   <MapIcon className="w-3.5 h-3.5" />

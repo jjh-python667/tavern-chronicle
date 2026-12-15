@@ -9,6 +9,8 @@ export interface SceneHotspot {
   flavor: string;
   actionDraft: string;
   checkHint?: string;
+  secret?: boolean;
+  unlockClueId?: string;
 }
 
 const THEME_HOTSPOTS: Record<SceneArtTheme, SceneHotspot[]> = {
@@ -312,14 +314,8 @@ const THEME_HOTSPOTS: Record<SceneArtTheme, SceneHotspot[]> = {
       checkHint: '侦查'
     },
     {
-      id: 'sh_man_safe',
-      xPct: 60,
-      yPct: 52,
-      title: '书房壁炉冷烬与暗扣',
-      icon: '🕯️',
-      flavor: '暴雨敲打书房彩绘高窗，未烧完的羊皮手稿残片正斜躺在冷灰之间。',
-      actionDraft: '我仔细拨开壁炉冷灰取出焦角手稿，并按压大理石雕花寻找活动夹层。',
-      checkHint: '侦查 / 图书馆使用'
+      id: 'sh_man_hearth', xPct: 53, yPct: 50, title: '书房壁炉', icon: '♨',
+      flavor: '熄灭的炉膛泛着微光。', actionDraft: '我用火钳小心翻看炉灰。', checkHint: '侦查'
     },
     {
       id: 'sh_man_rain',
@@ -379,7 +375,7 @@ export function getSceneHotspots(theme: SceneArtTheme, location: string): SceneH
         yPct: 50,
         title: '德尔菲传感总闸断路器',
         icon: '🔌',
-        flavor: '三楼配电箱红色总闸就在眼前——拨下它就能创造屏蔽 AI 窃听的“物理盲区”。',
+        flavor: '红色总闸上方贴有褪色的电路标识。',
         actionDraft: '我对照电路图摸清配电总闸排布，准备寻找物理切断德尔菲传感器监测的时机。',
         checkHint: '电气维修'
       },
@@ -387,4 +383,25 @@ export function getSceneHotspots(theme: SceneArtTheme, location: string): SceneH
     ];
   }
   return list;
+}
+
+import { loaders, roomRoute } from './roomIndex';
+
+export async function roomPoints(location: string, theme: SceneArtTheme) {
+  const route = roomRoute(location);
+  if (!route) return { id: '', points: getSceneHotspots(theme, location) };
+  const [id, style] = route;
+  const rows = (await loaders[style]()).default[id];
+  const points: SceneHotspot[] = rows.map(([title, detail], i) => ({
+    id: id + '_' + i, title, xPct: i ? 69 : 30, yPct: i ? 48 : 57,
+    icon: i ? '✧' : '◎', flavor: '观察方向 · ' + detail,
+    actionDraft: '我靠近' + title + '，' + detail + '。'
+  }));
+  if (id === 'loc_orp_salon') return { id, points: getSceneHotspots(style, '') };
+  if (id === 'loc_orp_breaker_3f') points[0] = getSceneHotspots(style, '配电')[0];
+  return { id, points };
+}
+
+export function visiblePoints(points: SceneHotspot[], gm: boolean, clues: string[]) {
+  return points.filter(h => gm || (!h.secret && (!h.unlockClueId || clues.includes(h.unlockClueId))));
 }

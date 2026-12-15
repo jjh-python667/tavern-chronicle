@@ -1,3 +1,4 @@
+import { useRoomPoints } from '../utils/useRoomPoints';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Compass, Expand, Image as ImageIcon, MapPin, Music, Sparkles, Volume2, Wind, X } from 'lucide-react';
 import {
@@ -11,7 +12,7 @@ import {
   setEpicBgEnabled,
   subscribeEpicBgSettings
 } from '../utils/epicBgPrefs';
-import { getSceneHotspots, type SceneHotspot } from '../utils/sceneHotspots';
+import type { SceneHotspot } from '../utils/sceneHotspots';
 import { ArtworkBackdrop } from './ArtworkBackdrop';
 import { detectSceneArtTheme } from '../utils/sceneTheme';
 import { playUiSoftTapSfx } from '../utils/sfx';
@@ -24,6 +25,7 @@ interface SceneStageBannerProps {
   tension: string;
   backdropDataUrl?: string | null;
   canEditScene?: boolean;
+  locate?: (id: string) => void;
   onOpenSceneEditor?: () => void;
   onInvestigateHotspot?: (action: string) => void;
   onFillHotspotDraft?: (draft: string) => void;
@@ -37,7 +39,7 @@ export function SceneStageBanner({
   tension,
   backdropDataUrl,
   canEditScene,
-  onOpenSceneEditor,
+  locate, onOpenSceneEditor,
   onInvestigateHotspot,
   onFillHotspotDraft
 }: SceneStageBannerProps) {
@@ -53,7 +55,7 @@ export function SceneStageBanner({
     ? { src: backdropDataUrl, alt: location, width: 1280, height: 720 }
     : sceneAsset;
   const ambientPreset = detectAmbientPreset(location, tension, campaignName);
-  const hotspots = useMemo(() => getSceneHotspots(artTheme, location), [artTheme, location]);
+  const { points: hotspots, visited, roomId } = useRoomPoints(location, artTheme);
   const activeHotspot: SceneHotspot | null = useMemo(
     () => (hotspotsVisible ? hotspots.find((h) => h.id === activeHotspotId) ?? null : null),
     [hotspotsVisible, hotspots, activeHotspotId]
@@ -166,7 +168,7 @@ export function SceneStageBanner({
                     : 'border-amber-300/75 bg-slate-950/75 hover:scale-110 hover:border-amber-200 hover:bg-slate-900/90'
                 }`}
               >
-                <span aria-hidden="true">{hs.icon}</span>
+                <span aria-hidden="true">{visited.includes(hs.id) ? '✓' : hs.icon}</span>
               </button>
             );
           })}
@@ -285,7 +287,7 @@ export function SceneStageBanner({
           <div className="min-w-0 flex flex-wrap items-center gap-1.5">
             <span className="font-semibold text-[var(--text-main)] inline-flex items-center gap-1">
               <span>{activeHotspot.icon}</span>
-              <span>{activeHotspot.title}</span>
+              <span>{activeHotspot.title}{visited.includes(activeHotspot.id) && ' ✓ 已勘察'}</span>
             </span>
             {activeHotspot.checkHint && (
               <span className="px-1.5 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--accent)] text-[10px] font-medium">
@@ -304,6 +306,7 @@ export function SceneStageBanner({
         </div>
         <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">{activeHotspot.flavor}</p>
         <div className="flex flex-wrap items-center gap-2">
+          {locate && roomId && <button className="text-xs text-[var(--accent)] cursor-pointer" onClick={() => locate(roomId)}>🗺️ 在战图中查看</button>}
           {onInvestigateHotspot && (
             <button
               type="button"

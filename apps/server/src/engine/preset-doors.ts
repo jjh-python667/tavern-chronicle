@@ -33,6 +33,7 @@ export const PRESET_DOORS: Record<string, MapDoor[]> = {
     { id: 'ws_d_floor_sec', x1: 500, y1: 565, x2: 575, y2: 565, open: false, secret: true, label: '地板暗格夹层' }
   ],
   map_dorm_404: [
+    { id: 'dorm_404_side', x1: 940, y1: 312, x2: 1010, y2: 312, open: false, label: '楼梯防火门' },
     { id: 'd4_d_404', x1: 706, y1: 312, x2: 766, y2: 312, open: false, locked: true, label: '404 声学实验室铁门' },
     { id: 'd4_d_bot', x1: 694, y1: 492, x2: 758, y2: 492, open: true, label: '南侧器材室门' }
   ],
@@ -47,17 +48,21 @@ export const PRESET_DOORS: Record<string, MapDoor[]> = {
     { id: 'gs_d_altar_s', x1: 896, y1: 538, x2: 896, y2: 618, open: false, locked: true, label: '神龛锁链铁门' }
   ],
   map_mist_train: [
+    { id: 'mist_train_side', x1: 1084, y1: 390, x2: 1084, y2: 462, open: false, label: '卧铺折叠门' },
     { id: 'mt_d_vestibule', x1: 540, y1: 365, x2: 540, y2: 446, open: false, label: '餐车连廊风挡门' },
     { id: 'mt_d_sleeper', x1: 722, y1: 365, x2: 722, y2: 446, open: false, locked: true, label: '卧铺车厢检票门' }
   ],
   map_fog_lighthouse: [
+    { id: 'fog_lighthouse_side', x1: 152, y1: 274, x2: 118, y2: 368, open: false, label: '塔西卸货门' },
     { id: 'fl_d_tower_gate', x1: 424, y1: 360, x2: 424, y2: 432, open: true, label: '灯塔底室厚铁门' },
     { id: 'fl_d_cave_grate', x1: 1014, y1: 360, x2: 1004, y2: 540, open: false, locked: true, label: '海蚀洞防潮铁栅门' }
   ],
   map_acorn_bell: [
+    { id: 'acorn_bell_side', x1: 196, y1: 502, x2: 312, y2: 508, open: false, label: '磨坊水闸' },
     { id: 'ab_d_mill_door', x1: 416, y1: 278, x2: 432, y2: 356, open: true, label: '橡木水车磨坊门' }
   ],
   map_sky_ark: [
+    { id: 'sky_ark_side', x1: 786, y1: 294, x2: 786, y2: 492, open: false, label: '炉舱东闸' },
     { id: 'sa_d_core_l', x1: 520, y1: 294, x2: 520, y2: 492, open: false, locked: true, label: '以太核心舱防爆门' },
     { id: 'sa_d_stern', x1: 1022, y1: 310, x2: 1022, y2: 486, open: true, label: '舵楼舱室对开门' }
   ],
