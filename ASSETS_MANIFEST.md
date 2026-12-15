@@ -124,8 +124,8 @@
 |---|---:|---:|---|
 |官方海报、主场景|22|0|[原画清单](apps/web/src/utils/artworkManifest.ts)|
 |战术战图|12|0|[战图预设](apps/web/src/utils/battlemapPresets.ts)|
-|调查员|14|22|[portraits](apps/web/public/assets/artwork/portraits/slots.txt)|
-|怪物志|0|12|[bestiary](apps/web/public/assets/artwork/bestiary/slots.txt)|
+|调查员|21（14 既有 + 7 第 1 波实绘）|15（待第 2 波补齐）|[portraits](apps/web/public/assets/artwork/portraits/slots.txt)|
+|怪物志|0|12（待第 2 波补齐）|[bestiary](apps/web/public/assets/artwork/bestiary/slots.txt)|
 |道具图鉴|0|22|[gear](apps/web/public/assets/artwork/gear/slots.txt)|
 |物证样本|0|9|[handouts](apps/web/public/assets/artwork/handouts/slots.txt)|
 |人物志|0|21|[npcs](apps/web/public/assets/artwork/npcs/slots.txt)|
@@ -140,3 +140,19 @@
 模组线索可以用 handoutTemplate 指定 telegram、pawn、punch、chart、lab、will、stars、crt 或 opera。省略时按已公开的标题和摘要匹配。图鉴只画通用样纸。桌上读物按当前分支和席位的 discoveredClues 取内容。未发布的门和开关目录只保存在服务端。
 
 [地点索引](apps/web/src/utils/roomIndex.ts) 按 11 套题材加载 [房间探索点](apps/web/src/utils/rooms)。[战图区域](apps/web/src/utils/battleZones.ts) 的坐标基于 1280 × 800 画布。多层场景使用同一张底图上的对应区域，适合桌上定位，不能用来推断楼层之间的实际距离。
+
+---
+
+## Batch 6（第 1 波 · 7 幅 AI 手绘水彩立绘填槽 · `384×384` WebP + JPEG）
+
+> 沿用复古水彩铜版墨线画风与 Sharp 编码（WebP 质量 82 + JPEG 质量 84）；经 `/api/artwork-slots` 自动发现激活，失败按 `WebP → JPEG → 铜版 SVG` 逐级回退。其余 15 幅预设调查员立绘与 12 幅怪物志卡面计划于第 2 波补齐。
+
+| 槽位 ID | 文件路径（相对 `apps/web/public/assets/artwork/`） | 分辨率 | 体积（WebP / JPEG） | 对应角色与剧本 |
+|---|---|---:|---:|---|
+| `pc_1` | `portraits/pc_1.{webp,jpg}` | 384×384 | 33.0 / 33.6 KiB | 沈青梧 · 《青瓷雨夜》（青瓷全员 3/3 满覆） |
+| `pc_3` | `portraits/pc_3.{webp,jpg}` | 384×384 | 40.9 / 38.1 KiB | 赤羽·云歌 · 《云海方舟》 |
+| `pc_5` | `portraits/pc_5.{webp,jpg}` | 384×384 | 38.2 / 36.2 KiB | 周衡 · 《雾港末班车》 |
+| `pc_19` | `portraits/pc_19.{webp,jpg}` | 384×384 | 27.4 / 29.1 KiB | 陆沉 · 《零秒乘客：俄耳甫斯号》 |
+| `pc_20` | `portraits/pc_20.{webp,jpg}` | 384×384 | 33.1 / 33.4 KiB | 程澈 · 《零秒乘客：俄耳甫斯号》 |
+| `pc_21` | `portraits/pc_21.{webp,jpg}` | 384×384 | 35.9 / 34.9 KiB | 纪未明 · 《零秒乘客：俄耳甫斯号》 |
+| `shenyan_orpheus` | `portraits/shenyan_orpheus.{webp,jpg}` | 384×384 | 38.5 / 37.6 KiB | 沈砚（邮轮法医版）· 《零秒乘客：俄耳甫斯号》（旗舰全员 4/4 满覆） |
