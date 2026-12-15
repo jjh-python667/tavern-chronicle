@@ -17,6 +17,9 @@ html[data-theme="dark"] {
   --warning: #fbbf24;
   --danger: #f87171;
   --info: #60a5fa;
+  --scene-accent: #e2ab53;
+  --scene-glow: rgba(226, 171, 83, 0.20);
+  --scene-tint: rgba(16, 20, 30, 0.24);
 }
 
 html[data-theme="light"] {
@@ -35,6 +38,9 @@ html[data-theme="light"] {
   --warning: #b45309;
   --danger: #b91c1c;
   --info: #1d4ed8;
+  --scene-accent: #9f671e;
+  --scene-glow: rgba(159, 103, 30, 0.14);
+  --scene-tint: rgba(180, 122, 46, 0.08);
 }
 
 html,
@@ -456,8 +462,13 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 /* Warm theatrical depth & micro-interactions */
 .chronicle-stage-bg {
   background-image:
-    radial-gradient(ellipse 68% 42% at 50% 0%, color-mix(in srgb, var(--stage-light, var(--accent)) 13%, transparent), transparent 76%),
-    radial-gradient(ellipse 52% 36% at 50% 100%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 76%);
+    radial-gradient(ellipse 68% 42% at 50% 0%, var(--scene-glow, color-mix(in srgb, var(--stage-light, var(--accent)) 13%, transparent)), transparent 76%),
+    radial-gradient(ellipse 52% 36% at 50% 100%, var(--scene-tint, color-mix(in srgb, var(--accent) 5%, transparent)), transparent 76%);
+}
+
+.scene-primary-cta {
+  box-shadow: 0 4px 16px -6px var(--scene-glow, color-mix(in srgb, var(--accent) 35%, transparent));
+  transition: box-shadow 0.45s ease, transform 0.16s ease, opacity 0.16s ease;
 }
 
 @keyframes chronicleBeatIn {
@@ -606,9 +617,13 @@ form:not(:focus-within) > .command-menu { display: none; }
   .desk-overlay > div, .reader-help[open] { animation: chronicleBeatIn .19s ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .choice-card-lift, .desk-overlay *, .epic-bg-ken-burns, .epic-banner-ken-burns, .epic-aurora-drift, .epic-lighthouse-beam, .epic-light-sweep, .epic-mist-drift, .epic-storm-flash,
-  .intro-ring-cw, .intro-ring-ccw, .intro-halo-bloom, .intro-shockwave, .intro-emblem-pop, .intro-eyebrow-in, .intro-rule-expand, .intro-title-reveal, .intro-motto-in, .intro-badges-in, .intro-progress-fill, .intro-light-sweep { transition: none !important; animation: none !important; }
-  .choice-card-lift:hover { transform: none; }
+  html:not([data-motion-override="1"]) :is(.choice-card-lift, .desk-overlay *, .epic-bg-ken-burns, .epic-banner-ken-burns, .epic-aurora-drift, .epic-lighthouse-beam, .epic-light-sweep, .epic-mist-drift, .epic-storm-flash, .epic-tube-flicker, .stage-low-san-vignette, .stage-edge-halo-critical, .stage-edge-halo-fumble, .stage-edge-halo-madness, .stage-signal-tear, .portrait-swap-in, .clue-expand-in, .stage-crossfade-out,
+  .intro-ring-cw, .intro-ring-ccw, .intro-halo-bloom, .intro-shockwave, .intro-emblem-pop, .intro-eyebrow-in, .intro-rule-expand, .intro-title-reveal, .intro-motto-in, .intro-badges-in, .intro-progress-fill, .intro-light-sweep) { transition: none !important; animation: none !important; }
+  html:not([data-motion-override="1"]) .choice-card-lift:hover { transform: none; }
+}
+html[data-motion-quality="static"] :is(.choice-card-lift, .epic-bg-ken-burns, .epic-banner-ken-burns, .epic-aurora-drift, .epic-lighthouse-beam, .epic-light-sweep, .epic-mist-drift, .epic-storm-flash, .epic-tube-flicker, .stage-low-san-vignette, .stage-edge-halo-critical, .stage-edge-halo-fumble, .stage-edge-halo-madness, .stage-signal-tear, .portrait-swap-in, .clue-expand-in, .stage-crossfade-out) {
+  transition: none !important;
+  animation: none !important;
 }
 
 /* Epic Cinematic Dynamic Background Animations (GPU transform/opacity only) */
@@ -680,6 +695,99 @@ form:not(:focus-within) > .command-menu { display: none; }
 .epic-storm-flash {
   background: radial-gradient(ellipse 75% 42% at 62% 8%, rgba(186, 230, 253, 0.42), rgba(147, 197, 253, 0.1) 52%, transparent 78%);
   animation: epicStormFlash 17s ease-in-out infinite;
+  will-change: opacity;
+}
+
+@keyframes epicTubeFlicker {
+  0%, 91%, 100% { opacity: 0; }
+  92% { opacity: 0.08; }
+  93.5% { opacity: 0.02; }
+  95% { opacity: 0.07; }
+  97% { opacity: 0; }
+}
+.epic-tube-flicker {
+  background: radial-gradient(ellipse 80% 35% at 50% 0%, rgba(165, 243, 252, 0.55), transparent 72%);
+  animation: epicTubeFlicker 19s linear infinite;
+  will-change: opacity;
+}
+.epic-crt-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(56, 189, 248, 0.05) 0px,
+    rgba(56, 189, 248, 0.05) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  opacity: 0.55;
+}
+
+@keyframes stageLowSanBreath {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.85; }
+}
+.stage-low-san-vignette {
+  box-shadow: inset 0 0 72px rgba(147, 51, 234, 0.28), inset 0 0 110px rgba(185, 28, 28, 0.24);
+  animation: stageLowSanBreath 5.6s ease-in-out infinite;
+  will-change: opacity;
+}
+
+@keyframes stageEdgeHaloPulse {
+  0% { opacity: 0; }
+  22% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.stage-edge-halo-critical {
+  box-shadow: inset 0 0 58px rgba(245, 158, 11, 0.36);
+  animation: stageEdgeHaloPulse 0.9s ease-out forwards;
+}
+.stage-edge-halo-fumble {
+  box-shadow: inset 0 0 64px rgba(220, 38, 38, 0.38);
+  animation: stageEdgeHaloPulse 0.9s ease-out forwards;
+}
+.stage-edge-halo-madness {
+  box-shadow: inset 0 0 64px rgba(168, 85, 247, 0.36);
+  animation: stageEdgeHaloPulse 0.9s ease-out forwards;
+}
+
+@keyframes stageSignalTear {
+  0% { opacity: 0.72; transform: translateX(-2px); }
+  35% { opacity: 0.45; transform: translateX(3px); }
+  70% { opacity: 0.6; transform: translateX(-1px); }
+  100% { opacity: 0; transform: translateX(0); }
+}
+.stage-signal-tear {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(248, 113, 113, 0.14) 0px,
+    rgba(248, 113, 113, 0.14) 2px,
+    transparent 2px,
+    transparent 9px
+  );
+  animation: stageSignalTear 0.3s steps(3, end) forwards;
+}
+
+@keyframes portraitSwapIn {
+  0% { opacity: 0.2; transform: scale(0.94); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.portrait-swap-in {
+  animation: portraitSwapIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes clueExpandIn {
+  0% { opacity: 0; transform: translateY(-4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.clue-expand-in {
+  animation: clueExpandIn 0.18s ease-out both;
+}
+
+@keyframes stageCrossfadeOut {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.stage-crossfade-out {
+  animation: stageCrossfadeOut 0.72s ease-out forwards;
   will-change: opacity;
 }
 

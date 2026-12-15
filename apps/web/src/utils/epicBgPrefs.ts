@@ -1,42 +1,53 @@
+import {
+  ATMOSPHERE_PRESET_IDS,
+  MOTION_STORAGE_KEYS,
+  getMotionCapabilities,
+  isAtmospherePresetId,
+  readMotionQualityPreference,
+  writeMotionQualityPreference,
+  type AtmospherePresetId,
+  type MotionCapabilities,
+  type MotionPrefStorage,
+  type MotionQuality
+} from '@tavern/core/browser';
 import { safeLocalGet, safeLocalSet } from './safeStorage';
 
-const STORAGE_KEY = 'tavern_epic_bg_enabled';
+const STORAGE_KEY = MOTION_STORAGE_KEYS.legacyEnabled;
+const MOTION_QUALITY_KEY = MOTION_STORAGE_KEYS.quality;
+const MOTION_OVERRIDE_KEY = MOTION_STORAGE_KEYS.overrideReduced;
 const MOOD_KEY = 'tavern_epic_bg_mood';
 const INTENSITY_KEY = 'tavern_epic_bg_intensity';
 
-export type EpicBgMood =
-  | 'auto'
-  | 'rain_crimson'
-  | 'rain_celadon'
-  | 'rain_storm'
-  | 'lighthouse_rain'
-  | 'snow'
-  | 'fireflies'
-  | 'sky_wind'
-  | 'arcane'
-  | 'embers'
-  | 'stardust';
+const motionStorage: MotionPrefStorage = {
+  getItem: safeLocalGet,
+  setItem: safeLocalSet
+};
 
+export type { AtmospherePresetId, MotionQuality, MotionCapabilities };
+
+export type EpicBgMood = 'auto' | AtmospherePresetId;
 export type EpicBgIntensity = 'soft' | 'standard' | 'vivid';
 
 export interface EpicBgSettings {
   enabled: boolean;
+  motionQuality: MotionQuality;
+  reducedMotion: boolean;
+  userOverrideReduced: boolean;
   mood: EpicBgMood;
   intensity: EpicBgIntensity;
 }
 
-export const EPIC_BG_MOOD_LABELS: Record<EpicBgMood, string> = {
-  auto: '自动跟随当前场景',
-  rain_storm: '暴雨古宅 · 雷鸣微光',
-  rain_crimson: '诡夜红灯 · 细雨校园',
-  rain_celadon: '江南烟雨 · 青瓷灯笼',
-  lighthouse_rain: '灯塔狂澜 · 探照光束',
-  snow: '暴风飞雪 · 寒夜霜星',
-  fireflies: '林间萤火 · 翡翠夏夜',
-  sky_wind: '云海晚风 · 流金暮霞',
-  arcane: '秘法星轨 · 符文奥能',
-  embers: '炉火余烬 · 遗迹篝火',
-  stardust: '星尘剧场 · 鎏金微尘'
+const LEGACY_MOOD_MAP: Record<string, AtmospherePresetId> = {
+  rain_crimson: 'cold_fog_flicker',
+  rain_celadon: 'celadon_rain',
+  rain_storm: 'manor_storm',
+  lighthouse_rain: 'lighthouse_gale',
+  snow: 'steam_drift',
+  fireflies: 'firefly_glade',
+  sky_wind: 'sky_wind_gold',
+  arcane: 'stardust_motes',
+  embers: 'torch_embers',
+  stardust: 'warm_rain_dust'
 };
 
 export const EPIC_BG_INTENSITY_LABELS: Record<EpicBgIntensity, string> = {
@@ -55,16 +66,48 @@ export function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+export function isNarrowViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.innerWidth < 768;
+}
+
+export function isCoarsePointer(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(pointer: coarse)').matches;
+}
+
+export function isReducedMotionOverridden(): boolean {
+  return safeLocalGet(MOTION_OVERRIDE_KEY) === '1';
+}
+
+function syncDomMotionAttrs(quality: MotionQuality, userOverrideReduced: boolean): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.motionQuality = quality;
+  document.documentElement.dataset.motionOverride = userOverrideReduced ? '1' : '0';
+}
+
+export function getMotionQuality(): MotionQuality {
+  const { quality, userOverrideReduced } = readMotionQualityPreference(motionStorage, {
+    prefersReducedMotion: prefersReducedMotion(),
+    isNarrowViewport: isNarrowViewport()
+  });
+  syncDomMotionAttrs(quality, userOverrideReduced);
+  return quality;
+}
+
+export function getViewportMotionCapabilities(quality = getMotionQuality()): MotionCapabilities {
+  return getMotionCapabilities(quality, isNarrowViewport(), isCoarsePointer());
+}
+
 export function isEpicBgEnabled(): boolean {
-  if (prefersReducedMotion()) return false;
-  const raw = safeLocalGet(STORAGE_KEY);
-  if (raw === '0' || raw === 'false') return false;
-  return true;
+  return getMotionQuality() !== 'static';
 }
 
 export function getEpicBgMood(): EpicBgMood {
   const raw = safeLocalGet(MOOD_KEY);
-  if (raw && raw in EPIC_BG_MOOD_LABELS) return raw as EpicBgMood;
+  if (!raw || raw === 'auto') return 'auto';
+  if (isAtmospherePresetId(raw)) return raw;
+  if (raw in LEGACY_MOOD_MAP) return LEGACY_MOOD_MAP[raw];
   return 'auto';
 }
 
@@ -75,8 +118,12 @@ export function getEpicBgIntensity(): EpicBgIntensity {
 }
 
 export function getEpicBgSettings(): EpicBgSettings {
+  const motionQuality = getMotionQuality();
   return {
-    enabled: isEpicBgEnabled(),
+    enabled: motionQuality !== 'static',
+    motionQuality,
+    reducedMotion: prefersReducedMotion(),
+    userOverrideReduced: isReducedMotionOverridden(),
     mood: getEpicBgMood(),
     intensity: getEpicBgIntensity()
   };
@@ -88,12 +135,23 @@ function notifyAll(): void {
   for (const fn of settingsListeners) fn(next);
 }
 
-export function setEpicBgEnabled(enabled: boolean): void {
-  safeLocalSet(STORAGE_KEY, enabled ? '1' : '0');
+export function setMotionQuality(quality: MotionQuality): void {
+  writeMotionQualityPreference(motionStorage, quality, prefersReducedMotion());
   notifyAll();
 }
 
+export function setEpicBgEnabled(enabled: boolean): void {
+  if (!enabled) {
+    setMotionQuality('static');
+  } else {
+    const defaultActive: MotionQuality = isNarrowViewport() ? 'balanced' : 'cinema';
+    writeMotionQualityPreference(motionStorage, defaultActive, prefersReducedMotion());
+    notifyAll();
+  }
+}
+
 export function setEpicBgMood(mood: EpicBgMood): void {
+  if (mood !== 'auto' && !ATMOSPHERE_PRESET_IDS.includes(mood)) return;
   safeLocalSet(MOOD_KEY, mood);
   notifyAll();
 }
@@ -105,36 +163,53 @@ export function setEpicBgIntensity(intensity: EpicBgIntensity): void {
 
 export function subscribeEpicBg(fn: Listener): () => void {
   listeners.add(fn);
-  const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const motion = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : undefined;
   const sync = () => fn(isEpicBgEnabled());
   const onStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY || event.key === null) sync();
+    if (
+      event.key === STORAGE_KEY ||
+      event.key === MOTION_QUALITY_KEY ||
+      event.key === MOTION_OVERRIDE_KEY ||
+      event.key === null
+    ) {
+      sync();
+    }
   };
   motion?.addEventListener('change', sync);
-  window.addEventListener('storage', onStorage);
+  if (typeof window !== 'undefined') window.addEventListener('storage', onStorage);
   sync();
   return () => {
     listeners.delete(fn);
     motion?.removeEventListener('change', sync);
-    window.removeEventListener('storage', onStorage);
+    if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
   };
 }
 
 export function subscribeEpicBgSettings(fn: SettingsListener): () => void {
   settingsListeners.add(fn);
-  const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const motion = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : undefined;
+  const narrow = typeof window !== 'undefined' ? window.matchMedia?.('(max-width: 767px)') : undefined;
   const sync = () => fn(getEpicBgSettings());
   const onStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY || event.key === MOOD_KEY || event.key === INTENSITY_KEY || event.key === null) {
+    if (
+      event.key === STORAGE_KEY ||
+      event.key === MOTION_QUALITY_KEY ||
+      event.key === MOTION_OVERRIDE_KEY ||
+      event.key === MOOD_KEY ||
+      event.key === INTENSITY_KEY ||
+      event.key === null
+    ) {
       sync();
     }
   };
   motion?.addEventListener('change', sync);
-  window.addEventListener('storage', onStorage);
+  narrow?.addEventListener('change', sync);
+  if (typeof window !== 'undefined') window.addEventListener('storage', onStorage);
   sync();
   return () => {
     settingsListeners.delete(fn);
     motion?.removeEventListener('change', sync);
-    window.removeEventListener('storage', onStorage);
+    narrow?.removeEventListener('change', sync);
+    if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
   };
 }

@@ -67,7 +67,9 @@ export function CinematicCutsceneOverlay() {
       role="status"
       aria-live="polite"
       onClick={dismissCutscene}
-      style={{ background: spec.glowBg }}
+      style={{
+        background: `radial-gradient(ellipse at center, var(--scene-glow, rgba(226, 171, 83, 0.16)) 0%, transparent 62%), ${spec.glowBg}`
+      }}
       className="fixed inset-0 z-[45] flex flex-col items-center justify-center cursor-pointer select-none backdrop-blur-[2px]"
     >
       {/* Top cinema letterbox bar */}

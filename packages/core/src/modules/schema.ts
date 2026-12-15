@@ -1,3 +1,4 @@
+import { ATMOSPHERE_PRESET_IDS } from '../atmosphere.js';
 import type { CharacterCard } from '../types.js';
 import { z } from 'zod';
 import { CheckDifficultySchema, CampaignModeSchema, InvestigatorStateSchema, LoreEntryInputSchema, NpcAttitudeSchema } from '../schemas.js';
@@ -238,7 +239,8 @@ export const ModulePackSchema = z.object({
   destinyEvents: z.array(DestinyCardSchema).optional(),
   deductions: z.array(DeductionSchema).optional(),
   directorHints: z.array(DirectorHintSchema).optional(),
-  metaNarrative: ModuleMetaNarrativeSchema.optional()
+  metaNarrative: ModuleMetaNarrativeSchema.optional(),
+  atmospherePreset: z.enum(ATMOSPHERE_PRESET_IDS).optional()
 });
 
 export function moduleDetails(card: CharacterCard | null) {
@@ -250,7 +252,8 @@ export function moduleDetails(card: CharacterCard | null) {
     destinyEvents: DestinyCardSchema.array().safeParse(card?.rawExtensions.destinyEvents).data ?? [],
     deductions: DeductionSchema.array().safeParse(card?.rawExtensions.deductions).data ?? [],
     directorHints: DirectorHintSchema.array().safeParse(card?.rawExtensions.directorHints).data ?? [],
-    metaNarrative: ModuleMetaNarrativeSchema.safeParse(card?.rawExtensions.metaNarrative).data ?? null
+    metaNarrative: ModuleMetaNarrativeSchema.safeParse(card?.rawExtensions.metaNarrative).data ?? null,
+    atmospherePreset: z.enum(ATMOSPHERE_PRESET_IDS).safeParse(card?.rawExtensions.atmospherePreset).data ?? null
   };
 }
 

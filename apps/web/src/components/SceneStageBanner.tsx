@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Expand, Image as ImageIcon, MapPin, Music, Sparkles, Volume2, Wind, X } from 'lucide-react';
 import {
   AMBIENT_PRESET_LABELS,
   detectAmbientPreset
 } from '../utils/audioMixer';
 import { resolveSceneArtwork } from '../utils/artworkManifest';
-import { isEpicBgEnabled, prefersReducedMotion, setEpicBgEnabled, subscribeEpicBg } from '../utils/epicBgPrefs';
+import {
+  getEpicBgSettings,
+  getViewportMotionCapabilities,
+  setEpicBgEnabled,
+  subscribeEpicBgSettings
+} from '../utils/epicBgPrefs';
 import { ArtworkBackdrop } from './ArtworkBackdrop';
 import { detectSceneArtTheme } from '../utils/sceneTheme';
 
@@ -32,8 +37,8 @@ export function SceneStageBanner({
 }: SceneStageBannerProps) {
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [inspectOpen, setInspectOpen] = useState(false);
-  const [epicBgOn, setEpicBgOn] = useState(isEpicBgEnabled);
-  const [reduced, setReduced] = useState(prefersReducedMotion);
+  const [bgSettings, setBgSettings] = useState(() => getEpicBgSettings());
+  const parallaxWrapRef = useRef<HTMLDivElement | null>(null);
   const artTheme = detectSceneArtTheme(campaignName, location, rulesetPackId);
   const sceneAsset = resolveSceneArtwork(artTheme);
   const image = backdropDataUrl?.startsWith('data:image/')
@@ -41,10 +46,10 @@ export function SceneStageBanner({
     : sceneAsset;
   const ambientPreset = detectAmbientPreset(location, tension, campaignName);
 
-  useEffect(() => subscribeEpicBg(enabled => {
-    setEpicBgOn(enabled);
-    setReduced(prefersReducedMotion());
-  }), []);
+  useEffect(() => subscribeEpicBgSettings(setBgSettings), []);
+  const epicBgOn = bgSettings.enabled;
+  const reduced = bgSettings.reducedMotion && !bgSettings.userOverrideReduced;
+  const motionCaps = getViewportMotionCapabilities(bgSettings.motionQuality);
 
   useEffect(() => {
     if (!inspectOpen) return;
@@ -86,19 +91,33 @@ export function SceneStageBanner({
 
   return (
     <>
-    <div className="group max-w-[780px] mx-auto relative rounded-2xl overflow-hidden border border-[var(--border)] ring-1 ring-inset ring-white/10 h-32 sm:h-36 shadow-lg select-none">
-      <ArtworkBackdrop
-        asset={image}
-        fallbackTheme={artTheme}
-        alt={`${campaignName} · ${location}`}
-        className={`transition-transform duration-700 ease-out group-hover:scale-[1.03] ${
-          epicBgOn ? 'epic-banner-ken-burns' : ''
-        }`}
-        priority
-      />
+    <div
+      onMouseMove={(e) => {
+        if (!motionCaps.parallaxEnabled || !parallaxWrapRef.current) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const nx = Math.max(-6, Math.min(6, ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * -12));
+        const ny = Math.max(-4, Math.min(4, ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * -8));
+        parallaxWrapRef.current.style.transform = `translate3d(${nx.toFixed(1)}px, ${ny.toFixed(1)}px, 0) scale(1.03)`;
+      }}
+      onMouseLeave={() => {
+        if (parallaxWrapRef.current) parallaxWrapRef.current.style.transform = '';
+      }}
+      className="group max-w-[780px] mx-auto relative rounded-2xl overflow-hidden border border-[var(--border)] ring-1 ring-inset ring-white/10 h-32 sm:h-36 shadow-lg select-none"
+    >
+      <div ref={parallaxWrapRef} className="w-full h-full transition-transform duration-300 ease-out">
+        <ArtworkBackdrop
+          asset={image}
+          fallbackTheme={artTheme}
+          alt={`${campaignName} · ${location}`}
+          className={`transition-transform duration-700 ease-out group-hover:scale-[1.03] ${
+            motionCaps.kenBurnsEnabled ? 'epic-banner-ken-burns' : ''
+          }`}
+          priority
+        />
+      </div>
 
       {/* Cinematic volumetric light sweep across the hero painting */}
-      {epicBgOn && (
+      {motionCaps.kenBurnsEnabled && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/2 epic-light-sweep"

@@ -1887,7 +1887,8 @@ export class Repository {
         destinyEvents: mod.destinyEvents ?? [],
         deductions: mod.deductions ?? [],
         ...(mod.directorHints && mod.directorHints.length > 0 ? { directorHints: mod.directorHints } : {}),
-        ...(mod.metaNarrative ? { metaNarrative: mod.metaNarrative } : {})
+        ...(mod.metaNarrative ? { metaNarrative: mod.metaNarrative } : {}),
+        ...(mod.atmospherePreset ? { atmospherePreset: mod.atmospherePreset } : {})
       },
       specVersion: 'custom'
     };
@@ -1995,6 +1996,7 @@ export class Repository {
       deductions: state.deductions ?? details.deductions,
       ...(details.directorHints.length > 0 ? { directorHints: details.directorHints } : {}),
       ...(details.metaNarrative ? { metaNarrative: details.metaNarrative } : {}),
+      ...(details.atmospherePreset ? { atmospherePreset: details.atmospherePreset } : {}),
       loreEntries: lore.map((l) => ({
         title: l.title,
         keys: l.keys,

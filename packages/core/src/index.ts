@@ -30,3 +30,4 @@ export * from './gameplay-depth.js';
 export * from './oracle-sparks.js';
 export * from './director.js';
 export * from './meta-narrative.js';
+export * from './atmosphere.js';

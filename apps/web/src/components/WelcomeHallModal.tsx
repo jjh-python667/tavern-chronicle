@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   BookOpenCheck,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { APP_ICON_URL, resolvePosterArtwork } from '../utils/artworkManifest';
+import { getEpicBgSettings, getViewportMotionCapabilities, subscribeEpicBgSettings } from '../utils/epicBgPrefs';
 import { ArtworkBackdrop } from './ArtworkBackdrop';
 import { markOnboardingSeen } from '../utils/onboardingState';
 import { type SceneArtTheme } from './SceneIllustration';
@@ -111,6 +112,9 @@ export function WelcomeHallModal({
   const { beginnerMode, toggleBeginnerMode, launchTutorial, launchModule, settings } = useAppStore();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [bgSettings, setBgSettings] = useState(() => getEpicBgSettings());
+  useEffect(() => subscribeEpicBgSettings(setBgSettings), []);
+  const hallParallax = getViewportMotionCapabilities(bgSettings.motionQuality).parallaxEnabled;
 
   if (!open) return null;
 
@@ -275,18 +279,33 @@ export function WelcomeHallModal({
                   key={poster.id}
                   type="button"
                   disabled={Boolean(busyId) || isGuest}
+                  onMouseMove={(e) => {
+                    if (!hallParallax) return;
+                    const layer = e.currentTarget.querySelector<HTMLElement>('[data-poster-parallax]');
+                    if (!layer) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const nx = Math.max(-6, Math.min(6, ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * -12));
+                    const ny = Math.max(-4, Math.min(4, ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * -8));
+                    layer.style.transform = `translate3d(${nx.toFixed(1)}px, ${ny.toFixed(1)}px, 0) scale(1.04)`;
+                  }}
+                  onMouseLeave={(e) => {
+                    const layer = e.currentTarget.querySelector<HTMLElement>('[data-poster-parallax]');
+                    if (layer) layer.style.transform = '';
+                  }}
                   onClick={() => void handleStartPoster(poster)}
                   className="choice-card-lift group text-left rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] overflow-hidden flex flex-col cursor-pointer disabled:opacity-60"
                 >
                   {/* Illustrated Poster Cover */}
                   <div className="relative h-24 sm:h-[108px] w-full overflow-hidden">
-                    <ArtworkBackdrop
-                      asset={resolvePosterArtwork(poster.theme)}
-                      fallbackTheme={poster.theme}
-                      alt={poster.title}
-                      priority
-                      className="transition-transform duration-500 group-hover:scale-105"
-                    />
+                    <div data-poster-parallax className="w-full h-full transition-transform duration-300 ease-out">
+                      <ArtworkBackdrop
+                        asset={resolvePosterArtwork(poster.theme)}
+                        fallbackTheme={poster.theme}
+                        alt={poster.title}
+                        priority
+                        className="transition-transform duration-500 group-hover:scale-105"
+                      />
+                    </div>
                     <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/30 to-transparent p-2.5 flex flex-col justify-between">
                       <div className="flex items-center justify-between gap-2">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shadow-sm ${poster.badgeTone}`}>

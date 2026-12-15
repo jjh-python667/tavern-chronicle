@@ -230,6 +230,7 @@ export interface PublicLocationNode {
   locked: boolean;
   visited: boolean;
   current: boolean;
+  sensorOffline?: boolean;
 }
 
 export interface DiscoveredClue {

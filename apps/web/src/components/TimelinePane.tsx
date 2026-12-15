@@ -54,17 +54,17 @@ const BlindZoneChannel = lazy(() => import('./BlindZoneChannel'));
 const TutorialQuestHud = lazy(() => import('./TutorialQuestHud').then((m) => ({ default: m.TutorialQuestHud })));
 const ExplorationMap = lazy(() => import('./ExplorationMap').then((m) => ({ default: m.ExplorationMap })));
 const TacticalTable = lazy(() => import('./TacticalTable').then((m) => ({ default: m.TacticalTable })));
-const EpicBackdropLayer = lazy(() => import('./EpicBackdropLayer'));
 import {
   buildBeginnerActionOptions,
   buildBeginnerCompassTip,
   buildRoleplayStarters,
   type BeginnerActionOption
 } from '../utils/beginnerGuide';
-import { isEpicBgEnabled, subscribeEpicBg } from '../utils/epicBgPrefs';
+import { getEpicBgSettings, subscribeEpicBgSettings } from '../utils/epicBgPrefs';
 import { detectSceneArtTheme } from '../utils/sceneTheme';
-import { compressImageFileToDataUrl } from '../utils/imageCompress';
 import { playUiSoftTapSfx } from '../utils/sfx';
+
+const DynamicStageBackdrop = lazy(() => import('./DynamicStageBackdrop'));
 
 export function TimelinePane({
   shortcutsBlocked = false,
@@ -114,6 +114,7 @@ export function TimelinePane({
     beginnerMode,
     selectedInvId,
     activePoll,
+    vfxBursts,
     typingMembers,
     composerDrafts,
     setComposerDraft,
@@ -176,8 +177,81 @@ export function TimelinePane({
     window.addEventListener('keydown', dismiss, true);
     return () => window.removeEventListener('keydown', dismiss, true);
   }, [helpPanel, shortcutsBlocked]);
-  const [epicBgOn, setEpicBgOn] = useState(() => isEpicBgEnabled());
-  useEffect(() => subscribeEpicBg(setEpicBgOn), []);
+  const [bgSettings, setBgSettings] = useState(() => getEpicBgSettings());
+  useEffect(() => subscribeEpicBgSettings(setBgSettings), []);
+  const [signalTearTick, setSignalTearTick] = useState(0);
+  const [edgeHalo, setEdgeHalo] = useState<{ kind: 'critical' | 'fumble' | 'madness' | null; tick: number }>({
+    kind: null,
+    tick: 0
+  });
+  const lastBurstIdRef = useRef('');
+  const lastBreachKeyRef = useRef('');
+
+  const bzState = campaignState?.projectedState.meta?.blindZone;
+  const currentExploreLoc = campaignState?.explorationLocations?.find(
+    (l) => l.name === campaignState.projectedState.scene.location
+  );
+  const blindZoneOffline = Boolean(
+    bzState?.enabled &&
+      (bzState.globalSensorOffline ||
+        (currentExploreLoc &&
+          (Object.hasOwn(bzState.sensorOfflineByLocation, currentExploreLoc.id)
+            ? bzState.sensorOfflineByLocation[currentExploreLoc.id]
+            : currentExploreLoc.sensorOffline)) ||
+        bzState.sensorOfflineByLocation[campaignState?.projectedState.scene.location ?? ''])
+  );
+  const inCombatNow = Boolean(
+    campaignState && Object.values(campaignState.projectedState.investigators).some((i) => i.isEnemy && i.hp > 0)
+  );
+  const lowSanityNow = Boolean(
+    campaignState &&
+      Object.values(campaignState.projectedState.investigators)
+        .filter((i) => !i.isEnemy && i.maxSan > 0)
+        .some((p) => p.san <= 25 || p.san / p.maxSan <= 0.35)
+  );
+  const artThemeNow = campaignState
+    ? detectSceneArtTheme(campaignState.campaign.name, campaignState.projectedState.scene.location, campaignState.campaign.rulesetPackId)
+    : 'manor';
+  const modulePresetNow =
+    typeof campaignState?.character?.rawExtensions?.atmospherePreset === 'string'
+      ? campaignState.character.rawExtensions.atmospherePreset
+      : null;
+
+  useEffect(() => {
+    const newest = vfxBursts.at(-1);
+    if (!newest || newest.id === lastBurstIdRef.current) return;
+    lastBurstIdRef.current = newest.id;
+    const mapped =
+      newest.kind === 'combat_crit'
+        ? 'critical'
+        : newest.kind === 'fumble_recoil'
+          ? 'fumble'
+          : newest.kind === 'san_glitch'
+            ? 'madness'
+            : null;
+    if (mapped) {
+      setEdgeHalo((prev) => ({ kind: mapped, tick: prev.tick + 1 }));
+    }
+  }, [vfxBursts]);
+
+  const latestTurnBreachKey = (() => {
+    const lastEvs = campaignState?.timeline.at(-1)?.events ?? [];
+    const hit = lastEvs.some((ev) => ev.eventType === 'TRUTH_BREACH_DETECTED' || ev.eventType === 'CLUE_HISTORY_MUTATED');
+    const breachCount = campaignState?.projectedState.meta?.narrativeFilter?.triggeredBreachIds?.length ?? 0;
+    const mutatedCount = Object.values(campaignState?.projectedState.meta?.logMutation?.activeVersions ?? {}).filter(
+      (v) => v === 'beta'
+    ).length;
+    if (!hit && breachCount === 0 && mutatedCount === 0) return '';
+    return `${campaignState?.timeline.at(-1)?.revision.id ?? ''}:${breachCount}:${mutatedCount}:${hit ? 1 : 0}`;
+  })();
+
+  useEffect(() => {
+    if (!latestTurnBreachKey) return;
+    if (lastBreachKeyRef.current && latestTurnBreachKey !== lastBreachKeyRef.current) {
+      setSignalTearTick((t) => t + 1);
+    }
+    lastBreachKeyRef.current = latestTurnBreachKey;
+  }, [latestTurnBreachKey]);
   const nearBottomRef = useRef(true);
   const readingAnchorRef = useRef<{ revId: string; deltaTop: number } | null>(null);
   const prevBeginnerModeRef = useRef(beginnerMode);
@@ -639,6 +713,7 @@ export function TimelinePane({
                   e.target.value = '';
                   if (!f) return;
                   try {
+                    const { compressImageFileToDataUrl } = await import('../utils/imageCompress');
                     const dataUrl = await compressImageFileToDataUrl(f, { maxWidth: 1280, maxHeight: 720, quality: 0.8 });
                     setSceneBackdrop(dataUrl);
                   } catch {
@@ -786,17 +861,26 @@ export function TimelinePane({
 
       {reader.panel}
       {reader.progress}
-      {/* Living Epic Backdrop + Timeline Messages */}
+      {/* Living Three-Layer Dynamic Backdrop + Timeline Messages */}
       <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
         <Suspense fallback={null}>
-          <EpicBackdropLayer
-            artTheme={detectSceneArtTheme(campaign.name, projectedState.scene.location, campaign.rulesetPackId)}
+          <DynamicStageBackdrop
+            artTheme={artThemeNow}
+            campaignName={campaign.name}
+            location={projectedState.scene.location}
+            rulesetPackId={campaign.rulesetPackId}
+            moduleAtmospherePreset={modulePresetNow}
             backdropDataUrl={projectedState.scene.backdropDataUrl}
             themeMode={theme}
             isDarkScene={Boolean(projectedState.sceneDarkness && !projectedState.illuminated)}
-            inCombat={Object.values(projectedState.investigators).some((i) => i.isEnemy && i.hp > 0)}
+            inCombat={inCombatNow}
             omenTension={projectedState.omenTension ?? 0}
-            enabled={epicBgOn}
+            lowSanity={lowSanityNow}
+            blindZoneOffline={blindZoneOffline}
+            signalTearTick={signalTearTick}
+            edgeHaloKind={edgeHalo.kind}
+            edgeHaloTick={edgeHalo.tick}
+            motionQuality={bgSettings.motionQuality}
           />
         </Suspense>
         <div
@@ -1676,7 +1760,7 @@ export function TimelinePane({
             <button
               type="submit"
               disabled={!input.trim()}
-              className="touch-target-mobile h-11 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
+              className="scene-primary-cta touch-target-mobile h-11 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
             >
               <Send className="w-4 h-4" />
               <span>{whisperTargetSeatId ? '私聊' : '发送'}</span>

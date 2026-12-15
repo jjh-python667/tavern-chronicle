@@ -531,7 +531,9 @@ export function RightInspector({
                         title={`点击放大欣赏 ${inv.name} 角色立绘`}
                         aria-label={`放大欣赏 ${inv.name} 角色立绘`}
                       >
-                        <AvatarBadge name={inv.name} avatarDataUrl={inv.avatarDataUrl} isEnemy={Boolean(inv.isEnemy)} size="md" />
+                        <div key={inv.id} className="portrait-swap-in">
+                          <AvatarBadge name={inv.name} avatarDataUrl={inv.avatarDataUrl} isEnemy={Boolean(inv.isEnemy)} size="md" />
+                        </div>
                       </button>
                       <div className="min-w-0">
                         <div className="font-semibold text-sm truncate flex items-center gap-1.5">

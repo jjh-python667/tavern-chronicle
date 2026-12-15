@@ -378,7 +378,7 @@ export function LeftSidebar({
                         </div>
                       )}
                       {isOpen && (
-                        <p className="text-[11px] text-[var(--text-main)] leading-relaxed whitespace-pre-wrap pt-1 pl-4 border-t border-[var(--border)]/60">
+                        <p className="clue-expand-in text-[11px] text-[var(--text-main)] leading-relaxed whitespace-pre-wrap pt-1 pl-4 border-t border-[var(--border)]/60">
                           {entry.content}
                         </p>
                       )}
@@ -435,7 +435,7 @@ export function LeftSidebar({
                     const note = clueNotes[c.id];
                     const editing = editingNoteClueId === c.id;
                     return (
-                      <div key={c.id} className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs space-y-1.5">
+                      <div key={c.id} className="clue-expand-in rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs space-y-1.5">
                         <div className="flex items-center justify-between gap-1">
                           <span className="font-semibold text-[var(--accent)]">{c.title}</span>
                           {c.visibleSeatId && (

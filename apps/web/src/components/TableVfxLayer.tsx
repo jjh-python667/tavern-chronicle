@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createVisibilityAwareLoop } from '@tavern/core/browser';
 import { useAppStore } from '../store/useAppStore';
+import { getEpicBgSettings, getViewportMotionCapabilities, subscribeEpicBgSettings } from '../utils/epicBgPrefs';
 import type { VfxBurst } from '../types/api';
 
 interface Particle {
@@ -100,6 +102,9 @@ const CALLOUT_STYLES: Record<VfxBurst['kind'], string> = {
 
 export function TableVfxLayer() {
   const { vfxEnabled, vfxBursts, campaignState, theme } = useAppStore();
+  const [motionSettings, setMotionSettings] = useState(() => getEpicBgSettings());
+  useEffect(() => subscribeEpicBgSettings(setMotionSettings), []);
+  const motionCaps = getViewportMotionCapabilities(motionSettings.motionQuality);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const shockwavesRef = useRef<Shockwave[]>([]);
@@ -112,9 +117,7 @@ export function TableVfxLayer() {
 
   // Spawn canvas bursts whenever a new VfxBurst is pushed to store
   useEffect(() => {
-    if (!vfxEnabled || typeof window === 'undefined') return;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) return;
+    if (!vfxEnabled || !motionCaps.canvasEnabled || typeof window === 'undefined') return;
 
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -170,22 +173,24 @@ export function TableVfxLayer() {
     }
   }, [vfxBursts, vfxEnabled]);
 
-  // 60fps Canvas Loop (ambient motes + bursts)
+  // Visibility-aware Canvas Loop (ambient motes + bursts)
   useEffect(() => {
-    if (!vfxEnabled) return;
+    if (!vfxEnabled || !motionCaps.canvasEnabled) return;
     if (typeof window === 'undefined') return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let rafId = 0;
     const palette = resolveAmbientPalette(location, tension, rulesetPackId, theme);
+    const ambientTargetCount =
+      motionCaps.quality === 'balanced'
+        ? Math.max(8, Math.round(palette.count * 0.5))
+        : Math.min(palette.count, motionCaps.maxParticles);
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, motionCaps.maxDpr);
       canvas.width = Math.floor(window.innerWidth * dpr);
       canvas.height = Math.floor(window.innerHeight * dpr);
       canvas.style.width = `${window.innerWidth}px`;
@@ -197,7 +202,7 @@ export function TableVfxLayer() {
 
     // Seed ambient particles
     const existingBursts = particlesRef.current.filter((p) => !p.ambient);
-    const ambientSeeds: Particle[] = Array.from({ length: palette.count }, (_, idx) => ({
+    const ambientSeeds: Particle[] = Array.from({ length: ambientTargetCount }, (_, idx) => ({
       x: Math.random() * window.innerWidth,
       y: Math.random() * window.innerHeight,
       vx: palette.mode === 'snow' ? -0.35 - Math.random() * 0.45 : (Math.random() - 0.5) * 0.32,
@@ -216,7 +221,12 @@ export function TableVfxLayer() {
     }));
     particlesRef.current = [...ambientSeeds, ...existingBursts];
 
-    const step = () => {
+    const loop = createVisibilityAwareLoop({
+      targetFps: 30,
+      isHidden: () => typeof document !== 'undefined' && document.hidden,
+      requestFrame: (cb) => window.requestAnimationFrame(cb),
+      cancelFrame: (id) => window.cancelAnimationFrame(id),
+      onFrame: () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
       ctx.clearRect(0, 0, w, h);
@@ -304,18 +314,21 @@ export function TableVfxLayer() {
           }
         }
       }
+      }
+    });
 
-      rafId = window.requestAnimationFrame(step);
-    };
-
-    rafId = window.requestAnimationFrame(step);
+    document.addEventListener('visibilitychange', loop.syncVisibility);
+    loop.syncVisibility();
     return () => {
-      window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', loop.syncVisibility);
+      loop.dispose();
       window.removeEventListener('resize', resize);
+      canvas.width = 0;
+      canvas.height = 0;
     };
-  }, [vfxEnabled, location, tension, rulesetPackId, theme]);
+  }, [vfxEnabled, motionCaps.canvasEnabled, motionCaps.quality, motionCaps.maxDpr, motionCaps.maxParticles, location, tension, rulesetPackId, theme]);
 
-  if (!vfxEnabled) return null;
+  if (!vfxEnabled || !motionCaps.canvasEnabled) return null;
 
   const hasSanGlitch = vfxBursts.some((b) => b.kind === 'san_glitch');
 

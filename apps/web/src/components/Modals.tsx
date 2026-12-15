@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   DEDUCTION_DIFFICULTY_LIST,
+  MOTION_QUALITY_META,
   PLAY_STYLE_LIST,
   redactSensitiveText,
   classifyLlmConnectionError,
@@ -8,7 +9,8 @@ import {
   sanitizeApiKey,
   sanitizeBaseUrl,
   sanitizeLlmSettingsInput,
-  type LlmErrorGuidance
+  type LlmErrorGuidance,
+  type MotionQuality
 } from '@tavern/core/browser';
 import {
   Check,
@@ -31,6 +33,7 @@ import {
 import { copyTextSafe } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 import { downloadSanitizedDiagnostics } from '../utils/diagnosticsExport';
+import { getEpicBgSettings, setMotionQuality, subscribeEpicBgSettings } from '../utils/epicBgPrefs';
 import { toast } from './Feedback';
 import type { CampaignMode, CampaignPlayStyle, DeductionDifficulty, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings, LocalRuntimeDiscovery } from '../types/api';
 
@@ -100,6 +103,8 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const [testResult, setTestResult] = useState<{ ok: boolean; detail: string; guidance?: LlmErrorGuidance } | null>(null);
   const [diagNotice, setDiagNotice] = useState<string | null>(null);
   const [diagBusy, setDiagBusy] = useState(false);
+  const [motionPrefs, setMotionPrefs] = useState(() => getEpicBgSettings());
+  useEffect(() => subscribeEpicBgSettings(setMotionPrefs), []);
   const [busy, setBusy] = useState(false);
   const [scanBusy, setScanBusy] = useState(false);
   const [localRuntimes, setLocalRuntimes] = useState<LocalRuntimeDiscovery[] | null>(null);
@@ -1073,6 +1078,45 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                   className="w-16 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-right font-mono"
                 />
               </label>
+            </div>
+
+            {/* Screen Motion Quality & Accessibility */}
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[var(--text-main)]">画面动效与剧场质感</span>
+                <span className="text-[11px] text-[var(--accent)]">
+                  {MOTION_QUALITY_META[motionPrefs.motionQuality].label}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="画面动效档位">
+                {(['cinema', 'balanced', 'static'] as MotionQuality[]).map((q) => {
+                  const meta = MOTION_QUALITY_META[q];
+                  const active = motionPrefs.motionQuality === q;
+                  return (
+                    <button
+                      key={q}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setMotionQuality(q)}
+                      className={`rounded-lg border p-2 text-left cursor-pointer transition-colors ${
+                        active
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                      }`}
+                    >
+                      <div className="text-[11px] font-semibold">{meta.label}</div>
+                      <div className="text-[10px] opacity-85 line-clamp-2 mt-0.5">{meta.description}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              {motionPrefs.reducedMotion && (
+                <div className="text-[10px] text-[var(--warning)]">
+                  {motionPrefs.userOverrideReduced
+                    ? '已检测到系统启用「减少动态效果」，当前由您手动覆写运行中。'
+                    : '已检测到系统启用「减少动态效果」，默认降级为「纯静态省电」（可点击上方档位手动覆写）。'}
+                </div>
+              )}
             </div>
 
             {/* Dual-model GM Intent Override */}

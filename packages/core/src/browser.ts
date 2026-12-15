@@ -18,3 +18,25 @@ export {
   isCurrentLocationSensorOffline,
   resolveActiveLoopSliceId
 } from './meta-narrative.js';
+export {
+  ATMOSPHERE_PRESET_IDS,
+  ATMOSPHERE_PRESET_META,
+  MOTION_QUALITY_META,
+  MOTION_STORAGE_KEYS,
+  createVisibilityAwareLoop,
+  getMotionCapabilities,
+  isAtmospherePresetId,
+  readMotionQualityPreference,
+  resolveAtmospherePreset,
+  resolveEffectiveMotionQuality,
+  resolveSceneThemeTokens,
+  writeMotionQualityPreference,
+  type AtmospherePresetId,
+  type AtmospherePresetMeta,
+  type MotionCapabilities,
+  type MotionPrefStorage,
+  type MotionQuality,
+  type MotionQualityMeta,
+  type SceneThemeTokens,
+  type VisibilityLoopController
+} from './atmosphere.js';

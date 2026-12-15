@@ -8,7 +8,8 @@ export type SceneArtTheme =
   | 'sky_ark'
   | 'dnd_ruins'
   | 'dnd_academy'
-  | 'manor';
+  | 'manor'
+  | 'orpheus';
 
 export function detectSceneArtTheme(
   campaignName = '',
@@ -16,6 +17,7 @@ export function detectSceneArtTheme(
   rulesetPackId = ''
 ): SceneArtTheme {
   const corpus = `${campaignName} ${location}`;
+  if (/零秒乘客|俄耳甫斯|闰秒|orpheus|德尔菲/i.test(corpus)) return 'orpheus';
   if (/星铜怀表|钟表|新手实训|储藏室/.test(corpus)) return 'tutorial';
   if (/青瓷雨夜|永安典|青石烟雨|当铺|戏台回廊|樟木地库|青溪/.test(corpus)) return 'celadon_town';
   if (/云海方舟|浮空城|信风号|风车悬桥|星象天文台|风暴核心锚室|苍穹遗庭/.test(corpus)) return 'sky_ark';

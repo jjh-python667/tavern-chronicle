@@ -409,6 +409,49 @@ export function SceneIllustration({
     );
   }
 
+  if (theme === 'orpheus') {
+    return (
+      <svg
+        viewBox="0 0 800 260"
+        preserveAspectRatio="xMidYMid slice"
+        className={`w-full h-full block ${className}`}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="orpheusAbyss" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#050b14" />
+            <stop offset="56%" stopColor="#091728" />
+            <stop offset="100%" stopColor="#030811" />
+          </linearGradient>
+          <radialGradient id="orpheusSonar" cx="64%" cy="46%" r="42%">
+            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.32" />
+            <stop offset="60%" stopColor="#0e7490" stopOpacity="0.1" />
+            <stop offset="100%" stopColor="#030811" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="800" height="260" fill="url(#orpheusAbyss)" />
+        <rect width="800" height="260" fill="url(#orpheusSonar)" />
+        {/* Meridian chronometer arc */}
+        <circle cx="512" cy="118" r="76" fill="none" stroke="#38bdf8" strokeWidth="1" opacity="0.22" strokeDasharray="4 6" />
+        <circle cx="512" cy="118" r="108" fill="none" stroke="#7dd3fc" strokeWidth="0.7" opacity="0.14" />
+        {/* Ocean liner silhouette */}
+        <path
+          d="M90 198 L138 158 L280 158 L296 128 L460 128 L474 146 L590 146 L630 166 L678 166 L705 198 Z"
+          fill="#060c17"
+        />
+        <rect x="332" y="102" width="16" height="26" fill="#0b1526" />
+        <rect x="394" y="102" width="16" height="26" fill="#0b1526" />
+        <g fill="#7dd3fc" opacity="0.65">
+          {[312, 344, 376, 408, 440, 488, 520, 552].map((x) => (
+            <circle key={x} cx={x} cy="168" r="2.2" />
+          ))}
+        </g>
+        <rect x="0" y="198" width="800" height="62" fill="#040812" />
+        <path d="M0 206 Q 120 198 240 206 T 480 206 T 720 206 T 800 206" fill="none" stroke="#38bdf8" strokeWidth="1.2" opacity="0.24" />
+      </svg>
+    );
+  }
+
   // Classic gothic manor
   return (
     <svg

@@ -1635,7 +1635,8 @@ export class TurnOrchestrator {
         connectedTo: [...(loc.connectedTo ?? [])],
         locked,
         visited: visitedLocNames.has(loc.name),
-        current: projectedState.scene.location === loc.name
+        current: projectedState.scene.location === loc.name,
+        ...(loc.sensorOffline ? { sensorOffline: true } : {})
       };
     });
 

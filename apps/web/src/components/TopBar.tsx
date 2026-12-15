@@ -29,6 +29,7 @@ import {
 import { useAppStore } from '../store/useAppStore';
 import type { UiViewMode } from '../types/api';
 import { APP_ICON_URL } from '../utils/artworkManifest';
+import { getEpicBgSettings, setMotionQuality, subscribeEpicBgSettings, type MotionQuality } from '../utils/epicBgPrefs';
 
 interface TopBarProps {
   onOpenWelcome?: () => void;
@@ -89,6 +90,8 @@ export function TopBar({
   const [draftName, setDraftName] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [menuBusy, setMenuBusy] = useState(false);
+  const [motionPrefs, setMotionPrefs] = useState(() => getEpicBgSettings());
+  useEffect(() => subscribeEpicBgSettings(setMotionPrefs), []);
   const moreRef = useRef<HTMLDivElement | null>(null);
   const archiveInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -679,6 +682,32 @@ export function TopBar({
                     <HelpCircle className="w-3.5 h-3.5 text-[var(--accent)]" />
                     新手教程与联机指南
                   </button>
+                  <div className="px-3 py-1.5 space-y-1 border-t border-[var(--border)] mt-1">
+                    <div className="text-[10px] text-[var(--text-muted)] font-medium">画面动效</div>
+                    <div className="grid grid-cols-3 gap-1" role="group" aria-label="快捷画面动效切换">
+                      {(
+                        [
+                          { id: 'cinema', label: '电影' },
+                          { id: 'balanced', label: '均衡' },
+                          { id: 'static', label: '静景' }
+                        ] as Array<{ id: MotionQuality; label: string }>
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={motionPrefs.motionQuality === opt.id}
+                          onClick={() => setMotionQuality(opt.id)}
+                          className={`py-1 rounded border text-[10px] font-medium cursor-pointer ${
+                            motionPrefs.motionQuality === opt.id
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                              : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
