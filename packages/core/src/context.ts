@@ -567,7 +567,8 @@ export function assembleContext(input: AssembleContextInput): {
       turnMessages.push({ role: 'user', content: parts.join('\n') });
     }
 
-    const activeNar = input.activeNarrationsByRevision[rev.id];
+    const activeNar = input.activeLoopSliceId && !eventsByRev.has(rev.id)
+      ? undefined : input.activeNarrationsByRevision[rev.id];
     if (activeNar && !revEvents.some(e => e.eventType === 'GM_NARRATION_PUBLISHED' && e.payload.text === activeNar.content) && (input.audience === 'gm' || activeNar.audience === 'public')) {
       const cleanNar = stripReasoningTags(activeNar.content);
       if (cleanNar && cleanNar !== previousNarration) {

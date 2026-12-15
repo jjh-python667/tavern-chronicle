@@ -313,6 +313,7 @@ export function revealDeductionClue(state: WorldState, p: Record<string, unknown
   const index = state.discoveredClues.findIndex(c => c.id === id);
   const unlocked = {
     id,
+    ...(typeof p._loopSliceId === 'string' ? { loopSliceId: p._loopSliceId } : {}),
     title: String(p.unlockClueTitle || '被推理揭开的线索'),
     summary: String(p.unlockClueSummary || p.summary || '')
   };

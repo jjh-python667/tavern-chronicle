@@ -458,7 +458,7 @@ export function projectMetaForAudience(
       // Never expose unpublished alpha/beta alternate strings to players
       clueVersions: {},
       activeVersions: {},
-      punchCards: structuredClone(meta.logMutation.punchCards)
+      punchCards: structuredClone(meta.logMutation.punchCards.filter(card => visibleClueIds.has(card.clueId)))
     };
   }
   if (meta.blindZone) {
@@ -570,7 +570,10 @@ export function validateMetaAction(state: WorldState, command: Command, seat: Se
       if (!ownsActor(seat, actorId)) return { ok: false, error: '只能为自己的角色打孔留证' };
       if (!state.investigators[actorId]) return { ok: false, error: `找不到角色: ${actorId}` };
       const clue = state.discoveredClues.find((c) => c.id === clueId);
-      const visible = clue && (seat.role === 'gm' || !clue.visibleSeatId || clue.visibleSeatId === seat.id);
+      const visible = clue && (seat.role === 'gm' || (
+        (!clue.visibleSeatId || clue.visibleSeatId === seat.id) &&
+        (!clue.loopSliceId || clue.loopSliceId === resolveActiveLoopSliceId(state, seat.id, actorId))
+      ));
       if (!visible) return { ok: false, error: '该线索尚未对你公开，无法打孔记录' };
       if (lm.punchCards.some((p) => p.clueId === clueId)) {
         return { ok: false, error: '该线索已留存打孔校验卡' };

@@ -42,6 +42,36 @@ function createOrpheusMockAdapter(capturedSysPrompts: string[]): LlmAdapter {
 }
 
 describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
+  it('deduplicates radio, claim and deposit even on stale-revision retries', async () => {
+    const { app, repo } = await createServerApp({ dbPath: ':memory:' });
+    try {
+      const camp = repo.createCampaignFromModule({ modulePack: MODULE_ORPHEUS_ZERO_SECOND, mode: 'ai_gm' });
+      const branchId = camp.activeBranchId;
+      const head = () => repo.getBranch(branchId)!.headRevisionId;
+      const state = () => repo.reconstructStateAtRevision(camp, head()).state;
+      const actorId = 'inv_orp_coroner';
+      const itemName = 'N+1 轨焊枪残油拭子';
+      const twice = async (actionType: string, fields: Record<string, string>) => {
+        const payload = { branchId, expectedRevisionId: head(), action_id: 'retry_' + actionType,
+          directCommand: { actionType, seatRole: 'gm', payload: { actorId, ...fields } } };
+        const post = () => app.inject({ method: 'POST', url: '/api/campaigns/' + camp.id + '/turns', payload });
+        expect((await post()).statusCode).toBe(200);
+        const once = head();
+        expect(once).not.toBe(payload.expectedRevisionId);
+        expect((await post()).statusCode).toBe(200);
+        expect(head()).toBe(once);
+      };
+      await twice('RELAY_PARTNER_RADIO', { message: '请传回拭子', requestItem: itemName });
+      const vault = state().meta!.loopSlice!.anchorVault;
+      expect(vault).toHaveLength(1);
+      await twice('CLAIM_ANCHOR_ITEM', { entryId: vault[0].id });
+      expect(state().investigators[actorId].inventory.filter(x => x === itemName)).toHaveLength(1);
+      await twice('DEPOSIT_ANCHOR_ITEM', { itemName });
+      expect(state().investigators[actorId].inventory).not.toContain(itemName);
+      expect(state().meta!.loopSlice!.anchorVault).toHaveLength(2);
+    } finally { await app.close(); }
+  });
+
   it('supports solo play with cross-track radio partner NPC, pneumatic tube, truth breach, punch-card diff, and blind zone', async () => {
     const capturedPrompts: string[] = [];
     const { app, repo, orchestrator, hub } = await createServerApp({
@@ -217,6 +247,9 @@ describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
       expect(bzRes.statusCode).toBe(200);
       expect(hub.getBlindZoneMessages(camp.id, camp.activeBranchId).some((m) => m.text === blindSecretText)).toBe(true);
 
+      expect.soft(orchestrator.getCampaignView(camp.id, branch().id, 'public_narrator').blindZoneMessages).toEqual([]);
+      expect(JSON.stringify(repo.reconstructStateAtRevision(camp, branch().headRevisionId).allEvents)).not.toContain(blindSecretText);
+
       const spokenRes = await app.inject({
         method: 'POST',
         url: `/api/campaigns/${camp.id}/turns`,
@@ -336,6 +369,10 @@ describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
       expect(guestBodyText).not.toContain('clk_orp_delphi_purge');
       expect(guestBodyText).not.toContain('其实是被困闰秒锚点变老二十年的纪未明本人');
       expect(guestBodyText).not.toContain('betaSummary');
+      const secret = '只在次轮切片才能摸到的焊枪残油细节';
+      expect.soft(guestBodyText.includes(secret)).toBe(false);
+      expect.soft(JSON.stringify(orchestrator.getCampaignView(camp.id, branch().id, 'player')).includes(secret)).toBe(false);
+      expect(JSON.stringify(orchestrator.getCampaignView(camp.id, branch().id, 'player', p3Seat.id))).toContain(secret);
       expect(join4.seat.actorId).toBe('inv_orp_passenger');
       expect(gmSeat.role).toBe('gm');
 
@@ -346,6 +383,11 @@ describe('Orpheus Zero-Second End-to-End Solo & 4-Player Integration', () => {
       expect(restoredGm.projectedState.meta?.loopSlice?.soloPartner?.active).toBe(false);
       expect(restoredGm.projectedState.meta?.blindZone?.sensorOfflineByLocation?.loc_orp_anchor_core).toBe(true);
       expect(Object.keys(restoredGm.projectedState.investigators)).toHaveLength(4);
+      repo.releaseSeat(camp.id, p3Seat.id);
+      const partnerActive = () => orchestrator.getCampaignView(camp.id, branch().id, 'gm').projectedState.meta?.loopSlice?.soloPartner?.active;
+      expect(partnerActive()).toBe(false);
+      repo.releaseSeat(camp.id, p4Seat.id);
+      expect(partnerActive()).toBe(true);
     } finally {
       await app.close();
     }

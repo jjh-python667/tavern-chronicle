@@ -1758,6 +1758,23 @@ export class Repository {
     });
   }
 
+  private resetReleasedSlice(campaignId: string, seatId: string): void {
+    const campaign = this.getCampaign(campaignId)!;
+    const branch = this.getBranch(campaign.activeBranchId)!;
+    const seats = this.getSeats(campaignId);
+    const actorId = seats.find(s => s.id === seatId)?.actorId;
+    const { state } = this.reconstructStateAtRevision(campaign, branch.headRevisionId);
+    const ls = state.meta?.loopSlice;
+    if (!ls?.enabled || resolveActiveLoopSliceId(state, seatId, actorId ?? undefined) === ls.defaultSliceId) return;
+    this.commitCommandWithinTx({
+      commandId: 'cmd_release_' + randomUUID(),
+      campaignId, branchId: branch.id, expectedRevisionId: branch.headRevisionId,
+      seatId: seats.find(s => s.role === 'gm')!.id,
+      actionType: 'ASSIGN_LOOP_SLICE',
+      payload: { seatId, actorId, sliceId: ls.defaultSliceId }
+    });
+  }
+
   releaseSeat(campaignId: string, seatId: string): void {
     withTransaction(this.db, () => {
       const seat = this.getSeats(campaignId).find((s) => s.id === seatId);
@@ -1767,6 +1784,7 @@ export class Repository {
       this.db
         .prepare('UPDATE seats SET claimed_by = NULL WHERE id = ? AND campaign_id = ?')
         .run(seatId, campaignId);
+      this.resetReleasedSlice(campaignId, seatId);
     });
   }
 
@@ -1786,6 +1804,7 @@ export class Repository {
         this.db
           .prepare("UPDATE seats SET claimed_by = NULL WHERE id = ? AND campaign_id = ? AND role = 'player'")
           .run(seatId, campaignId);
+        this.resetReleasedSlice(campaignId, seatId);
       }
       return { campaignId, seatId };
     });

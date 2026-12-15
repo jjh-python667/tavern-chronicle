@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isMapEvent, filterEventsByAudience, projectWorldStateForAudience } from '@tavern/core';
+import { isMapEvent, resolveActiveLoopSliceId, filterEventsByLoopSlice, filterEventsByAudience, projectWorldStateForAudience } from '@tavern/core';
 import type { GameEvent, Revision, WorldState } from '@tavern/core';
 import type { WebSocket } from 'ws';
 import { extractActionId, RoomIdempotencyCache } from './idempotency.js';
@@ -289,6 +289,7 @@ export class RealtimeHub {
     };
 
     if (entry.kind === 'direct_msg') {
+      if (conn.isDisplayOnly && entry.message.type === 'blind_zone_message') return null;
       if (entry.branchId && conn.branchId !== entry.branchId) return null;
       if (entry.gmOnly && conn.audience !== 'gm') return null;
       if (entry.targetSeatId && (conn.isDisplayOnly || (conn.audience !== 'gm' && conn.seatId !== entry.targetSeatId))) {
@@ -301,7 +302,10 @@ export class RealtimeHub {
       if (conn.branchId !== entry.branchId) return null;
       const scope = conn.isDisplayOnly ? 'public_narrator' : conn.audience;
       const seatArg = conn.isDisplayOnly ? undefined : conn.seatId;
-      const { visible } = filterEventsByAudience(entry.events, scope, seatArg);
+      const { visible } = filterEventsByLoopSlice(
+        filterEventsByAudience(entry.events, scope, seatArg).visible,
+        scope === 'gm' ? undefined : resolveActiveLoopSliceId(entry.state, seatArg)
+      );
       const mapOnly = entry.events.length > 0 && entry.events.every((e) => isMapEvent(e.eventType));
       if (!mapOnly && visible.length === 0 && conn.audience !== 'gm') {
         return null;
@@ -1077,13 +1081,16 @@ export class RealtimeHub {
     branchId: string,
     revisionId: string,
     delta: string,
-    targetSeatId?: string | null
+    targetSeatId?: string | null,
+    state?: WorldState,
+    sliceId?: string
   ): void {
     const set = this.rooms.get(campaignId);
     if (!set) return;
     const meta = this.getRoomSyncMeta(campaignId);
     for (const conn of set) {
       if (conn.branchId !== branchId) continue;
+      if (state && sliceId && conn.audience !== 'gm' && resolveActiveLoopSliceId(state, conn.seatId) !== sliceId) continue;
       if (targetSeatId && conn.audience !== 'gm' && conn.seatId !== targetSeatId) continue;
       this.sendJson(conn, {
         type: 'narration_delta',

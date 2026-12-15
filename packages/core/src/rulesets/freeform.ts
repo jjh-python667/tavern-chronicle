@@ -300,7 +300,9 @@ export const FreeformTavernRuleset: RulesetPack = {
               title,
               summary,
               visibleSeatId: targetSeatId,
-              ...(typeof event.payload.loopSliceId === 'string' && event.payload.loopSliceId
+              ...(typeof event.payload._loopSliceId === 'string'
+                ? { loopSliceId: event.payload._loopSliceId }
+                : typeof event.payload.loopSliceId === 'string' && event.payload.loopSliceId
                 ? { loopSliceId: event.payload.loopSliceId }
                 : {})
             });

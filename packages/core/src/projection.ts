@@ -1,5 +1,5 @@
 import { projectDeductions, projectNpcForAudience } from './gameplay-depth.js';
-import { projectMetaForAudience } from './meta-narrative.js';
+import { projectMetaForAudience, resolveActiveLoopSliceId } from './meta-narrative.js';
 import type { RulesetPack } from './rulesets/interface.js';
 import type { AudienceScope, GameEvent, LoreEntry, WorldState } from './types.js';
 
@@ -125,14 +125,16 @@ export function filterEventsByLoopSlice(
 export function projectWorldStateForAudience(
   state: WorldState,
   audience: AudienceScope,
-  seatId?: string
+  seatId?: string,
+  sliceId = resolveActiveLoopSliceId(state, seatId)
 ): WorldState {
   if (audience === 'gm') {
     return state;
   }
   const { director: _director, ...base } = state;
   const visibleClues = base.discoveredClues.filter(
-    (c) => !c.visibleSeatId || (audience === 'player' && Boolean(seatId) && c.visibleSeatId === seatId)
+    (c) => (!sliceId || !c.loopSliceId || c.loopSliceId === sliceId) &&
+      (!c.visibleSeatId || (audience === 'player' && Boolean(seatId) && c.visibleSeatId === seatId))
   );
   const visibleClueIds = new Set(visibleClues.map((c) => c.id));
   const projectedMeta = projectMetaForAudience(
@@ -141,8 +143,13 @@ export function projectWorldStateForAudience(
     false,
     state.director?.deductionDifficulty
   );
+  const solvedDeductionIds = sliceId ? base.solvedDeductionIds?.filter(id =>
+    state.deductions?.find(d => d.id === id)?.requiredClueIds.every(cid => visibleClueIds.has(cid))
+  ) : base.solvedDeductionIds;
   return {
     ...base,
+    solvedDeductionIds,
+    ...(sliceId ? { rollingSummary: '' } : {}),
     ...(base.tacticalMap ? { tacticalMap: {
       ...base.tacticalMap,
       tokens: base.tacticalMap.tokens.filter(t => !t.hidden)
@@ -166,7 +173,7 @@ export function projectWorldStateForAudience(
           npcTracks: base.npcTracks.map((npc) => projectNpcForAudience(npc, false))
         }
       : {}),
-    ...(base.deductions ? { deductions: projectDeductions(state, false) } : {}),
+    ...(base.deductions ? { deductions: projectDeductions({ ...state, solvedDeductionIds }, false) } : {}),
     ...(projectedMeta !== undefined ? { meta: projectedMeta } : {}),
     ...(base.recentDestinyIds ? { recentDestinyIds: [] } : {}),
     ...(base.moduleDestinyEvents ? { moduleDestinyEvents: [] } : {}),

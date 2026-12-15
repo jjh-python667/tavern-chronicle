@@ -6,6 +6,7 @@ import {
   assembleContext,
   buildSessionRecap,
   filterEventsByAudience,
+  filterEventsByLoopSlice,
   moduleDetails,
   parseSlashCommand,
   projectWorldStateForAudience,
@@ -1030,7 +1031,7 @@ export class TurnOrchestrator {
     const buildNarratorCtx = (tokenLimit: number, extraSystemHint?: string) =>
       assembleContext({
         campaign,
-        projectedState: projectWorldStateForAudience(commitRes.state, 'public_narrator'),
+        projectedState: projectWorldStateForAudience(commitRes.state, 'public_narrator', undefined, updatedSliceId),
         revisionChain: updatedAncestry,
         allAncestryEvents: updatedEvents,
         activeNarrationsByRevision: narMap,
@@ -1068,7 +1069,7 @@ export class TurnOrchestrator {
         buildContext: buildNarratorCtx,
         onDelta: (delta) => {
           emit({ event: 'narration_delta', data: { delta } });
-          this.hub?.broadcastNarrationDelta(campaign.id, branch.id, commitRes.revision.id, delta);
+          this.hub?.broadcastNarrationDelta(campaign.id, branch.id, commitRes.revision.id, delta, null, commitRes.state, updatedSliceId);
         },
         onRetryStage: (label) => {
           emit({ event: 'stage', data: { stage: 'narrating', label, resetStream: true } });
@@ -1154,7 +1155,6 @@ export class TurnOrchestrator {
     const loreEntries = this.repo.getLoreEntries(campaign.id);
 
     const { ancestry, state, allEvents } = this.repo.reconstructStateAtRevision(campaign, rev.id);
-    const safeState = projectWorldStateForAudience(state, 'public_narrator');
     const narMap = this.buildNarrationMap(branch.id, ancestry);
     // Exclude existing narration on target rev so narrator generates a fresh candidate
     delete narMap[rev.id];
@@ -1177,6 +1177,7 @@ export class TurnOrchestrator {
       .find((v): v is string => typeof v === 'string' && v.length > 0);
     const swipeLoopSliceId =
       swipeSliceFromEvent ?? resolveActiveLoopSliceId(state, swipeCmdRec?.seatId, swipeActorId);
+    const safeState = projectWorldStateForAudience(state, 'public_narrator', undefined, swipeLoopSliceId);
     const swipeNf = state.meta?.narrativeFilter;
     const swipeNarrativeFilterPrompt =
       swipeNf?.enabled && swipeNf.stagePrompts?.[swipeNf.stage]
@@ -1557,7 +1558,10 @@ export class TurnOrchestrator {
     const allLore = this.repo.getLoreEntries(campaign.id);
 
     const { ancestry, state, allEvents } = this.repo.reconstructStateAtRevision(campaign, activeBranch.headRevisionId);
-    const { visible: visibleEvents } = filterEventsByAudience(allEvents, audience, effectiveSeatId);
+    const sliceId = audience === 'gm' ? undefined : resolveActiveLoopSliceId(state, effectiveSeatId);
+    const { visible: visibleEvents } = filterEventsByLoopSlice(
+      filterEventsByAudience(allEvents, audience, effectiveSeatId).visible, sliceId
+    );
 
     const revealedIds = new Set<string>();
     // IDs are collected only after seat-scoped filtering.
@@ -1654,7 +1658,7 @@ export class TurnOrchestrator {
     const timeline = ancestry
       .map((rev) => {
         const revEvents = byRevision.get(rev.id) ?? [];
-        const rawNars = narrations.get(rev.id) ?? [];
+        const rawNars = sliceId && !revEvents.length ? [] : narrations.get(rev.id) ?? [];
         const nars = audience === 'gm' ? rawNars : rawNars.filter((n) => n.audience === 'public');
         const chosenId = choices[rev.id];
         const activeNar = nars.find((n) => n.id === chosenId) ?? nars.find((n) => n.swipeIndex === 0) ?? nars[0] ?? null;
@@ -1694,7 +1698,7 @@ export class TurnOrchestrator {
       oocMessages: this.hub?.getOocMessages(campaign.id) ?? [],
       turnSpotlight: this.hub?.getTurnSpotlight(campaign.id, activeBranch.id) ?? null,
       onlineMembers: this.hub?.getOnlineMembers(campaign.id) ?? [],
-      blindZoneMessages: this.hub?.getBlindZoneMessages(campaign.id, activeBranch.id) ?? [],
+      blindZoneMessages: audience === 'public_narrator' ? [] : this.hub?.getBlindZoneMessages(campaign.id, activeBranch.id) ?? [],
       lastTelemetry: audience === 'gm' ? this.getLastTelemetry(campaign.id) : null
     };
   }
