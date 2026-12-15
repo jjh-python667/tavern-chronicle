@@ -852,7 +852,7 @@ export const EventBadgeCard = memo(function EventBadgeCard({
             {trackText(p.fromSliceId)} ↔ {trackText(p.targetSliceId)}
           </span>
         </div>
-        <div className="text-[var(--text-muted)]">「{String(p.message ?? '').replace(/^PHYSICAL AUDIT:\s*/, '')}」</div>
+        <div className="text-[var(--text-muted)]">「{String(p.message ?? '')}」</div>
         <div className="text-[var(--text-main)] leading-relaxed">{trackText(p.reply)}</div>
       </div>
     );
