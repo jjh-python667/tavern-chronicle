@@ -1,0 +1,571 @@
+{
+  "id": "mod_comm_midnight_projector",
+  "version": "1.0.0",
+  "title": "旧放映室：没有片尾字幕的午夜场",
+  "subtitle": "校园电影社团微恐 · CoC 7e 短团 · 3-4人",
+  "recommendedPlayers": "3-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["CoC 7e", "校园微恐", "电影社", "社区模组", "多结局"],
+  "rulesetPackId": "coc7e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "电影社的午夜场放到最后一格，银幕上却没有片尾字幕。剪辑手许未末留到散场去把字幕接回去，到现在没再走出旧礼堂。放映机还在空转，观众席只剩她的外套。",
+  "openingNarration": "周五午夜零点十七分，旧礼堂的应急灯只剩墙根一条。银幕上反复放着同一个空镜头：没人的乐池、没有名字的黑屏，然后倒回片头。C-7 的绒布座上搭着许未末的工装外套，票根压在扶手下。二楼放映间的 35mm 机器没有操作员，仍在轻轻走片。舞台幕后的铁门关着，门上的字是「旧剧团乐池」。",
+  "scene": {
+    "location": "旧礼堂观众席",
+    "time": "周五午夜 00:17 · 校园静音时段",
+    "tension": "微恐调查"
+  },
+  "characterCard": {
+    "id": "char_mp_kp",
+    "name": "守密人 · 旧放映室",
+    "description": "一座还在走 35mm 的校园旧礼堂。银幕循环着没有片尾的空镜头，暗房只有红灯，地下乐池的铁门锁着。",
+    "personality": "校园日常和骤然静音交替。句子短，少解释规则，把选择留给玩家。",
+    "scenario": "电影社午夜场失去片尾字幕，剪辑手许未末留在礼堂里没有出来。",
+    "firstMes": "午夜零点十七分，银幕反复放着没有名字的空乐池。许未末的外套还在 C-7，二楼放映机却没有人。",
+    "mesExample": "",
+    "narrativeGuidance": "轮流把镜头给剪辑、摄影、看门和心理四条专长。昏暗场景先给触感和声音。两条收束都成立：接回只含旧名的片尾，或在乐池剪断原底。不要替玩家选结局。时钟走满则是坏结局，名字会烧到活人身上。未解锁的世界书不要说出口。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_mp_shen",
+      "name": "沈剪",
+      "occupation": "电影社剪辑手",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 65,
+      "maxSan": 99,
+      "mp": 13,
+      "maxMp": 13,
+      "luck": 55,
+      "attributes": { "力量": 45, "体质": 55, "体型": 50, "敏捷": 70, "外貌": 55, "智力": 80, "意志": 65, "教育": 75 },
+      "skills": {
+        "机械维修": 75,
+        "图书馆使用": 65,
+        "侦查": 55,
+        "聆听": 50,
+        "闪避": 45,
+        "话术": 40,
+        "潜行": 40,
+        "格斗": 40,
+        "心理学": 35,
+        "急救": 40
+      },
+      "inventory": ["红灯手电", "接片胶带", "急救绷带", "电影社工作证"],
+      "gear": [
+        { "id": "gear_mp_shen_light", "name": "红灯手电", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_mp_shen_tape", "name": "接片胶带", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_mp_shen_bandage", "name": "急救绷带", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "1d3" } }
+      ],
+      "conditions": [],
+      "notes": "【接片与放映机】力量45 体质55 体型50 敏捷70 外貌55 智力80 意志65 教育75。生命10=(体质+体型)/10，理智65/99，魔法13=意志/5，幸运55，伤害加值0，移动8。职业技能点教育×4=300，兴趣点智力×2=160。红灯手电可驱散昏暗，接片胶带给下一次检定一枚奖励骰。"
+    },
+    {
+      "id": "inv_mp_zhou",
+      "name": "周澄",
+      "occupation": "摄影系学生",
+      "hp": 11,
+      "maxHp": 11,
+      "san": 55,
+      "maxSan": 99,
+      "mp": 11,
+      "maxMp": 11,
+      "luck": 70,
+      "attributes": { "力量": 50, "体质": 60, "体型": 55, "敏捷": 75, "外貌": 65, "智力": 70, "意志": 55, "教育": 70 },
+      "skills": {
+        "侦查": 75,
+        "摄影": 70,
+        "潜行": 65,
+        "聆听": 60,
+        "闪避": 55,
+        "话术": 45,
+        "图书馆使用": 40,
+        "格斗": 35,
+        "心理学": 30,
+        "说服": 30
+      },
+      "inventory": ["强光手电", "单反相机", "备用电池", "安神镇静剂"],
+      "gear": [
+        { "id": "gear_mp_zhou_light", "name": "强光手电", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_mp_zhou_cam", "name": "单反相机", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_mp_zhou_san", "name": "安神镇静剂", "kind": "consumable", "uses": 1, "maxUses": 1, "effect": { "type": "restore_san", "amount": 1 } }
+      ],
+      "conditions": [],
+      "notes": "【取景与潜行】力量50 体质60 体型55 敏捷75 外貌65 智力70 意志55 教育70。生命11，理智55/99，魔法11，幸运70，伤害加值0，移动8。职业技能点教育×4=280，兴趣点智力×2=140。强光手电驱暗，单反用来对齿孔和锁孔，幸运最高，适合烧幸运。"
+    },
+    {
+      "id": "inv_mp_ma",
+      "name": "马守",
+      "occupation": "老礼堂勤工助学生",
+      "hp": 13,
+      "maxHp": 13,
+      "san": 50,
+      "maxSan": 99,
+      "mp": 10,
+      "maxMp": 10,
+      "luck": 45,
+      "attributes": { "力量": 70, "体质": 65, "体型": 65, "敏捷": 55, "外貌": 45, "智力": 60, "意志": 50, "教育": 55 },
+      "skills": {
+        "机械维修": 70,
+        "格斗": 65,
+        "电气维修": 60,
+        "撬锁": 55,
+        "聆听": 55,
+        "闪避": 50,
+        "侦查": 50,
+        "潜行": 35,
+        "话术": 30,
+        "心理学": 25
+      },
+      "inventory": ["强光手电", "礼堂备用钥匙", "便携急救包", "折叠扳手"],
+      "gear": [
+        { "id": "gear_mp_ma_light", "name": "强光手电", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_mp_ma_key", "name": "礼堂备用钥匙", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_mp_ma_kit", "name": "便携急救包", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "1d3" } }
+      ],
+      "conditions": [],
+      "notes": "【看门、开锁与前排】力量70 体质65 体型65 敏捷55 外貌45 智力60 意志50 教育55。生命13，理智50/99，魔法10，幸运45，伤害加值+1d4，移动8。职业技能点教育×2+敏捷×2=220，兴趣点智力×2=120。礼堂备用钥匙打不开乐池，只能给开普通柜锁时一枚奖励骰。血最厚，理智偏低。"
+    },
+    {
+      "id": "inv_mp_liang",
+      "name": "梁晚",
+      "occupation": "心理学助教",
+      "hp": 11,
+      "maxHp": 11,
+      "san": 80,
+      "maxSan": 99,
+      "mp": 16,
+      "maxMp": 16,
+      "luck": 60,
+      "attributes": { "力量": 40, "体质": 60, "体型": 50, "敏捷": 60, "外貌": 70, "智力": 75, "意志": 80, "教育": 85 },
+      "skills": {
+        "心理学": 80,
+        "图书馆使用": 70,
+        "话术": 70,
+        "说服": 65,
+        "精神分析": 65,
+        "聆听": 55,
+        "急救": 50,
+        "侦查": 45,
+        "神秘学": 40,
+        "闪避": 40,
+        "格斗": 25
+      },
+      "inventory": ["强光手电", "访谈录音笔", "安神香囊", "心理咨询预约单"],
+      "gear": [
+        { "id": "gear_mp_liang_light", "name": "强光手电", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_mp_liang_rec", "name": "访谈录音笔", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_mp_liang_sachet", "name": "安神香囊", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "restore_san", "amount": 2 } }
+      ],
+      "conditions": [],
+      "notes": "【谈话与稳住理智】力量40 体质60 体型50 敏捷60 外貌70 智力75 意志80 教育85。生命11，理智80/99，魔法16，幸运60，伤害加值0，移动8。职业技能点教育×4=340，兴趣点智力×2=150。录音笔给交涉奖励骰，安神香囊回复2点理智。格斗最低，不要站在最前面。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_mp_jiang_ai",
+      "name": "电影社社长江夏",
+      "roleHint": "排了这场午夜场的社长，站在放映机旁边。按章程说话，手指一直停在停机键上。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_mp_seats",
+      "name": "旧礼堂观众席",
+      "aliases": ["观众席", "礼堂", "旧礼堂", "C-7"],
+      "connectedTo": ["loc_mp_booth", "loc_mp_props"],
+      "publicDescription": "磨损的绒布座椅对着一块还在循环的银幕。C-7 搭着一件工装外套，扶手下压着票根。侧门楼梯通向二楼放映间，舞台侧幕通向幕后。",
+      "tensionHint": "银幕无声循环",
+      "gmNotes": "外套是许未末的。票根是第一层线索。不要在这里说出乐池里有人，也不要报出三个旧名。"
+    },
+    {
+      "id": "loc_mp_booth",
+      "name": "二楼 35mm 放映间",
+      "aliases": ["放映间", "放映室", "二楼"],
+      "connectedTo": ["loc_mp_seats", "loc_mp_darkroom"],
+      "publicDescription": "氙灯还热着，35mm 放映机没有操作员却在走片。日志摊开，最后一页下半被撕掉。侧门通向只能开红灯的剪辑暗房。",
+      "tensionHint": "放映机空转",
+      "gmNotes": "江夏在这里。日志压痕可以读出警告，撕下的原页在她外套内袋。结局甲在本地点接片。"
+    },
+    {
+      "id": "loc_mp_darkroom",
+      "name": "胶片剪辑暗房",
+      "aliases": ["暗房", "剪辑暗房", "剪辑室"],
+      "connectedTo": ["loc_mp_booth", "loc_mp_props"],
+      "publicDescription": "没有窗。红灯把整个房间压成昏暗的暗红色，接片机、齿孔和洗手池只能看出轮廓。未点灯前，视觉检定应当更难。",
+      "tensionHint": "红灯昏暗",
+      "gmNotes": "这是昏暗节点。未照明时只描述发热的齿孔和胶带味。新鲜剪口确认后，也不要直接说出许未末为什么停手。"
+    },
+    {
+      "id": "loc_mp_props",
+      "name": "舞台幕后道具间",
+      "aliases": ["道具间", "幕后", "侧幕"],
+      "connectedTo": ["loc_mp_seats", "loc_mp_darkroom", "loc_mp_pit"],
+      "publicDescription": "戏服和灯架挤在一起。天鹅绒幕布从左数第三只铜钩空着一个挂点。地板上有一扇铁门，门牌写着旧剧团乐池，锁舌扣死。",
+      "tensionHint": "幕布后的铁门",
+      "gmNotes": "霍叔会把话题从幕布引开。铜钥匙线索成立前，铁门打不开。马守的礼堂备用钥匙对这把铜锁无效。"
+    },
+    {
+      "id": "loc_mp_pit",
+      "name": "锁死的旧剧团地下乐池",
+      "aliases": ["乐池", "地下乐池", "铁门后"],
+      "connectedTo": ["loc_mp_props"],
+      "lockedByClueId": "clue_mp_pit_key",
+      "publicDescription": "锁打开后是一段没有灯的窄梯。底下昏暗，尘土没过鞋面，一只铁盒放在谱架旁边，还有一个活着的人坐在那里。",
+      "tensionHint": "锁死 · 地下昏暗",
+      "gmNotes": "锁定节点，兼昏暗节点。许未末在此，神智清楚。结局乙在这里剪断原底。她不会先动手，除非玩家决定接活人的名字或剪断底片。"
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_mp_reel",
+      "title": "午夜场胶片循环",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "胶片放到没有字幕的最后一格，开始把在场者的名字烧进空白片尾。若尚未收束，午夜场进入坏结局：循环不再接受任何剪接。"
+    },
+    {
+      "id": "clk_mp_names",
+      "title": "片尾点名（仅KP）",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "三个空名额被活人的名字补满。此后无法再接回只含旧名的片尾，只能剪断原底，或接受名字被写进去的坏结局。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_mp_xu",
+      "name": "许未末",
+      "attitude": "wary",
+      "locationId": "loc_mp_pit",
+      "publicSummary": "电影社剪辑手。散场后留下接字幕，观众席只有她的外套。隔着墙能听见很轻的呼吸，像有人在更低的地方等一句正确的话。",
+      "gmAgenda": "KP-AGENDA-XU: 她把原底抱进乐池，只在听见三个死者姓名且对方保证不把活人名字接进片尾时，才会挪开沙袋。",
+      "personality": "句子很短。对方一提到要补上今晚在场的人，她就停止回答。",
+      "favoredSkills": ["心理学", "话术", "精神分析"],
+      "secretHint": "HINT-XU-PIPE: 通风管那头要的是陈穗、罗晚、方宁三个旧名，活人的名字一接上，氙灯就会灭。"
+    },
+    {
+      "id": "npc_mp_huo",
+      "name": "霍叔",
+      "attitude": "neutral",
+      "locationId": "loc_mp_props",
+      "publicSummary": "在老礼堂做了四年夜班的勤工助学管理员。手里那串钥匙开得了门厅和道具柜，他看谁靠近铁门都会先咳嗽。",
+      "gmAgenda": "KP-AGENDA-HUO: 他看见放映间无人时机器自己转了起来，把捡到的铜钥匙挂回幕布第三钩，并拒绝承认听见乐池里有人应声。",
+      "personality": "先咳嗽一声，回答永远比问题少半句，提到幕布就改去讲消防栓。",
+      "favoredSkills": ["话术", "说服", "心理学"],
+      "secretHint": "HINT-HUO-HOOK: 乐池铜钥匙不在他口袋里，而在道具间天鹅绒幕布从左数第三只铜钩上。"
+    },
+    {
+      "id": "npc_mp_jiang",
+      "name": "江夏",
+      "attitude": "wary",
+      "locationId": "loc_mp_booth",
+      "publicSummary": "电影社社长，是她把这卷没人看完的胶片排进午夜场。她站在放映机旁，嘴上说按章程，手指却一直按着停机键又松开。",
+      "gmAgenda": "KP-AGENDA-JIANG: 她明知这是1978年被剪去片尾的旧剧团短片，仍把它排进午夜场，现在害怕点名已经开始。",
+      "personality": "用排片表当挡箭牌。被看穿时先道歉，再立刻找一句章程补上。",
+      "favoredSkills": ["心理学", "图书馆使用", "话术"],
+      "secretHint": "HINT-JIANG-PAGE: 被撕下的日志末行夹在她外套内袋，写着禁止在暗房把人名接回去。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_mp_stub",
+      "title": "没有片名的午夜票根",
+      "summary": "C-7 扶手下的票根只印着「午夜场」，片名是空白。背面用铅笔画了通往二楼放映间的楼梯。",
+      "triggerCondition": "在旧礼堂观众席搜查座椅、外套或票根，通过侦查或图书馆使用",
+      "check": {
+        "keywords": ["票根", "座位", "外套", "观众席", "银幕", "C-7"],
+        "skills": ["侦查", "图书馆使用"],
+        "difficulty": "regular",
+        "locationId": "loc_mp_seats"
+      }
+    },
+    {
+      "id": "clue_mp_log",
+      "title": "被撕掉末行的放映日志",
+      "summary": "放映日志最后一页下半被撕掉。留下的半行写着这卷胶片已经装机，并提醒不要在暗房里继续接片。",
+      "triggerCondition": "在二楼放映间查看放映日志或机器旁的记录，通过图书馆使用、侦查或机械维修",
+      "check": {
+        "keywords": ["日志", "放映", "记录", "放映间", "撕页"],
+        "skills": ["图书馆使用", "侦查", "机械维修"],
+        "difficulty": "regular",
+        "locationId": "loc_mp_booth",
+        "clockDelta": { "clockId": "clk_mp_reel", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_mp_splice",
+      "title": "齿孔还热着的二次剪接",
+      "summary": "暗房接片机上压着一段 35mm。齿孔边缘还是热的，缺掉的一格正好是片尾字幕的位置。",
+      "triggerCondition": "已经看过票根或放映日志后，在昏暗的剪辑暗房检查接片机、齿孔或胶片",
+      "check": {
+        "keywords": ["胶片", "剪接", "齿孔", "暗房", "接片"],
+        "skills": ["侦查", "机械维修", "摄影"],
+        "difficulty": "regular",
+        "locationId": "loc_mp_darkroom",
+        "requiresAny": ["clue_mp_stub", "clue_mp_log"],
+        "clockDelta": { "clockId": "clk_mp_reel", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_mp_pit_key",
+      "title": "幕布第三钩的乐池铜钥匙",
+      "summary": "道具间天鹅绒幕布从左数第三只铜钩上挂着一把刻着「乐池」的钥匙，与地板铁门的锁孔吻合。",
+      "triggerCondition": "看过观众席票根后，在道具间搜查幕布、铜钩或铁门",
+      "check": {
+        "keywords": ["钥匙", "幕布", "铜钩", "道具", "铁门", "乐池"],
+        "skills": ["侦查", "潜行", "聆听"],
+        "difficulty": "regular",
+        "locationId": "loc_mp_props",
+        "requires": "clue_mp_stub",
+        "revealsLocationId": "loc_mp_pit"
+      }
+    },
+    {
+      "id": "clue_mp_reel",
+      "title": "铁盒里的无字幕原底",
+      "summary": "乐池铁盒里是1978年旧剧团的无字幕原底。盒盖内侧烧着陈穗、罗晚、方宁三个空名位，许未末还活着，坐在盒子旁边。",
+      "triggerCondition": "打开乐池并已经确认暗房剪口后，检查铁盒、原底或盒盖",
+      "check": {
+        "keywords": ["底片", "铁盒", "原底", "乐池", "盒盖", "负片"],
+        "skills": ["侦查", "聆听", "机械维修"],
+        "difficulty": "regular",
+        "locationId": "loc_mp_pit",
+        "requiresAll": ["clue_mp_pit_key", "clue_mp_splice"],
+        "clockDelta": { "clockId": "clk_mp_names", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_mp_end_restore",
+      "title": "结局 · 把片尾字幕接回去",
+      "summary": "在放映间把只写着陈穗、罗晚、方宁的字幕卡接回原底。银幕放出片尾后氙灯自己熄灭，许未末从乐池走出来。午夜场到此结束。",
+      "triggerCondition": "同时掌握新剪口与乐池原底后，在放映间把旧名字幕接回去，并做理智检定",
+      "check": {
+        "keywords": ["字幕", "接回", "片尾", "放映", "旧名"],
+        "verbs": ["接", "补", "放", "停", "接回"],
+        "skills": ["机械维修", "图书馆使用", "SAN"],
+        "difficulty": "regular",
+        "locationId": "loc_mp_booth",
+        "requiresAll": ["clue_mp_splice", "clue_mp_reel"],
+        "sanFailureLoss": "1d4",
+        "clockDelta": { "clockId": "clk_mp_reel", "delta": -2 }
+      }
+    },
+    {
+      "id": "clue_mp_end_cut",
+      "title": "结局 · 剪断没有字幕的循环",
+      "summary": "在乐池沿齿孔剪断无字幕原底。循环立刻停止，片尾永远留白。许未末能离开，但那三个名字不会再被放映。",
+      "triggerCondition": "看过放映日志的警告并打开铁盒后，在乐池剪断原底，并做理智检定",
+      "check": {
+        "keywords": ["剪断", "循环", "原底", "齿孔", "留白"],
+        "verbs": ["剪", "切断", "停", "毁", "剪断"],
+        "skills": ["心理学", "机械维修", "SAN"],
+        "difficulty": "regular",
+        "locationId": "loc_mp_pit",
+        "requiresAll": ["clue_mp_log", "clue_mp_reel"],
+        "sanFailureLoss": "1d4",
+        "clockDelta": { "clockId": "clk_mp_reel", "delta": -2 }
+      }
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_mp_cut_same_night",
+      "title": "票根和放映日志是不是同一夜被改过",
+      "requiredClueIds": ["clue_mp_stub", "clue_mp_log"],
+      "hint": "对照观众席的票根和放映间日志，看缺掉的是不是同一格画面。",
+      "summary": "DED-SUM-A1: 票根缺了片尾格、日志末行被撕，是同一只手在装机前动过这卷胶片，暗房接片机上应当还留着未冷却的齿孔。",
+      "unlockClueId": "clue_mp_splice",
+      "unlockClueTitle": "同一只手留下的新剪口",
+      "unlockClueSummary": "DED-UNL-A1: 暗房里那段齿孔是今晚新剪的，缺的正好是片尾字幕格，不是年代久远的旧伤。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_mp_splice_to_credits",
+      "title": "新剪口和乐池底片能不能接回片尾",
+      "requiredClueIds": ["clue_mp_splice", "clue_mp_reel"],
+      "hint": "把暗房的新剪口和乐池里的底片缺口对齐。",
+      "summary": "DED-SUM-A2: 新鲜剪口与乐池铁盒里的原底缺口能对上，在二楼放映间只补三个旧名就能让循环自己停机。",
+      "unlockClueId": "clue_mp_end_restore",
+      "unlockClueTitle": "只补旧名的停机法",
+      "unlockClueSummary": "DED-UNL-A2: 放映间重接只含旧名的字幕卡后，银幕会放出片尾并熄灯，乐池里的人可以自己走出来。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_mp_reel", "delta": 1 }
+    },
+    {
+      "id": "ded_mp_key_to_can",
+      "title": "铜钥匙和暗房剪口是不是指向同一只铁盒",
+      "requiredClueIds": ["clue_mp_pit_key", "clue_mp_splice"],
+      "hint": "铜钥匙的去向和暗房剪口，是不是在指同一只铁盒。",
+      "summary": "DED-SUM-B1: 幕布第三钩的铜钥匙和暗房剪口指向同一卷被藏起的原底，铁盒就在锁死的地下乐池。",
+      "unlockClueId": "clue_mp_reel",
+      "unlockClueTitle": "铁盒里那卷被藏起的原底",
+      "unlockClueSummary": "DED-UNL-B1: 铁盒里是1978年旧剧团短片的无字幕底片，盒盖内侧留着三个被火熏黑的空名位。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_mp_cut_the_loop",
+      "title": "撕页警告和原底能不能剪断循环",
+      "requiredClueIds": ["clue_mp_reel", "clue_mp_log"],
+      "hint": "日志上的警告和铁盒里的底片，能不能一起让循环停下。",
+      "summary": "DED-SUM-B2: 日志警告不要接人名，铁盒原底一旦从齿孔处剪断，午夜场循环会立刻停止，但那三个名字再也不会出现。",
+      "unlockClueId": "clue_mp_end_cut",
+      "unlockClueTitle": "沿齿孔剪断循环",
+      "unlockClueSummary": "DED-UNL-B2: 在乐池把原底从片尾缺口剪断，放映机空转后停机，名字保持空白，人可以离开但纪念没有完成。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_mp_names", "delta": 1 }
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "旧礼堂与电影社午夜场",
+      "keys": ["礼堂", "放映", "午夜场", "电影社", "胶片", "暗房"],
+      "content": "旧礼堂的二楼仍保留一台能走 35mm 的放映机。电影社把每月最后一个周五的午夜场当作内部放映。观众席、放映间、侧廊暗房和舞台幕后道具间彼此相连。地下乐池的铁门平时锁着，钥匙不挂在门卫室。先看票根、日志和齿孔，再决定要不要下到更暗的地方。普通交谈不扣血。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 100,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】空白票根指向放映间",
+      "keys": ["票根", "C-7", "外套", "楼梯"],
+      "content": "SECRET-MP-STUB: 票根是许未末留在自己座位上的。片名空白是因为片头卡也被抽走。背面楼梯表示她上楼进了放映间，人并不在观众席。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_mp_stub",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】日志撕页与禁止接名",
+      "keys": ["日志", "撕页", "放映间", "江夏"],
+      "content": "SECRET-MP-LOG: 撕下的末行在江夏外套内袋。原文写明这是1978年旧剧团短片，片尾已被物理剪除，禁止在暗房把任何人名接回去。这条线索只公开警告，不公开三个死者的姓名。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_mp_log",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】今晚的齿孔是谁剪的",
+      "keys": ["齿孔", "接片", "暗房", "剪接"],
+      "content": "SECRET-MP-SPLICE: 齿孔是许未末今晚剪的。她本想补一张字幕卡，发现放映机只会接受被点到的名字，于是停手，把原底抱去了乐池。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_mp_splice",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】第三钩上的铜钥匙",
+      "keys": ["铜钥匙", "幕布", "铁门", "霍叔"],
+      "content": "SECRET-MP-KEY: 钥匙是许未末从门缝退回来的。霍叔捡到后挂回第三钩，自己不敢拿着。钥匙打开铁门，门后没有怪物，只有尘和一个活人。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_mp_pit_key",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】1978年的三个名字",
+      "keys": ["原底", "铁盒", "陈穗", "乐池"],
+      "content": "SECRET-MP-REEL: 原底属于1978年旧剧团。火灾中死在乐池的是陈穗、罗晚、方宁。许未末坐在铁盒旁，神智清楚，坚持不能把活人的名字接上。点名时钟在打开铁盒时向前走。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_mp_reel",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局甲 · 片尾字幕",
+      "keys": ["片尾", "接回", "旧名", "停机"],
+      "content": "SECRET-MP-END-A: 结局甲只写陈穗、罗晚、方宁，在放映间接回。银幕放完字幕，氙灯冷却，许未末走出来，电影社取消后续午夜场。理智检定成功不掉，失败1d4。不要和结局乙同时发生。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_mp_end_restore",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局乙 · 剪断循环",
+      "keys": ["剪断", "留白", "原底", "坏结局"],
+      "content": "SECRET-MP-END-B: 结局乙在乐池沿齿孔剪断原底。循环停止，三个名字永远空白。许未末获救但拒绝再看银幕。理智检定同上。时钟走满则是坏结局：活人的名字被烧进片尾，两种收束都来不及。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_mp_end_cut",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "coc_mp_lamp_out",
+      "ruleset": "coc7e-subset",
+      "kind": "hazard",
+      "title": "氙灯突然熄灭",
+      "subtitle": "旧放映室 · 昏暗",
+      "description": "放映间的氙灯爆出一声轻响，银幕和暗房的红灯一起灭了。齿孔还在转，人已经看不见自己的手。",
+      "effectHint": "场景陷入昏暗。可以摸黑听片门，或沿墙去找氙灯开关。点亮手电能驱散昏暗。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "listen_gate",
+          "label": "摸黑听片门",
+          "skill": "聆听",
+          "odds": "聆听 ≤ 技能",
+          "cost": "暂时看不见",
+          "payoff": "听清走片还在继续，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "find_switch",
+          "label": "沿墙找氙灯开关",
+          "skill": "侦查",
+          "odds": "侦查 ≤ 技能",
+          "cost": "可能碰倒片盘",
+          "payoff": "摸到开关的位置",
+          "successLuck": 1,
+          "failureLuck": -1
+        }
+      ]
+    },
+    {
+      "id": "coc_mp_half_credit",
+      "ruleset": "coc7e-subset",
+      "kind": "twist",
+      "title": "银幕边缘浮出半行字",
+      "subtitle": "旧放映室 · 分支",
+      "description": "循环画面的下沿亮起半行没有姓名的字幕，像在等谁把字补完。字只停留一个呼吸的时间。",
+      "effectHint": "把这半行读完，或立刻按停放映机。两条都会把故事带向不同的收束。",
+      "choices": [
+        {
+          "id": "read_half",
+          "label": "把半行字读完",
+          "skill": "心理学",
+          "odds": "心理学 ≤ 技能",
+          "cost": "多看一秒",
+          "payoff": "确认它在等一个名字，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "stop_projector",
+          "label": "按停放映机",
+          "skill": "机械维修",
+          "odds": "机械维修 ≤ 技能",
+          "cost": "片门可能卡死",
+          "payoff": "循环暂停，羁绊 +1",
+          "successBond": 1,
+          "failureHp": -1
+        }
+      ]
+    }
+  ]
+}
