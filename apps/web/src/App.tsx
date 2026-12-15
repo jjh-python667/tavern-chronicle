@@ -2,7 +2,7 @@ import { Feedback, DeskSkeleton } from './components/Feedback';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { LeftSidebar } from './components/LeftSidebar';
 import type { GuideTab } from './components/OnboardingGuideModal';
-import { RightInspector, type RightInspectorTab } from './components/RightInspector';
+import type { RightInspectorTab } from './components/RightInspector';
 import { TimelinePane } from './components/TimelinePane';
 import { TopBar } from './components/TopBar';
 import type { OpeningIntroStyle } from './components/OpeningIntroOverlay';
@@ -10,11 +10,12 @@ import { useAppStore } from './store/useAppStore';
 import { hasSeenOnboarding } from './utils/onboardingState';
 import { safeLocalGet, safeSessionGet } from './utils/safeStorage';
 
+const RightInspector = lazy(() => import('./components/RightInspector').then(m => ({ default: m.RightInspector })));
 const ArtGalleryModal = lazy(() => import('./components/ArtGalleryModal').then((m) => ({ default: m.ArtGalleryModal })));
 const CharacterSheetModal = lazy(() => import('./components/CharacterSheetModal').then((m) => ({ default: m.CharacterSheetModal })));
 const CinematicCutsceneOverlay = lazy(() => import('./components/CinematicCutsceneOverlay').then((m) => ({ default: m.CinematicCutsceneOverlay })));
 const JoinRoomModal = lazy(() => import('./components/JoinRoomModal').then((m) => ({ default: m.JoinRoomModal })));
-const NewCampaignModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.NewCampaignModal })));
+const NewCampaignModal = lazy(() => import('./components/NewCampaignModal').then((m) => ({ default: m.NewCampaignModal })));
 const SettingsModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.SettingsModal })));
 const ModuleLibraryModal = lazy(() => import('./components/ModuleLibraryModal').then((m) => ({ default: m.ModuleLibraryModal })));
 const OnboardingGuideModal = lazy(() => import('./components/OnboardingGuideModal').then((m) => ({ default: m.OnboardingGuideModal })));
@@ -272,13 +273,15 @@ export function App() {
               onOpenSettings={() => openModalSafe('settings')}
             />
             {desktopRightOpen && (
-              <RightInspector
-                activeTab={rightTab}
-                onTabChange={setRightTab}
-                onOpenCharacterSheet={(actorId) => openCharacterSheetSafe(actorId)}
-                onOpenRoster={() => openModalSafe('roster')}
-                onOpenCompendium={() => openModalSafe('compendium')}
-              />
+              <Suspense fallback={null}>
+                <RightInspector
+                  activeTab={rightTab}
+                  onTabChange={setRightTab}
+                  onOpenCharacterSheet={(actorId) => openCharacterSheetSafe(actorId)}
+                  onOpenRoster={() => openModalSafe('roster')}
+                  onOpenCompendium={() => openModalSafe('compendium')}
+                />
+              </Suspense>
             )}
           </div>
 
@@ -292,15 +295,17 @@ export function App() {
               ) : (
                 <>
                   <div className="flex-1 bg-black/60 backdrop-blur-xs" onClick={() => setDrawer('none')} />
-                  <RightInspector
-                    isDrawer
-                    activeTab={rightTab}
-                    onTabChange={setRightTab}
-                    onCloseDrawer={() => setDrawer('none')}
-                    onOpenCharacterSheet={(actorId) => openCharacterSheetSafe(actorId)}
-                    onOpenRoster={() => openModalSafe('roster')}
-                    onOpenCompendium={() => openModalSafe('compendium')}
-                  />
+                  <Suspense fallback={null}>
+                    <RightInspector
+                      isDrawer
+                      activeTab={rightTab}
+                      onTabChange={setRightTab}
+                      onCloseDrawer={() => setDrawer('none')}
+                      onOpenCharacterSheet={(actorId) => openCharacterSheetSafe(actorId)}
+                      onOpenRoster={() => openModalSafe('roster')}
+                      onOpenCompendium={() => openModalSafe('compendium')}
+                    />
+                  </Suspense>
                 </>
               )}
             </div>
