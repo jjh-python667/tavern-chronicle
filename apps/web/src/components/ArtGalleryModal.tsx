@@ -1,3 +1,5 @@
+import { useDialogFocus } from '../utils/useDialogFocus';
+import { ArtworkImage } from './ArtworkImage';
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Image as ImageIcon, Play, Sparkles, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
@@ -115,6 +117,8 @@ export function ArtGalleryModal({
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [launchingId, setLaunchingId] = useState<string | null>(null);
 
+  const galleryRef = useDialogFocus(open);
+  const lightboxRef = useDialogFocus(open && lightboxIdx !== null);
   const allEntries = useMemo(() => listArtGalleryEntries(), []);
   const counts = useMemo(
     () => ({
@@ -136,10 +140,11 @@ export function ArtGalleryModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         if (lightboxIdx !== null) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
           setLightboxIdx(null);
         } else {
           onClose();
@@ -195,6 +200,7 @@ export function ArtGalleryModal({
       <div
         role="dialog"
         aria-modal="true"
+        ref={galleryRef}
         aria-label="插画与立绘图鉴"
         onClick={(e) => e.stopPropagation()}
         className="chronicle-beat-in w-full max-w-5xl max-h-[92dvh] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col"
@@ -266,16 +272,14 @@ export function ArtGalleryModal({
                     entry.aspect === 'square' ? 'aspect-square' : 'aspect-video'
                   }`}
                 >
-                  <picture>
-                    <source srcSet={entry.webp} type="image/webp" />
-                    <img
-                      src={entry.src}
-                      alt={entry.alt}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                    />
-                  </picture>
+                  <ArtworkImage
+                    webp={entry.webp}
+                    src={entry.src}
+                    alt={entry.alt}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                  />
                   <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/60 text-amber-100 text-[10px] backdrop-blur-xs">
                     {entry.category === 'poster' ? '海报' : entry.category === 'scene' ? '场景' : '立绘'}
                   </span>
@@ -309,6 +313,7 @@ export function ArtGalleryModal({
         <div
           role="dialog"
           aria-modal="true"
+          ref={lightboxRef}
           aria-label={`赏画：${activeEntry.title}`}
           onClick={(e) => {
             e.stopPropagation();
@@ -360,16 +365,14 @@ export function ArtGalleryModal({
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
-              <picture>
-                <source srcSet={activeEntry.webp} type="image/webp" />
-                <img
-                  src={activeEntry.src}
-                  alt={activeEntry.alt}
-                  className={`rounded-2xl border border-white/15 shadow-2xl object-contain ${
-                    activeEntry.aspect === 'square' ? 'max-h-[70dvh] w-auto' : 'max-h-[72dvh] w-full'
-                  }`}
-                />
-              </picture>
+              <ArtworkImage
+                webp={activeEntry.webp}
+                src={activeEntry.src}
+                alt={activeEntry.alt}
+                className={`rounded-2xl border border-white/15 shadow-2xl object-contain ${
+                  activeEntry.aspect === 'square' ? 'max-h-[70dvh] w-auto' : 'max-h-[72dvh] w-full'
+                }`}
+              />
               <button
                 type="button"
                 aria-label="下一幅插画"
@@ -383,7 +386,7 @@ export function ArtGalleryModal({
             <div className="text-center space-y-0.5 max-w-2xl">
               <div className="text-xs text-amber-100/90 leading-relaxed">{activeEntry.alt}</div>
               <div className="text-[11px] text-slate-400">
-                {activeEntry.subtitle} · 方向键 ← / → 切换 · ESC 或点击背景关闭
+                {activeEntry.subtitle} · 方向键 ← / → 切换 · 按退出键或点击背景关闭
               </div>
             </div>
           </div>

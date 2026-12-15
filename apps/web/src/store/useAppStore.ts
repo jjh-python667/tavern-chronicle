@@ -352,6 +352,10 @@ interface AppStore {
   } | null;
   isDrafting: boolean;
   sfxEnabled: boolean;
+  clueBoardRequested: boolean;
+  requestClueBoard: () => void;
+  selectedInvId: string;
+  selectInvestigator: (id: string) => void;
   beginnerMode: boolean;
   diceAnimEnabled: boolean;
   vfxEnabled: boolean;
@@ -410,6 +414,7 @@ interface AppStore {
 
   sendTurn: (params: {
     input?: string;
+    actingActorId?: string;
     directCommand?: { actionType: string; payload: Record<string, unknown>; seatRole?: 'player' | 'gm' };
   }) => Promise<boolean>;
   swipeRevision: (revisionId: string) => Promise<void>;
@@ -574,6 +579,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
   gmDraft: null,
   isDrafting: false,
   sfxEnabled: getSfxEnabled(),
+  clueBoardRequested: false,
+  requestClueBoard: () => set({ clueBoardRequested: true }),
+  selectedInvId: '',
+  selectInvestigator: (id) => set({ selectedInvId: id }),
   beginnerMode: loadBeginnerMode(),
   diceAnimEnabled: loadDiceAnimEnabled(),
   vfxEnabled: loadVfxEnabled(),
@@ -1273,7 +1282,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const prevId = get().activeCampaignId;
     const camp = get().campaigns.find((c) => c.id === campaignId);
     const nextMode: UiViewMode = !get().seatSession && camp?.mode === 'human_gm' ? 'gm_debug' : 'trpg';
-    set({ activeCampaignId: campaignId, campaignState: null, viewMode: nextMode, errorBanner: null, gmDraft: null });
+    set({ selectedInvId: '', activeCampaignId: campaignId, campaignState: null, viewMode: nextMode, errorBanner: null, gmDraft: null });
     await get().loadCampaignState(campaignId, undefined, nextMode);
     await get().connectRealtime(campaignId, nextMode);
     if (camp && prevId && prevId !== campaignId) {
@@ -1332,7 +1341,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
-  sendTurn: async ({ input, directCommand }) => {
+  sendTurn: async ({ input, directCommand, actingActorId }) => {
     const st = get().campaignState;
     if (!st || get().isStreaming) return false;
     const startCampaignId = st.campaign.id;
@@ -1372,6 +1381,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
             action_id: actionId,
             commandId: actionId,
             input,
+            actingActorId,
             beginnerMode: get().beginnerMode,
             directCommand
           },
@@ -1567,7 +1577,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     });
     await get().refreshCampaignList();
     const nextMode: UiViewMode = res.campaign.mode === 'human_gm' ? 'gm_debug' : 'trpg';
-    set({ viewMode: nextMode, activeCampaignId: res.campaign.id, gmDraft: null });
+    set({ selectedInvId: '', viewMode: nextMode, activeCampaignId: res.campaign.id, gmDraft: null });
     await get().loadCampaignState(res.campaign.id, res.campaign.activeBranchId, nextMode);
     await get().connectRealtime(res.campaign.id, nextMode);
     get().triggerCutscene({
@@ -1691,7 +1701,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     });
     await get().refreshCampaignList();
     const nextMode: UiViewMode = res.campaign.mode === 'human_gm' ? 'gm_debug' : 'trpg';
-    set({ viewMode: nextMode, activeCampaignId: res.campaign.id, gmDraft: null });
+    set({ selectedInvId: '', viewMode: nextMode, activeCampaignId: res.campaign.id, gmDraft: null });
     await get().loadCampaignState(res.campaign.id, res.campaign.activeBranchId, nextMode);
     await get().connectRealtime(res.campaign.id, nextMode);
     get().triggerCutscene({
@@ -1709,7 +1719,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       body: JSON.stringify({ playStyle: 'story' })
     });
     await get().refreshCampaignList();
-    set({ viewMode: 'trpg', activeCampaignId: res.campaign.id, gmDraft: null, beginnerMode: true });
+    set({ selectedInvId: '', viewMode: 'trpg', activeCampaignId: res.campaign.id, gmDraft: null, beginnerMode: true });
     try {
       localStorage.setItem(BEGINNER_MODE_KEY, '1');
     } catch {
@@ -1889,7 +1899,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       body: JSON.stringify(payload)
     });
     storeSeatSession(res);
-    set({ seatSession: res, pendingJoinCode: null, activeCampaignId: res.campaignId, errorBanner: null });
+    set({ selectedInvId: '', seatSession: res, pendingJoinCode: null, activeCampaignId: res.campaignId, errorBanner: null });
     await get().refreshCampaignList();
     const camp = get().campaigns.find((c) => c.id === res.campaignId);
     const nextMode: UiViewMode = 'trpg';
@@ -1900,7 +1910,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   restoreSeatSession: async (session) => {
     storeSeatSession(session);
-    set({ seatSession: session, pendingJoinCode: null, activeCampaignId: session.campaignId, errorBanner: null, viewMode: 'trpg' });
+    set({ selectedInvId: '', seatSession: session, pendingJoinCode: null, activeCampaignId: session.campaignId, errorBanner: null, viewMode: 'trpg' });
     try {
       await get().refreshCampaignList();
       const camp = get().campaigns.find((c) => c.id === session.campaignId);

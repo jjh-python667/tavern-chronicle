@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { resolveSceneArtwork } from '../utils/artworkManifest';
 import type { SceneArtTheme } from '../utils/sceneTheme';
 
@@ -200,7 +200,9 @@ export default function EpicBackdropLayer({
 }: EpicBackdropLayerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneAsset = resolveSceneArtwork(artTheme);
-  const imageSrc = backdropDataUrl || sceneAsset?.webp || sceneAsset?.src || null;
+  const [failedWebp, setFailedWebp] = useState('');
+  const image = backdropDataUrl?.startsWith('data:image/') ? backdropDataUrl
+    : sceneAsset?.webp && sceneAsset.webp !== failedWebp ? sceneAsset.webp : sceneAsset?.src;
   const isLight = themeMode === 'light';
   const mode = weatherForTheme(artTheme);
 
@@ -212,6 +214,7 @@ export default function EpicBackdropLayer({
     if (!ctx) return;
 
     let rafId = 0;
+    let lastFrame = 0;
     let width = 0;
     let height = 0;
     const colors = paletteForMode(mode, isLight);
@@ -223,7 +226,8 @@ export default function EpicBackdropLayer({
       const rect = parent.getBoundingClientRect();
       width = Math.max(1, Math.floor(rect.width));
       height = Math.max(1, Math.floor(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(2_500_000 / (width * height)));
+      if (particles.length && canvas.width === Math.floor(width * dpr) && canvas.height === Math.floor(height * dpr)) return;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -235,21 +239,23 @@ export default function EpicBackdropLayer({
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     if (ro && canvas.parentElement) ro.observe(canvas.parentElement);
 
-    const draw = () => {
-      if (document.hidden) {
-        rafId = window.requestAnimationFrame(draw);
-        return;
-      }
+    const draw = (now: number) => {
+      if (document.hidden) return;
+      rafId = window.requestAnimationFrame(draw);
+      const elapsed = now - lastFrame;
+      if (elapsed < 1000 / 30 - 1) return;
+      const step = Math.min(3, elapsed * 0.06);
+      lastFrame = now;
       ctx.clearRect(0, 0, width, height);
       const isRainMode =
         mode === 'rain_crimson' || mode === 'rain_celadon' || mode === 'rain_storm' || mode === 'lighthouse_rain';
       const intensityScale = isDarkScene ? 0.58 : isLight ? 0.72 : 1;
 
       for (const p of particles) {
-        p.phase += p.speed;
+        p.phase += p.speed * step;
         const sway = p.speed > 0 ? Math.sin(p.phase) * 0.25 : 0;
-        p.x += p.vx + sway;
-        p.y += p.vy;
+        p.x += (p.vx + sway) * step;
+        p.y += p.vy * step;
 
         if (p.x < -40) p.x = width + 20;
         if (p.x > width + 40) p.x = -20;
@@ -289,11 +295,19 @@ export default function EpicBackdropLayer({
           ctx.fill();
         }
       }
-      rafId = window.requestAnimationFrame(draw);
     };
 
-    rafId = window.requestAnimationFrame(draw);
+    const syncVisibility = () => {
+      window.cancelAnimationFrame(rafId);
+      if (!document.hidden) {
+        lastFrame = performance.now();
+        rafId = window.requestAnimationFrame(draw);
+      }
+    };
+    document.addEventListener('visibilitychange', syncVisibility);
+    syncVisibility();
     return () => {
+      document.removeEventListener('visibilitychange', syncVisibility);
       window.cancelAnimationFrame(rafId);
       ro?.disconnect();
     };
@@ -305,22 +319,26 @@ export default function EpicBackdropLayer({
       className="pointer-events-none absolute inset-0 overflow-hidden select-none z-0"
     >
       {/* Layer 1: Softly Blurred Living World Artwork Echo (Ken Burns Breathing) */}
-      {imageSrc && (
+      {image && (
         <div
           className={`absolute -inset-6 transition-opacity duration-1000 ${
             isDarkScene
               ? 'opacity-[0.06]'
               : isLight
-                ? 'opacity-[0.095]'
+                ? 'opacity-[0.075]'
                 : 'opacity-[0.18]'
           }`}
         >
           <div
-            className={`w-full h-full bg-cover bg-center blur-[22px] saturate-[1.15] ${
+            className={`w-full h-full blur-[22px] saturate-[1.08] ${
               enabled ? 'epic-bg-ken-burns' : 'scale-105'
             }`}
-            style={{ backgroundImage: `url("${imageSrc}")` }}
-          />
+          >
+            <svg className="w-full h-full">
+              <image href={image} width="100%" height="100%" preserveAspectRatio="xMidYMid slice"
+                onError={() => { if (image === sceneAsset?.webp) setFailedWebp(image); }} />
+            </svg>
+          </div>
         </div>
       )}
 
@@ -357,7 +375,9 @@ export default function EpicBackdropLayer({
         className="absolute inset-0 transition-all duration-700"
         style={{
           background: isDarkScene
-            ? 'radial-gradient(ellipse 64% 58% at 50% 44%, rgba(6, 10, 20, 0.25), rgba(3, 6, 14, 0.72) 100%)'
+            ? isLight
+              ? 'radial-gradient(ellipse at center, rgba(98, 68, 40, 0.04), rgba(61, 39, 22, 0.19))'
+              : 'radial-gradient(ellipse 64% 58% at 50% 44%, rgba(6, 10, 20, 0.25), rgba(3, 6, 14, 0.72) 100%)'
             : inCombat
               ? 'radial-gradient(ellipse 72% 66% at 50% 48%, transparent 52%, rgba(185, 28, 28, 0.16) 100%)'
               : isLight

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import {
   PLAY_STYLE_LIST,
+  redactSensitiveText,
   classifyLlmConnectionError,
   getPlayStyleMeta,
   type LlmErrorGuidance
@@ -188,7 +189,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
 
   const handleFetchRemoteModels = async () => {
     if (form.provider === 'mock' || !form.baseUrl.trim()) {
-      setRemoteStatus({ ok: false, detail: '请先选择非 Mock 接口并填写 Base URL' });
+      setRemoteStatus({ ok: false, detail: '请先选择在线或本机接口并填写 接口地址' });
       return;
     }
     setRemoteBusy(true);
@@ -272,11 +273,17 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   };
 
   const handleExportSafeProfile = () => {
+    const keys = [form.apiKey, form.gmIntentApiKey, savedApiKeyRef.current, ...(form.savedPresets ?? []).map(p => p.apiKey)];
+    const clean = (text: string) => keys.reduce<string>((value, key) =>
+      key ? value.replaceAll(key, '[已隐藏]') : value, redactSensitiveText(text));
+    // Custom routes can contain opaque credentials. Only share known service endpoints.
+    const endpoint = presets.find(p => p.baseUrl === form.baseUrl)?.baseUrl;
+
     const safeProfile = {
       schema: 'trpg-chronicle-llm-profile-v1',
       provider: form.provider,
-      baseUrl: form.baseUrl,
-      model: form.model,
+      baseUrl: endpoint,
+      model: clean(form.model),
       contextWindowTokens: form.contextWindowTokens,
       maxOutputTokens: form.maxOutputTokens,
       temperature: form.temperature,
@@ -284,7 +291,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
       narrationLength: form.narrationLength ?? 'standard',
       narrationTone: form.narrationTone ?? 'noir',
       autoSummaryInterval: form.autoSummaryInterval ?? 12,
-      customSystemPrompt: form.customSystemPrompt ?? ''
+      customSystemPrompt: clean(form.customSystemPrompt ?? '')
     };
     const blob = new Blob([JSON.stringify(safeProfile, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -298,47 +305,38 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
 
   const handleImportSafeProfile = async (file: File) => {
     try {
-      const raw = JSON.parse(await file.text()) as Record<string, unknown>;
-      const validProvider = ['mock', 'openai-compat', 'anthropic', 'gemini'].includes(String(raw.provider))
-        ? (raw.provider as LlmProviderKind)
-        : form.provider;
-      const validLength = ['concise', 'standard', 'literary'].includes(String(raw.narrationLength))
-        ? (raw.narrationLength as 'concise' | 'standard' | 'literary')
-        : form.narrationLength;
-      const validTone = ['noir', 'lighthearted', 'epic'].includes(String(raw.narrationTone))
-        ? (raw.narrationTone as 'noir' | 'lighthearted' | 'epic')
-        : form.narrationTone;
-      setForm((prev) => ({
+      if (file.size > 64 * 1024) {
+        toast('配置文件过大，请选择不超过 64 KB 的 JSON 文件', 'warning');
+        return;
+      }
+      const raw = JSON.parse(await file.text());
+      if (!raw || raw.schema !== 'trpg-chronicle-llm-profile-v1' ||
+          !['mock', 'openai-compat', 'anthropic', 'gemini'].includes(raw.provider) ||
+          !['concise', 'standard', 'literary'].includes(raw.narrationLength) ||
+          !['noir', 'lighthearted', 'epic'].includes(raw.narrationTone) ||
+          typeof raw.model !== 'string' || raw.model.length > 512 ||
+          typeof raw.customSystemPrompt !== 'string' || raw.customSystemPrompt.length > 4000 ||
+          ![raw.contextWindowTokens, raw.maxOutputTokens, raw.temperature, raw.topP, raw.autoSummaryInterval].every(Number.isFinite) ||
+          (raw.baseUrl !== undefined && typeof raw.baseUrl !== 'string')) {
+        toast('配置文件格式无效，请选择本应用导出的模型配置', 'warning');
+        return;
+      }
+      // Never attach a retained key to an imported destination.
+      const preset = presets.find(p => p.provider === raw.provider && p.baseUrl === raw.baseUrl);
+      setForm(prev => ({
         ...prev,
-        provider: validProvider,
-        baseUrl: typeof raw.baseUrl === 'string' ? raw.baseUrl : prev.baseUrl,
-        model: typeof raw.model === 'string' ? raw.model : prev.model,
-        contextWindowTokens:
-          typeof raw.contextWindowTokens === 'number' && Number.isFinite(raw.contextWindowTokens)
-            ? Math.max(4096, Math.min(131072, Math.round(raw.contextWindowTokens)))
-            : prev.contextWindowTokens,
-        maxOutputTokens:
-          typeof raw.maxOutputTokens === 'number' && Number.isFinite(raw.maxOutputTokens)
-            ? Math.max(256, Math.min(4096, Math.round(raw.maxOutputTokens)))
-            : prev.maxOutputTokens,
-        temperature:
-          typeof raw.temperature === 'number' && Number.isFinite(raw.temperature)
-            ? Math.max(0, Math.min(1.2, raw.temperature))
-            : prev.temperature,
-        topP:
-          typeof raw.topP === 'number' && Number.isFinite(raw.topP)
-            ? Math.max(0.1, Math.min(1, raw.topP))
-            : prev.topP,
-        narrationLength: validLength,
-        narrationTone: validTone,
-        autoSummaryInterval:
-          typeof raw.autoSummaryInterval === 'number' && Number.isFinite(raw.autoSummaryInterval)
-            ? Math.max(0, Math.min(100, Math.round(raw.autoSummaryInterval)))
-            : prev.autoSummaryInterval,
-        customSystemPrompt:
-          typeof raw.customSystemPrompt === 'string' ? raw.customSystemPrompt.slice(0, 4000) : prev.customSystemPrompt
+        ...(!prev.apiKey && !prev.gmIntentApiKey && preset ? { provider: preset.provider, baseUrl: preset.baseUrl } : {}),
+        model: raw.model,
+        contextWindowTokens: Math.max(4096, Math.min(200000, Math.round(raw.contextWindowTokens))),
+        maxOutputTokens: Math.max(128, Math.min(8192, Math.round(raw.maxOutputTokens))),
+        temperature: Math.max(0, Math.min(2, raw.temperature)),
+        topP: Math.max(0.05, Math.min(1, raw.topP)),
+        narrationLength: raw.narrationLength,
+        narrationTone: raw.narrationTone,
+        autoSummaryInterval: Math.max(0, Math.min(100, Math.round(raw.autoSummaryInterval))),
+        customSystemPrompt: raw.customSystemPrompt
       }));
-      toast('已导入无密钥 AI 调参配置（保留当前 API Key）');
+      toast('已导入模型参数并保留本机密钥，请核对接口地址');
     } catch {
       toast('配置文件 JSON 格式无效', 'warning');
     }
@@ -557,7 +555,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="space-y-1 block">
-                <span className="text-xs text-[var(--text-muted)]">Provider 类型</span>
+                <span className="text-xs text-[var(--text-muted)]">服务类型</span>
                 <select
                   value={form.provider}
                   onChange={(e) => {
@@ -569,14 +567,14 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                   }}
                   className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
                 >
-                  <option value="mock">本地演示 Mock（无需 Key）</option>
+                  <option value="mock">本地演示（无需密钥）</option>
                   <option value="openai-compat">OpenAI 兼容 (DeepSeek / 中转站 / OpenRouter / Ollama)</option>
                   <option value="anthropic">Anthropic Claude</option>
                   <option value="gemini">Google Gemini</option>
                 </select>
               </label>
               <label className="space-y-1 block">
-                <span className="text-xs text-[var(--text-muted)]">模型名称 (Model ID)</span>
+                <span className="text-xs text-[var(--text-muted)]">模型名称</span>
                 <input
                   type="text"
                   value={form.model}
@@ -590,7 +588,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="space-y-1 block">
-                    <span className="text-xs text-[var(--text-muted)]">Base URL</span>
+                    <span className="text-xs text-[var(--text-muted)]">接口地址</span>
                     <input
                       type="text"
                       value={form.baseUrl}
@@ -1050,7 +1048,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               {showDualModel && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                   <label className="space-y-1 block">
-                    <span className="text-[11px] text-[var(--text-muted)]">意图模型 Provider</span>
+                    <span className="text-[11px] text-[var(--text-muted)]">意图模型服务</span>
                     <select
                       value={form.gmIntentProvider ?? ''}
                       onChange={(e) => {
@@ -1064,7 +1062,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
                     >
                       <option value="">跟随主模型</option>
-                      <option value="mock">Mock</option>
+                      <option value="mock">离线演示</option>
                       <option value="openai-compat">OpenAI 兼容</option>
                       <option value="anthropic">Anthropic Claude</option>
                       <option value="gemini">Google Gemini</option>
@@ -1081,7 +1079,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                     />
                   </label>
                   <label className="space-y-1 block">
-                    <span className="text-[11px] text-[var(--text-muted)]">意图 Base URL</span>
+                    <span className="text-[11px] text-[var(--text-muted)]">意图 接口地址</span>
                     <input
                       type="text"
                       placeholder="留空跟随主模型"
@@ -1120,7 +1118,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                     <span>故障排查 · 一键导出脱敏诊断包</span>
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)]">
-                    自动剥离全部 API Key、Authorization/Cookie、席位令牌、代理凭据、邮箱与完整隧道 URL。
+                    自动剥离全部 API Key、认证头与会话凭据、席位令牌、代理凭据、邮箱与完整隧道地址。
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -1151,7 +1149,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               )}
               <div className="pt-2 border-t border-[var(--border)]/60 flex flex-wrap items-center justify-between gap-2">
                 <div className="text-[11px] text-[var(--text-muted)]">
-                  分享或备份 AI 主持文风与调参（导出时自动剔除 API Key，导入时保留本机密钥）
+                  分享主持文风与参数。导出排除密钥和自定义地址，请先检查提示词中的隐私。
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button

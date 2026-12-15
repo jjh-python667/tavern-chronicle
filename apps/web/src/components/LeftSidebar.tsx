@@ -41,6 +41,8 @@ export function LeftSidebar({
 } = {}) {
   const {
     campaignState,
+    selectedInvId,
+    clueBoardRequested,
     viewMode,
     seatSession,
     toggleLore,
@@ -67,6 +69,12 @@ export function LeftSidebar({
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [lightboxHandout, setLightboxHandout] = useState<HandoutRecord | null>(null);
   const [boardOpen, setBoardOpen] = useState(false);
+  useEffect(() => {
+    if (!clueBoardRequested) return;
+    setTab('clues');
+    setBoardOpen(true);
+    useAppStore.setState({ clueBoardRequested: false });
+  }, [clueBoardRequested]);
   const [pickedClues, setPickedClues] = useState<string[]>([]);
   const [deductionGuess, setDeductionGuess] = useState('');
   const [openNpcId, setOpenNpcId] = useState<string | null>(null);
@@ -387,7 +395,7 @@ export function LeftSidebar({
               {(() => {
                 const totalDeductions = (projectedState.deductions ?? []).length;
                 const solvedCount = (projectedState.solvedDeductionIds ?? []).length;
-                const canTryBoard = projectedState.discoveredClues.length >= 2 && (totalDeductions === 0 || solvedCount < totalDeductions);
+                const canTryBoard = projectedState.discoveredClues.filter(c => !c.visibleSeatId).length >= 2 && (totalDeductions === 0 || solvedCount < totalDeductions);
                 return (
                   <button
                     type="button"
@@ -832,6 +840,7 @@ export function LeftSidebar({
           <div
             role="dialog"
             aria-label="线索推理板"
+            aria-modal="true"
             onClick={(e) => e.stopPropagation()}
             className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[var(--text-main)] sm:rounded-2xl"
           >
@@ -857,7 +866,10 @@ export function LeftSidebar({
               ))}
             </div>
             <div className="space-y-1.5">
-              {projectedState.discoveredClues.map((clue) => {
+              {projectedState.discoveredClues.some(c => c.visibleSeatId) && (
+                <p className="text-xs text-[var(--text-muted)]">推理结果全桌可见。请先让主持人公开单席线索。</p>
+              )}
+              {projectedState.discoveredClues.filter(c => !c.visibleSeatId).map((clue) => {
                 const selected = pickedClues.includes(clue.id);
                 return (
                   <button
@@ -881,7 +893,11 @@ export function LeftSidebar({
               type="button"
               disabled={isStreaming || pickedClues.length < 2}
               onClick={() => {
-                void sendTurn({ directCommand: { actionType: 'SUBMIT_DEDUCTION', payload: { clueIds: pickedClues, guess: deductionGuess } } });
+                const actor = !seatSession && projectedState.investigators[selectedInvId];
+                void sendTurn({ directCommand: {
+                  actionType: 'SUBMIT_DEDUCTION', seatRole: actor ? 'gm' : 'player',
+                  payload: { actorId: actor ? actor.id : undefined, clueIds: pickedClues, guess: deductionGuess }
+                } });
                 setBoardOpen(false);
                 setPickedClues([]);
                 setDeductionGuess('');

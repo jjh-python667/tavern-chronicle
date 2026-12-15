@@ -164,6 +164,11 @@ function pickSpecialtySkills(inv: InvestigatorState | undefined, isDnd: boolean)
     .map(([name, value]) => ({ name, value }));
 }
 
+function calmAvailable(inv: InvestigatorState, isDnd: boolean) {
+  return !isDnd && inv.san > 0 && inv.san <= Math.floor(inv.maxSan * 0.65) &&
+    inv.gear?.some(g => g.effect.type === 'restore_san' && g.uses > 0 && !g.exhausted);
+}
+
 function computeOdds(
   skillVal: number | undefined,
   isDnd: boolean,
@@ -210,6 +215,7 @@ export function buildBeginnerCompassTip(
   const hasLightGear = Boolean(
     selfInv?.gear?.some((g) => g.effect.type === 'clear_darkness' && g.uses > 0 && !g.exhausted)
   );
+  const publicClues = projectedState.discoveredClues.filter(c => !c.visibleSeatId);
   const unsolvedDeductions = (projectedState.deductions ?? []).filter(
     (d) => !(projectedState.solvedDeductionIds ?? []).includes(d.id)
   );
@@ -229,7 +235,7 @@ export function buildBeginnerCompassTip(
   if (aliveEnemies.length > 0) {
     return {
       tone: 'warning',
-      text: `遭遇「${aliveEnemies[0].name}」！可点卡片直接迎击，或找掩体与同伴配合`
+      text: `遭遇「${aliveEnemies[0].name}」！可找掩体，或与擅长战斗的同伴配合`
     };
   }
   if (selfInv && selfInv.hp > 0 && selfInv.hp <= Math.ceil(selfInv.maxHp * 0.55)) {
@@ -238,17 +244,23 @@ export function buildBeginnerCompassTip(
       text: '当前血量偏低，建议先点下方止血/回血卡片稳住状态再冒险'
     };
   }
+  if (selfInv && calmAvailable(selfInv, state.campaign.rulesetPackId === 'dnd5e-subset')) {
+    return { tone: 'warning', text: '理智偏低，可用随身安神道具恢复理智' };
+  }
   if (lastFailedCheck) {
     return {
       tone: 'info',
-      text: '失败也会推进故事！可换个思路、点「换一批」，或在上方点「烧幸运」改判'
+      text: '失败也会推进故事！点「换一批」试试其他技能或道具'
     };
   }
-  if (projectedState.discoveredClues.length >= 2 && unsolvedDeductions.length > 0) {
+  if (publicClues.length >= 2 && unsolvedDeductions.length > 0) {
     return {
       tone: 'success',
-      text: `已收集 ${projectedState.discoveredClues.length} 条线索！打开左侧「线索推理板」就能拼出隐藏真相`
+      text: `已收集 ${publicClues.length} 条公开线索！打开左侧「线索推理板」就能拼出隐藏真相`
     };
+  }
+  if (projectedState.deductions?.length && !unsolvedDeductions.length) {
+    return { tone: 'success', text: '全部谜团已解开，可以与同伴核对结论、演绎收尾或回顾战报' };
   }
   if (timeline.length <= 1) {
     return {
@@ -261,7 +273,7 @@ export function buildBeginnerCompassTip(
   const nextTravelLoc = exploreLocs.find(
     (l) => !l.current && !l.locked && !l.visited && (currentLocObj?.connectedTo?.includes(l.id) ?? false)
   );
-  if (nextTravelLoc && projectedState.discoveredClues.length > 0) {
+  if (nextTravelLoc && publicClues.length > 0) {
     return {
       tone: 'info',
       text: `这里已有收获，不妨点击卡片前往未踏足的「${nextTravelLoc.name}」继续深入`
@@ -332,7 +344,7 @@ export function buildBeginnerActionOptions(
   const invs = Object.values(projectedState.investigators);
   const selfInv = (selfActorId ? projectedState.investigators[selfActorId] : undefined) ?? invs.find((i) => !i.isEnemy) ?? invs[0];
   const aliveEnemy = invs.find((i) => i.isEnemy && i.hp > 0);
-  const latestClue = projectedState.discoveredClues[projectedState.discoveredClues.length - 1];
+
   const exploreLocs = state.explorationLocations ?? [];
   const currentLocObj = exploreLocs.find((l) => l.current || l.name === location);
   const visibleNpc =
@@ -352,10 +364,12 @@ export function buildBeginnerActionOptions(
   const healGear = gearList.find((g) => g.effect.type === 'heal_hp');
   const calmGear = gearList.find((g) => g.effect.type === 'restore_san');
   const boostGear = gearList.find((g) => g.effect.type === 'grant_bonus_die' || g.effect.type === 'grant_momentum');
+  const publicClues = projectedState.discoveredClues.filter(c => !c.visibleSeatId);
+  const latestClue = publicClues.at(-1);
   const unsolvedDeductions = (projectedState.deductions ?? []).filter(
     (d) => !(projectedState.solvedDeductionIds ?? []).includes(d.id)
   );
-  const canDeduce = projectedState.discoveredClues.length >= 2 && unsolvedDeductions.length > 0;
+  const canDeduce = publicClues.length >= 2 && unsolvedDeductions.length > 0;
 
   // Variant 1: Creative / tactical alternative set when user clicks "换一批"
   if (variantIndex % 2 === 1) {
@@ -437,14 +451,13 @@ export function buildBeginnerActionOptions(
           : '下一次技能检定自动附带 +1 奖励骰 / 优势，大幅拉高胜算！',
         directCommand: {
           actionType: 'USE_ITEM',
-          seatRole: 'player',
           payload: { actorId: selfInv.id, itemId: boostGear.id, itemName: boostGear.name, targetActorId: selfInv.id }
         }
       });
     } else if (canDeduce) {
       alt.push({
         id: 'alt_open_deduce',
-        label: `去推理板拼合 ${projectedState.discoveredClues.length} 条线索`,
+        label: `去推理板拼合 ${publicClues.length} 条公开线索`,
         actionText: '我把目前收集到的线索摊在桌上逐一对照，准备验证背后的联系。',
         iconKind: 'deduce',
         shortPitch: '点选 2–3 条已发现线索即可验证推理，猜错不扣血也不受罚！',
@@ -532,22 +545,32 @@ export function buildBeginnerActionOptions(
   ];
 
   // Slot 2: Active Combat OR Living NPC (with favored-skill boost!) OR Latest Clue OR Listen
-  if (aliveEnemy && selfInv) {
-    const atkSkill = isDnd ? '运动' : selfInv.skills['格斗'] !== undefined ? '格斗' : '射击';
+  const combatSkill = selfInv && Object.keys(selfInv.skills).find(s => /格斗|斗殴|射击/.test(s));
+  if (aliveEnemy && selfInv && (isDnd || combatSkill)) {
+    const atkSkill = combatSkill ?? '运动';
     const atkVal = isDnd
-      ? Math.max(selfInv.skills['运动'] ?? 3, selfInv.skills['近战攻击'] ?? 3)
-      : selfInv.skills[atkSkill] ?? 45;
+      ? selfInv.defaultAttack?.skillOrBonus ?? selfInv.skills['近战攻击'] ?? selfInv.skills['运动'] ?? 3
+      : selfInv.skills[atkSkill];
     const targetAc = aliveEnemy.ac ?? 12;
-    const atkOdds = computeOdds(atkVal, isDnd, targetAc, hasBonusDie ? 'bonus' : 'none');
+    const atkOdds = computeOdds(atkVal, isDnd, targetAc);
     options.push({
       id: `attack_${aliveEnemy.id}`,
       label: `迎击「${aliveEnemy.name}」`,
       actionText: isDnd
         ? `/atk 武器迎击 +${atkVal} 1d8+2 AC${targetAc} ${aliveEnemy.name}`
-        : `我迎着「${aliveEnemy.name}」果断发起近身攻击，试图抢先压制对方！`,
+        : `我迎着「${aliveEnemy.name}」果断发起攻击，试图抢先压制对方！`,
+      directCommand: {
+        actionType: isDnd ? 'RESOLVE_DND_ATTACK' : 'RESOLVE_COC_COMBAT',
+        payload: {
+          actorId: selfInv.id, targetActorId: aliveEnemy.id,
+          ...(isDnd
+            ? { attackName: selfInv.defaultAttack?.name ?? '武器迎击', attackBonus: atkVal, damageNotation: selfInv.defaultAttack?.damage ?? '1d8+2' }
+            : { attackSkill: atkSkill, defenseMode: 'dodge' })
+        }
+      },
       iconKind: 'combat',
       shortPitch: `敌方当前 HP ${aliveEnemy.hp}/${aliveEnemy.maxHp}，抢先出手压制威胁！`,
-      skillBadge: isDnd ? `命中 +${atkVal} vs AC${targetAc}` : `${atkSkill} ${atkVal}`,
+      skillBadge: isDnd ? `命中 +${atkVal} 对抗 AC${targetAc}` : `${atkSkill} ${atkVal}`,
       oddsPercent: atkOdds.percent,
       oddsLabel: atkOdds.label,
       risk: 'risky',
@@ -555,7 +578,7 @@ export function buildBeginnerActionOptions(
       highlightTag: '敌人在场',
       howItWorks: isDnd
         ? `执行武器攻击检定（1d20 + ${atkVal} ≥ AC ${targetAc} 即命中），由服务端真实扣除敌方血量。`
-        : `发起战斗对抗（1d100 ≤ ${atkVal}），命中后自动掷伤害骰扣减「${aliveEnemy.name}」血量。`,
+        : `发起战斗对抗（1d100 ≤ ${atkVal}），对手可闪避，胜率仅估算自身检定。获胜后自动掷伤害骰扣减「${aliveEnemy.name}」血量。`,
       consequence: '命中：削减敌人血量甚至当场击倒；失手：敌人可能顺势反击或逼近。'
     });
   } else if (visibleNpc) {
@@ -657,7 +680,6 @@ export function buildBeginnerActionOptions(
         consequence: '全队视野立刻恢复，视觉类检定不再受罚，并奖励团队势头 +1！',
         directCommand: {
           actionType: 'USE_ITEM',
-          seatRole: 'player',
           payload: { actorId: selfInv.id, itemId: lightGear.id, itemName: lightGear.name, targetActorId: selfInv.id }
         }
       });
@@ -677,7 +699,7 @@ export function buildBeginnerActionOptions(
         consequence: '驱散昏暗后视觉检定不再吃惩罚骰/劣势，大幅提升后续搜证成功率。'
       });
     }
-  } else if (nextTravelLoc && (state.timeline.length > 1 || Boolean(latestClue))) {
+  } else if (!canDeduce && nextTravelLoc && (state.timeline.length > 1 || Boolean(latestClue))) {
     options.push({
       id: `travel_${nextTravelLoc.id}`,
       label: `前往「${nextTravelLoc.name}」`,
@@ -700,7 +722,7 @@ export function buildBeginnerActionOptions(
       label: '拼合线索推理真相',
       actionText: '我把目前手上的线索摆在一起对照，试着拼出藏在背后的联系。',
       iconKind: 'deduce',
-      shortPitch: `已拿到 ${projectedState.discoveredClues.length} 条线索！打开左侧「线索推理板」点选即可破案。`,
+      shortPitch: `已拿到 ${publicClues.length} 条公开线索！打开左侧「线索推理板」点选即可破案。`,
       skillBadge: `待解 ${unsolvedDeductions.length} 谜团`,
       oddsPercent: null,
       oddsLabel: '打开推理板',
@@ -746,7 +768,6 @@ export function buildBeginnerActionOptions(
         consequence: '立刻拉高血线防止重伤昏迷；道具次数减 1。',
         directCommand: {
           actionType: 'USE_ITEM',
-          seatRole: 'player',
           payload: { actorId: selfInv.id, itemId: healGear.id, itemName: healGear.name, targetActorId: selfInv.id }
         }
       });
@@ -783,7 +804,7 @@ export function buildBeginnerActionOptions(
             }
       );
     }
-  } else if (!isDnd && selfInv && selfInv.san > 0 && selfInv.san <= Math.floor(selfInv.maxSan * 0.65) && calmGear) {
+  } else if (selfInv && calmGear && calmAvailable(selfInv, isDnd)) {
     options.push({
       id: `use_calm_${calmGear.id}`,
       label: `用「${calmGear.name}」定神`,
@@ -800,7 +821,6 @@ export function buildBeginnerActionOptions(
       consequence: '恢复 SAN 并稳住情绪；道具次数减 1。',
       directCommand: {
         actionType: 'USE_ITEM',
-        seatRole: 'player',
         payload: { actorId: selfInv.id, itemId: calmGear.id, itemName: calmGear.name, targetActorId: selfInv.id }
       }
     });

@@ -6,8 +6,10 @@ const LazySceneIllustration = lazy(() =>
   import('./SceneIllustration').then((m) => ({ default: m.SceneIllustration }))
 );
 
+type BackdropAsset = Pick<StaticArtworkAsset, 'src' | 'alt' | 'width' | 'height' | 'webp' | 'objectPosition'>;
+
 interface ArtworkBackdropProps {
-  asset: StaticArtworkAsset | null;
+  asset: BackdropAsset | null;
   fallbackTheme: SceneArtTheme;
   alt?: string;
   className?: string;
@@ -37,7 +39,7 @@ export function ArtworkBackdrop({
   return <RasterBackdrop key={asset.src} {...{ asset, fallbackTheme, alt, className, priority }} />;
 }
 
-function RasterBackdrop({ asset, fallbackTheme, alt, className, priority }: ArtworkBackdropProps & { asset: StaticArtworkAsset }) {
+function RasterBackdrop({ asset, fallbackTheme, alt, className, priority }: ArtworkBackdropProps & { asset: BackdropAsset }) {
   const [loaded, setLoaded] = useState(false);
   const [retryJpeg, setRetryJpeg] = useState(false);
   const [failed, setFailed] = useState(false);

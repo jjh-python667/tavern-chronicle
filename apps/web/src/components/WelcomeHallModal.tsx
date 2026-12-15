@@ -62,7 +62,7 @@ const FEATURED_POSTERS: StoryPoster[] = [
     badge: '微缩童话奇幻 · 新',
     badgeTone: 'bg-lime-400/95 text-slate-950',
     title: '《微光鼠堡：失落的橡果钟》',
-    subtitle: 'CC 开源神作灵感 · 绘本冒险',
+    subtitle: '微光森林 · 绘本冒险',
     meta: 'D&D 5e · 1–4 人 · 轻松奇幻',
     pitch: '挥舞绣花针细剑与黄铜纽扣盾！潜入苔藓水车磨坊与发条阁楼，在猫头鹰领主醒来前找回橡果钟。'
   },
@@ -162,7 +162,7 @@ export function WelcomeHallModal({
         className="chronicle-beat-in w-full max-w-4xl max-h-[95dvh] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Theatrical Hero Header */}
-        <div className="relative overflow-hidden px-5 sm:px-6 pt-3 pb-2.5 border-b border-[var(--border)] bg-gradient-to-br from-[var(--accent-soft)] via-[var(--bg-panel)] to-[var(--bg-elevated)] shrink-0">
+        <div className="relative overflow-hidden px-5 sm:px-6 pt-2.5 pb-2 border-b border-[var(--border)] bg-gradient-to-br from-[var(--accent-soft)] via-[var(--bg-panel)] to-[var(--bg-elevated)] shrink-0">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -inset-8 opacity-45 epic-aurora-drift"
@@ -192,7 +192,7 @@ export function WelcomeHallModal({
             <div className="space-y-1.5 min-w-0">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--accent)]">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>跑团编年史 · TRPG CHRONICLE</span>
+                <span>跑团编年史 · 启程大厅</span>
               </div>
               <h1 className="font-chronicle text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-wide">
                 欢迎入座，今晚想开启哪一段故事？
@@ -260,14 +260,14 @@ export function WelcomeHallModal({
         </div>
 
         {/* Illustrated Story Posters Grid */}
-        <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-2.5 space-y-2">
+        <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-2 space-y-1.5">
           {error && (
             <div className="rounded-xl border border-[var(--danger)]/50 bg-[var(--danger)]/10 px-3.5 py-2 text-xs text-[var(--danger)]">
               {error}
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {FEATURED_POSTERS.map((poster) => {
               const isLoading = busyId === poster.id;
               return (
@@ -306,7 +306,7 @@ export function WelcomeHallModal({
                   </div>
 
                   {/* Poster Pitch + Play CTA */}
-                  <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between gap-2">
+                  <div className="px-3 py-2 flex-1 flex flex-col justify-between gap-1">
                     <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed line-clamp-2">{poster.pitch}</p>
                     <div className="flex items-center justify-between text-xs pt-1 border-t border-[var(--border)]/60">
                       <span className="text-[11px] text-[var(--text-muted)]">
@@ -324,11 +324,12 @@ export function WelcomeHallModal({
           </div>
 
           {!isGuest && (
-            <div className="rounded-xl border border-[var(--border)]/80 bg-[var(--bg-elevated)]/60 px-3 py-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <div className="rounded-xl border border-[var(--border)]/80 bg-[var(--bg-elevated)]/60 px-2 py-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="text-[var(--text-muted)] font-medium mr-1 shrink-0">更多官方剧本一键直达：</span>
               {MORE_QUICK_WORLDS.map((w) => (
                 <button
                   key={w.moduleId}
+                  title={w.tag}
                   type="button"
                   disabled={Boolean(busyId)}
                   onClick={() =>
@@ -352,7 +353,7 @@ export function WelcomeHallModal({
                   }`}
                 >
                   <span>{w.highlight ? `✦ ${w.title}` : w.title}</span>
-                  <span className="text-[10px] opacity-75">{w.tag}</span>
+                  <span className="md:sr-only text-[10px] opacity-75">{w.tag}</span>
                 </button>
               ))}
             </div>
@@ -360,7 +361,7 @@ export function WelcomeHallModal({
         </div>
 
         {/* Warm Quick-Action Footer */}
-        <div className="px-5 sm:px-7 py-3 border-t border-[var(--border)] bg-[var(--bg-elevated)]/65 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+        <div className="px-5 sm:px-7 py-2 border-t border-[var(--border)] bg-[var(--bg-elevated)]/65 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"

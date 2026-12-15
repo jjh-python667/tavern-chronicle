@@ -571,7 +571,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                         <div className={`text-[11px] font-semibold ${active ? 'text-[var(--accent)]' : 'text-[var(--text-main)]'}`}>
                           {style.badge} {style.name}
                         </div>
-                        <div className="text-[10px] text-[var(--text-muted)] truncate">{style.tagline}</div>
+                        <div className="text-[10px] text-[var(--text-muted)] leading-snug whitespace-normal">{style.tagline}</div>
                       </button>
                     );
                   })}

@@ -1015,7 +1015,7 @@ export const EventBadgeCard = memo(function EventBadgeCard({
                   disabled={isStreaming}
                   onClick={() =>
                     void sendTurn({
-                      directCommand: { actionType: 'REVEAL_DESTINY_EVENT', payload: {} }
+                      directCommand: { actionType: 'REVEAL_DESTINY_EVENT', seatRole: 'gm', payload: {} }
                     })
                   }
                   className="inline-flex items-center gap-1 px-3 py-1.5 min-h-9 rounded-lg border border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-xs font-semibold cursor-pointer disabled:opacity-45"
@@ -1026,7 +1026,7 @@ export const EventBadgeCard = memo(function EventBadgeCard({
             );
           }
 
-          if (!isRevealedEvent && isOpenCard && openDestiny?.revealed) {
+          if (p.hidden === true && !isRevealedEvent && isOpenCard && openDestiny?.revealed) {
             return (
               <div className="pt-1 text-[11px] text-[var(--text-muted)]">
                 该暗命运已在下方公开揭晓。
@@ -1055,7 +1055,7 @@ export const EventBadgeCard = memo(function EventBadgeCard({
                     onClick={() =>
                       void sendTurn({
                         directCommand: {
-                          actionType: 'RESOLVE_DESTINY_CHOICE',
+                          actionType: 'RESOLVE_DESTINY_CHOICE', seatRole: isGmHost ? 'gm' : 'player',
                           payload: { choiceId: choice.id, ...(targetActorId ? { actorId: targetActorId } : {}) }
                         }
                       })
@@ -1081,7 +1081,7 @@ export const EventBadgeCard = memo(function EventBadgeCard({
                     onClick={() =>
                       void sendTurn({
                         directCommand: {
-                          actionType: 'INTERVENE_DESTINY',
+                          actionType: 'INTERVENE_DESTINY', seatRole: isGmHost ? 'gm' : 'player',
                           payload: { payWith: 'momentum', ...(targetActorId ? { actorId: targetActorId } : {}) }
                         }
                       })
@@ -1098,7 +1098,7 @@ export const EventBadgeCard = memo(function EventBadgeCard({
                       onClick={() =>
                         void sendTurn({
                           directCommand: {
-                            actionType: 'INTERVENE_DESTINY',
+                            actionType: 'INTERVENE_DESTINY', seatRole: isGmHost ? 'gm' : 'player',
                             payload: { payWith: 'luck', ...(targetActorId ? { actorId: targetActorId } : {}) }
                           }
                         })

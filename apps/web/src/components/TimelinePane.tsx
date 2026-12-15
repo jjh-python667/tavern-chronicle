@@ -62,7 +62,6 @@ import {
 } from '../utils/beginnerGuide';
 import { isEpicBgEnabled, subscribeEpicBg } from '../utils/epicBgPrefs';
 import { detectSceneArtTheme } from '../utils/sceneTheme';
-import { toast } from './Feedback';
 import { compressImageFileToDataUrl } from '../utils/imageCompress';
 import { playUiSoftTapSfx } from '../utils/sfx';
 
@@ -112,6 +111,7 @@ export function TimelinePane({
     setTurnSpotlight,
     errorBanner,
     beginnerMode,
+    selectedInvId,
     activePoll,
     typingMembers,
     composerDrafts,
@@ -158,10 +158,21 @@ export function TimelinePane({
 
   const [isNearBottom, setIsNearBottom] = useState(true);
   const [choicesExpanded, setChoicesExpanded] = useState(true);
-  const [selectedBeginnerOptId, setSelectedBeginnerOptId] = useState<string | null>(null);
+  const [helpPanel, setHelpPanel] = useState<string | null>(null);
   const [actionVariant, setActionVariant] = useState(0);
-  const [startersOpen, setStartersOpen] = useState(false);
-  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
+  const startersOpen = helpPanel === 'starters';
+  const cheatSheetOpen = helpPanel === 'cheat';
+  useEffect(() => {
+    if (!helpPanel || shortcutsBlocked) return;
+    const dismiss = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing || document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setHelpPanel(null);
+    };
+    window.addEventListener('keydown', dismiss, true);
+    return () => window.removeEventListener('keydown', dismiss, true);
+  }, [helpPanel, shortcutsBlocked]);
   const [epicBgOn, setEpicBgOn] = useState(() => isEpicBgEnabled());
   useEffect(() => subscribeEpicBg(setEpicBgOn), []);
   const nearBottomRef = useRef(true);
@@ -181,8 +192,9 @@ export function TimelinePane({
   }, [latest, remoteStreamingText]);
   useEffect(() => {
     setActionVariant(0);
-    setSelectedBeginnerOptId(null);
+    setHelpPanel(null);
   }, [latest]);
+  useEffect(() => setHelpPanel(null), [selectedInvId, beginnerMode, choicesExpanded]);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const captureReadingAnchor = () => {
@@ -288,8 +300,13 @@ export function TimelinePane({
   const whisperCandidates = seats.filter((s) => s.id !== selfSeatId);
   const showHumanGmCopilot = !seatSession && viewMode === 'gm_debug';
 
+  const defaultActor = Object.values(projectedState.investigators).find(i => !i.isEnemy);
+  const selected = projectedState.investigators[selectedInvId];
+  const actingActorId = !seatSession && selected && !selected.isEnemy && selected.id !== defaultActor?.id
+    ? selected.id : undefined;
+  const selfActorId = seatSession?.seat.actorId ?? actingActorId ?? defaultActor?.id;
   const sendAction = async (text: string) => {
-    const ok = await sendTurn({ input: text });
+    const ok = await sendTurn({ input: text, actingActorId });
     if (ok) keys.remember(text);
     return ok;
   };
@@ -321,25 +338,24 @@ export function TimelinePane({
   };
 
   const isDnd = campaign.rulesetPackId === 'dnd5e-subset';
-  const selfActorId = seatSession?.seat.actorId ?? Object.keys(projectedState.investigators)[0] ?? null;
-  const beginnerOptions = beginnerMode ? buildBeginnerActionOptions(campaignState, selfActorId, actionVariant) : [];
+  const beginnerOptions = beginnerMode && (!seatSession || seatSession.seat.actorId) ? buildBeginnerActionOptions(campaignState, selfActorId, actionVariant) : [];
   const compassTip = beginnerMode ? buildBeginnerCompassTip(campaignState, selfActorId) : null;
   const roleplayStarters = beginnerMode && startersOpen ? buildRoleplayStarters(campaignState) : [];
-  const selectedBeginnerOpt = selectedBeginnerOptId
-    ? beginnerOptions.find((o) => o.id === selectedBeginnerOptId) ?? null
+  const selectedBeginnerOpt = helpPanel
+    ? beginnerOptions.find((o) => o.id === helpPanel) ?? null
     : null;
   const triggerBeginnerOption = (opt: BeginnerActionOption) => {
     playUiSoftTapSfx();
-    setSelectedBeginnerOptId(null);
+    setHelpPanel(null);
     if (opt.uiAction === 'open_clues') {
       if (!leftRailOpen && onToggleLeftRail) {
         onToggleLeftRail();
       }
-      toast('已打开左侧「线索推理板」：点选 2–3 条线索即可拼出真相！');
+      useAppStore.getState().requestClueBoard();
       return;
     }
     if (opt.directCommand) {
-      void sendTurn({ directCommand: opt.directCommand });
+      void sendTurn({ directCommand: { ...opt.directCommand, seatRole: actingActorId ? 'gm' : 'player' } });
       return;
     }
     void sendAction(opt.actionText);
@@ -1211,6 +1227,7 @@ export function TimelinePane({
                   <span className="text-[11px] font-semibold text-[var(--accent)] inline-flex items-center gap-1 shrink-0">
                     <Sparkles className="w-3 h-3" />
                     <span>{actionVariant % 2 === 1 ? '换个思路' : '建议行动'}</span>
+                    {actingActorId && <span className="hidden sm:inline truncate max-w-20">· {selected.name}</span>}
                   </span>
                   {compassTip && (
                     <span
@@ -1235,7 +1252,7 @@ export function TimelinePane({
                         onClick={() => {
                           playUiSoftTapSfx();
                           setActionVariant((v) => (v + 1) % 2);
-                          setSelectedBeginnerOptId(null);
+                          setHelpPanel(null);
                         }}
                         className="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-[10px] text-[var(--text-muted)] inline-flex items-center gap-0.5 cursor-pointer"
                         title="切换另一组创意扮演或道具思路"
@@ -1246,9 +1263,9 @@ export function TimelinePane({
                       <button
                         type="button"
                         onClick={() => {
-                          setStartersOpen((v) => !v);
-                          setCheatSheetOpen(false);
+                          setHelpPanel(startersOpen ? null : 'starters');
                         }}
+                        aria-label="台词起头"
                         aria-pressed={startersOpen}
                         className={`px-1.5 py-0.5 rounded border text-[10px] inline-flex items-center gap-0.5 cursor-pointer ${
                           startersOpen
@@ -1263,8 +1280,7 @@ export function TimelinePane({
                       <button
                         type="button"
                         onClick={() => {
-                          setCheatSheetOpen((v) => !v);
-                          setStartersOpen(false);
+                          setHelpPanel(cheatSheetOpen ? null : 'cheat');
                         }}
                         aria-pressed={cheatSheetOpen}
                         className={`px-1.5 py-0.5 rounded border text-[10px] inline-flex items-center gap-0.5 cursor-pointer ${
@@ -1299,7 +1315,7 @@ export function TimelinePane({
                     </span>
                     <button
                       type="button"
-                      onClick={() => setCheatSheetOpen(false)}
+                      onClick={() => setHelpPanel(null)}
                       aria-label="关闭规则小抄"
                       className="p-0.5 rounded hover:bg-[var(--bg-panel)] text-[var(--text-muted)] cursor-pointer"
                     >
@@ -1342,7 +1358,7 @@ export function TimelinePane({
                         playUiSoftTapSfx();
                         setInput(chip.draft);
                         notifyTyping(chip.draft);
-                        setStartersOpen(false);
+                        setHelpPanel(null);
                         textareaRef.current?.focus();
                       }}
                       className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-[11px] text-[var(--text-main)] cursor-pointer transition-colors"
@@ -1362,7 +1378,7 @@ export function TimelinePane({
                     </span>
                     <button
                       type="button"
-                      onClick={() => setSelectedBeginnerOptId(null)}
+                      onClick={() => setHelpPanel(null)}
                       aria-label="收起行动说明"
                       className="p-0.5 rounded hover:bg-[var(--bg-panel)] text-[var(--text-muted)] cursor-pointer shrink-0"
                     >
@@ -1471,7 +1487,8 @@ export function TimelinePane({
                           </button>
                           <button
                             type="button"
-                            onClick={() => setSelectedBeginnerOptId(inspecting ? null : opt.id)}
+                            onClick={() => setHelpPanel(inspecting ? null : opt.id)}
+                            aria-expanded={inspecting}
                             title="查看此选项的骰点机制与可能后果"
                             className={`flex-1 px-1.5 border-t border-[var(--border)]/60 hover:bg-[var(--bg-elevated)] cursor-pointer flex items-center justify-center ${
                               inspecting ? 'text-[var(--accent)] bg-[var(--accent-soft)]' : 'text-[var(--text-muted)] hover:text-[var(--accent)]'

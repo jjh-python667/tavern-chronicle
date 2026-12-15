@@ -1,3 +1,5 @@
+import { useDialogFocus } from '../utils/useDialogFocus';
+import { ArtworkImage } from './ArtworkImage';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { GEAR_CATALOG, gearEffectLabel, isMedicalEffect } from '@tavern/core/browser';
 import {
@@ -71,6 +73,8 @@ export function RightInspector({
     turnSpotlight,
     isStreaming,
     beginnerMode,
+    selectedInvId,
+    selectInvestigator,
     selfReady,
     pendingAssists,
     customBestiary,
@@ -92,7 +96,6 @@ export function RightInspector({
   const [difficulty, setDifficulty] = useState<'regular' | 'hard' | 'extreme'>('regular');
   const [bonusPenalty, setBonusPenalty] = useState<'none' | 'b1' | 'p1'>('none');
   const [momentumPrimed, setMomentumPrimed] = useState(false);
-  const [selectedInvId, setSelectedInvId] = useState<string>('');
   const [newItemText, setNewItemText] = useState('');
   const [showBestiary, setShowBestiary] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
@@ -100,6 +103,7 @@ export function RightInspector({
   const [advancedSheetOpen, setAdvancedSheetOpen] = useState(false);
   const [roleNoteOpen, setRoleNoteOpen] = useState(false);
   const [portraitZoomOpen, setPortraitZoomOpen] = useState(false);
+  const portraitRef = useDialogFocus(portraitZoomOpen);
   const [attackPreset, setAttackPreset] = useState<QuickAttackPreset | null>(null);
   const [oocDraft, setOocDraft] = useState('');
 
@@ -494,7 +498,8 @@ export function RightInspector({
                           <button
                             key={item.id}
                             type="button"
-                            onClick={() => setSelectedInvId(item.id)}
+                            aria-pressed={active}
+                            onClick={() => selectInvestigator(item.id)}
                             className={`px-2 py-0.5 rounded-md border text-[11px] cursor-pointer ${
                               active
                                 ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
@@ -518,7 +523,7 @@ export function RightInspector({
                       <button
                         type="button"
                         onClick={() => setPortraitZoomOpen(true)}
-                        className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-zoom-in shrink-0"
+                        className="grid place-items-center size-11 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-zoom-in shrink-0"
                         title={`点击放大欣赏 ${inv.name} 角色立绘`}
                         aria-label={`放大欣赏 ${inv.name} 角色立绘`}
                       >
@@ -1383,13 +1388,14 @@ export function RightInspector({
         <div
           role="dialog"
           aria-modal="true"
+          ref={portraitRef}
           aria-label={`${inv.name} 角色立绘`}
           onClick={() => setPortraitZoomOpen(false)}
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="chronicle-beat-in max-w-sm w-full rounded-2xl border border-white/15 bg-[var(--bg-panel)] shadow-2xl overflow-hidden"
+            className="chronicle-beat-in max-w-sm max-h-[90dvh] w-full rounded-2xl border border-white/15 bg-[var(--bg-panel)] shadow-2xl overflow-y-auto"
           >
             <div className="relative aspect-square w-full bg-[var(--bg-app)] flex items-center justify-center overflow-hidden">
               {inv.avatarDataUrl && inv.avatarDataUrl.startsWith('data:image/') ? (
@@ -1398,10 +1404,7 @@ export function RightInspector({
                 const art = !inv.isEnemy ? resolvePortraitArtwork(inv.name) : null;
                 if (art) {
                   return (
-                    <picture className="w-full h-full block">
-                      <source srcSet={art.webp} type="image/webp" />
-                      <img src={art.src} alt={art.alt} className="w-full h-full object-cover" />
-                    </picture>
+                    <ArtworkImage webp={art.webp} src={art.src} alt={art.alt} className="w-full h-full object-cover" />
                   );
                 }
                 return <AvatarBadge name={inv.name} isEnemy={Boolean(inv.isEnemy)} size="lg" />;
