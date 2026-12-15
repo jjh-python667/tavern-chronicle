@@ -1,31 +1,16 @@
 import {
+  AMBIENT_PRESET_LABELS,
+  detectAmbientPreset,
   getAudioPrefs,
   getEffectiveAmbientGain,
   getSharedAudioContext,
   setStoredAmbientVolume,
-  subscribeAudioPrefs
+  subscribeAudioPrefs,
+  type AmbientPreset,
+  type ConcreteAmbientPreset
 } from './audioMixer';
 
-export type AmbientPreset = 'auto' | 'storm' | 'train' | 'arcane' | 'tense' | 'tavern';
-export type ConcreteAmbientPreset = Exclude<AmbientPreset, 'auto'>;
-
-export const AMBIENT_PRESET_LABELS: Record<AmbientPreset, string> = {
-  auto: '自动匹配场景',
-  storm: '雨夜风暴',
-  train: '蒸汽列车',
-  arcane: '秘法钟楼',
-  tense: '诡谲心跳',
-  tavern: '暖炉夜话'
-};
-
-export function detectAmbientPreset(location: string, tension: string, campaignName: string): ConcreteAmbientPreset {
-  const corpus = `${location} ${tension} ${campaignName}`;
-  if (/战斗|危急|追击|疯狂|崩塌|血|袭|恐怖/.test(corpus)) return 'tense';
-  if (/列车|车厢|雾港|铁轨|站台|蒸汽/.test(corpus)) return 'train';
-  if (/学院|钟楼|秘法|遗迹|地城|祭坛|星坠|符文|云海|方舟|浮空城|天文台|信风号|风车/.test(corpus)) return 'arcane';
-  if (/暴雨|雨夜|暴风雪|庄园|门厅|雷|实验楼|宿舍|灯塔|灰岬|海蚀洞|雾号|大潮|青瓷|青溪|当铺|戏台|樟木/.test(corpus)) return 'storm';
-  return 'tavern';
-}
+export { AMBIENT_PRESET_LABELS, detectAmbientPreset, type AmbientPreset, type ConcreteAmbientPreset };
 
 interface ActiveGraph {
   ctx: AudioContext;

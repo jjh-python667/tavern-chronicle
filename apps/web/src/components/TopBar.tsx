@@ -21,6 +21,7 @@ import {
   Sun,
   Trash2,
   Trophy,
+  Tv,
   Upload,
   Users,
   X
@@ -38,6 +39,8 @@ interface TopBarProps {
   onOpenRoster: () => void;
   onOpenRecap: () => void;
   onOpenGallery?: () => void;
+  onOpenCompendium?: () => void;
+  onOpenPublicDisplay?: () => void;
   onReplayIntro?: () => void;
   onOpenGuide: () => void;
 }
@@ -51,6 +54,8 @@ export function TopBar({
   onOpenRoster,
   onOpenRecap,
   onOpenGallery,
+  onOpenCompendium,
+  onOpenPublicDisplay,
   onReplayIntro,
   onOpenGuide
 }: TopBarProps) {
@@ -622,6 +627,32 @@ export function TopBar({
                     >
                       <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
                       插画与立绘图鉴 (34)
+                    </button>
+                  )}
+                  {onOpenCompendium && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        onOpenCompendium();
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                    >
+                      <BookOpen className="w-3.5 h-3.5 text-[var(--accent)]" />
+                      规则与法术速查词典
+                    </button>
+                  )}
+                  {onOpenPublicDisplay && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        onOpenPublicDisplay();
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                    >
+                      <Tv className="w-3.5 h-3.5 text-[var(--accent)]" />
+                      剧场公共屏（无剧透投屏）
                     </button>
                   )}
                   {onReplayIntro && (

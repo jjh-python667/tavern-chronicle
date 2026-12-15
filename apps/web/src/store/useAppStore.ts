@@ -1,5 +1,5 @@
 import { toast } from '../components/Feedback';
-import type { MapAction, TacticalMapState } from '@tavern/core';
+import type { MapAction, Revision, TacticalMapState, WorldState } from '@tavern/core';
 import { create } from 'zustand';
 import {
   apiJson,
@@ -1153,6 +1153,26 @@ export const useAppStore = create<AppStore>((set, get) => ({
           } else if (msg.type === 'turn_adjudicated' || msg.type === 'state_sync') {
             if (msg.type === 'turn_adjudicated' && Array.isArray(msg.events) && msg.replay !== true) {
               get().triggerTableEventsFeedback(msg.events as GameEvent[]);
+            }
+            if (msg.type === 'turn_adjudicated' && !get().isStreaming) {
+              const st = get().campaignState;
+              const rev = msg.revision as Revision | undefined;
+              if (st && msg.branchId === st.activeBranch.id && msg.state && rev && Array.isArray(msg.events)) {
+                const already = st.timeline.some((entry) => entry.revision.id === rev.id);
+                set({
+                  campaignState: {
+                    ...st,
+                    activeBranch: { ...st.activeBranch, headRevisionId: rev.id },
+                    projectedState: msg.state as WorldState,
+                    timeline: already
+                      ? st.timeline
+                      : [
+                          ...st.timeline,
+                          { revision: rev, events: msg.events as GameEvent[], activeNarration: null, narrations: [] }
+                        ]
+                  }
+                });
+              }
             }
             if (msg.type === 'state_sync') {
               set({

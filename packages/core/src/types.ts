@@ -55,6 +55,8 @@ export type MapAction = typeof import('./schemas.js').MAP_ACTIONS[number];
 export type TacticalMapState = import('zod').infer<typeof import('./schemas.js').TacticalMapStateSchema>;
 export type MapToken = TacticalMapState['tokens'][number];
 export type FogShape = TacticalMapState['fog']['shapes'][number];
+export type MapWall = NonNullable<TacticalMapState['walls']>[number];
+export type MapLight = NonNullable<TacticalMapState['lights']>[number];
 export type MapPoint = FogShape['points'][number];
 
 export type ActionType =

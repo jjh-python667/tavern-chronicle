@@ -1,20 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { Clapperboard, Dices, Music, SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Clapperboard, Dices, Music, SlidersHorizontal, Sparkles, Volume2, VolumeX, Wind } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import {
   AMBIENT_PRESET_LABELS,
   detectAmbientPreset,
-  setAmbientVolume,
-  startAmbient,
-  stopAmbient,
-  type AmbientPreset
-} from '../utils/ambientAudio';
-import {
   getAudioPrefs,
   installAudioGestureUnlock,
   setMasterMuted,
-  subscribeAudioPrefs
+  setStoredAmbientVolume,
+  subscribeAudioPrefs,
+  type AmbientPreset
 } from '../utils/audioMixer';
+import {
+  EPIC_BG_INTENSITY_LABELS,
+  EPIC_BG_MOOD_LABELS,
+  getEpicBgSettings,
+  setEpicBgEnabled,
+  setEpicBgIntensity,
+  setEpicBgMood,
+  subscribeEpicBgSettings,
+  type EpicBgIntensity,
+  type EpicBgMood
+} from '../utils/epicBgPrefs';
 import { playUiSoftTapSfx, setSfxVolume } from '../utils/sfx';
 
 interface AmbientControlProps {
@@ -43,6 +50,7 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
   const [enabled, setEnabled] = useState(false);
   const [preset, setPreset] = useState<AmbientPreset>('auto');
   const [audioPrefs, setAudioPrefs] = useState(() => getAudioPrefs());
+  const [epicBg, setEpicBg] = useState(() => getEpicBgSettings());
   const boxRef = useRef<HTMLDivElement | null>(null);
 
   const effectivePreset =
@@ -50,20 +58,31 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
 
   useEffect(() => {
     installAudioGestureUnlock();
-    return subscribeAudioPrefs((next) => setAudioPrefs(next));
+    const unsubAudio = subscribeAudioPrefs((next) => setAudioPrefs(next));
+    const unsubEpic = subscribeEpicBgSettings((next) => setEpicBg(next));
+    return () => {
+      unsubAudio();
+      unsubEpic();
+    };
   }, []);
 
   useEffect(() => {
+    let active = true;
     if (enabled) {
-      startAmbient(effectivePreset);
+      void import('../utils/ambientAudio').then((m) => {
+        if (active) m.startAmbient(effectivePreset);
+      });
     } else {
-      stopAmbient();
+      void import('../utils/ambientAudio').then((m) => m.stopAmbient());
     }
+    return () => {
+      active = false;
+    };
   }, [enabled, effectivePreset]);
 
   useEffect(() => {
     return () => {
-      stopAmbient();
+      void import('../utils/ambientAudio').then((m) => m.stopAmbient());
     };
   }, []);
 
@@ -154,7 +173,7 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
                 value={Math.round(audioPrefs.ambientVolume * 100)}
                 onChange={(e) => {
                   const next = Number(e.target.value) / 100;
-                  setAmbientVolume(next);
+                  setStoredAmbientVolume(next);
                   if (audioPrefs.masterMuted && next > 0) setMasterMuted(false);
                 }}
                 className="w-full accent-[var(--accent)] cursor-pointer"
@@ -289,6 +308,57 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
 
             <div className="text-[10px] text-[var(--text-muted)] leading-relaxed">
               柔化离线 Web Audio 合成，无需外部音频文件；音量与静音偏好自动保存。
+            </div>
+          </div>
+
+          {/* Dynamic Stage Atmosphere Controls */}
+          <div className="space-y-2 pt-2.5 border-t border-[var(--border)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[var(--text-main)] inline-flex items-center gap-1.5">
+                <Wind className="w-3.5 h-3.5 text-[var(--accent)]" />
+                动态剧场氛围
+              </span>
+              <button
+                type="button"
+                aria-pressed={epicBg.enabled}
+                onClick={() => setEpicBgEnabled(!epicBg.enabled)}
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer ${
+                  epicBg.enabled
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                    : 'border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                }`}
+              >
+                {epicBg.enabled ? '已开启' : '静景'}
+              </button>
+            </div>
+            <select
+              aria-label="动态背景氛围"
+              value={epicBg.mood}
+              onChange={(e) => setEpicBgMood(e.target.value as EpicBgMood)}
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1.5 text-[11px] text-[var(--text-main)]"
+            >
+              {(Object.keys(EPIC_BG_MOOD_LABELS) as EpicBgMood[]).map((k) => (
+                <option key={k} value={k}>
+                  {EPIC_BG_MOOD_LABELS[k]}
+                </option>
+              ))}
+            </select>
+            <div className="grid grid-cols-3 gap-1" role="group" aria-label="氛围粒子浓度">
+              {(['soft', 'standard', 'vivid'] as EpicBgIntensity[]).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  aria-pressed={epicBg.intensity === lvl}
+                  onClick={() => setEpicBgIntensity(lvl)}
+                  className={`py-1 rounded-md border text-[11px] cursor-pointer ${
+                    epicBg.intensity === lvl
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                      : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {EPIC_BG_INTENSITY_LABELS[lvl]}
+                </button>
+              ))}
             </div>
           </div>
         </div>

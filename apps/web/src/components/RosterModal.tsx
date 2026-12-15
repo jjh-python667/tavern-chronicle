@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Archive, Download, PlusCircle, Sparkles, Trash2, UserPlus, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { AvatarBadge } from './AvatarBadge';
+import { CharacterStudioWizard } from './CharacterStudioWizard';
 
 export function RosterModal({ onClose }: { onClose: () => void }) {
   const {
@@ -10,9 +11,14 @@ export function RosterModal({ onClose }: { onClose: () => void }) {
     loadRoster,
     saveToRoster,
     deleteFromRoster,
-    importFromRoster
+    importFromRoster,
+    generateInvestigator
   } = useAppStore();
   const [filterRule, setFilterRule] = useState<'all' | 'coc7e-subset' | 'dnd5e-subset'>('all');
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [studioRuleset, setStudioRuleset] = useState<'coc7e-subset' | 'dnd5e-subset'>(() =>
+    campaignState?.campaign.rulesetPackId === 'dnd5e-subset' ? 'dnd5e-subset' : 'coc7e-subset'
+  );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,18 +102,65 @@ export function RosterModal({ onClose }: { onClose: () => void }) {
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            aria-label="关闭人物档案库"
-            onClick={onClose}
-            className="p-1.5 rounded hover:bg-[var(--bg-elevated)] cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setStudioOpen((v) => !v)}
+              className="px-2.5 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-xs inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {studioOpen ? '收起工坊' : '引导式新车卡'}
+            </button>
+            <button
+              type="button"
+              aria-label="关闭人物档案库"
+              onClick={onClose}
+              className="p-1.5 rounded hover:bg-[var(--bg-elevated)] cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-xs">
+          {studioOpen && (
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-[var(--text-muted)]">选择新车卡规则：</span>
+                {(['coc7e-subset', 'dnd5e-subset'] as const).map((rId) => (
+                  <button
+                    key={rId}
+                    type="button"
+                    onClick={() => setStudioRuleset(rId)}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer ${
+                      studioRuleset === rId
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                        : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {rId === 'coc7e-subset' ? 'CoC 7e 调查员' : 'D&D 5e 冒险者'}
+                  </button>
+                ))}
+              </div>
+              <CharacterStudioWizard
+                key={studioRuleset}
+                rulesetPackId={studioRuleset}
+                submitLabel="存入跨团档案库"
+                onGenerate={generateInvestigator}
+                onCancel={() => setStudioOpen(false)}
+                onComplete={async (built) => {
+                  const saved = await saveToRoster({
+                    rulesetPackId: studioRuleset,
+                    investigator: built,
+                    sourceCampaignName: activeCamp?.name ?? '车卡工坊'
+                  });
+                  setStudioOpen(false);
+                  setStatus(`已创建并归档新角色「${saved.name}」(${saved.occupation})，可直接导入同规则战役！`);
+                }}
+              />
+            </div>
+          )}
           {status && (
             <div role="status" className="rounded-lg border border-[var(--success)]/50 bg-[var(--success)]/10 p-3 text-[var(--success)]">
               {status}

@@ -65,4 +65,100 @@ describe.each(['coc7e-subset', 'dnd5e-subset', 'freeform-tavern'])('%s tactical 
       expect(validate(command('MOVE_MAP_TOKEN', move, player), player)).toBe(false);
     }
   });
+
+  it('supports atomic batch MOVE_MAP_TOKEN, walls/lights/presetId persistence and fork isolation', () => {
+    const sampleHero = pack.createInitialState().investigators;
+    const baseHero = Object.values(sampleHero)[0] ?? {
+      id: 'hero', name: 'Hero', occupation: 'Explorer', hp: 10, maxHp: 10, san: 60, maxSan: 60, mp: 10, maxMp: 10, luck: 50,
+      attributes: {}, skills: {}, inventory: [], conditions: [], notes: ''
+    };
+    const initial = pack.createInitialState({
+      round: 3,
+      investigators: {
+        hero: { ...structuredClone(baseHero), id: 'hero', name: 'Hero' },
+        ally: { ...structuredClone(baseHero), id: 'ally', name: 'Ally' }
+      }
+    });
+    const events: EventDraft[] = [];
+    let state = initial;
+    const apply = (action: MapAction, payload: Command['payload'], seat = gm) => {
+      const cmd = command(action, payload, seat);
+      expect(pack.validate(state, cmd, seat)).toEqual({ ok: true });
+      const drafts = pack.adjudicate(state, cmd, new FixedDiceSource());
+      events.push(...drafts);
+      state = replayState(pack, state, drafts);
+    };
+
+    const walls = [{ id: 'w1', points: [{ x: 100, y: 100 }, { x: 400, y: 100 }] }];
+    const lights = [{ id: 'l1', x: 200, y: 200, range: 260, color: '#ffbb55', intensity: 1.2 }];
+    apply('SET_TACTICAL_MAP', {
+      assetId: null,
+      presetId: 'map_dorm_404',
+      width: 1280,
+      height: 800,
+      grid: { size: 64 },
+      walls,
+      lights,
+      dynamicVision: true
+    });
+    expect(state.tacticalMap?.presetId).toBe('map_dorm_404');
+    expect(state.tacticalMap?.walls).toEqual(walls);
+    expect(state.tacticalMap?.lights).toEqual(lights);
+    expect(state.tacticalMap?.dynamicVision).toBe(true);
+
+    apply('UPSERT_MAP_TOKEN', {
+      tokens: [
+        { id: 'pc1', label: 'A', kind: 'pc', actorId: 'hero', x: 100, y: 100, hidden: false, locked: false, size: 1, color: '#177969' },
+        { id: 'pc2', label: 'B', kind: 'pc', actorId: 'ally', x: 200, y: 100, hidden: false, locked: false, size: 1, color: '#3568af' },
+        { id: 'mon1', label: 'M', kind: 'monster', x: 500, y: 300, hidden: true, locked: false, size: 1, color: '#ad4840' }
+      ]
+    });
+
+    // Reject out-of-bounds walls/lights
+    expect(pack.validate(state, command('SET_TACTICAL_MAP', {
+      ...board, width: 500, height: 400, walls: [{ id: 'bad', points: [{ x: 10, y: 10 }, { x: 600, y: 10 }] }]
+    }), gm).ok).toBe(false);
+
+    // Non-GM player cannot batch-move a monster or ally token, even when bundled with own pc token
+    expect(pack.validate(state, command('MOVE_MAP_TOKEN', {
+      moves: [{ id: 'pc1', x: 164, y: 164 }, { id: 'mon1', x: 400, y: 300 }]
+    }, player), player).ok).toBe(false);
+    expect(pack.validate(state, command('MOVE_MAP_TOKEN', {
+      moves: [{ id: 'pc1', x: 164, y: 164 }, { id: 'pc2', x: 264, y: 164 }]
+    }, player), player).ok).toBe(false);
+
+    // Fork snapshot isolation & GM atomic batch move
+    const branchBase = structuredClone(state);
+    apply('MOVE_MAP_TOKEN', {
+      moves: [
+        { id: 'pc1', x: 164, y: 164 },
+        { id: 'pc2', x: 264, y: 164 },
+        { id: 'mon1', x: 564, y: 364 }
+      ]
+    });
+    expect(state.tacticalMap?.tokens.map(t => [t.id, t.x, t.y])).toEqual([
+      ['pc1', 164, 164],
+      ['pc2', 264, 164],
+      ['mon1', 564, 364]
+    ]);
+    expect(branchBase.tacticalMap?.tokens[0].x).toBe(100);
+
+    // Updating only grid preserves tokens, walls, lights and dynamicVision
+    apply('SET_TACTICAL_MAP', {
+      assetId: null,
+      presetId: 'map_dorm_404',
+      width: 1280,
+      height: 800,
+      grid: { size: 48 }
+    });
+    expect(state.tacticalMap?.walls).toEqual(walls);
+    expect(state.tacticalMap?.lights).toEqual(lights);
+    expect(state.tacticalMap?.dynamicVision).toBe(true);
+    expect(state.tacticalMap?.tokens[0].x).toBe(164);
+
+    // Deterministic replay from initial
+    expect(replayState(pack, initial, events)).toEqual(state);
+    // Public projection still strips hidden tokens
+    expect(projectWorldStateForAudience(state, 'public_narrator').tacticalMap?.tokens.map(t => t.id)).toEqual(['pc1', 'pc2']);
+  });
 });

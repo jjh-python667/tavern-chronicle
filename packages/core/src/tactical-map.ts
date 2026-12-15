@@ -35,12 +35,28 @@ export function validateMap(state: WorldState, command: Command, seat: Seat): Va
   if (seat.role !== 'gm' && action !== 'MOVE_MAP_TOKEN') return denied;
   const parsed = payloads[action].safeParse(command.payload);
   if (!parsed.success) return { ok: false, error: '无效的地图参数' };
-  if (action === 'SET_TACTICAL_MAP') return { ok: true };
+  const p = parsed.data;
+  if (action === 'SET_TACTICAL_MAP') {
+    const board = p as ReturnType<typeof SetTacticalMapPayloadSchema.parse>;
+    const inBoard = (pt: MapPoint) => pt.x <= board.width && pt.y <= board.height;
+    if (board.walls) {
+      const wallIds = new Set(board.walls.map(w => w.id));
+      if (wallIds.size !== board.walls.length || !board.walls.every(w => w.points.every(inBoard))) {
+        return { ok: false, error: '墙体坐标越界或标识重复' };
+      }
+    }
+    if (board.lights) {
+      const lightIds = new Set(board.lights.map(l => l.id));
+      if (lightIds.size !== board.lights.length || !board.lights.every(l => inBoard(l))) {
+        return { ok: false, error: '光源坐标越界或标识重复' };
+      }
+    }
+    return { ok: true };
+  }
   const map = state.tacticalMap;
   if (!map) return { ok: false, error: '请先创建战术地图' };
-  const inside = (p: MapPoint) => p.x <= map.width && p.y <= map.height;
+  const inside = (pt: MapPoint) => pt.x <= map.width && pt.y <= map.height;
   const invalid = { ok: false, error: '坐标越界、标识重复或数量超限' } as const;
-  const p = parsed.data;
   if ('shapes' in p) {
     const ids = new Set(p.shapes.map(s => s.id));
     return ids.size === p.shapes.length && p.shapes.every(s => s.points.every(inside)) ? { ok: true } : invalid;
@@ -54,12 +70,26 @@ export function validateMap(state: WorldState, command: Command, seat: Seat): Va
     }
     return map.tokens.filter(t => !ids.has(t.id)).length + ids.size <= 256 ? { ok: true } : invalid;
   }
+  if ('moves' in p) {
+    const moveIds = new Set(p.moves.map(m => m.id));
+    if (moveIds.size !== p.moves.length) return invalid;
+    for (const move of p.moves) {
+      if (!inside(move)) return invalid;
+      const token = map.tokens.find(t => t.id === move.id);
+      if (!token) return denied;
+      if (seat.role !== 'gm' && (seat.role !== 'player' || !seat.actorId || seat.actorId !== token.actorId ||
+          token.kind !== 'pc' || token.hidden || token.locked)) {
+        return denied;
+      }
+    }
+    return { ok: true };
+  }
   if (!('id' in p)) return invalid;
   const token = map.tokens.find(t => t.id === p.id);
   if (!token) return denied;
   if (seat.role !== 'gm' && (seat.role !== 'player' || !seat.actorId || seat.actorId !== token.actorId ||
       token.kind !== 'pc' || token.hidden || token.locked)) return denied;
-  return action === 'MOVE_MAP_TOKEN' && !inside(MoveMapTokenPayloadSchema.parse(p)) ? invalid : { ok: true };
+  return action === 'MOVE_MAP_TOKEN' && !inside(p as MapPoint) ? invalid : { ok: true };
 }
 
 export function adjudicateMap(action: MapAction, payload: Command['payload']): EventDraft[] {
@@ -72,10 +102,19 @@ export function applyMapEvent(state: WorldState, event: Pick<GameEvent, 'eventTy
   const p = event.payload;
   if (event.eventType === events.SET_TACTICAL_MAP) {
     const { reset, ...board } = SetTacticalMapPayloadSchema.parse(p);
-    const keep = previous && !reset && previous.assetId === board.assetId &&
+    const keep = previous && !reset &&
+      (previous.assetId ?? null) === (board.assetId ?? null) &&
+      (previous.presetId ?? null) === (board.presetId ?? null) &&
       previous.width === board.width && previous.height === board.height;
     return { ...state, tacticalMap: {
-      ...board, tokens: keep ? previous.tokens : [], fog: keep ? previous.fog : { enabled: false, shapes: [] }
+      ...board,
+      ...(keep && board.walls === undefined && previous.walls ? { walls: previous.walls } : {}),
+      ...(keep && board.lights === undefined && previous.lights ? { lights: previous.lights } : {}),
+      ...(keep && board.dynamicVision === undefined && previous.dynamicVision !== undefined
+        ? { dynamicVision: previous.dynamicVision }
+        : {}),
+      tokens: keep ? previous.tokens : [],
+      fog: keep ? previous.fog : { enabled: false, shapes: [] }
     } };
   }
   if (!previous) throw new Error('地图事件缺少底板');
@@ -88,9 +127,17 @@ export function applyMapEvent(state: WorldState, event: Pick<GameEvent, 'eventTy
       map.tokens = [...tokens.values()];
       break;
     }
-    case events.MOVE_MAP_TOKEN:
-      map.tokens = map.tokens.map(t => t.id === p.id ? { ...t, x: Number(p.x), y: Number(p.y) } : t);
+    case events.MOVE_MAP_TOKEN: {
+      const data = MoveMapTokenPayloadSchema.parse(p);
+      const updates = new Map<string, MapPoint>(
+        'moves' in data ? data.moves.map(m => [m.id, { x: m.x, y: m.y }]) : [[data.id, { x: data.x, y: data.y }]]
+      );
+      map.tokens = map.tokens.map(t => {
+        const nextPos = updates.get(t.id);
+        return nextPos ? { ...t, x: nextPos.x, y: nextPos.y } : t;
+      });
       break;
+    }
     case events.REMOVE_MAP_TOKEN:
       map.tokens = map.tokens.filter(t => t.id !== p.id);
       break;

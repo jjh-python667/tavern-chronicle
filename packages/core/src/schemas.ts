@@ -36,15 +36,30 @@ export const FogShapeSchema = z.object({
   mode: z.enum(['cover', 'reveal']),
   points: z.array(point).min(3).max(128)
 }).strict();
+export const MapWallSchema = z.object({
+  id: mapId,
+  points: z.array(point).min(2).max(64)
+}).strict();
+export const MapLightSchema = point.extend({
+  id: mapId,
+  range: z.number().min(8).max(4096),
+  color: mapColor.optional(),
+  intensity: z.number().min(0.1).max(2).optional()
+});
+export const MapPresetIdSchema = z.string().regex(/^[a-z0-9_-]{1,64}$/);
 export const UpdateMapFogPayloadSchema = z.object({
   enabled: z.boolean(),
   shapes: z.array(FogShapeSchema).max(256)
 }).strict();
 export const SetTacticalMapPayloadSchema = z.object({
   assetId: mapId.nullable(),
+  presetId: MapPresetIdSchema.nullable().optional(),
   width: pixel.int().positive(),
   height: pixel.int().positive(),
   grid: MapGridSchema,
+  walls: z.array(MapWallSchema).max(512).optional(),
+  lights: z.array(MapLightSchema).max(128).optional(),
+  dynamicVision: z.boolean().optional(),
   reset: z.boolean().optional()
 }).strict();
 export const TacticalMapStateSchema = SetTacticalMapPayloadSchema.omit({ reset: true }).extend({
@@ -54,7 +69,10 @@ export const TacticalMapStateSchema = SetTacticalMapPayloadSchema.omit({ reset: 
 export const UpsertMapTokenPayloadSchema = z.union([
   MapTokenSchema, z.object({ tokens: z.array(MapTokenSchema).min(1).max(64) }).strict()
 ]);
-export const MoveMapTokenPayloadSchema = point.extend({ id: mapId });
+export const MoveMapTokenPayloadSchema = z.union([
+  point.extend({ id: mapId }),
+  z.object({ moves: z.array(point.extend({ id: mapId })).min(1).max(64) }).strict()
+]);
 export const RemoveMapTokenPayloadSchema = z.object({ id: mapId }).strict();
 
 export const ActionTypeSchema = z.enum([

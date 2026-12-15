@@ -20,6 +20,7 @@ import {
   Share2,
   Sparkles,
   Square,
+  Tv,
   Unlock,
   Users,
   Wifi,
@@ -66,6 +67,8 @@ export function RoomModal({
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [selectedUrlIdx, setSelectedUrlIdx] = useState(0);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [displayQrDataUrl, setDisplayQrDataUrl] = useState<string>('');
+  const [showDisplayQr, setShowDisplayQr] = useState(false);
 
   useEffect(() => {
     void fetchRoomAndNetwork().catch((e) => {
@@ -147,6 +150,12 @@ export function RoomModal({
   const fallbackJoinUrl =
     typeof window !== 'undefined' ? `${window.location.origin}/?join=${roomCode}` : `http://127.0.0.1:3456/?join=${roomCode}`;
   const activeShareUrl = allJoinUrls[selectedUrlIdx]?.url ?? allJoinUrls[0]?.url ?? fallbackJoinUrl;
+  const activeShareOrigin = activeShareUrl.replace(/\/\?join=.*$/, '');
+  const remoteDisplayUrl = `${activeShareOrigin}/?display=1&room=${roomCode}`;
+  const localDisplayUrl =
+    typeof window !== 'undefined' && campaignState
+      ? `${window.location.origin}/?display=1&campaignId=${encodeURIComponent(campaignState.campaign.id)}`
+      : remoteDisplayUrl;
 
   useEffect(() => {
     if (!roomCode || roomCode === '------') return;
@@ -167,6 +176,26 @@ export function RoomModal({
       alive = false;
     };
   }, [activeShareUrl, roomCode]);
+
+  useEffect(() => {
+    if (!showDisplayQr || !roomCode || roomCode === '------') return;
+    let alive = true;
+    QRCode.toDataURL(remoteDisplayUrl, {
+      width: 136,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#111827', light: '#ffffff' }
+    })
+      .then((url) => {
+        if (alive) setDisplayQrDataUrl(url);
+      })
+      .catch(() => {
+        if (alive) setDisplayQrDataUrl('');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [showDisplayQr, remoteDisplayUrl, roomCode]);
 
   const handleToggleAllowJoin = async () => {
     setLockBusy(true);
@@ -512,6 +541,54 @@ export function RoomModal({
               • 宿舍同 Wi-Fi 若连不通，请确认 Windows 防火墙允许 <code>node.exe</code> 在“专用网络”放行端口，或改用手机热点 / <strong>Tailscale / EasyTier / ZeroTier</strong> 虚拟局域网。<br />
               • 全部好友入座后，可点击上方「开放加入 → 已锁定」防止无关访客误入。
             </div>
+          </div>
+
+          {/* Public Theater Display Screen Card (Zero GM Spoilers) */}
+          <div className="rounded-xl border border-amber-400/35 bg-amber-500/8 p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-semibold text-[var(--accent)] inline-flex items-center gap-1.5">
+                <Tv className="w-4 h-4 shrink-0" />
+                <span>剧场公共屏（宿舍投屏 / iPad 观战 · 零 KP 剧透）</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDisplayQr((v) => !v)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-panel)] text-[11px] hover:border-[var(--accent)] cursor-pointer"
+              >
+                <QrCode className="w-3 h-3 text-[var(--accent)]" />
+                {showDisplayQr ? '收起投屏码' : '显示投屏码'}
+              </button>
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+              适合把电视 / 副屏 / 平板当作线下桌面公共屏幕，只同步公开旁白、公开掷骰、队友状态与战争迷雾后的战术地图；暗骰、隐藏怪物和私聊绝不泄密。
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => window.open(localDisplayUrl, '_blank', 'noopener')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-xs cursor-pointer"
+              >
+                <Tv className="w-3.5 h-3.5" />
+                本机弹出公共屏
+              </button>
+              <button
+                type="button"
+                onClick={() => void copyText('display_url', remoteDisplayUrl)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-xs cursor-pointer"
+              >
+                {copiedKey === 'display_url' ? <Check className="w-3.5 h-3.5 text-[var(--success)]" /> : <Copy className="w-3.5 h-3.5" />}
+                复制电视 / iPad 投屏链接
+              </button>
+            </div>
+            {showDisplayQr && displayQrDataUrl && (
+              <div className="pt-2 flex items-center gap-3">
+                <img src={displayQrDataUrl} alt="剧场公共屏投屏二维码" className="w-24 h-24 rounded-lg bg-white p-1 border border-[var(--border)]" />
+                <div className="min-w-0 space-y-1 text-[11px]">
+                  <div className="font-medium text-[var(--text-main)]">iPad / 电视扫码即刻进入无剧透公共屏</div>
+                  <div className="font-mono text-[10px] text-[var(--text-muted)] truncate">{remoteDisplayUrl}</div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Seats & Online Status */}

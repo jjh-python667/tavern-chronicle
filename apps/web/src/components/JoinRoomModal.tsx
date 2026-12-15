@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 import { getPlayStyleMeta } from '@tavern/core/browser';
-import { BookOpen, Dices, LogIn, MapPin, RotateCcw, Shield, Sparkles, Users, X, Zap } from 'lucide-react';
+import { BookOpen, Dices, LogIn, MapPin, RotateCcw, Shield, Users, X, Zap } from 'lucide-react';
 import { getRecoverableSeatSession } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
-import type { InvestigatorState, RoomPreview, SeatSession } from '../types/api';
-import { COC_BEGINNER_ARCHETYPES, DND_BEGINNER_ARCHETYPES, MODE_EXPLAINERS } from '../utils/beginnerGuide';
+import type { RoomPreview, SeatSession } from '../types/api';
+import { MODE_EXPLAINERS } from '../utils/beginnerGuide';
 import { resolvePosterArtwork } from '../utils/artworkManifest';
 import { ArtworkBackdrop } from './ArtworkBackdrop';
+import { CharacterStudioWizard } from './CharacterStudioWizard';
 import { detectSceneArtTheme } from '../utils/sceneTheme';
 
 const RANDOM_NAMES = ['陆遥', '沈知意', '顾言', '叶岚', '周景行', '林清晏'];
-const RANDOM_OCCUPATIONS = ['私家侦探', '民俗学者', '摄影记者', '法医助理', '古籍修复师', '无线电爱好者'];
 
 export function JoinRoomModal({
   initialCode,
@@ -29,9 +29,6 @@ export function JoinRoomModal({
   const [preview, setPreview] = useState<RoomPreview | null>(null);
   const [playerName, setPlayerName] = useState('');
   const [selectedSeatId, setSelectedSeatId] = useState<string>('');
-  const [occupation, setOccupation] = useState('私家侦探');
-  const [selectedArchetypeId, setSelectedArchetypeId] = useState<string>('');
-  const [generatedInv, setGeneratedInv] = useState<InvestigatorState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,13 +40,6 @@ export function JoinRoomModal({
     try {
       const info = await previewRoom(clean);
       setPreview(info);
-      setGeneratedInv(null);
-      setSelectedArchetypeId('');
-      if (info.rulesetPackId === 'dnd5e-subset') {
-        setOccupation('人类战士 (Lv.1)');
-      } else {
-        setOccupation('私家侦探');
-      }
       const unclaimed = info.seats.find((s) => !s.claimedBy);
       setSelectedSeatId(unclaimed ? unclaimed.id : '__new__');
     } catch (err) {
@@ -75,18 +65,6 @@ export function JoinRoomModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [canDismiss, onClose]);
 
-  const rollForOccupation = async (targetRuleset: string, nextOcc: string) => {
-    setBusy(true);
-    try {
-      const inv = await generateInvestigator(targetRuleset, playerName.trim() || '新角色', nextOcc);
-      setGeneratedInv(inv);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '自动车卡失败');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!preview || !playerName.trim()) return;
@@ -96,12 +74,7 @@ export function JoinRoomModal({
       await joinRoom({
         roomCode: preview.roomCode,
         playerName: playerName.trim(),
-        seatId: selectedSeatId && selectedSeatId !== '__new__' ? selectedSeatId : undefined,
-        occupation: selectedSeatId === '__new__' ? occupation : undefined,
-        investigator:
-          selectedSeatId === '__new__' && generatedInv
-            ? { ...generatedInv, name: playerName.trim(), occupation }
-            : undefined
+        seatId: selectedSeatId && selectedSeatId !== '__new__' ? selectedSeatId : undefined
       });
       onClose();
     } catch (err) {
@@ -112,7 +85,6 @@ export function JoinRoomModal({
   };
 
   const isDnd = preview?.rulesetPackId === 'dnd5e-subset';
-  const archetypes = isDnd ? DND_BEGINNER_ARCHETYPES : COC_BEGINNER_ARCHETYPES;
   const joinTheme = preview
     ? detectSceneArtTheme(preview.campaignName, preview.scene?.location ?? '', preview.rulesetPackId)
     : 'campus';
@@ -328,9 +300,6 @@ export function JoinRoomModal({
                     type="button"
                     onClick={() => {
                       setPlayerName(RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)]);
-                      if (!isDnd) {
-                        setOccupation(RANDOM_OCCUPATIONS[Math.floor(Math.random() * RANDOM_OCCUPATIONS.length)]);
-                      }
                     }}
                     className="inline-flex items-center gap-1 text-[11px] text-[var(--accent)] hover:underline cursor-pointer"
                   >
@@ -465,101 +434,45 @@ export function JoinRoomModal({
                 </div>
               </div>
 
-              {/* New Custom Character Archetype Picker */}
+              {/* New Custom Character Studio Wizard (3-Step Guided Builder) */}
               {selectedSeatId === '__new__' && (
-                <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[var(--text-main)] inline-flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
-                      选择新手职业定位（点选即自动掷骰车卡）
-                    </span>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void rollForOccupation(preview.rulesetPackId, occupation)}
-                      className="inline-flex items-center gap-1 text-[11px] text-[var(--accent)] hover:underline cursor-pointer"
-                    >
-                      <Dices className="w-3 h-3" />
-                      {isDnd ? '重掷 4d6k3 属性' : '重掷 3d6×5 属性'}
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {archetypes.map((arch) => {
-                      const active = selectedArchetypeId === arch.id;
-                      return (
-                        <button
-                          key={arch.id}
-                          type="button"
-                          disabled={busy}
-                          onClick={() => {
-                            setSelectedArchetypeId(arch.id);
-                            setOccupation(arch.occupation);
-                            void rollForOccupation(preview.rulesetPackId, arch.occupation);
-                          }}
-                          className={`text-left rounded-lg border p-2.5 text-[11px] space-y-1 cursor-pointer transition-colors ${
-                            active
-                              ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                              : 'border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)]/60'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="font-semibold text-[var(--text-main)]">{arch.label}</span>
-                            <span className="px-1.5 py-0.2 rounded bg-[var(--bg-elevated)] border border-[var(--border)] text-[10px] text-[var(--accent)]">
-                              {arch.tag}
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-[var(--text-muted)] leading-relaxed">{arch.howItPlays}</div>
-                          <div className="text-[10px] text-[var(--text-muted)] leading-relaxed opacity-90">
-                            {arch.consequenceHint}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="space-y-1">
-                    <span className="text-[11px] text-[var(--text-muted)]">
-                      {isDnd ? '自定义职业 / 种族名称' : '自定义职业名称'}
-                    </span>
-                    <input
-                      type="text"
-                      value={occupation}
-                      onChange={(e) => setOccupation(e.target.value)}
-                      className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
-                    />
-                  </div>
-
-                  {generatedInv && (
-                    <div className="rounded-lg border border-[var(--accent)]/40 bg-[var(--bg-panel)] p-2.5 text-[11px] space-y-1">
-                      <div className="font-semibold text-[var(--accent)]">
-                        已生成数值：HP {generatedInv.maxHp}
-                        {isDnd
-                          ? ` · AC ${generatedInv.ac ?? 12} · Lv.${generatedInv.level ?? 1}`
-                          : ` · SAN ${generatedInv.san} · 幸运 ${generatedInv.luck}`}
-                      </div>
-                      {generatedInv.attributes && (
-                        <div className="font-mono text-[10px] text-[var(--text-muted)] flex flex-wrap gap-x-2">
-                          {Object.entries(generatedInv.attributes).map(([k, v]) => (
-                            <span key={k}>
-                              {k}:{v}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <CharacterStudioWizard
+                  rulesetPackId={preview.rulesetPackId}
+                  initialName={playerName}
+                  submitLabel="带卡加入桌面"
+                  onNameChange={(next) => setPlayerName(next)}
+                  onGenerate={generateInvestigator}
+                  onComplete={async (builtInv) => {
+                    const finalName = playerName.trim() || builtInv.name.trim() || '新队友';
+                    setBusy(true);
+                    setError(null);
+                    try {
+                      await joinRoom({
+                        roomCode: preview.roomCode,
+                        playerName: finalName,
+                        occupation: builtInv.occupation,
+                        investigator: { ...builtInv, name: finalName }
+                      });
+                      onClose();
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : '带卡加入桌面失败');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
               )}
 
-              <button
-                type="submit"
-                disabled={busy || !playerName.trim()}
-                className="w-full py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
-              >
-                <LogIn className="w-4 h-4" />
-                加入桌面开始跑团
-              </button>
+              {selectedSeatId !== '__new__' && (
+                <button
+                  type="submit"
+                  disabled={busy || !playerName.trim()}
+                  className="w-full py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+                >
+                  <LogIn className="w-4 h-4" />
+                  加入桌面开始跑团
+                </button>
+              )}
             </form>
           )}
         </div>

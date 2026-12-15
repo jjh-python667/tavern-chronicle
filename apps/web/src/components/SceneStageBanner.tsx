@@ -2,11 +2,8 @@ import { useEffect, useState } from 'react';
 import { Expand, Image as ImageIcon, MapPin, Music, Sparkles, Volume2, Wind, X } from 'lucide-react';
 import {
   AMBIENT_PRESET_LABELS,
-  detectAmbientPreset,
-  isAmbientRunning,
-  startAmbient,
-  stopAmbient
-} from '../utils/ambientAudio';
+  detectAmbientPreset
+} from '../utils/audioMixer';
 import { resolveSceneArtwork } from '../utils/artworkManifest';
 import { isEpicBgEnabled, prefersReducedMotion, setEpicBgEnabled, subscribeEpicBg } from '../utils/epicBgPrefs';
 import { ArtworkBackdrop } from './ArtworkBackdrop';
@@ -33,7 +30,7 @@ export function SceneStageBanner({
   canEditScene,
   onOpenSceneEditor
 }: SceneStageBannerProps) {
-  const [audioPlaying, setAudioPlaying] = useState(() => isAmbientRunning());
+  const [audioPlaying, setAudioPlaying] = useState(false);
   const [inspectOpen, setInspectOpen] = useState(false);
   const [epicBgOn, setEpicBgOn] = useState(isEpicBgEnabled);
   const [reduced, setReduced] = useState(prefersReducedMotion);
@@ -63,19 +60,28 @@ export function SceneStageBanner({
   }, [inspectOpen]);
 
   useEffect(() => {
-    const sync = () => setAudioPlaying(isAmbientRunning());
-    const id = window.setInterval(sync, 1200);
-    return () => window.clearInterval(id);
-  }, []);
+    if (!audioPlaying) return;
+    let alive = true;
+    const id = window.setInterval(() => {
+      void import('../utils/ambientAudio').then((m) => {
+        if (alive) setAudioPlaying(m.isAmbientRunning());
+      });
+    }, 1500);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [audioPlaying]);
 
   const toggleSceneAudio = () => {
-    if (isAmbientRunning()) {
-      stopAmbient();
-      setAudioPlaying(false);
-    } else {
-      const ok = startAmbient(ambientPreset);
-      setAudioPlaying(ok);
-    }
+    void import('../utils/ambientAudio').then((m) => {
+      if (m.isAmbientRunning()) {
+        m.stopAmbient();
+        setAudioPlaying(false);
+      } else {
+        setAudioPlaying(m.startAmbient(ambientPreset));
+      }
+    });
   };
 
   return (

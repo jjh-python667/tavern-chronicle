@@ -13,6 +13,7 @@ export interface RoomConnection {
   lastTyping?: number;
   lastSeenAt?: number;
   ready?: boolean;
+  isDisplayOnly?: boolean;
   seatId: string;
   playerName: string;
   audience: 'gm' | 'player';
@@ -277,7 +278,7 @@ export class RealtimeHub {
     if (entry.kind === 'direct_msg') {
       if (entry.branchId && conn.branchId !== entry.branchId) return null;
       if (entry.gmOnly && conn.audience !== 'gm') return null;
-      if (entry.targetSeatId && conn.audience !== 'gm' && conn.seatId !== entry.targetSeatId) {
+      if (entry.targetSeatId && (conn.isDisplayOnly || (conn.audience !== 'gm' && conn.seatId !== entry.targetSeatId))) {
         return null;
       }
       return { ...entry.message, ...envelope };
@@ -285,12 +286,14 @@ export class RealtimeHub {
 
     if (entry.kind === 'turn_adjudicated') {
       if (conn.branchId !== entry.branchId) return null;
-      const { visible } = filterEventsByAudience(entry.events, conn.audience, conn.seatId);
+      const scope = conn.isDisplayOnly ? 'public_narrator' : conn.audience;
+      const seatArg = conn.isDisplayOnly ? undefined : conn.seatId;
+      const { visible } = filterEventsByAudience(entry.events, scope, seatArg);
       const mapOnly = entry.events.length > 0 && entry.events.every((e) => isMapEvent(e.eventType));
       if (!mapOnly && visible.length === 0 && conn.audience !== 'gm') {
         return null;
       }
-      const projectedState = projectWorldStateForAudience(entry.state, conn.audience, conn.seatId);
+      const projectedState = projectWorldStateForAudience(entry.state, scope, seatArg);
       return {
         type: 'turn_adjudicated',
         branchId: entry.branchId,
@@ -303,7 +306,7 @@ export class RealtimeHub {
     }
 
     if (entry.kind === 'state_sync') {
-      if (entry.targetSeatId && conn.audience !== 'gm' && conn.seatId !== entry.targetSeatId) {
+      if (entry.targetSeatId && (conn.isDisplayOnly || (conn.audience !== 'gm' && conn.seatId !== entry.targetSeatId))) {
         return null;
       }
       if (conn.pinned && conn.branchId !== entry.branchId) return null;
@@ -562,7 +565,9 @@ export class RealtimeHub {
       room_epoch: meta.room_epoch
     });
 
-    this.broadcastPresence(conn.campaignId);
+    if (!conn.isDisplayOnly) {
+      this.broadcastPresence(conn.campaignId);
+    }
 
     if (resume && resume.lastSeenSeq !== undefined) {
       this.handleSyncResume(conn, resume);
@@ -572,20 +577,22 @@ export class RealtimeHub {
       const current = this.rooms.get(conn.campaignId);
       if (current) {
         current.delete(conn);
-        for (const peer of current) {
-          if (peer.branchId === conn.branchId) {
-            this.sendJson(peer, {
-              type: 'member_typing',
-              branchId: conn.branchId,
-              seatId: conn.seatId,
-              playerName: conn.playerName,
-              active: false
-            });
+        if (!conn.isDisplayOnly) {
+          for (const peer of current) {
+            if (peer.branchId === conn.branchId) {
+              this.sendJson(peer, {
+                type: 'member_typing',
+                branchId: conn.branchId,
+                seatId: conn.seatId,
+                playerName: conn.playerName,
+                active: false
+              });
+            }
           }
         }
         if (current.size === 0) {
           this.rooms.delete(conn.campaignId);
-        } else {
+        } else if (!conn.isDisplayOnly) {
           this.broadcastPresence(conn.campaignId);
         }
       }
@@ -597,6 +604,7 @@ export class RealtimeHub {
     if (!set) return [];
     const seen = new Map<string, { seatId: string; playerName: string; audience: 'gm' | 'player'; ready: boolean }>();
     for (const c of set) {
+      if (c.isDisplayOnly) continue;
       const key = `${c.seatId}:${c.playerName}`;
       const prev = seen.get(key);
       seen.set(key, {

@@ -5,6 +5,7 @@ import { GEAR_CATALOG, gearEffectLabel, isMedicalEffect } from '@tavern/core/bro
 import {
   Activity,
   Archive,
+  BookOpen,
   CheckCircle2,
   Dices,
   Edit3,
@@ -28,7 +29,8 @@ import {
 } from 'lucide-react';
 import type { InvestigatorState } from '../types/api';
 import { AvatarBadge } from './AvatarBadge';
-import { QuickActions, type QuickAttackPreset } from './QuickActions';
+import type { QuickAttackPreset } from './QuickActions';
+const QuickActions = lazy(() => import('./QuickActions').then((m) => ({ default: m.QuickActions })));
 import { useAppStore } from '../store/useAppStore';
 import { DIFFICULTY_EXPLAINERS, MODIFIER_EXPLAINERS } from '../utils/beginnerGuide';
 import { resolvePortraitArtwork } from '../utils/artworkManifest';
@@ -50,6 +52,7 @@ export function RightInspector({
   onCloseDrawer,
   onOpenCharacterSheet,
   onOpenRoster,
+  onOpenCompendium,
   activeTab: currentTab,
   onTabChange: setTab
 }: {
@@ -57,6 +60,7 @@ export function RightInspector({
   onCloseDrawer?: () => void;
   onOpenCharacterSheet?: (actorId: string) => void;
   onOpenRoster?: () => void;
+  onOpenCompendium?: () => void;
   activeTab: RightInspectorTab;
   onTabChange: (tab: RightInspectorTab) => void;
 }) {
@@ -780,16 +784,18 @@ export function RightInspector({
                   )}
 
                   {!viewingOtherSeat && !inv.isEnemy && (
-                    <QuickActions
-                      key={campaign.id + inv.id}
-                      actor={inv}
-                      isDnd={isDnd}
-                      busy={isStreaming || dead}
-                      beginnerMode={beginnerMode}
-                      attackPreset={attackPreset}
-                      targets={allActors.filter((other) => other.id !== inv.id)}
-                      act={act}
-                    />
+                    <Suspense fallback={null}>
+                      <QuickActions
+                        key={campaign.id + inv.id}
+                        actor={inv}
+                        isDnd={isDnd}
+                        busy={isStreaming || dead}
+                        beginnerMode={beginnerMode}
+                        attackPreset={attackPreset}
+                        targets={allActors.filter((other) => other.id !== inv.id)}
+                        act={act}
+                      />
+                    </Suspense>
                   )}
                 </div>
 
@@ -1227,9 +1233,21 @@ export function RightInspector({
           <div className="space-y-4">
             {/* Quick Dice Tray */}
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
-                <Dices className="w-3.5 h-3.5 text-[var(--accent)]" />
-                快捷骰盘
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                  <Dices className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  快捷骰盘
+                </div>
+                {onOpenCompendium && (
+                  <button
+                    type="button"
+                    onClick={onOpenCompendium}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] text-[10px] font-medium text-[var(--accent)] cursor-pointer"
+                  >
+                    <BookOpen className="w-3 h-3" />
+                    规则词典
+                  </button>
+                )}
               </div>
               <div className="grid grid-cols-4 gap-1.5 text-xs font-mono">
                 {['1d100', '1d20', '1d10', '1d8', '1d6', '1d4', '2d6', '3d6'].map((d) => (

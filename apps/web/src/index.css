@@ -606,7 +606,7 @@ form:not(:focus-within) > .command-menu { display: none; }
   .desk-overlay > div, .reader-help[open] { animation: chronicleBeatIn .19s ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .choice-card-lift, .desk-overlay *, .epic-bg-ken-burns, .epic-banner-ken-burns, .epic-aurora-drift, .epic-lighthouse-beam, .epic-light-sweep,
+  .choice-card-lift, .desk-overlay *, .epic-bg-ken-burns, .epic-banner-ken-burns, .epic-aurora-drift, .epic-lighthouse-beam, .epic-light-sweep, .epic-mist-drift, .epic-storm-flash,
   .intro-ring-cw, .intro-ring-ccw, .intro-halo-bloom, .intro-shockwave, .intro-emblem-pop, .intro-eyebrow-in, .intro-rule-expand, .intro-title-reveal, .intro-motto-in, .intro-badges-in, .intro-progress-fill, .intro-light-sweep { transition: none !important; animation: none !important; }
   .choice-card-lift:hover { transform: none; }
 }
@@ -660,6 +660,27 @@ form:not(:focus-within) > .command-menu { display: none; }
   background: linear-gradient(90deg, transparent, rgba(255, 244, 214, 0.34), transparent);
   animation: epicLightSweep 11s ease-in-out infinite;
   will-change: transform, opacity;
+}
+@keyframes epicMistDrift {
+  0% { transform: translate3d(-4%, 0, 0); }
+  50% { transform: translate3d(4%, -1.5%, 0); }
+  100% { transform: translate3d(-4%, 0, 0); }
+}
+@keyframes epicStormFlash {
+  0%, 84%, 100% { opacity: 0; }
+  86% { opacity: 0.28; }
+  88% { opacity: 0.06; }
+  90% { opacity: 0.22; }
+  93% { opacity: 0; }
+}
+.epic-mist-drift {
+  animation: epicMistDrift 28s ease-in-out infinite;
+  will-change: transform;
+}
+.epic-storm-flash {
+  background: radial-gradient(ellipse 75% 42% at 62% 8%, rgba(186, 230, 253, 0.42), rgba(147, 197, 253, 0.1) 52%, transparent 78%);
+  animation: epicStormFlash 17s ease-in-out infinite;
+  will-change: opacity;
 }
 
 /* Theatrical Startup Opening Intro Sequence (GPU transform/opacity only) */

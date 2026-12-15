@@ -1386,6 +1386,23 @@ export class Repository {
     return this.ensureRoomInternal(campaignId);
   }
 
+  getDisplayRoomByCode(roomCode: string) {
+    const code = roomCode.trim().toUpperCase();
+    const row = this.db.prepare('SELECT * FROM campaign_rooms WHERE room_code = ?').get(code) as RawRow | undefined;
+    if (!row) {
+      throw new NotFoundError(`找不到对应的公共屏房间码: ${code}`);
+    }
+    const campaign = this.getCampaign(String(row.campaign_id));
+    if (!campaign) throw new NotFoundError('战役不存在');
+    return {
+      campaignId: campaign.id,
+      branchId: campaign.activeBranchId,
+      roomCode: String(row.room_code),
+      campaignName: campaign.name,
+      rulesetPackId: campaign.rulesetPackId
+    };
+  }
+
   getRoomPreviewByCode(roomCode: string) {
     const code = roomCode.trim().toUpperCase();
     const row = this.db.prepare('SELECT * FROM campaign_rooms WHERE room_code = ?').get(code) as RawRow | undefined;

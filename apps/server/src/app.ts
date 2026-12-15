@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { dirname, join } from 'node:path';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
@@ -256,7 +256,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       cb(null, {
         origin: isAllowedOrigin(origin, hostHeader),
         methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-        allowedHeaders: ['Content-Type', 'x-seat-token', 'x-gm-token', 'x-action-id']
+        allowedHeaders: ['Content-Type', 'x-seat-token', 'x-gm-token', 'x-action-id', 'x-display-code']
       });
     }
   });
@@ -500,11 +500,38 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return value;
   });
 
-  // Public room preview & join endpoints for classmates on LAN / Virtual LAN
+  function isMatchingDisplayCode(campaignId: string, candidate?: string): boolean {
+    if (!candidate) return false;
+    const clean = candidate.trim().toUpperCase();
+    if (!clean) return false;
+    try {
+      const room = repo.getCampaignRoom(campaignId);
+      const a = createHash('sha256').update(clean).digest();
+      const b = createHash('sha256').update(room.roomCode.trim().toUpperCase()).digest();
+      return timingSafeEqual(a, b);
+    } catch {
+      return false;
+    }
+  }
+
+  // Public room preview, display lookup & join endpoints for classmates on LAN / Virtual LAN
   app.get('/api/rooms/preview', async (req) => {
     const q = req.query as { code?: string };
     if (!q.code) throw new ValidationFailedError('缺少房间邀请码 code');
     return repo.getRoomPreviewByCode(q.code);
+  });
+
+  app.get('/api/rooms/display', async (req) => {
+    const remoteIp = req.ip || 'unknown';
+    const isLocal = isLoopbackIp(remoteIp) && !hasProxyHeaders(req);
+    const limit = options.joinRateLimitPerMin ?? (isLocal ? 120 : 30);
+    const gate = joinLimiter.consume(`display:${remoteIp}`, limit);
+    if (!gate.allowed) {
+      throw new RateLimitError(`公共屏查询过于频繁，请 ${gate.retryAfterSec} 秒后再试`, gate.retryAfterSec);
+    }
+    const q = req.query as { code?: string };
+    if (!q.code) throw new ValidationFailedError('缺少房间邀请码 code');
+    return repo.getDisplayRoomByCode(q.code);
   });
 
   app.post('/api/chargen', async (req) => {
@@ -719,11 +746,26 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
   app.get('/api/campaigns/:id/state', async (req) => {
     const { id } = req.params as { id: string };
-    const query = req.query as { branchId?: string; audience?: string };
-    const caller = resolveCaller(req, id);
+    const query = req.query as { branchId?: string; audience?: string; displayCode?: string };
+    const displayCode =
+      (typeof req.headers['x-display-code'] === 'string' ? req.headers['x-display-code'] : undefined) ??
+      query.displayCode;
     const requestedGm = query.audience === 'gm';
+    if (displayCode !== undefined) {
+      if (requestedGm) {
+        throw new AuthError(403, '公共屏视图无权访问 GM 幕后视图');
+      }
+      if (!isMatchingDisplayCode(id, displayCode)) {
+        throw new AuthError(401, '无效的公共屏房间码');
+      }
+      return orchestrator.getCampaignView(id, query.branchId, 'public_narrator', undefined);
+    }
+    const caller = resolveCaller(req, id);
     if (requestedGm && !caller.isGmAuthorized) {
       throw new AuthError(403, '无权访问 GM 幕后视图');
+    }
+    if (caller.kind === 'host' && query.audience === 'public_narrator') {
+      return orchestrator.getCampaignView(id, query.branchId, 'public_narrator', undefined);
     }
     const audience: AudienceScope =
       caller.kind === 'seat' ? (caller.isGmAuthorized && requestedGm ? 'gm' : 'player') : requestedGm ? 'gm' : 'player';
@@ -752,11 +794,17 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
   app.get('/api/campaigns/:id/assets/:assetId', async (req, reply) => {
     const { id, assetId } = req.params as { id: string; assetId: string };
-    resolveCaller(req, id);
+    const query = req.query as { displayCode?: string };
+    const displayCode =
+      (typeof req.headers['x-display-code'] === 'string' ? req.headers['x-display-code'] : undefined) ??
+      query.displayCode;
+    if (!isMatchingDisplayCode(id, displayCode)) {
+      resolveCaller(req, id);
+    }
     repo.assertAsset(id, assetId);
     const etag = '"' + assetId + '"';
     reply.header('Cache-Control', 'private, no-cache').header('ETag', etag)
-      .header('X-Content-Type-Options', 'nosniff').header('Vary', 'x-seat-token, x-gm-token, Origin');
+      .header('X-Content-Type-Options', 'nosniff').header('Vary', 'x-seat-token, x-gm-token, x-display-code, Origin');
     if (req.headers['if-none-match'] === etag) return reply.code(304).send();
     const asset = repo.getAsset(id, assetId);
     return reply.type(asset.mimeType).send(asset.bytes);
@@ -768,22 +816,44 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const q = req.query as {
       token?: string;
       gmToken?: string;
+      displayCode?: string;
       branchId?: string;
       audience?: string;
       last_seen_seq?: string;
       room_epoch?: string;
     };
+    const requestedGm = q.audience === 'gm';
+    let isDisplayOnly = false;
     let caller: CallerContext;
-    try {
-      caller = resolveCaller(req, id, { token: q.token, gmToken: q.gmToken });
-    } catch (err) {
-      socket.send(JSON.stringify({ type: 'error', error: err instanceof Error ? err.message : '未授权连接' }));
-      socket.close(4001, 'Unauthorized');
-      return;
+    if (q.displayCode) {
+      if (requestedGm || !isMatchingDisplayCode(id, q.displayCode)) {
+        socket.send(JSON.stringify({ type: 'error', error: '无效的公共屏房间码' }));
+        socket.close(4001, 'Unauthorized');
+        return;
+      }
+      isDisplayOnly = true;
+      caller = {
+        kind: 'seat',
+        isHost: false,
+        isGmAuthorized: false,
+        seatId: '__display__',
+        playerName: '剧场公共屏',
+        campaignId: id
+      };
+    } else {
+      try {
+        caller = resolveCaller(req, id, { token: q.token, gmToken: q.gmToken });
+        if (caller.kind === 'host' && q.audience === 'public_narrator') {
+          isDisplayOnly = true;
+        }
+      } catch (err) {
+        socket.send(JSON.stringify({ type: 'error', error: err instanceof Error ? err.message : '未授权连接' }));
+        socket.close(4001, 'Unauthorized');
+        return;
+      }
     }
 
     const seats = repo.getSeats(id);
-    const requestedGm = q.audience === 'gm';
     const audience: 'gm' | 'player' = requestedGm && caller.isGmAuthorized ? 'gm' : 'player';
     const gmSeat = seats.find((s) => s.role === 'gm');
     const fallbackSeat = seats.find((s) => s.role === 'player') ?? seats[0];
@@ -798,10 +868,15 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       socket,
       campaignId: id,
       branchId: q.branchId || activeId,
-      pinned: Boolean(q.branchId) && caller.kind !== 'seat',
+      pinned: Boolean(q.branchId) && caller.kind !== 'seat' && !isDisplayOnly,
       ready: false,
-      seatId: audience === 'gm' ? (gmSeat?.id ?? 'gm') : (caller.seatId ?? fallbackSeat?.id ?? 'host'),
-      playerName: caller.playerName,
+      isDisplayOnly,
+      seatId: isDisplayOnly
+        ? '__display__'
+        : audience === 'gm'
+          ? (gmSeat?.id ?? 'gm')
+          : (caller.seatId ?? fallbackSeat?.id ?? 'host'),
+      playerName: isDisplayOnly ? '剧场公共屏' : caller.playerName,
       audience
     };
 
@@ -841,6 +916,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
           });
           return;
         }
+        if (connection.isDisplayOnly) return;
         if (msg.type === 'map_ping') hub.ping(connection, msg);
         if (msg.type === 'set_ready') hub.setReady(connection, Boolean(msg.ready), msg);
         if (msg.type === 'reset_ready') hub.resetAllReady(connection, caller.isHost || caller.isGmAuthorized, msg);

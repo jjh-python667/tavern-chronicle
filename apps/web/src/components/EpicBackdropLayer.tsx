@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { resolveSceneArtwork } from '../utils/artworkManifest';
+import {
+  getEpicBgSettings,
+  subscribeEpicBgSettings,
+  type EpicBgMood
+} from '../utils/epicBgPrefs';
 import type { SceneArtTheme } from '../utils/sceneTheme';
 
 interface EpicBackdropLayerProps {
@@ -12,17 +17,7 @@ interface EpicBackdropLayerProps {
   enabled: boolean;
 }
 
-type WeatherMode =
-  | 'rain_crimson'
-  | 'rain_celadon'
-  | 'rain_storm'
-  | 'lighthouse_rain'
-  | 'snow'
-  | 'fireflies'
-  | 'sky_wind'
-  | 'arcane'
-  | 'embers'
-  | 'stardust';
+type WeatherMode = Exclude<EpicBgMood, 'auto'>;
 
 interface Particle {
   x: number;
@@ -199,12 +194,31 @@ export default function EpicBackdropLayer({
   enabled
 }: EpicBackdropLayerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const parallaxRef = useRef<HTMLDivElement | null>(null);
   const sceneAsset = resolveSceneArtwork(artTheme);
   const [failedWebp, setFailedWebp] = useState('');
+  const [bgSettings, setBgSettings] = useState(() => getEpicBgSettings());
+  useEffect(() => subscribeEpicBgSettings(setBgSettings), []);
+
   const image = backdropDataUrl?.startsWith('data:image/') ? backdropDataUrl
     : sceneAsset?.webp && sceneAsset.webp !== failedWebp ? sceneAsset.webp : sceneAsset?.src;
   const isLight = themeMode === 'light';
-  const mode = weatherForTheme(artTheme);
+  const mode: WeatherMode = bgSettings.mood === 'auto' ? weatherForTheme(artTheme) : bgSettings.mood;
+  const intensityMul = bgSettings.intensity === 'soft' ? 0.65 : bgSettings.intensity === 'vivid' ? 1.42 : 1;
+
+  // Desktop mouse parallax on Layer 1 blurred artwork echo (disabled on touch/mobile/hidden)
+  useEffect(() => {
+    if (!enabled || typeof window === 'undefined') return;
+    if (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768) return;
+    const onMove = (e: MouseEvent) => {
+      if (document.hidden || !parallaxRef.current) return;
+      const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * -14;
+      const ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * -10;
+      parallaxRef.current.style.transform = `translate3d(${nx.toFixed(1)}px, ${ny.toFixed(1)}px, 0)`;
+    };
+    window.addEventListener('mousemove', onMove, { passive: true });
+    return () => window.removeEventListener('mousemove', onMove);
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -249,7 +263,7 @@ export default function EpicBackdropLayer({
       ctx.clearRect(0, 0, width, height);
       const isRainMode =
         mode === 'rain_crimson' || mode === 'rain_celadon' || mode === 'rain_storm' || mode === 'lighthouse_rain';
-      const intensityScale = isDarkScene ? 0.58 : isLight ? 0.72 : 1;
+      const intensityScale = (isDarkScene ? 0.58 : isLight ? 0.72 : 1) * intensityMul;
 
       for (const p of particles) {
         p.phase += p.speed * step;
@@ -295,6 +309,28 @@ export default function EpicBackdropLayer({
           ctx.fill();
         }
       }
+      // Faint celestial constellation lines for arcane / stardust / sky_wind moods
+      if ((mode === 'arcane' || mode === 'stardust' || mode === 'sky_wind') && !isLight) {
+        ctx.save();
+        ctx.strokeStyle = mode === 'arcane' ? 'rgba(147, 197, 253, 0.4)' : 'rgba(245, 200, 108, 0.32)';
+        ctx.lineWidth = 0.6;
+        const maxDistSq = 105 * 105;
+        for (let i = 0; i < particles.length; i++) {
+          for (let j = i + 1; j < Math.min(particles.length, i + 6); j++) {
+            const dx = particles[i].x - particles[j].x;
+            const dy = particles[i].y - particles[j].y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < maxDistSq) {
+              ctx.globalAlpha = (1 - d2 / maxDistSq) * 0.22 * intensityMul;
+              ctx.beginPath();
+              ctx.moveTo(particles[i].x, particles[i].y);
+              ctx.lineTo(particles[j].x, particles[j].y);
+              ctx.stroke();
+            }
+          }
+        }
+        ctx.restore();
+      }
     };
 
     const syncVisibility = () => {
@@ -311,22 +347,25 @@ export default function EpicBackdropLayer({
       window.cancelAnimationFrame(rafId);
       ro?.disconnect();
     };
-  }, [enabled, mode, isLight, isDarkScene, inCombat]);
+  }, [enabled, mode, isLight, isDarkScene, inCombat, intensityMul]);
 
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 overflow-hidden select-none z-0"
     >
-      {/* Layer 1: Softly Blurred Living World Artwork Echo (Ken Burns Breathing) */}
+      {/* Layer 1: Softly Blurred Living World Artwork Echo (Ken Burns Breathing + Desktop Parallax) */}
       {image && (
         <div
-          className={`absolute -inset-6 transition-opacity duration-1000 ${
+          ref={parallaxRef}
+          className={`absolute -inset-6 transition-all duration-700 ease-out ${
             isDarkScene
               ? 'opacity-[0.06]'
               : isLight
                 ? 'opacity-[0.075]'
-                : 'opacity-[0.18]'
+                : bgSettings.intensity === 'vivid'
+                  ? 'opacity-[0.23]'
+                  : 'opacity-[0.18]'
           }`}
         >
           <div
@@ -342,9 +381,26 @@ export default function EpicBackdropLayer({
         </div>
       )}
 
-      {/* Layer 2: Volumetric Ambient Light / Sweeping Lighthouse Beam / Sunset Ray */}
-      {enabled && artTheme === 'lighthouse' && !isDarkScene && (
+      {/* Layer 2: Volumetric Ambient Light / Sweeping Lighthouse Beam / Mist / Distant Storm */}
+      {enabled && (mode === 'lighthouse_rain' || artTheme === 'lighthouse') && !isDarkScene && (
         <div className="epic-lighthouse-beam absolute -top-24 left-1/2 w-[140%] h-[70%] -translate-x-1/2 opacity-40" />
+      )}
+      {enabled && !isLight && !isDarkScene && bgSettings.intensity !== 'soft' &&
+        (mode === 'rain_storm' || mode === 'rain_crimson' || mode === 'lighthouse_rain') && (
+        <div className="epic-storm-flash absolute inset-0 pointer-events-none" />
+      )}
+      {enabled && (mode === 'rain_celadon' || mode === 'lighthouse_rain' || mode === 'fireflies') && (
+        <div
+          className={`epic-mist-drift pointer-events-none absolute -inset-x-16 bottom-0 h-2/5 ${
+            isLight ? 'opacity-20' : 'opacity-45'
+          }`}
+          style={{
+            background:
+              mode === 'fireflies'
+                ? 'radial-gradient(ellipse 70% 60% at 45% 100%, rgba(163, 230, 148, 0.14), transparent 72%)'
+                : 'radial-gradient(ellipse 75% 65% at 50% 100%, rgba(148, 198, 218, 0.15), transparent 72%)'
+          }}
+        />
       )}
       {enabled && (
         <div

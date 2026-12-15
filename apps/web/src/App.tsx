@@ -4,7 +4,6 @@ import { CinematicCutsceneOverlay } from './components/CinematicCutsceneOverlay'
 import { LeftSidebar } from './components/LeftSidebar';
 import type { GuideTab } from './components/OnboardingGuideModal';
 import { RightInspector, type RightInspectorTab } from './components/RightInspector';
-import { TableVfxLayer } from './components/TableVfxLayer';
 import { TimelinePane } from './components/TimelinePane';
 import { TopBar } from './components/TopBar';
 import type { OpeningIntroStyle } from './components/OpeningIntroOverlay';
@@ -21,8 +20,20 @@ const OnboardingGuideModal = lazy(() => import('./components/OnboardingGuideModa
 const OpeningIntroOverlay = lazy(() => import('./components/OpeningIntroOverlay').then((m) => ({ default: m.OpeningIntroOverlay })));
 const RoomModal = lazy(() => import('./components/RoomModal').then((m) => ({ default: m.RoomModal })));
 const RosterModal = lazy(() => import('./components/RosterModal').then((m) => ({ default: m.RosterModal })));
+const RulesCompendiumModal = lazy(() => import('./components/RulesCompendiumModal').then((m) => ({ default: m.RulesCompendiumModal })));
 const SessionRecapModal = lazy(() => import('./components/SessionRecapModal').then((m) => ({ default: m.SessionRecapModal })));
+const TableVfxLayer = lazy(() => import('./components/TableVfxLayer').then((m) => ({ default: m.TableVfxLayer })));
 const WelcomeHallModal = lazy(() => import('./components/WelcomeHallModal').then((m) => ({ default: m.WelcomeHallModal })));
+const PublicDisplayView = lazy(() => import('./components/PublicDisplayView').then((m) => ({ default: m.PublicDisplayView })));
+
+function isPublicDisplayMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return new URLSearchParams(window.location.search).get('display') === '1';
+  } catch {
+    return false;
+  }
+}
 
 function resolveInitialOpeningIntro(): { open: boolean; style: OpeningIntroStyle | null } {
   if (typeof window === 'undefined') return { open: false, style: null };
@@ -47,6 +58,7 @@ function resolveInitialOpeningIntro(): { open: boolean; style: OpeningIntroStyle
 }
 
 export function App() {
+  const displayMode = isPublicDisplayMode();
   const {
     bootstrap,
     loading,
@@ -57,7 +69,7 @@ export function App() {
     activeCutscene,
     dismissCutscene
   } = useAppStore();
-  const [modal, setModal] = useState<'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | null>(null);
+  const [modal, setModal] = useState<'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | 'compendium' | null>(null);
   const [guideTab, setGuideTab] = useState<GuideTab>('quickstart');
   const [leftPinned, setLeftPinned] = useState(true);
   const [rightPinned, setRightPinned] = useState(true);
@@ -73,8 +85,10 @@ export function App() {
   const preZenRailsRef = useRef<{ left: boolean; right: boolean }>({ left: true, right: true });
 
   useEffect(() => {
-    void bootstrap();
-  }, [bootstrap]);
+    if (!displayMode) {
+      void bootstrap();
+    }
+  }, [bootstrap, displayMode]);
 
   useEffect(() => {
     const updateViewportHeight = () => {
@@ -131,7 +145,7 @@ export function App() {
   };
 
   const openModalSafe = (
-    next: 'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | null
+    next: 'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | 'compendium' | null
   ) => {
     if (next !== null) {
       setDrawer('none');
@@ -203,6 +217,14 @@ export function App() {
       ? campaignState.projectedState.investigators[editingSheetInvId] ?? null
       : null;
 
+  if (displayMode) {
+    return (
+      <Suspense fallback={null}>
+        <PublicDisplayView />
+      </Suspense>
+    );
+  }
+
   return (
     <div className="app-viewport-shell flex flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-main)]">
       <Feedback />
@@ -215,6 +237,12 @@ export function App() {
         onOpenRoster={() => openModalSafe('roster')}
         onOpenRecap={() => openModalSafe('recap')}
         onOpenGallery={() => openModalSafe('gallery')}
+        onOpenCompendium={() => openModalSafe('compendium')}
+        onOpenPublicDisplay={
+          campaignState
+            ? () => window.open(`${window.location.origin}/?display=1&campaignId=${encodeURIComponent(campaignState.campaign.id)}`, '_blank', 'noopener')
+            : undefined
+        }
         onReplayIntro={() => setIntroState({ open: true, style: null })}
         onOpenGuide={() => {
           setGuideTab('quickstart');
@@ -248,6 +276,7 @@ export function App() {
                 onTabChange={setRightTab}
                 onOpenCharacterSheet={(actorId) => openCharacterSheetSafe(actorId)}
                 onOpenRoster={() => openModalSafe('roster')}
+                onOpenCompendium={() => openModalSafe('compendium')}
               />
             )}
           </div>
@@ -269,6 +298,7 @@ export function App() {
                     onCloseDrawer={() => setDrawer('none')}
                     onOpenCharacterSheet={(actorId) => openCharacterSheetSafe(actorId)}
                     onOpenRoster={() => openModalSafe('roster')}
+                    onOpenCompendium={() => openModalSafe('compendium')}
                   />
                 </>
               )}
@@ -291,6 +321,7 @@ export function App() {
         {modal === 'new_campaign' && <NewCampaignModal onClose={() => openModalSafe(null)} />}
         {modal === 'modules' && <ModuleLibraryModal onClose={() => openModalSafe(null)} />}
         {modal === 'roster' && <RosterModal onClose={() => openModalSafe(null)} />}
+        {modal === 'compendium' && <RulesCompendiumModal open={true} onClose={() => openModalSafe(null)} />}
         {modal === 'recap' && <SessionRecapModal onClose={() => openModalSafe(null)} />}
         {modal === 'gallery' && (
           <ArtGalleryModal
@@ -355,7 +386,9 @@ export function App() {
           />
         </Suspense>
       )}
-      <TableVfxLayer />
+      <Suspense fallback={null}>
+        <TableVfxLayer />
+      </Suspense>
       <CinematicCutsceneOverlay />
     </div>
   );
