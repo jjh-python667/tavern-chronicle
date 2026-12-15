@@ -1,0 +1,572 @@
+{
+  "id": "mod_comm_glowshroom_market",
+  "version": "1.0.0",
+  "title": "地下蘑菇市集：发光菌丝的商战委托",
+  "subtitle": "D&D 5e 幽暗地域轻冒险 · 荧光夜市与菌丝委托 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["D&D 5e", "幽暗地域", "轻冒险", "蘑菇市集", "多结局"],
+  "rulesetPackId": "dnd5e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "幽暗地域的荧光菌伞夜市靠一张母菌网络照明。这季菌光突然变淡，价签被连夜改低，地底河上还有没登记的驳船往外运孢子囊。温室庄主请你们查清是谁在抽菌丝：把菌桥接回母菌，夜市就能重新亮起来；若把收成封进暗岩窖，光就会变成一家的私货。",
+  "openingNarration": "菌伞夜市的灯比昨夜暗了一圈。摊位之间的石板路还潮着，卖灯芯菇的小贩正把价签翻到背面，嘴里嘀咕这批光卖不出前天的价。地底河码头方向传来绞盘声，一艘没有旗号的窄驳正往外滑。温室庄主霉卿站在夜市拱门下，孢子落在她的斗篷上像细碎的萤火：有人在抽母菌的网。她要你们在走私船离港前查清货路，再决定把光接回去，还是让它变成独占的收成。",
+  "scene": {
+    "location": "荧光菌伞夜市",
+    "time": "幽暗地域 · 菌光季第三夜",
+    "tension": "轻冒险启程"
+  },
+  "characterCard": {
+    "id": "char_gs_dm",
+    "name": "地下城主 · 荧光菌伞夜市",
+    "description": "一座长在幽暗地域岩洞里的蘑菇夜市。菌伞当灯，地底河当街，危险来自被抽走的菌丝和改过的价钱，而不是当场扑出来的怪物。",
+    "personality": "明快、具体，把检定交给玩家。光变暗时提醒照明道具可用。线索未解锁前，不要说出暗窖账目和母菌的两种处理法。",
+    "scenario": "荧光夜市的商战委托。向导、德鲁伊、保镖和药剂师要查清孢子外流，并在回接菌桥或独占收成之间做选择。",
+    "firstMes": "菌伞夜市的灯比昨夜暗了一圈。价签被翻到背面，没有旗号的窄驳正从地底河码头往外滑。霉卿说：有人在抽母菌的网。",
+    "mesExample": "",
+    "narrativeGuidance": "轮流给向导、德鲁伊、保镖和药剂师可做的事。d20 加技能对常规 DC 12。未解锁的账目和母菌处理法不要说破。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_gs_guide",
+      "name": "石笋·引路",
+      "occupation": "地底向导",
+      "level": 2,
+      "ac": 15,
+      "hp": 20,
+      "maxHp": 20,
+      "tempHp": 0,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 12,
+      "hitDice": { "current": 2, "max": 2, "die": "1d10" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["力量", "敏捷"],
+      "attributes": { "力量": 12, "敏捷": 16, "体质": 14, "智力": 12, "感知": 15, "魅力": 10 },
+      "skills": {
+        "察觉": 6,
+        "隐匿": 5,
+        "运动": 3,
+        "调查": 3,
+        "洞悉": 4,
+        "游说": 2,
+        "奥秘": 1,
+        "医药": 2,
+        "近战攻击": 5
+      },
+      "inventory": ["菌光提灯", "地底治疗膏", "铜哨", "岩钉绳", "夜市路引"],
+      "gear": [
+        { "id": "inv_gs_guide_lamp", "name": "菌光提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_gs_guide_salve", "name": "地底治疗膏", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "inv_gs_guide_whistle", "name": "铜哨", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } }
+      ],
+      "conditions": [],
+      "notes": "【地底向导 · 游侠 2】力量12 敏捷16 体质14 智力12 感知15 魅力10。熟练+2。AC 15（镶钉皮甲）。生命20，生命骰2d10。豁免：力量、敏捷。察觉+6、隐匿+5。无施法。提灯可驱散昏暗。"
+    },
+    {
+      "id": "inv_gs_druid",
+      "name": "孢歌·露",
+      "occupation": "孢子德鲁伊",
+      "level": 2,
+      "ac": 14,
+      "hp": 17,
+      "maxHp": 17,
+      "tempHp": 0,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 11,
+      "hitDice": { "current": 2, "max": 2, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["智力", "感知"],
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "力量": 10, "敏捷": 14, "体质": 14, "智力": 12, "感知": 16, "魅力": 13 },
+      "skills": {
+        "奥秘": 5,
+        "医药": 5,
+        "察觉": 5,
+        "洞悉": 5,
+        "自然": 5,
+        "游说": 3,
+        "调查": 3,
+        "隐匿": 2,
+        "运动": 2,
+        "近战攻击": 4
+      },
+      "inventory": ["孢子提灯", "治疗孢子囊", "共鸣音叉", "橡木法杖", "孢子图鉴"],
+      "gear": [
+        { "id": "inv_gs_druid_lamp", "name": "孢子提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_gs_druid_pod", "name": "治疗孢子囊", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "inv_gs_druid_fork", "name": "共鸣音叉", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "conditions": [],
+      "notes": "【孢子德鲁伊 · 德鲁伊 2】力量10 敏捷14 体质14 智力12 感知16 魅力13。熟练+2。AC 14（兽皮甲）。生命17，生命骰2d8。豁免：智力、感知。1环法术位3/3。奥秘+5、医药+5、自然+5。提灯可驱散昏暗。"
+    },
+    {
+      "id": "inv_gs_guard",
+      "name": "岩盾·霍",
+      "occupation": "商队保镖",
+      "level": 2,
+      "ac": 16,
+      "hp": 22,
+      "maxHp": 22,
+      "tempHp": 0,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 10,
+      "hitDice": { "current": 2, "max": 2, "die": "1d10" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["力量", "体质"],
+      "attributes": { "力量": 16, "敏捷": 12, "体质": 16, "智力": 10, "感知": 13, "魅力": 12 },
+      "skills": {
+        "运动": 5,
+        "察觉": 3,
+        "洞悉": 3,
+        "游说": 3,
+        "威吓": 3,
+        "近战攻击": 5,
+        "调查": 2,
+        "隐匿": 1,
+        "医药": 1,
+        "奥秘": 0
+      },
+      "inventory": ["卫队提灯", "治疗药水", "商队号角", "阔剑", "链甲"],
+      "gear": [
+        { "id": "inv_gs_guard_lamp", "name": "卫队提灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_gs_guard_potion", "name": "治疗药水", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "inv_gs_guard_horn", "name": "商队号角", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } }
+      ],
+      "conditions": [],
+      "notes": "【商队保镖 · 战士 2】力量16 敏捷12 体质16 智力10 感知13 魅力12。熟练+2。AC 16（链甲）。生命22，生命骰2d10。豁免：力量、体质。运动+5、近战攻击+5。无施法。提灯可驱散昏暗，药水可治疗。"
+    },
+    {
+      "id": "inv_gs_alchemist",
+      "name": "瓶火·茴",
+      "occupation": "药剂调配师",
+      "level": 2,
+      "ac": 13,
+      "hp": 12,
+      "maxHp": 12,
+      "tempHp": 0,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 13,
+      "hitDice": { "current": 2, "max": 2, "die": "1d6" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["智力", "感知"],
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "力量": 8, "敏捷": 14, "体质": 12, "智力": 16, "感知": 14, "魅力": 12 },
+      "skills": {
+        "调查": 5,
+        "奥秘": 5,
+        "医药": 4,
+        "察觉": 4,
+        "洞悉": 4,
+        "游说": 3,
+        "隐匿": 2,
+        "运动": 1,
+        "自然": 3,
+        "近战攻击": 1
+      },
+      "inventory": ["亮孢瓶", "荧光药剂", "校准滴管", "玻璃量杯", "配方夹"],
+      "gear": [
+        { "id": "inv_gs_alchemist_lamp", "name": "亮孢瓶", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "inv_gs_alchemist_potion", "name": "荧光药剂", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "2d4+2" } },
+        { "id": "inv_gs_alchemist_dropper", "name": "校准滴管", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } }
+      ],
+      "conditions": [],
+      "notes": "【药剂调配师 · 炼金法师 2】力量8 敏捷14 体质12 智力16 感知14 魅力12。熟练+2。AC 13（法师护甲余辉）。生命12，生命骰2d6。豁免：智力、感知。1环法术位3/3。调查+5、奥秘+5、医药+4。亮孢瓶可驱散昏暗。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_gs_glowbug",
+      "name": "传讯萤菇",
+      "roleHint": "蹲在斗篷上的小萤菇，只会用亮度提醒行情涨跌，不替队伍做决定。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_gs_market",
+      "name": "荧光菌伞夜市",
+      "aliases": ["夜市", "菌伞市"],
+      "connectedTo": ["loc_gs_dock", "loc_gs_greenhouse"],
+      "publicDescription": "岩洞顶上的巨菌伞一盏盏发着浅金光。石板摊位排成环，价签大多翻到了背面，空气里有湿蘑菇和热汤的味道。",
+      "tensionHint": "菌光转淡 · 讨价还价",
+      "gmNotes": "SECRET_GS_NOTE_MARKET：价签背面的新价是昨夜用同一种绿墨改的。玩家未查摊位前不要念出改价的人。"
+    },
+    {
+      "id": "loc_gs_dock",
+      "name": "地底河码头",
+      "aliases": ["码头", "河码头"],
+      "connectedTo": ["loc_gs_market", "loc_gs_greenhouse"],
+      "publicDescription": "黑色河水贴着石阶。绞盘上绕着新换的纤绳，一只没有旗号的窄驳已经解掉一半缆。芦苇通常站在跳板旁。",
+      "tensionHint": "河风潮湿 · 缆绳吱呀",
+      "gmNotes": "SECRET_GS_NOTE_DOCK：驳船货单缺的是孢子囊件数，不是粮食。未查货单前不要说明卸货点。"
+    },
+    {
+      "id": "loc_gs_greenhouse",
+      "name": "菌丝温室庄园",
+      "aliases": ["温室", "庄园"],
+      "connectedTo": ["loc_gs_market", "loc_gs_dock", "loc_gs_cellar"],
+      "publicDescription": "玻璃暖棚里菌丝像发光的线，有几垄已经发白。滴灌槽的水位偏低，棚角一扇铁门通往更低的岩层，门上亮着红菌灯。",
+      "tensionHint": "暖棚滴水 · 菌丝发白",
+      "gmNotes": "SECRET_GS_NOTE_GREENHOUSE：红菌灯在码头货单公开后才放行。棚里的孢子囊是被抽走的，不是枯死。"
+    },
+    {
+      "id": "loc_gs_cellar",
+      "name": "暗岩走私窖",
+      "aliases": ["走私窖", "地窖"],
+      "connectedTo": ["loc_gs_greenhouse", "loc_gs_heart"],
+      "lockedByClueId": "clue_gs_barge",
+      "publicDescription": "岩窖没有菌伞灯，只有桶箍上一点磷火。过道黑得要举手电，木桶上的窖印有的被刮掉了。这里是昏暗节点。",
+      "tensionHint": "昏暗封闭 · 磷火微弱",
+      "gmNotes": "SECRET_GS_NOTE_CELLAR：北壁共鸣缝要等暗账公开才对玩家可用。窖本身没有第二把机械锁。"
+    },
+    {
+      "id": "loc_gs_heart",
+      "name": "母菌共鸣洞厅",
+      "aliases": ["洞厅", "共鸣洞"],
+      "connectedTo": ["loc_gs_cellar"],
+      "lockedByClueId": "clue_gs_ledger",
+      "publicDescription": "洞厅中央是一株缓慢明灭的母菌，菌盖底下没有灯。脉动贴着靴底，像整座夜市在很远的地方一起变暗。这是另一处昏暗节点。",
+      "tensionHint": "洞厅无灯 · 菌脉轻响",
+      "gmNotes": "SECRET_GS_NOTE_HEART：结局在此分流。回接菌桥则夜市重亮；封仓独占则光变成私货。不要替玩家选择。"
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_gs_price",
+      "title": "菌光行情崩盘",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "夜市价签全部改成抛售价。若还没决定回接或封仓，摊主会先散场。"
+    },
+    {
+      "id": "clk_gs_sail",
+      "title": "走私船离港",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "SECRET_GS_CLOCK：无旗驳船载着孢子囊离开码头。夜市失去这季菌种，委托以停滞收场。仅主持可见。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_gs_qian",
+      "name": "夜市牙人菇婆钱",
+      "attitude": "wary",
+      "locationId": "loc_gs_market",
+      "personality": "报价很快，一听到「亏本」就会把算盘拨得更响。",
+      "favoredSkills": ["游说", "洞悉"],
+      "publicSummary": "夜市里最老的牙人，守着一排翻过去的价签，不肯先说这季光为什么不值钱。",
+      "gmAgenda": "SECRET_GS_AGENDA_QIAN：她连夜改低价签，是为了在孢子被运走前把存货出清，并不想让巡市看见绿墨。",
+      "secretHint": "SECRET_GS_HINT_QIAN：她袖里有一支绿墨笔，笔帽上的窖印和暗岩桶箍是同一套。",
+      "memories": ["她把前天的高价签全翻到了背面。"]
+    },
+    {
+      "id": "npc_gs_lu",
+      "name": "码头船头芦苇",
+      "attitude": "neutral",
+      "locationId": "loc_gs_dock",
+      "personality": "说话像报水位，句子短，手里总攥着半截纤绳。",
+      "favoredSkills": ["察觉", "运动"],
+      "publicSummary": "给夜市跑船的年轻船头，站在跳板上，坚称那艘窄驳只是来添淡水。",
+      "gmAgenda": "SECRET_GS_AGENDA_LU：他答应把孢子囊计数从货单上抹掉，换一笔足够修绞盘的订金。",
+      "secretHint": "SECRET_GS_HINT_LU：绞盘内侧钉着一张未盖章的卸货条，写明孢子囊要进温室下面的岩窖。",
+      "memories": ["他今晚没有给窄驳升夜市旗。"]
+    },
+    {
+      "id": "npc_gs_mei",
+      "name": "温室庄主霉卿",
+      "attitude": "wary",
+      "locationId": "loc_gs_greenhouse",
+      "personality": "解释菌丝时会摘下手套，又在说到产量时把手套重新戴上。",
+      "favoredSkills": ["奥秘", "医药"],
+      "publicSummary": "菌丝温室的庄主，斗篷上落满孢子，请你们查货路，却把暖棚北门的红灯说成普通检修。",
+      "gmAgenda": "SECRET_GS_AGENDA_MEI：她想在船离港前私下把母菌网接回去，免得减产被写成她的经营事故。",
+      "secretHint": "SECRET_GS_HINT_MEI：滴灌槽底下压着一张未签名的回接步骤，写明菌桥要连到洞厅母菌的西脉。",
+      "memories": ["她今夜没有往访客簿上补第二笔名字。"]
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_gs_stall",
+      "title": "被翻过去的夜市价签",
+      "summary": "价签正面还是前天的高价，背面用绿墨写成抛售价。同一笔迹出现在三家灯芯菇摊上。",
+      "triggerCondition": "在荧光菌伞夜市核对价签、摊位或行情",
+      "check": {
+        "keywords": ["价签", "摊位", "行情", "灯芯菇"],
+        "skills": ["调查", "洞悉", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_gs_market"
+      }
+    },
+    {
+      "id": "clue_gs_barge",
+      "title": "码头货单上的空行",
+      "summary": "窄驳货单的孢子囊一行被空开。纤绳是新的，水位刻度说明它今夜还要再装一舱。温室下方的岩窖门禁因此重新接受下行。",
+      "triggerCondition": "在地底河码头查看货单、驳船、纤绳或水位",
+      "check": {
+        "keywords": ["货单", "驳船", "纤绳", "水位"],
+        "skills": ["察觉", "运动", "调查"],
+        "difficulty": "regular",
+        "locationId": "loc_gs_dock",
+        "clockDelta": { "clockId": "clk_gs_sail", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_gs_spore",
+      "title": "被抽细的温室菌丝",
+      "summary": "滴灌槽水位不足，孢子囊比账面上少了两垄。菌丝不是枯死，是被人从暖棚底下抽走的。",
+      "triggerCondition": "在菌丝温室查看菌丝、滴灌或孢子囊",
+      "check": {
+        "keywords": ["菌丝", "滴灌", "孢子囊", "暖棚"],
+        "skills": ["奥秘", "医药", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_gs_greenhouse",
+        "requires": "clue_gs_stall",
+        "clockDelta": { "clockId": "clk_gs_price", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_gs_ledger",
+      "title": "暗岩窖里的走私暗账",
+      "summary": "木桶夹层的窖印账把孢子囊记成未上市的母菌分株，卸货点写在北壁共鸣缝之后。经手栏是空的。",
+      "triggerCondition": "在暗岩走私窖翻查暗账、木桶、走私标记或窖印",
+      "check": {
+        "keywords": ["暗账", "木桶", "窖印", "夹层"],
+        "skills": ["调查", "洞悉", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_gs_cellar",
+        "requiresAll": ["clue_gs_spore", "clue_gs_barge"]
+      }
+    },
+    {
+      "id": "clue_gs_hymn",
+      "title": "母菌共鸣的两种接法",
+      "summary": "母菌西脉可以接回一条菌桥，让夜市重新亮；也可以把脉口封上，让这一季的光只留在窖里。",
+      "triggerCondition": "在母菌共鸣洞厅分辨共鸣、菌歌或脉动",
+      "check": {
+        "keywords": ["菌歌", "脉动", "西脉", "菌盖"],
+        "skills": ["奥秘", "医药", "洞悉"],
+        "difficulty": "regular",
+        "locationId": "loc_gs_heart",
+        "requires": "clue_gs_ledger"
+      }
+    },
+    {
+      "id": "clue_gs_graft",
+      "title": "结局 · 菌桥回接",
+      "summary": "菌桥接上母菌西脉。洞厅重新稳定地发光，夜市价签可以翻回正面，孢子不再往外流。",
+      "triggerCondition": "在洞厅把菌桥嫁接或回接",
+      "check": {
+        "keywords": ["菌桥", "嫁接", "回接"],
+        "verbs": ["嫁接", "回接", "接上"],
+        "skills": ["医药", "奥秘", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_gs_heart",
+        "requiresAll": ["clue_gs_hymn", "clue_gs_spore"],
+        "clockDelta": { "clockId": "clk_gs_price", "delta": -1 }
+      }
+    },
+    {
+      "id": "clue_gs_monopoly",
+      "title": "结局 · 独占收成",
+      "summary": "脉口被封进暗窖。夜市只剩一家还买得到亮菌，母菌的光变成私货，河上的驳船终于升旗离开。",
+      "triggerCondition": "在洞厅宣布独占收成或封仓",
+      "check": {
+        "keywords": ["独占", "收成", "封仓"],
+        "verbs": ["独占", "封", "收"],
+        "skills": ["游说", "洞悉", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_gs_heart",
+        "requiresAll": ["clue_gs_hymn", "clue_gs_barge"],
+        "clockDelta": { "clockId": "clk_gs_price", "delta": 1 }
+      }
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_gs_same_ink",
+      "title": "改价和空货单是不是同一笔买卖",
+      "requiredClueIds": ["clue_gs_stall", "clue_gs_barge"],
+      "hint": "把夜市翻过去的价签，和码头货单上那行空白对着看。",
+      "summary": "SECRET_GS_DED_INK：绿墨改价和货单空行是同一夜的出清，菌丝是从那一夜才被从暖棚抽走的。",
+      "unlockClueId": "clue_gs_spore",
+      "unlockClueTitle": "暖棚里被抽细的菌丝",
+      "unlockClueSummary": "SECRET_GS_UNLOCK_SPORE：两条记录对齐之后，才能断定孢子囊是被人抽走，不是自行枯萎。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_gs_west_vein",
+      "title": "抽丝和窖账指向的西脉该怎么处理",
+      "requiredClueIds": ["clue_gs_spore", "clue_gs_ledger"],
+      "hint": "把温室里少掉的孢子囊，和岩窖木桶里的卸货记录对照。",
+      "summary": "SECRET_GS_DED_VEIN：被抽走的菌丝和空白经手栏指向同一条不该离网的西脉，下一步在北壁之后。",
+      "unlockClueId": "clue_gs_hymn",
+      "unlockClueTitle": "该接回还是该封上的菌脉",
+      "unlockClueSummary": "SECRET_GS_UNLOCK_HYMN：西脉可以接成菌桥，也可以封成私货，两种做法不会同时成立。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_gs_sail", "delta": 1 }
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "荧光菌伞夜市公开导览",
+      "keys": ["夜市", "菌伞", "幽暗地域", "母菌", "孢子"],
+      "content": "荧光菌伞夜市建在幽暗地域的一处稳定岩洞里，照明来自与母菌相连的菌伞。地底河码头为夜市运货，温室负责培育灯芯菇。本局使用 d20 加技能，常规难度 DC 12。照明道具可以驱散突然熄灯后的昏暗。本页不含未公开的卸货手续。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 80,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】绿墨价签",
+      "keys": ["价签", "摊位", "行情", "灯芯菇"],
+      "content": "SECRET_GS_STALL：背面的抛售价是昨夜用同一支绿墨写下的。目的是在孢子离市前把存货出清，不是普通的季末打折。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gs_stall",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】空行货单",
+      "keys": ["货单", "驳船", "纤绳", "水位"],
+      "content": "SECRET_GS_BARGE：空行本来应填写孢子囊件数。驳船还要再装一舱，温室下方的岩窖门禁在货单对上之后放行。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gs_barge",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】被抽走的菌丝",
+      "keys": ["菌丝", "滴灌", "孢子囊", "暖棚"],
+      "content": "SECRET_GS_SPORE：发白的垄是因为菌丝被从棚底抽进岩层，不是病害。把西脉接回去，滴灌水位会自己回升。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gs_spore",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】未署名的窖印账",
+      "keys": ["暗账", "木桶", "窖印", "夹层"],
+      "content": "SECRET_GS_LEDGER：账册证明孢子囊是母菌分株，北壁共鸣缝后才是卸货点。经手栏空白，说明这批货没有走夜市的公开拍卖。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gs_ledger",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】西脉的两种接法",
+      "keys": ["菌歌", "脉动", "西脉", "菌盖"],
+      "content": "SECRET_GS_HYMN：西脉接上则夜市菌伞回亮，封上则光只留在窖中。母菌不会追人，它只按连接与否分配亮度。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gs_hymn",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】菌桥回接结局",
+      "keys": ["菌桥", "嫁接", "回接"],
+      "content": "SECRET_GS_GRAFT：菌桥接上西脉后，行情停止下跌，窄驳失去再装一舱的理由。这是共享照明的结局。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gs_graft",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】独占收成结局",
+      "keys": ["独占", "收成", "封仓"],
+      "content": "SECRET_GS_MONO：封仓会让菌光变成一家的存货。夜市变暗，驳船升旗离港。这是独占结局，与回接结局由玩家在洞厅选择。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_gs_monopoly",
+      "priority": 168,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "dnd_gs_blackout",
+      "ruleset": "dnd5e-subset",
+      "kind": "hazard",
+      "title": "菌伞灯集体熄灭",
+      "subtitle": "地下蘑菇市集 · 昏暗",
+      "description": "整排菌伞同时暗了一拍。石板路消失在黑里，只剩桶箍上一点磷火还在闪。",
+      "effectHint": "场景陷入昏暗。点亮提灯或亮孢瓶可恢复视野。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "gs_hold_rail",
+          "label": "拉住同伴一起贴着石阶",
+          "skill": "运动",
+          "odds": "1d20 + 运动 ≥ DC 12",
+          "cost": "停住半步",
+          "payoff": "站稳，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "gs_call_price",
+          "label": "用喊价声确认彼此位置",
+          "skill": "游说",
+          "odds": "1d20 + 游说 ≥ DC 12",
+          "cost": "暴露大致方位",
+          "payoff": "羁绊 +1",
+          "successBond": 1,
+          "successLuck": 1,
+          "failureLuck": -1
+        }
+      ]
+    },
+    {
+      "id": "dnd_gs_spore_rain",
+      "ruleset": "dnd5e-subset",
+      "kind": "twist",
+      "title": "洞顶落下一阵孢子雨",
+      "subtitle": "地下蘑菇市集 · 分支",
+      "description": "母菌轻轻一振，发光孢子像暖雨落下。它们停在斗篷上，像在等你们决定把光接回去，还是收进瓶子。真正的结局仍要在洞厅用行动完成。",
+      "effectHint": "先辨方向，或先调一剂护住口鼻。",
+      "choices": [
+        {
+          "id": "gs_read_drift",
+          "label": "看孢子往哪一侧飘",
+          "skill": "奥秘",
+          "odds": "1d20 + 奥秘 ≥ DC 12",
+          "cost": "多站一息",
+          "payoff": "记下西脉方向，势头 +1",
+          "successMomentum": 1,
+          "failureLuck": -1
+        },
+        {
+          "id": "gs_mix_veil",
+          "label": "调一剂薄纱挡住孢子",
+          "skill": "医药",
+          "odds": "1d20 + 医药 ≥ DC 12",
+          "cost": "用掉一点药剂",
+          "payoff": "全队喘匀，羁绊 +1",
+          "successBond": 1,
+          "successHp": 1,
+          "failureHp": -1
+        }
+      ]
+    }
+  ]
+}
