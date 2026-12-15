@@ -1,0 +1,688 @@
+{
+  "id": "mod_comm_mariana_sub",
+  "version": "1.0.0",
+  "title": "深海潜艇：马里亚纳 11000 米失联录",
+  "subtitle": "CoC 7e 深海幽闭克苏鲁 · 断电耐压壳内的失联调查 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["CoC 7e", "深海", "幽闭", "克苏鲁", "潜艇", "社区模组"],
+  "rulesetPackId": "coc7e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "科研潜艇「挑战者深潜号」在马里亚纳海沟 11000 米突然失联。四名船员在应急红光里醒来：耐压壳按着不属于海水的节拍呻吟，声呐上还留着一道不该存在的回波。在外壳屈服之前，他们必须查明是谁应答了深海，并在至少两条出路里选择主艇离开的代价。",
+  "openingNarration": "金属在你牙齿里响。挑战者深潜号的主照明已经灭了，指挥舱只剩两盏应急红灯，把应变仪的指针染成细细的血线。深度计停在 11000 米，无线电是一片雪花，艇壳却不按潮涌呻吟——它在打拍子，一下，一下，贴着左舷第三根肋骨。声呐瀑布图的最后一格还亮着，像有什么东西在船外，耐心地等你们把耳机戴回去。",
+  "scene": {
+    "location": "挑战者深潜号 · 指挥舱",
+    "time": "失联后第 47 分钟 · 马里亚纳海沟 11000 米",
+    "tension": "断电红光 · 耐压告警"
+  },
+  "characterCard": {
+    "id": "char_ms_kp",
+    "name": "守密人 · 马里亚纳失联录",
+    "description": "一艘停在挑战者深渊的小型科研潜艇。主电已断，舱室靠应急红光和手电相连，耐压壳与某种低于人耳的呼唤正在互相学习。",
+    "personality": "克制、压迫、重视金属回声与黑暗中的呼吸。先给可调查的物件，再给后果。未解锁的秘密只留给守密人。",
+    "scenario": "失联后的第 47 分钟，四名船员困在 11000 米的断电耐压壳里，必须查明深海回波并决定如何离开。",
+    "firstMes": "金属在你牙齿里响。挑战者深潜号的主照明已经灭了，指挥舱只剩两盏应急红灯。深度计停在 11000 米，左舷肋骨却在按着节拍呻吟。",
+    "mesExample": "",
+    "narrativeGuidance": "轮流把高光交给声呐、轮机、生物与船医。主电中断时写清红光、头灯和伸手不见掌的段落；玩家点亮照明后再恢复视野。在对应线索解锁前，不要说出主动应答的命令、观察球门锁口令、反相步骤，也不要直接宣布哪一条结局已经发生。两条结局都要允许玩家选择：静默上浮，或封死观察球换整艇生还。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_ms_shen",
+      "name": "沈听澜",
+      "occupation": "深海声呐员",
+      "hp": 11,
+      "maxHp": 11,
+      "san": 65,
+      "maxSan": 65,
+      "mp": 13,
+      "maxMp": 13,
+      "luck": 60,
+      "attributes": {
+        "力量": 45,
+        "体质": 60,
+        "体型": 50,
+        "敏捷": 75,
+        "外貌": 55,
+        "智力": 80,
+        "意志": 65,
+        "教育": 80
+      },
+      "skills": {
+        "聆听": 80,
+        "电子学": 75,
+        "侦查": 70,
+        "导航": 60,
+        "心理学": 55,
+        "潜行": 50,
+        "闪避": 60,
+        "电气维修": 45,
+        "图书馆使用": 40,
+        "游泳": 40,
+        "机械维修": 30,
+        "神秘学": 25
+      },
+      "inventory": ["应急声呐耳机", "红光头灯", "薄荷嗅盐", "防水频率笔"],
+      "gear": [
+        {
+          "id": "inv_ms_shen_lamp",
+          "name": "红光头灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "inv_ms_shen_phones",
+          "name": "应急声呐耳机",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_bonus_die" }
+        },
+        {
+          "id": "inv_ms_shen_salt",
+          "name": "薄荷嗅盐",
+          "kind": "consumable",
+          "uses": 1,
+          "maxUses": 1,
+          "effect": { "type": "restore_san", "amount": 1 }
+        }
+      ],
+      "conditions": [],
+      "notes": "【声呐与聆听核心】CoC 7e：HP (体质60+体型50)/10=11，理智=意志65，魔法值=意志/5=13，幸运60。力量+体型=95，伤害加值0，体格0，移动8。职业点教育×4=320，兴趣点智力×2=160。擅长从磁带、耳机和瀑布图里把不该存在的回波听出来；头灯可在断电昏暗中恢复视野。"
+    },
+    {
+      "id": "inv_ms_gu",
+      "name": "顾承川",
+      "occupation": "轮机工程师",
+      "hp": 13,
+      "maxHp": 13,
+      "san": 55,
+      "maxSan": 55,
+      "mp": 11,
+      "maxMp": 11,
+      "luck": 50,
+      "attributes": {
+        "力量": 70,
+        "体质": 65,
+        "体型": 65,
+        "敏捷": 55,
+        "外貌": 50,
+        "智力": 70,
+        "意志": 55,
+        "教育": 75
+      },
+      "skills": {
+        "机械维修": 80,
+        "电气维修": 75,
+        "撬锁": 70,
+        "格斗": 65,
+        "电子学": 60,
+        "侦查": 55,
+        "游泳": 55,
+        "闪避": 50,
+        "聆听": 45,
+        "潜水": 40,
+        "潜行": 40,
+        "心理学": 35
+      },
+      "inventory": ["绝缘扳手套装", "防爆头灯", "耐压补漏贴", "艇壳剖面简图"],
+      "gear": [
+        {
+          "id": "inv_ms_gu_lamp",
+          "name": "防爆头灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "inv_ms_gu_wrench",
+          "name": "绝缘扳手套装",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "grant_bonus_die" }
+        },
+        {
+          "id": "inv_ms_gu_patch",
+          "name": "耐压补漏贴",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "heal_hp", "notation": "1d3" }
+        }
+      ],
+      "conditions": [],
+      "notes": "【轮机、配电与破门】CoC 7e：HP (体质65+体型65)/10=13，理智=意志55，魔法值11，幸运50。力量+体型=135，伤害加值+1d4，体格1，移动8。职业点300，兴趣点140。全队最能合上应急母线、读应变仪、撬开观察球手动锁；理智偏低，听见模仿人声时要让船医看着。"
+    },
+    {
+      "id": "inv_ms_ye",
+      "name": "叶澄",
+      "occupation": "海洋生物学家",
+      "hp": 11,
+      "maxHp": 11,
+      "san": 70,
+      "maxSan": 70,
+      "mp": 14,
+      "maxMp": 14,
+      "luck": 65,
+      "attributes": {
+        "力量": 40,
+        "体质": 60,
+        "体型": 50,
+        "敏捷": 65,
+        "外貌": 65,
+        "智力": 85,
+        "意志": 70,
+        "教育": 85
+      },
+      "skills": {
+        "生物学": 80,
+        "图书馆使用": 80,
+        "博物学": 75,
+        "侦查": 70,
+        "科学": 65,
+        "心理学": 60,
+        "潜水": 60,
+        "神秘学": 55,
+        "游泳": 50,
+        "聆听": 50,
+        "潜行": 45,
+        "闪避": 45,
+        "医学": 35
+      },
+      "inventory": ["冷藏样本钳", "化学荧光棒", "镇静安瓿", "深海生物检索卡"],
+      "gear": [
+        {
+          "id": "inv_ms_ye_glow",
+          "name": "化学荧光棒",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "inv_ms_ye_tongs",
+          "name": "冷藏样本钳",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_bonus_die" }
+        },
+        {
+          "id": "inv_ms_ye_vial",
+          "name": "镇静安瓿",
+          "kind": "consumable",
+          "uses": 1,
+          "maxUses": 1,
+          "effect": { "type": "restore_san", "amount": 2 }
+        }
+      ],
+      "conditions": [],
+      "notes": "【样本鉴定与文献】CoC 7e：HP (体质60+体型50)/10=11，理智=意志70，魔法值14，幸运65。力量+体型=90，伤害加值0，体格0，移动8。职业点340，兴趣点170。能判断冷藏组织是不是已知生物，也能从航海日志里读出频率；幸运最高，适合在关键失败时烧幸运。"
+    },
+    {
+      "id": "inv_ms_zhou",
+      "name": "周晚宁",
+      "occupation": "随船医师",
+      "hp": 13,
+      "maxHp": 13,
+      "san": 75,
+      "maxSan": 75,
+      "mp": 15,
+      "maxMp": 15,
+      "luck": 55,
+      "attributes": {
+        "力量": 55,
+        "体质": 70,
+        "体型": 60,
+        "敏捷": 60,
+        "外貌": 60,
+        "智力": 75,
+        "意志": 75,
+        "教育": 80
+      },
+      "skills": {
+        "急救": 80,
+        "医学": 80,
+        "心理学": 70,
+        "说服": 65,
+        "精神分析": 65,
+        "侦查": 60,
+        "聆听": 55,
+        "闪避": 50,
+        "格斗": 45,
+        "图书馆使用": 45,
+        "游泳": 40,
+        "潜行": 35
+      },
+      "inventory": ["深潜外科包", "船医头灯", "安神注射剂", "船员体征表"],
+      "gear": [
+        {
+          "id": "inv_ms_zhou_lamp",
+          "name": "船医头灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "inv_ms_zhou_kit",
+          "name": "深潜外科包",
+          "kind": "consumable",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "heal_hp", "notation": "1d3" }
+        },
+        {
+          "id": "inv_ms_zhou_shot",
+          "name": "安神注射剂",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "restore_san", "amount": 2 }
+        }
+      ],
+      "conditions": [],
+      "notes": "【急救、医学与稳住神智】CoC 7e：HP (体质70+体型60)/10=13，理智=意志75，魔法值15，幸运55。力量+体型=115，伤害加值0，体格0，移动8。职业点320，兴趣点150。全队唯一能稳定回复生命与理智的人，也最适合看穿谁在说谎、谁已经开始跟着船外的节拍点头。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_ms_pei_ai",
+      "name": "艇长裴昭",
+      "roleHint": "仍把指挥舱当成舰桥的艇长。话少，优先保耐压壳，不愿意再讨论失联前的最后一次声呐发射。"
+    },
+    {
+      "id": "npc_ms_he_ai",
+      "name": "声呐实习生阿禾",
+      "roleHint": "坐在熄灭的瀑布图前，耳机挂在脖子上，手指会不自觉跟着一个很低的节拍点。"
+    },
+    {
+      "id": "npc_ms_liang_ai",
+      "name": "样本管理员梁秋池",
+      "roleHint": "守着耐压样本舱的冷藏柜，坚持样本不能离开托盘，说话前会先纠正术语。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_ms_bridge",
+      "name": "挑战者深潜号 · 指挥舱",
+      "aliases": ["指挥舱", "舰桥", "艇桥"],
+      "connectedTo": ["loc_ms_sonar", "loc_ms_battery"],
+      "publicDescription": "主照明全灭，只剩两盏应急红灯。深度计停在 11000，应变仪的指针按节拍轻跳，通往声呐监听室和应急电池室的水密门还关得上。",
+      "tensionHint": "断电红光里的耐压告警",
+      "gmNotes": "开场即处于主电中断后的昏暗。应变仪记录的是有节律的凹陷，不是撞击。艇长裴昭站在这里，把话题往「先补壳」上引。"
+    },
+    {
+      "id": "loc_ms_sonar",
+      "name": "声呐监听室",
+      "aliases": ["声呐室", "监听室", "瀑布图"],
+      "connectedTo": ["loc_ms_bridge", "loc_ms_sample"],
+      "publicDescription": "窄得只能侧身通过。主动声呐已经停机，屏幕上却冻着最后一道回波，备用耳机还是温的。后壁水密门通向耐压样本舱。",
+      "tensionHint": "停机之后仍在跳的回波",
+      "gmNotes": "阿禾在这里。磁带没被抹掉。玩家成功聆听或检查磁带后，才能把节拍和样本舱对上。"
+    },
+    {
+      "id": "loc_ms_sample",
+      "name": "耐压样本舱",
+      "aliases": ["样本舱", "冷藏舱", "冷藏柜"],
+      "connectedTo": ["loc_ms_sonar", "loc_ms_battery", "loc_ms_sphere"],
+      "publicDescription": "冷藏柜在应急电里发出细弱的嗡鸣。一只标签朝下的样品罐被固定在托盘上，再往前是一扇指示灯全灭、把手结霜的球形舱门。",
+      "tensionHint": "冷藏嗡鸣与锁死的舱门",
+      "gmNotes": "梁秋池守在托盘前。球形舱门即深潜观察球，未取得电池室旁路口令前从这里推不开。"
+    },
+    {
+      "id": "loc_ms_battery",
+      "name": "应急电池室",
+      "aliases": ["电池室", "配电间", "母线舱"],
+      "connectedTo": ["loc_ms_bridge", "loc_ms_sample", "loc_ms_sphere"],
+      "publicDescription": "主电跳闸后的最暗处。应急母线只喂给红灯和冷藏柜，配电盘上有人用绝缘胶带改过一条旁路，地面有未干的冷凝水，脚边就是观察球的手动锁盒。",
+      "tensionHint": "断电后只剩母线残压",
+      "gmNotes": "这里解释观察球为何锁死：门锁被从配电侧切断。读懂旁路图同时取得手动口令，观察球才会打开。场景本身就是昏暗，头灯在这里最有用。"
+    },
+    {
+      "id": "loc_ms_sphere",
+      "name": "锁死的深潜观察球",
+      "aliases": ["观察球", "深潜球", "球形舱"],
+      "connectedTo": ["loc_ms_sample", "loc_ms_battery"],
+      "lockedByClueId": "clue_ms_bypass",
+      "publicDescription": "直径两米的耐压球舱。观察窗外侧贴着什么东西，内侧夹着一本被海水雾气打湿的航海日志。球壁比主艇更薄，每一次节拍都像敲在牙齿上。",
+      "tensionHint": "贴在观察窗上的节拍",
+      "gmNotes": "必须先拿到电池室旁路口令。日志给出反相与封舱两个选择，不要在玩家进入前复述结局。"
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_ms_hull",
+      "title": "耐压壳告警",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "左舷第三肋骨屈服，指挥舱开始渗入高压细流，再不上浮就会失去主艇。"
+    },
+    {
+      "id": "clk_ms_call",
+      "title": "深海低频呼唤",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "7.8Hz 对齐了在场者的心跳。下一个戴上耳机的人会用自己的声音把呼唤应答回去。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_ms_pei",
+      "name": "艇长裴昭",
+      "attitude": "wary",
+      "locationId": "loc_ms_bridge",
+      "publicSummary": "五十出头的艇长，声线压得很平，反复强调先保住耐压壳，不要再开主动声呐。",
+      "personality": "命令句很短。一提到失联前的发射记录，目光就会挪到应变仪上。",
+      "favoredSkills": ["心理学", "说服", "侦查"],
+      "memories": ["他下令关闭了主动声呐。", "他不许任何人把备用耳机重新插回去。"],
+      "secretHint": "密示裴昭的应答器钥匙别在左腕表带内侧，只肯在所有耳机都摘下之后才交出来。",
+      "gmAgenda": "密程裴昭要把那一次主动应答说成设备自检，并尽量拖过剩余的上浮窗口。"
+    },
+    {
+      "id": "npc_ms_he",
+      "name": "声呐实习生阿禾",
+      "attitude": "neutral",
+      "locationId": "loc_ms_sonar",
+      "publicSummary": "年轻实习生坐在熄掉的瀑布图前，耳机挂在脖子上，手指跟着一个听不清的节拍轻点。",
+      "personality": "说话像在复述波形。信任你的时候，会把耳机递到你手里而不是自己戴上。",
+      "favoredSkills": ["聆听", "心理学", "电子学"],
+      "memories": ["他坚持最后一段磁带不能抹掉。"],
+      "secretHint": "密示阿禾已经用自己的声音应答过一次，现在分不清哪些句子还属于自己。",
+      "gmAgenda": "密程阿禾还想再进观察球，把窗玻璃擦到能让外面那位同事看清他的脸。"
+    },
+    {
+      "id": "npc_ms_liang",
+      "name": "样本管理员梁秋池",
+      "attitude": "wary",
+      "locationId": "loc_ms_sample",
+      "publicSummary": "戴着双层手套守着冷藏柜，不肯让人把标签朝下的罐子拿出托盘。",
+      "personality": "先纠正术语，再回答问题。声音放得很轻，像怕柜子里的东西学会。",
+      "favoredSkills": ["生物学", "图书馆使用", "心理学"],
+      "memories": ["她把冷藏温度锁死，不许任何人去调。"],
+      "secretHint": "密示梁秋池看见罐子里的组织会贴着玻璃壁站成一行，节拍和船壳相同。",
+      "gmAgenda": "密程梁秋池打算在别人阻止之前销毁这罐组织，因为纹路越来越像活人的指纹。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_ms_sonar",
+      "title": "停机后仍在走的声呐磁带",
+      "summary": "监听室磁带的最后十一秒不是地质噪声：主动声呐停机之后，仍有一道稳定节拍被录了下来，而且它会在船员说话后空半拍再重复半个音节。",
+      "triggerCondition": "在声呐监听室检查磁带、备用耳机或瀑布图",
+      "check": {
+        "keywords": ["磁带", "声呐", "瀑布图", "耳机", "回波", "监听", "波形", "频率"],
+        "skills": ["聆听", "电子学", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_ms_sonar",
+        "clockDelta": { "clockId": "clk_ms_call", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_ms_hull",
+      "title": "左舷肋骨的节拍凹痕",
+      "summary": "指挥舱应变仪显示左舷第三肋骨在按固定间隔凹陷。凹痕没有冲击方向，海水压力不会打拍子。",
+      "triggerCondition": "在指挥舱查看应变仪、肋骨告警或耐压读数",
+      "check": {
+        "keywords": ["应变仪", "肋骨", "凹痕", "耐压", "告警", "仪表", "深度计", "艇壳"],
+        "skills": ["机械维修", "侦查", "电气维修"],
+        "difficulty": "regular",
+        "locationId": "loc_ms_bridge",
+        "clockDelta": { "clockId": "clk_ms_hull", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_ms_sample",
+      "title": "冷藏标签上的手写禁令",
+      "summary": "样品罐不是捕捞所得。标签是船员手写的「勿以人声回应」，组织还在以和声呐磁带相同的间隔轻轻收缩。",
+      "triggerCondition": "在耐压样本舱检查冷藏罐、标签或托盘，且已经听过声呐磁带",
+      "check": {
+        "keywords": ["样本", "冷藏", "标签", "罐子", "组织", "托盘", "禁令", "生物"],
+        "skills": ["生物学", "图书馆使用", "博物学", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_ms_sample",
+        "requires": "clue_ms_sonar"
+      }
+    },
+    {
+      "id": "clue_ms_bypass",
+      "title": "应急母线上的观察球旁路",
+      "summary": "电池室旁路图说明观察球门锁是被人为切断的。手动锁盒的编号和应变仪上的第三肋骨一致，拨开旁路才能给锁供电。",
+      "triggerCondition": "在应急电池室检查母线、旁路胶带或观察球手动锁盒，且已经看过肋骨应变",
+      "check": {
+        "keywords": ["旁路", "母线", "电池", "门锁", "配电", "胶带", "锁盒", "接线"],
+        "skills": ["机械维修", "电气维修", "电子学"],
+        "difficulty": "regular",
+        "locationId": "loc_ms_battery",
+        "requires": "clue_ms_hull",
+        "revealsLocationId": "loc_ms_sphere",
+        "clockDelta": { "clockId": "clk_ms_call", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_ms_sphere",
+      "title": "观察球里的反相航海日志",
+      "summary": "观察窗边的日志把那道节拍写成可以倒过去的频率，并留下两句互相矛盾的命令：切断应答器后上浮，或者封死球舱、只保主艇。",
+      "triggerCondition": "进入深潜观察球，阅读航海日志或观察窗夹层，且已经对上样本与旁路",
+      "check": {
+        "keywords": ["日志", "航海", "观察球", "观察窗", "反相", "夹层", "频率", "命令"],
+        "skills": ["图书馆使用", "心理学", "聆听"],
+        "difficulty": "regular",
+        "locationId": "loc_ms_sphere",
+        "requiresAll": ["clue_ms_sample", "clue_ms_bypass"],
+        "sanFailureLoss": "1d6"
+      }
+    },
+    {
+      "id": "clue_ms_end_surface",
+      "title": "结局 · 静默上浮",
+      "summary": "应答器被切断，节拍被倒相抵消。主艇带着未销毁的冷藏罐缓慢上浮，11000 米的呼唤在耳机里退成一声空白。没人再敢打开声呐，但人都还在。",
+      "triggerCondition": "已经读过观察球日志后，切断应答器、做反相并命令主艇上浮",
+      "check": {
+        "keywords": ["应答器", "倒相", "反相", "上浮", "压载", "切断", "静默"],
+        "verbs": ["切断", "倒相", "上浮", "关闭", "校准", "启动"],
+        "skills": ["电子学", "机械维修", "SAN"],
+        "difficulty": "regular",
+        "locationId": "loc_ms_sphere",
+        "requires": "clue_ms_sphere",
+        "sanFailureLoss": "1d4",
+        "clockDelta": { "clockId": "clk_ms_call", "delta": -2 }
+      }
+    },
+    {
+      "id": "clue_ms_end_seal",
+      "title": "结局 · 封球弃舱",
+      "summary": "观察球的水密门从外侧焊死，球舱和窗上的节拍一起留在海沟里。主艇轻了，告警缓下来，上浮变得容易。活下来的人将永远不知道球里还剩谁的声音。",
+      "triggerCondition": "已经读过观察球日志后，从外侧封死观察球并让主艇上浮",
+      "check": {
+        "keywords": ["封死", "焊死", "水密", "弃舱", "观察球", "主艇", "锁门"],
+        "verbs": ["封", "焊", "锁死", "弃", "上浮", "关闭"],
+        "skills": ["机械维修", "心理学", "SAN"],
+        "difficulty": "regular",
+        "locationId": "loc_ms_sphere",
+        "requires": "clue_ms_sphere",
+        "sanFailureLoss": "1d3",
+        "clockDelta": { "clockId": "clk_ms_hull", "delta": -1 }
+      }
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_ms_rhythm",
+      "title": "声呐节拍和冷藏标签是不是同一次下潜",
+      "requiredClueIds": ["clue_ms_sonar", "clue_ms_sample"],
+      "hint": "把监听室磁带上的节拍和样本舱标签上的手写禁令对照。",
+      "summary": "磁带里的节拍和冷藏标签来自同一次下潜，罐子里的组织还在跟着那个节拍收缩。",
+      "unlockClueId": "clue_ms_sphere",
+      "unlockClueTitle": "观察球日志里的倒相记录",
+      "unlockClueSummary": "有人已经在观察球里把同样的节拍写成了可以倒过去的频率，日志还夹在观察窗边。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_ms_key",
+      "title": "观察球日志和电池旁路是不是同一把门锁",
+      "requiredClueIds": ["clue_ms_sphere", "clue_ms_bypass"],
+      "hint": "对照观察球日志里的两条命令，以及电池室那张被改过的旁路图。",
+      "summary": "密链乙判定肋骨编号三七八就是观察球手动门锁口令，旁路图是艇长事后改过的。",
+      "unlockClueId": "clue_ms_end_surface",
+      "unlockClueTitle": "可执行的静默上浮",
+      "unlockClueSummary": "密链乙收束为倒相切断应答器后主艇抢在对齐之前上浮。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_ms_call", "delta": 1 }
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "挑战者深潜号公开背景",
+      "keys": ["马里亚纳", "挑战者深潜号", "11000", "指挥舱", "耐压壳", "声呐", "观察球"],
+      "content": "挑战者深潜号是一艘小型科研潜艇，此行任务是在马里亚纳海沟做深海声学与生物采样。主电中断后，全艇只靠应急电池维持红灯、冷藏柜和少数仪表。指挥舱、声呐监听室、耐压样本舱、应急电池室彼此连通；深潜观察球的舱门在跳闸时锁死。玩家可见的信息只到「船外有节拍、船内有样本、门锁需要旁路」，具体是谁发过应答、口令数字和两条结局的操作，都要等对应线索解锁。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 120,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】停机磁带的真正来源",
+      "keys": ["磁带", "回波", "耳机", "瀑布图"],
+      "content": "秘密声呐：停机后的节拍是 7.8Hz。它会空半拍模仿刚才说话的人。阿禾没有抹掉磁带，因为那半个音节用的是他自己的声线。此条不要在线索解锁前对玩家说出。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ms_sonar",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】肋骨凹痕不是水压",
+      "keys": ["应变仪", "肋骨", "凹痕", "耐压"],
+      "content": "秘密船壳：左舷第三肋骨的凹陷间隔与船外节拍一致。船外的东西正在按着艇壳学习这艘船的形状，告警每升一格，它就更贴紧一分。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ms_hull",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】冷藏组织会学指纹",
+      "keys": ["样本", "标签", "冷藏", "组织"],
+      "content": "秘密样本：组织刮自观察球窗内侧，不是深海拖网。标签是阿禾自己写的。它收缩的间隔与磁带相同，并且正在长出类似指纹的纹路。梁秋池想销毁它，但现在还没下手。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ms_sample",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】旁路是艇长亲手改的",
+      "keys": ["旁路", "母线", "门锁", "电池"],
+      "content": "秘密配电：裴昭在应答发生后切断了观察球门锁的供电，并用绝缘胶带改了旁路图。手动口令是肋骨编号三七八。把电送回去就能开门，但也会让应答器重新吃到电。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ms_bypass",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】日志里的两条命令",
+      "keys": ["日志", "观察窗", "反相", "观察球"],
+      "content": "秘密日志：裴昭写下的倒相只能维持到上浮越过九千米。同一页的后半句是：若有人再次应答，就从外侧封死球舱，只保主艇。窗上贴着的东西会在玩家阅读时同步他们的心跳。失败的理智检定看到的是自己的脸贴在外侧。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ms_sphere",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】静默上浮的代价",
+      "keys": ["应答器", "上浮", "倒相", "静默"],
+      "content": "秘密上浮：切断应答器并倒相后，呼唤会从耳机里退去，四人都能活着离开海沟。冷藏罐若留在船上，下一次充电仍可能重新对齐。这个结局保住人，留着未完成的恐惧。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ms_end_surface",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】封球弃舱的代价",
+      "keys": ["封死", "弃舱", "水密", "焊死"],
+      "content": "秘密封舱：从外侧焊死观察球可以立刻减轻主艇并压下耐压告警。球里若还有人，或还有人的声音，都会留在 11000 米。这个结局更容易上浮，团队羁绊应当断裂，不要把它写成干净的胜利。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ms_end_seal",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "coc_ms_blackout",
+      "ruleset": "coc7e-subset",
+      "kind": "hazard",
+      "title": "应急母线跳闸",
+      "subtitle": "马里亚纳 · 断电昏暗",
+      "description": "仅剩的两盏应急红灯同时熄灭。耐压壳在完全的黑暗里继续打拍子，像有人用指节敲在铁皮外面。头灯、荧光棒或任何照明都能把视野抢回来。",
+      "effectHint": "场景陷入昏暗。点亮随身照明可驱散黑暗；也可以先听节拍，或摸黑合上旁路。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "hear_rib",
+          "label": "贴着舱壁把节拍听完",
+          "skill": "聆听",
+          "odds": "聆听 ≤ 技能",
+          "cost": "在全黑里多停一拍",
+          "payoff": "听清凹痕的间隔，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "throw_bus",
+          "label": "摸黑合上应急旁路",
+          "skill": "电气维修",
+          "odds": "电气维修 ≤ 技能",
+          "cost": "可能碰到带电母线",
+          "payoff": "红灯复明，同伴重新看见彼此",
+          "successBond": 1,
+          "failureLuck": -1
+        }
+      ]
+    },
+    {
+      "id": "coc_ms_voice",
+      "ruleset": "coc7e-subset",
+      "kind": "twist",
+      "title": "耳机里的熟人呼吸",
+      "subtitle": "马里亚纳 · 分支命运",
+      "description": "没有人按下开关，声呐耳机自己亮起一格。里面是很轻的、熟悉的呼吸，精确地停在你们刚才那句话的半拍之后。",
+      "effectHint": "把呼吸听完，或者立刻拔掉应答器。两条都会把故事推向不同的代价。",
+      "choices": [
+        {
+          "id": "hear_breath",
+          "label": "把这半拍听完",
+          "skill": "心理学",
+          "odds": "心理学 ≤ 技能",
+          "cost": "让那声音多留一会儿",
+          "payoff": "分辨出它在模仿谁，势头 +1",
+          "successMomentum": 1,
+          "failureLuck": -1
+        },
+        {
+          "id": "pull_jack",
+          "label": "拔掉应答器插头",
+          "skill": "电子学",
+          "odds": "电子学 ≤ 技能",
+          "cost": "可能拉掉旁边的仪表",
+          "payoff": "声音中断，同伴确认你还在",
+          "successBond": 1,
+          "failureHp": -1
+        }
+      ]
+    }
+  ]
+}
