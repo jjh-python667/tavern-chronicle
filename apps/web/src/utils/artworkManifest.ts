@@ -11,7 +11,7 @@ export interface StaticArtworkAsset {
   alt: string;
   objectPosition?: string;
   fallbackTheme: SceneArtTheme;
-  batch: 1 | 2 | 3;
+  batch: 1 | 2 | 3 | 4;
 }
 
 function assetUrl(relativePath: string): string {
@@ -31,7 +31,7 @@ export interface StaticPortraitAsset {
 export const APP_ICON_URL = assetUrl('app-icon-192.png');
 
 /**
- * Centralized static visual artwork manifest (Batch 1 + Batch 2 + Batch 3: 25 artworks / 50 WebP+JPEG files across all 8 official modules).
+ * Centralized static visual artwork manifest (Batch 1–4: 34 artworks / 68 WebP+JPEG files across all 10 official modules).
  * Entries not present here seamlessly fall back to procedural <SceneIllustration /> SVGs
  * without emitting broken image requests.
  */
@@ -123,6 +123,28 @@ export const POSTER_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtwor
     objectPosition: 'center 44%',
     fallbackTheme: 'manor',
     batch: 3
+  },
+  celadon_town: {
+    id: 'poster_celadon',
+    webp: assetUrl('assets/artwork/poster-celadon-pawnshop.webp'),
+    src: assetUrl('assets/artwork/poster-celadon-pawnshop.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '1933 江南雨夜古镇石拱桥、乌篷船与红灯笼掩映的百年当铺巷口',
+    objectPosition: 'center 48%',
+    fallbackTheme: 'celadon_town',
+    batch: 4
+  },
+  sky_ark: {
+    id: 'poster_sky_ark',
+    webp: assetUrl('assets/artwork/poster-sky-ark.webp'),
+    src: assetUrl('assets/artwork/poster-sky-ark.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '晚霞云海之上航行的黄铜螺旋桨魔导飞艇「信风号」与浮空风车古城',
+    objectPosition: 'center 45%',
+    fallbackTheme: 'sky_ark',
+    batch: 4
   }
 };
 
@@ -214,6 +236,28 @@ export const SCENE_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtwork
     objectPosition: 'center 46%',
     fallbackTheme: 'manor',
     batch: 2
+  },
+  celadon_town: {
+    id: 'scene_celadon',
+    webp: assetUrl('assets/artwork/scene-celadon-pawnshop.webp'),
+    src: assetUrl('assets/artwork/scene-celadon-pawnshop.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '1933 永安当铺高柜大堂、青瓷架、黄铜算盘与地库微光樟木箱',
+    objectPosition: 'center 48%',
+    fallbackTheme: 'celadon_town',
+    batch: 4
+  },
+  sky_ark: {
+    id: 'scene_sky_ark',
+    webp: assetUrl('assets/artwork/scene-sky-ark.webp'),
+    src: assetUrl('assets/artwork/scene-sky-ark.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '浮空城日晷星象天文台、旋转镀金黄铜星盘与晚霞云海风车群',
+    objectPosition: 'center 46%',
+    fallbackTheme: 'sky_ark',
+    batch: 4
   }
 };
 
@@ -271,6 +315,36 @@ export const PORTRAIT_ARTWORK_MANIFEST: Record<string, StaticPortraitAsset> = {
     webp: assetUrl('assets/artwork/portraits/tess.webp'),
     src: assetUrl('assets/artwork/portraits/tess.jpg'),
     alt: '苔丝·灯芯 · 萤火秘术师半身立绘'
+  },
+  许航: {
+    id: 'portrait_xuhang',
+    webp: assetUrl('assets/artwork/portraits/xuhang.webp'),
+    src: assetUrl('assets/artwork/portraits/xuhang.jpg'),
+    alt: '许航 · 1928 海事轮机修配师半身立绘'
+  },
+  '栗壳·橡盾': {
+    id: 'portrait_like',
+    webp: assetUrl('assets/artwork/portraits/like.webp'),
+    src: assetUrl('assets/artwork/portraits/like.jpg'),
+    alt: '栗壳·橡盾 · 鼠族发条卫士半身立绘'
+  },
+  顾长风: {
+    id: 'portrait_guchangfeng',
+    webp: assetUrl('assets/artwork/portraits/guchangfeng.webp'),
+    src: assetUrl('assets/artwork/portraits/guchangfeng.jpg'),
+    alt: '顾长风 · 1933 报社民俗记者半身立绘'
+  },
+  许安澜: {
+    id: 'portrait_xuanlan',
+    webp: assetUrl('assets/artwork/portraits/xuanlan.webp'),
+    src: assetUrl('assets/artwork/portraits/xuanlan.jpg'),
+    alt: '许安澜 · 1933 巡捕房见习法医半身立绘'
+  },
+  '琉璃·星械': {
+    id: 'portrait_liuli',
+    webp: assetUrl('assets/artwork/portraits/liuli.webp'),
+    src: assetUrl('assets/artwork/portraits/liuli.jpg'),
+    alt: '琉璃·星械 · 魔导发条机关师半身立绘'
   }
 };
 

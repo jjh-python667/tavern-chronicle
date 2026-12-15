@@ -2289,30 +2289,6 @@ export const MODULE_SKY_ARK: ModulePack = {
   },
   presetInvestigators: [
     {
-      id: 'inv_sa_lanfeng',
-      name: '岚风·空刃',
-      occupation: '飞艇剑舞领航员',
-      level: 2,
-      ac: 15,
-      hp: 18,
-      maxHp: 18,
-      san: 75,
-      maxSan: 75,
-      mp: 6,
-      maxMp: 6,
-      luck: 65,
-      attributes: { STR: 14, DEX: 16, CON: 14, INT: 12, WIS: 14, CHA: 13 },
-      skills: { 运动: 5, 察觉: 5, 隐匿: 5, 调查: 4, 奥秘: 3, 游说: 4, 洞悉: 4 },
-      inventory: ['流风弯刀 (1d8+3)', '风语药剂', '星尘罗盘', '飞艇抓钩绳'],
-      gear: [
-        { id: 'inv_sa_lan_potion', name: '风语药剂', kind: 'consumable', uses: 2, maxUses: 2, effect: { type: 'heal_hp', notation: '2d4+2' } },
-        { id: 'inv_sa_lan_compass', name: '星尘罗盘', kind: 'tool', uses: 2, maxUses: 2, effect: { type: 'grant_bonus_die' } },
-        { id: 'inv_sa_lan_whistle', name: '铜哨信号', kind: 'tool', uses: 2, maxUses: 2, effect: { type: 'grant_momentum' } }
-      ],
-      conditions: [],
-      notes: '【高空突进与领航剑士】擅长荡绳跃过浮空断桥、抢占先手迎击云盗，并借助星尘罗盘校准航道。'
-    },
-    {
       id: 'inv_sa_liuli',
       name: '琉璃·星械',
       occupation: '魔导发条机关师',
@@ -2336,6 +2312,30 @@ export const MODULE_SKY_ARK: ModulePack = {
       ],
       conditions: [],
       notes: '【机关破解与光辉施法】掌握 1 环魔导法术与极高奥秘/调查，能直接与古代发条守望偶对话并重修星象仪。'
+    },
+    {
+      id: 'inv_sa_lanfeng',
+      name: '岚风·空刃',
+      occupation: '飞艇剑舞领航员',
+      level: 2,
+      ac: 15,
+      hp: 18,
+      maxHp: 18,
+      san: 75,
+      maxSan: 75,
+      mp: 6,
+      maxMp: 6,
+      luck: 65,
+      attributes: { STR: 14, DEX: 16, CON: 14, INT: 12, WIS: 14, CHA: 13 },
+      skills: { 运动: 5, 察觉: 5, 隐匿: 5, 调查: 4, 奥秘: 3, 游说: 4, 洞悉: 4 },
+      inventory: ['流风弯刀 (1d8+3)', '风语药剂', '星尘罗盘', '飞艇抓钩绳'],
+      gear: [
+        { id: 'inv_sa_lan_potion', name: '风语药剂', kind: 'consumable', uses: 2, maxUses: 2, effect: { type: 'heal_hp', notation: '2d4+2' } },
+        { id: 'inv_sa_lan_compass', name: '星尘罗盘', kind: 'tool', uses: 2, maxUses: 2, effect: { type: 'grant_bonus_die' } },
+        { id: 'inv_sa_lan_whistle', name: '铜哨信号', kind: 'tool', uses: 2, maxUses: 2, effect: { type: 'grant_momentum' } }
+      ],
+      conditions: [],
+      notes: '【高空突进与领航剑士】擅长荡绳跃过浮空断桥、抢占先手迎击云盗，并借助星尘罗盘校准航道。'
     },
     {
       id: 'inv_sa_chiyu',

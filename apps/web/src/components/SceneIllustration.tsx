@@ -4,6 +4,8 @@ export type SceneArtTheme =
   | 'train'
   | 'lighthouse'
   | 'acorn_bell'
+  | 'celadon_town'
+  | 'sky_ark'
   | 'dnd_ruins'
   | 'dnd_academy'
   | 'manor';
@@ -15,6 +17,8 @@ export function detectSceneArtTheme(
 ): SceneArtTheme {
   const corpus = `${campaignName} ${location}`;
   if (/星铜怀表|钟表|新手实训|储藏室/.test(corpus)) return 'tutorial';
+  if (/青瓷雨夜|永安典|青石烟雨|当铺|戏台回廊|樟木地库|青溪/.test(corpus)) return 'celadon_town';
+  if (/云海方舟|浮空城|信风号|风车悬桥|星象天文台|风暴核心锚室|苍穹遗庭/.test(corpus)) return 'sky_ark';
   if (/雾灯守望塔|灰岬|菲涅耳|海蚀洞|驳船屋/.test(corpus)) return 'lighthouse';
   if (/微光鼠堡|橡果钟|霜叶镇|水车磨坊|发条齿轮阁楼|猫头鹰旧巢|树根集市/.test(corpus)) return 'acorn_bell';
   if (/四〇四|404|实验楼|宿舍|校园|值班室|消防楼梯/.test(corpus)) return 'campus';
@@ -373,6 +377,61 @@ export function SceneIllustration({
           <circle cx="440" cy="140" r="2" />
         </g>
         <path d="M0 260 L0 194 Q 240 165 510 195 T 800 172 L800 260 Z" fill="#121c14" />
+      </svg>
+    );
+  }
+
+  if (theme === 'celadon_town') {
+    return (
+      <svg
+        viewBox="0 0 800 260"
+        preserveAspectRatio="xMidYMid slice"
+        className={`w-full h-full block ${className}`}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="celadonSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#0d181e" />
+            <stop offset="60%" stopColor="#172a30" />
+            <stop offset="100%" stopColor="#0f1b20" />
+          </linearGradient>
+          <radialGradient id="lanternRed" cx="72%" cy="48%" r="36%">
+            <stop offset="0%" stopColor="#ef4444" stopOpacity="0.48" />
+            <stop offset="100%" stopColor="#ef4444" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="800" height="260" fill="url(#celadonSky)" />
+        <rect width="800" height="260" fill="url(#lanternRed)" />
+        <path d="M0 260 L0 148 Q 140 132 280 166 Q 420 112 560 156 L800 140 L800 260 Z" fill="#0c1418" />
+        <ellipse cx="585" cy="112" rx="10" ry="14" fill="#f97316" opacity="0.82" />
+        <ellipse cx="645" cy="118" rx="10" ry="14" fill="#ef4444" opacity="0.78" />
+      </svg>
+    );
+  }
+
+  if (theme === 'sky_ark') {
+    return (
+      <svg
+        viewBox="0 0 800 260"
+        preserveAspectRatio="xMidYMid slice"
+        className={`w-full h-full block ${className}`}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="skyArkBg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#2c2432" />
+            <stop offset="55%" stopColor="#5a3e30" />
+            <stop offset="100%" stopColor="#1e1b24" />
+          </linearGradient>
+          <radialGradient id="skySun" cx="68%" cy="42%" r="48%">
+            <stop offset="0%" stopColor="#fcd34d" stopOpacity="0.52" />
+            <stop offset="100%" stopColor="#fcd34d" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="800" height="260" fill="url(#skyArkBg)" />
+        <rect width="800" height="260" fill="url(#skySun)" />
+        <ellipse cx="220" cy="215" rx="260" ry="52" fill="#e7d7c1" opacity="0.16" />
+        <ellipse cx="610" cy="210" rx="280" ry="56" fill="#fde68a" opacity="0.14" />
       </svg>
     );
   }
