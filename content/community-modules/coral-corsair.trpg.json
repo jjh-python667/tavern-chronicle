@@ -1,0 +1,655 @@
+{
+  "id": "mod_comm_coral_corsair",
+  "version": "1.0.0",
+  "title": "珊瑚海盗王：沉没星辰号的藏宝图",
+  "subtitle": "热血奇幻群岛海盗 · D&D 5e 开黑短团",
+  "recommendedPlayers": "2-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["D&D 5e", "海盗", "群岛", "热血奇幻", "开黑"],
+  "rulesetPackId": "dnd5e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "自由港的晨雾里，半沉的星辰号又露出了桅顶。珊瑚海盗王赤潮要在涨潮前抢走藏宝图，而你们这支临时拼起来的甲板小队决定先一步钻进船长舱，把图送到该去的地方。",
+  "openingNarration": "自由港栈桥被朝阳染成珊瑚色。港务官玛拉把一张被海水泡软的悬赏拍在缆桩上：「星辰号的藏宝图还在船长舱。赤潮的快船已经绕过外礁，涨潮一到，海蚀洞就会被封死。」你们四个刚结成一艘小船的船员，钩索、圣徽、战斧和星图同时亮了起来。",
+  "scene": {
+    "location": "自由港栈桥",
+    "time": "珊瑚海黎明 · 涨潮前",
+    "tension": "热血出海"
+  },
+  "characterCard": {
+    "id": "char_coral_dm",
+    "name": "地下城主 · 珊瑚海",
+    "description": "一片挂满帆与珊瑚的奇幻群岛。宝藏是真的，涨潮是真的，海盗王也是真的，但胜利靠的是配合而不是屠杀。",
+    "personality": "豪迈、画面快、鼓励登船、抛绳和互相掩护。检定用 d20 加值对 DC。",
+    "scenario": "一支四人船员赶在涨潮与赤潮舰队之前，从星辰号取出藏宝图并决定它的归宿。",
+    "firstMes": "自由港栈桥被朝阳染成珊瑚色。玛拉拍下悬赏：星辰号的藏宝图还在，赤潮的快船已经绕过外礁。",
+    "mesExample": "",
+    "narrativeGuidance": "轮流给游荡者探路、牧师撑住队友、战士顶在甲板上、法师解读星象。未解锁的秘密不要说破，也不要替玩家决定藏宝图最后交给谁。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "hero_coral_tide",
+      "name": "潮歌·银钩",
+      "occupation": "半精灵航海游荡者 (Lv.2)",
+      "hp": 18,
+      "maxHp": 18,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 14,
+      "ac": 15,
+      "level": 2,
+      "tempHp": 0,
+      "hitDice": { "current": 2, "max": 2, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["敏捷", "智力"],
+      "attributes": { "力量": 10, "敏捷": 17, "体质": 14, "智力": 12, "感知": 13, "魅力": 14 },
+      "skills": {
+        "隐匿": 7,
+        "察觉": 5,
+        "调查": 5,
+        "巧手": 5,
+        "运动": 4,
+        "游说": 4,
+        "近战攻击": 5,
+        "洞悉": 3,
+        "奥秘": 1,
+        "医药": 1
+      },
+      "inventory": ["登船钩索", "防风提灯", "治疗药水", "短剑", "皮甲"],
+      "gear": [
+        {
+          "id": "hero_coral_tide_lamp",
+          "name": "防风提灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "hero_coral_tide_potion",
+          "name": "治疗药水",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "heal_hp", "notation": "2d4+2" }
+        },
+        {
+          "id": "hero_coral_tide_hook",
+          "name": "登船钩索",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_bonus_die" }
+        }
+      ],
+      "conditions": [],
+      "notes": "【探路与登船】力量 10、敏捷 17、体质 14、智力 12、感知 13、魅力 14。熟练加值 +2。护甲 15，生命 18，生命骰 2d8，豁免熟练敏捷与智力。非法术职业，无法术位。隐匿 +7，负责摸进船长舱和昏暗海蚀洞。"
+    },
+    {
+      "id": "hero_coral_storm",
+      "name": "岚祈",
+      "occupation": "人类风暴牧师 (Lv.2)",
+      "hp": 18,
+      "maxHp": 18,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 12,
+      "ac": 16,
+      "level": 2,
+      "tempHp": 0,
+      "hitDice": { "current": 2, "max": 2, "die": "1d8" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["感知", "魅力"],
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "力量": 14, "敏捷": 10, "体质": 14, "智力": 12, "感知": 16, "魅力": 13 },
+      "skills": {
+        "医药": 5,
+        "洞悉": 5,
+        "察觉": 5,
+        "奥秘": 4,
+        "运动": 4,
+        "游说": 3,
+        "调查": 3,
+        "近战攻击": 4,
+        "隐匿": 0
+      },
+      "inventory": ["风暴圣徽", "防风提灯", "治疗药水", "鳞甲", "疗伤术"],
+      "gear": [
+        {
+          "id": "hero_coral_storm_lamp",
+          "name": "防风提灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "hero_coral_storm_potion",
+          "name": "治疗药水",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "heal_hp", "notation": "2d4+2" }
+        },
+        {
+          "id": "hero_coral_storm_emblem",
+          "name": "风暴圣徽",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_momentum" }
+        }
+      ],
+      "conditions": [],
+      "notes": "【治疗与呼风】力量 14、敏捷 10、体质 14、智力 12、感知 16、魅力 13。熟练加值 +2。护甲 16，生命 18，生命骰 2d8，豁免熟练感知与魅力。1 环法术位 3/3，可施放疗伤术与雷鸣波。负责把倒地的船员拉起来。"
+    },
+    {
+      "id": "hero_coral_anchor",
+      "name": "铁锚·布洛克",
+      "occupation": "人类甲板战士 (Lv.2)",
+      "hp": 22,
+      "maxHp": 22,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 11,
+      "ac": 17,
+      "level": 2,
+      "tempHp": 0,
+      "hitDice": { "current": 2, "max": 2, "die": "1d10" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["力量", "体质"],
+      "attributes": { "力量": 16, "敏捷": 13, "体质": 16, "智力": 10, "感知": 12, "魅力": 10 },
+      "skills": {
+        "近战攻击": 5,
+        "运动": 5,
+        "察觉": 3,
+        "洞悉": 3,
+        "调查": 2,
+        "游说": 2,
+        "隐匿": 1,
+        "医药": 1,
+        "奥秘": 0
+      },
+      "inventory": ["登船战斧", "防风提灯", "治疗药水", "烟雾弹", "链甲"],
+      "gear": [
+        {
+          "id": "hero_coral_anchor_lamp",
+          "name": "防风提灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "hero_coral_anchor_potion",
+          "name": "治疗药水",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "heal_hp", "notation": "2d4+2" }
+        },
+        {
+          "id": "hero_coral_anchor_smoke",
+          "name": "烟雾弹",
+          "kind": "consumable",
+          "uses": 1,
+          "maxUses": 1,
+          "effect": { "type": "grant_bonus_die" }
+        }
+      ],
+      "conditions": [],
+      "notes": "【甲板前排】力量 16、敏捷 13、体质 16、智力 10、感知 12、魅力 10。熟练加值 +2。护甲 17，生命 22，生命骰 2d10，豁免熟练力量与体质。非法术职业，无法术位。近战攻击 +5，适合挡在舱门和浅滩最前面。"
+    },
+    {
+      "id": "hero_coral_star",
+      "name": "北辰",
+      "occupation": "高等精灵星象法师 (Lv.2)",
+      "hp": 14,
+      "maxHp": 14,
+      "san": 0,
+      "maxSan": 0,
+      "mp": 0,
+      "maxMp": 0,
+      "luck": 13,
+      "ac": 12,
+      "level": 2,
+      "tempHp": 0,
+      "hitDice": { "current": 2, "max": 2, "die": "1d6" },
+      "deathSaves": { "successes": 0, "failures": 0 },
+      "savingThrowProficiencies": ["智力", "感知"],
+      "spellSlots": { "1": { "current": 3, "max": 3 } },
+      "attributes": { "力量": 8, "敏捷": 14, "体质": 14, "智力": 17, "感知": 13, "魅力": 12 },
+      "skills": {
+        "奥秘": 5,
+        "调查": 5,
+        "察觉": 3,
+        "洞悉": 3,
+        "游说": 3,
+        "隐匿": 2,
+        "运动": 1,
+        "近战攻击": 1,
+        "医药": 1
+      },
+      "inventory": ["星象罗盘", "防风提灯", "治疗药水", "法师书", "侦测魔法"],
+      "gear": [
+        {
+          "id": "hero_coral_star_lamp",
+          "name": "防风提灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": { "type": "clear_darkness" }
+        },
+        {
+          "id": "hero_coral_star_potion",
+          "name": "治疗药水",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "heal_hp", "notation": "2d4+2" }
+        },
+        {
+          "id": "hero_coral_star_compass",
+          "name": "星象罗盘",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": { "type": "grant_bonus_die" }
+        }
+      ],
+      "conditions": [],
+      "notes": "【星图与解谜】力量 8、敏捷 14、体质 14、智力 17、感知 13、魅力 12。熟练加值 +2。护甲 12，生命 14，生命骰 2d6，豁免熟练智力与感知。1 环法术位 3/3，可施放侦测魔法与法师护甲。生命偏低，站在战士后面读星锁。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_coral_lookout_ai",
+      "name": "瞭望手小贝",
+      "roleHint": "蹲在栈桥桅杆上的少年水手，负责喊潮位，不替船长做决定。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_quay",
+      "name": "自由港栈桥",
+      "aliases": ["栈桥", "自由港", "码头"],
+      "connectedTo": ["loc_shoal", "loc_cabin"],
+      "publicDescription": "缆绳、鱼箱和珊瑚色帆布挤在一起。外礁方向已经能看见赤潮的黑帆，近处半沉的星辰号桅杆从浅滩里伸出来。",
+      "tensionHint": "出海前的喧闹",
+      "gmNotes": "玛拉守在缆桩旁。半幅海图夹在悬赏告示背面，她还没决定要不要交给这支新船员。"
+    },
+    {
+      "id": "loc_shoal",
+      "name": "珊瑚礁浅滩",
+      "aliases": ["浅滩", "珊瑚礁", "外礁"],
+      "connectedTo": ["loc_quay", "loc_cabin", "loc_cave"],
+      "publicDescription": "齐膝的清澈海水下面是粉色珊瑚。一盏倒在礁石上的旧航标灯还在滴水，潮线已经爬到灯座的第二道刻痕。",
+      "tensionHint": "涨潮在往上爬",
+      "gmNotes": "航标灯的刻度对应海蚀洞还能走的时间。赤潮的侦察艇会从这里靠近，但此刻人还没上岸。"
+    },
+    {
+      "id": "loc_cabin",
+      "name": "半沉船长舱",
+      "aliases": ["船长舱", "星辰号", "沉船"],
+      "connectedTo": ["loc_quay", "loc_shoal", "loc_cave"],
+      "publicDescription": "星辰号的后甲板斜插在礁上，船长舱的门只剩半扇露出水面。里面的航海桌还干着，骨笛坐在桌边，手里攥着一本没有封面的日志。",
+      "tensionHint": "船身轻响",
+      "gmNotes": "日志夹层有海蚀洞的铜钥匙。骨笛知道星锁，但要先确认来的人不是赤潮的人。"
+    },
+    {
+      "id": "loc_cave",
+      "name": "潮汐海蚀洞",
+      "aliases": ["海蚀洞", "洞穴", "潮汐洞"],
+      "connectedTo": ["loc_shoal", "loc_cabin", "loc_vault"],
+      "lockedByClueId": "clue_cabin_log",
+      "publicDescription": "洞口一进水就灭掉所有火把。壁上的星象是刻进去的，只有提灯贴得很近才看得清。这是整条路上最黑的一段。",
+      "tensionHint": "完全昏暗的潮汐节点",
+      "gmNotes": "昏暗节点。未照明时目视检定受罚。壁刻分成两路：一道星锁通向宝库，一道退潮缝可以再回到浅滩。停电命运卡会把这里打成伸手不见五指。"
+    },
+    {
+      "id": "loc_vault",
+      "name": "星辰号宝库",
+      "aliases": ["宝库", "星锁", "藏宝室"],
+      "connectedTo": ["loc_cave"],
+      "lockedByClueId": "clue_vault_code",
+      "publicDescription": "海蚀洞尽头的圆形舱室还保持着干燥。三枚珊瑚星嵌在门楣上，中央石台上摊着一卷用油布裹着的藏宝图，图角压着星辰号的旧船长印。",
+      "tensionHint": "星锁待启",
+      "gmNotes": "星锁按壁刻的三颗星顺序转开。图可以交回自由港，也可以用来趁涨潮把船拖出礁石。两条都是活路。"
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_tide",
+      "title": "涨潮封洞",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "潮水漫过海蚀洞口。再进宝库会变得极难，必须立刻选定藏宝图的去向。"
+    },
+    {
+      "id": "clk_corsair",
+      "title": "赤潮舰队合围",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "坏结局伏笔：赤潮的快船堵住自由港出口。若船员尚未选定去路，藏宝图会被海盗王夺走，星辰号留在礁上。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_coral_mara",
+      "name": "港务官玛拉",
+      "attitude": "wary",
+      "locationId": "loc_quay",
+      "publicSummary": "戴着珊瑚耳环的港务官，把悬赏拍得很响，眼睛却一直望着外礁的黑帆。",
+      "personality": "说话像敲船钟，先问你们站哪一边，再肯多给半句航路。",
+      "favoredSkills": ["游说", "洞悉", "察觉"],
+      "memories": ["把悬赏交给了这支新船员", "不肯当着码头的人说出洞口"],
+      "secretHint": "她袖口别着半幅没盖港印的航路抄件，抄件背面只画了浅滩第二道潮线。",
+      "gmAgenda": "她想让藏宝图回到自由港账房，用来换赤潮撤走黑帆，而不是再惹起一场海战。"
+    },
+    {
+      "id": "npc_coral_redtide",
+      "name": "珊瑚海盗王赤潮",
+      "attitude": "wary",
+      "locationId": "loc_shoal",
+      "publicSummary": "站在侦察艇船头的高大海盗，红围巾被风吹直，大声邀请你们把图交出来换一条安全航道。",
+      "personality": "笑声大，许诺也大。被认真对待时会收起刀，改用条件谈。",
+      "favoredSkills": ["游说", "洞悉", "运动"],
+      "memories": ["喊过一句可以用航道换图", "还没有下令开火"],
+      "secretHint": "他腰间的防水筒里有星辰号旧航线的另一半，缺的是船长舱那一页。",
+      "gmAgenda": "他要的是能带舰队离开珊瑚海的完整航线。若船员提议分享浅滩退路，他可以暂时停船。"
+    },
+    {
+      "id": "npc_coral_bone",
+      "name": "大副骨笛",
+      "attitude": "neutral",
+      "locationId": "loc_cabin",
+      "publicSummary": "星辰号上还活着的大副，笛子挂在脖子上，守着干燥的航海桌，谁碰日志他就敲桌面。",
+      "personality": "话少，但一听到有人把星座名字念对，就会把笛子让开。",
+      "favoredSkills": ["奥秘", "洞悉", "游说"],
+      "memories": ["还守着船长留下的航海桌", "不肯把日志直接递出去"],
+      "secretHint": "日志内封用炭笔写着三颗星的转动顺序，顺序只在海蚀洞的壁刻上对得齐。",
+      "gmAgenda": "他希望有人把星辰号趁这轮涨潮拖离礁石，让船再响一次汽笛，而不是只拿走图就走。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_dock_chart",
+      "title": "栈桥悬赏背面的半幅海图",
+      "summary": "悬赏纸背粘着半幅星辰号航图，画到浅滩就断了，断口标着一道还在上涨的潮线。",
+      "triggerCondition": "在自由港栈桥查看悬赏、缆桩或玛拉手边的纸",
+      "check": {
+        "keywords": ["悬赏", "海图", "栈桥", "缆桩", "告示"],
+        "skills": ["察觉", "调查"],
+        "difficulty": "regular",
+        "locationId": "loc_quay",
+        "clockDelta": { "clockId": "clk_tide", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_shoal_beacon",
+      "title": "浅滩航标上的潮汐刻度",
+      "summary": "倒在珊瑚上的航标灯刻着两道潮线。第二道一旦被水漫过，海蚀洞的退路就只剩很短一段时间。",
+      "triggerCondition": "在珊瑚礁浅滩检查航标灯或潮线",
+      "check": {
+        "keywords": ["航标", "潮线", "浅滩", "灯", "珊瑚"],
+        "skills": ["察觉", "奥秘"],
+        "difficulty": "regular",
+        "locationId": "loc_shoal"
+      }
+    },
+    {
+      "id": "clue_cabin_log",
+      "title": "船长日志与海蚀洞铜钥",
+      "summary": "航海日志的夹层别着一把铜钥匙，页边写着海蚀洞可以进，宝库的门不在这间舱里。",
+      "triggerCondition": "在半沉船长舱翻日志或请骨笛让开航海桌",
+      "check": {
+        "keywords": ["日志", "铜钥匙", "船长舱", "航海桌", "骨笛"],
+        "skills": ["调查", "游说", "奥秘"],
+        "difficulty": "regular",
+        "locationId": "loc_cabin",
+        "revealsLocationId": "loc_cave",
+        "clockDelta": { "clockId": "clk_corsair", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_cave_stars",
+      "title": "昏暗海蚀洞的星象壁刻",
+      "summary": "提灯照近后，洞壁上的三颗星排成一条会转弯的线，一股指向宝库门楣，一股指回浅滩的退潮缝。",
+      "triggerCondition": "在潮汐海蚀洞用提灯查看壁刻",
+      "check": {
+        "keywords": ["壁刻", "星象", "海蚀洞", "提灯", "三颗星"],
+        "skills": ["调查", "奥秘", "察觉"],
+        "difficulty": "regular",
+        "locationId": "loc_cave",
+        "requiresAny": ["clue_dock_chart", "clue_shoal_beacon"]
+      }
+    },
+    {
+      "id": "clue_vault_code",
+      "title": "宝库星锁的转动顺序",
+      "summary": "把船长日志里的铜钥线索和壁刻对齐后，门楣上的三枚珊瑚星要按壁刻的转弯顺序转动，宝库才会开。",
+      "triggerCondition": "在潮汐海蚀洞对照日志与星象壁刻",
+      "check": {
+        "keywords": ["星锁", "门楣", "顺序", "珊瑚星", "转动"],
+        "skills": ["奥秘", "调查"],
+        "difficulty": "regular",
+        "locationId": "loc_cave",
+        "requiresAll": ["clue_cabin_log", "clue_cave_stars"],
+        "revealsLocationId": "loc_vault"
+      }
+    },
+    {
+      "id": "clue_ending_share",
+      "title": "结局 · 把藏宝图交回自由港",
+      "summary": "油布图在栈桥的阳光下展开。玛拉盖上港印，赤潮的黑帆调转方向，自由港用一条公开航道换走了这场围港。",
+      "triggerCondition": "在星辰号宝库取走藏宝图并决定交回自由港",
+      "check": {
+        "keywords": ["藏宝图", "自由港", "交还", "港印", "航道"],
+        "verbs": ["交", "还", "盖印", "展开", "换"],
+        "skills": ["游说", "洞悉"],
+        "difficulty": "regular",
+        "locationId": "loc_vault",
+        "requiresAll": ["clue_vault_code", "clue_dock_chart"]
+      }
+    },
+    {
+      "id": "clue_ending_sail",
+      "title": "结局 · 趁涨潮拖离星辰号",
+      "summary": "藏宝图上的退潮缝对准了浅滩第二道潮线。你们拴上钩索，涨潮把星辰号托离珊瑚，汽笛响过自由港。",
+      "triggerCondition": "在星辰号宝库用藏宝图标定退潮缝并拖船离礁",
+      "check": {
+        "keywords": ["拖船", "涨潮", "钩索", "离礁", "汽笛"],
+        "verbs": ["拖", "拉", "起锚", "离礁", "鸣笛"],
+        "skills": ["运动", "近战攻击"],
+        "difficulty": "regular",
+        "locationId": "loc_vault",
+        "requiresAll": ["clue_vault_code", "clue_shoal_beacon"]
+      }
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_coral_chart_tide",
+      "title": "半幅海图和潮线是不是同一条路",
+      "requiredClueIds": ["clue_dock_chart", "clue_shoal_beacon"],
+      "hint": "把栈桥那半幅海图的断口，和浅滩航标上的潮线刻度叠在一起。",
+      "summary": "海图断在浅滩，航标的第二道潮线正好补上缺口，下面还有一条没画完的洞。",
+      "unlockClueId": "clue_cave_stars",
+      "unlockClueTitle": "洞壁上会转弯的星",
+      "unlockClueSummary": "补全后的航线尽头是海蚀洞壁上那三颗会转弯的星。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_coral_stars_lock",
+      "title": "壁刻和船长日志能不能打开星锁",
+      "requiredClueIds": ["clue_cave_stars", "clue_cabin_log"],
+      "hint": "用船长日志夹层的记录，对照海蚀洞壁上那条转弯的星线。",
+      "summary": "铜钥匙只负责进洞。壁刻的转弯顺序才是宝库门楣要转的那三下。",
+      "unlockClueId": "clue_vault_code",
+      "unlockClueTitle": "门楣上的三下转动",
+      "unlockClueSummary": "按壁刻的转弯顺序去转珊瑚星，干燥的宝库就会打开。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_tide", "delta": 1 }
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "珊瑚海与自由港公开世界书",
+      "keys": ["自由港", "珊瑚", "星辰号", "海盗", "涨潮", "藏宝图"],
+      "content": "珊瑚海的自由港靠潮汐和帆船活着。星辰号是一艘传说中的导航船，半沉在港外珊瑚礁上。D&D 5e 用 1d20 加技能加值对比难度，常规 DC 12、困难 DC 15。治疗药水、短休生命骰和 1 环法术位都能把人拉回甲板上。本局强调登船、配合和两条都能赢的结局。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 120,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】悬赏背面的断图",
+      "keys": ["悬赏", "海图", "栈桥"],
+      "content": "SECRET_CORAL_CHART: 半幅海图是玛拉私下留下的，断口对准浅滩而不是宝库。不要在玩家翻到纸背之前说出断口的含义。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_dock_chart",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】航标第二道潮线",
+      "keys": ["航标", "潮线", "浅滩"],
+      "content": "SECRET_CORAL_TIDE: 第二道刻痕被水漫过时，海蚀洞还剩一次进出的机会。这是计时，不是陷阱伤害。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_shoal_beacon",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】铜钥匙只开洞口",
+      "keys": ["日志", "铜钥匙", "船长舱"],
+      "content": "SECRET_CORAL_LOG: 铜钥匙打开潮汐海蚀洞，打不开宝库。骨笛会在交涉或搜查成功后自己让开航海桌。此线索解锁昏暗海蚀洞。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_cabin_log",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】昏暗壁刻的两股方向",
+      "keys": ["壁刻", "海蚀洞", "三颗星"],
+      "content": "SECRET_CORAL_STARS: 潮汐海蚀洞是昏暗节点。壁刻一股向宝库，一股回浅滩，两条都通。未点灯时目视检定受罚，防风提灯可以驱暗。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_cave_stars",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】珊瑚星的转法",
+      "keys": ["星锁", "门楣", "顺序"],
+      "content": "SECRET_CORAL_LOCK: 按壁刻转弯的顺序转动三枚珊瑚星，宝库门无伤打开。转错只会卡住，不会喷火。此线索解锁星辰号宝库。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_vault_code",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局甲 · 图归自由港",
+      "keys": ["藏宝图", "港印", "航道"],
+      "content": "SECRET_CORAL_END_SHARE: 把图交回自由港并盖港印，赤潮接受公开航道并撤走黑帆。这是交图结局。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ending_share",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】结局乙 · 拖船离礁",
+      "keys": ["拖船", "汽笛", "离礁"],
+      "content": "SECRET_CORAL_END_SAIL: 用图上的退潮缝拴住钩索，涨潮把星辰号托离珊瑚。这是救船结局。若赤潮舰队的合围先走完而无人选定去路，则改走坏结局：图被夺走，船留在礁上。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_ending_sail",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "dest_coral_blackout",
+      "ruleset": "dnd5e-subset",
+      "kind": "hazard",
+      "title": "潮水扑灭了所有火把",
+      "subtitle": "珊瑚海盗王 · 昏暗",
+      "description": "一进潮汐海蚀洞，浪头浇灭了火把。壁上的星只剩提灯还能照到，脚下水已经没过脚踝。",
+      "effectHint": "举起防风提灯，或抓住绳索贴着洞壁走。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "coral_raise_lantern",
+          "label": "举起防风提灯",
+          "skill": "察觉",
+          "odds": "1d20 + 察觉 ≥ DC 12",
+          "cost": "灯油少一截",
+          "payoff": "照清壁刻，势头 +1",
+          "difficulty": "regular",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "coral_grip_rope",
+          "label": "抓住绳索贴壁走",
+          "skill": "运动",
+          "odds": "1d20 + 运动 ≥ DC 12",
+          "cost": "暂时看不清星序",
+          "payoff": "没人走散，羁绊 +1",
+          "difficulty": "regular",
+          "successBond": 1,
+          "failureHp": -1
+        }
+      ]
+    },
+    {
+      "id": "dest_coral_rum",
+      "ruleset": "dnd5e-subset",
+      "kind": "interlude",
+      "title": "船长舱里最后一桶朗姆",
+      "subtitle": "珊瑚海盗王 · 分支",
+      "description": "半沉的船长舱里还滚着一桶没开封的朗姆酒。桶比人少，骨笛的笛子刚好响了一声，像在问你们分不分。",
+      "effectHint": "分给湿透的船员，或自己喝一口再去对星图。",
+      "choices": [
+        {
+          "id": "coral_share_rum",
+          "label": "把朗姆分给船员",
+          "skill": "游说",
+          "odds": "1d20 + 游说 ≥ DC 12",
+          "cost": "你还是有点冷",
+          "payoff": "队伍缓过来，生命 +2、羁绊 +1",
+          "difficulty": "regular",
+          "successHp": 2,
+          "successBond": 1
+        },
+        {
+          "id": "coral_read_stars",
+          "label": "自己喝一口再对星图",
+          "skill": "洞悉",
+          "odds": "1d20 + 洞悉 ≥ DC 12",
+          "cost": "同伴还在滴水",
+          "payoff": "你先看清下一颗星，势头 +1",
+          "difficulty": "regular",
+          "successMomentum": 1,
+          "failureLuck": -1
+        }
+      ]
+    }
+  ]
+}
