@@ -222,9 +222,9 @@ export function WelcomeHallModal({
               <GraduationCap className={`w-4 h-4 mt-0.5 shrink-0 ${beginnerMode ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`} />
               <div className="min-w-0">
                 <div className="font-semibold text-[var(--text-main)] flex items-center gap-1.5">
-                  <span>我是跑团新手 · 沉浸剧场模式</span>
+                  <span>我是跑团新手<span className="hidden sm:inline"> · 沉浸剧场模式</span></span>
                   {beginnerMode && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[10px] font-bold">
+                    <span className="hidden sm:inline px-1.5 py-0.2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[10px] font-bold">
                       已选
                     </span>
                   )}
@@ -248,9 +248,9 @@ export function WelcomeHallModal({
               <Swords className={`w-4 h-4 mt-0.5 shrink-0 ${!beginnerMode ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`} />
               <div className="min-w-0">
                 <div className="font-semibold text-[var(--text-main)] flex items-center gap-1.5">
-                  <span>我是老手 / KP · 完整桌面</span>
+                  <span>我是老手 / KP<span className="hidden sm:inline"> · 完整桌面</span></span>
                   {!beginnerMode && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[10px] font-bold">
+                    <span className="hidden sm:inline px-1.5 py-0.2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[10px] font-bold">
                       已选
                     </span>
                   )}

@@ -834,8 +834,10 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                       </div>
 
                       {mod.presetInvestigators.length > 0 && (
-                        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2 space-y-1">
-                          <div className="text-[10px] font-semibold text-[var(--text-muted)]">可认领角色</div>
+                        <details className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2 space-y-1">
+                          <summary className="cursor-pointer text-xs font-semibold text-[var(--text-main)]">
+                            可认领角色 · {mod.presetInvestigators.length} 人
+                          </summary>
                           <div className="space-y-1">
                             {mod.presetInvestigators.map((p) => (
                               <div key={p.id} className="text-[10px] leading-snug text-[var(--text-muted)]">
@@ -845,7 +847,10 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                               </div>
                             ))}
                           </div>
-                        </div>
+                        </details>
+                      )}
+                      {mod.id === 'mod_orpheus_zero_second' && (
+                        <p className="text-xs text-[var(--accent)]">首开推荐「剧情沉浸」· 自动展开打孔卡差异，方便双轨对表。</p>
                       )}
                     </div>
 
