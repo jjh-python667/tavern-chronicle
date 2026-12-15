@@ -1592,7 +1592,13 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
           return { id: 'ollama', label: 'Ollama 本地', baseUrl, status: 'offline', models: [], hint: `服务异常 (HTTP ${res.status})` };
         }
         const json = (await res.json()) as { models?: Array<{ name?: string }> };
-        const models = (json.models ?? []).map((m) => String(m.name ?? '')).filter(Boolean);
+        const isEmbeddingModel = (name: string) =>
+          /(?:^|[:/_-])(?:bge-|nomic-embed|mxbai-embed|all-minilm|snowflake-arctic-embed|embed|rerank)/i.test(name);
+        const isVisionModel = (name: string) => /(?:^|[-_])vl(?:[:_-]|$)|llava|bakllava|minicpm-v/i.test(name);
+        const models = (json.models ?? [])
+          .map((m) => String(m.name ?? '').trim())
+          .filter((name) => Boolean(name) && !isEmbeddingModel(name))
+          .sort((a, b) => Number(isVisionModel(a)) - Number(isVisionModel(b)));
         return {
           id: 'ollama',
           label: 'Ollama 本地',

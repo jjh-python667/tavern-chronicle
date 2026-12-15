@@ -532,12 +532,17 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                     key={p.label}
                     type="button"
                     onClick={() => {
+                      const isLocalPreset = p.baseUrl.includes('127.0.0.1:11434') || p.baseUrl.includes('127.0.0.1:1234');
+                      const nextCtx = isLocalPreset ? Math.min(form.contextWindowTokens, 8192) : form.contextWindowTokens;
                       if (p.clearKey || p.baseUrl !== form.baseUrl) savedApiKeyRef.current = '';
                       setForm({
                         ...form,
                         provider: p.provider,
                         baseUrl: p.baseUrl,
                         model: p.model,
+                        contextWindowTokens: nextCtx,
+                        maxOutputTokens: Math.min(form.maxOutputTokens, Math.max(256, nextCtx - 2048)),
+                        ...(isLocalPreset && (form.frequencyPenalty ?? 0) > 0.3 ? { frequencyPenalty: 0 } : {}),
                         ...(p.clearKey || p.baseUrl !== form.baseUrl ? { apiKey: '' } : {})
                       });
                       setRemoteModels([]);
@@ -771,9 +776,22 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                                   key={m}
                                   type="button"
                                   onClick={() => {
-                                    setForm(prev => showDualModel && remoteTarget === 'gmIntent'
-                                      ? { ...prev, gmIntentProvider: 'openai-compat', gmIntentBaseUrl: rt.baseUrl, gmIntentApiKey: undefined, gmIntentModel: m }
-                                      : { ...prev, provider: 'openai-compat', baseUrl: rt.baseUrl, apiKey: '', model: m });
+                                    setForm(prev => {
+                                      if (showDualModel && remoteTarget === 'gmIntent') {
+                                        return { ...prev, gmIntentProvider: 'openai-compat', gmIntentBaseUrl: rt.baseUrl, gmIntentApiKey: undefined, gmIntentModel: m };
+                                      }
+                                      const nextCtx = Math.min(prev.contextWindowTokens, 8192);
+                                      return {
+                                        ...prev,
+                                        provider: 'openai-compat',
+                                        baseUrl: rt.baseUrl,
+                                        apiKey: '',
+                                        model: m,
+                                        contextWindowTokens: nextCtx,
+                                        maxOutputTokens: Math.min(prev.maxOutputTokens, Math.max(256, nextCtx - 2048)),
+                                        ...((prev.frequencyPenalty ?? 0) > 0.3 ? { frequencyPenalty: 0 } : {})
+                                      };
+                                    });
                                     setTestResult(null);
                                   }}
                                   className="px-2 py-0.5 rounded-md border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 font-mono text-[11px] cursor-pointer"

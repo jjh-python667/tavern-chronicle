@@ -29,7 +29,7 @@ import { ForbiddenError, NotFoundError, Repository, RevisionConflictError, Valid
 import type { IntentProposal, LlmAdapter } from '../llm/adapter.js';
 import { stripThinkTags } from '../llm/adapter.js';
 import { canSkipRedundantJudgeCall, prepareIntent, type Consequence } from './intent.js';
-import { resolveAdapters } from '../llm/factory.js';
+import { resolveAdapters, resolveContextWindowForRole } from '../llm/factory.js';
 import type { RealtimeHub } from '../realtime/hub.js';
 
 export interface SsePacket {
@@ -213,7 +213,13 @@ export class TurnOrchestrator {
           characterCard,
           audience: 'public_narrator',
           purpose: 'narrate',
-          tokenLimit: Math.min(params.settings.contextWindowTokens, 8192),
+          tokenLimit: Math.min(
+            resolveContextWindowForRole(
+              params.settings,
+              isSingleModelPreset(params.settings) ? 'narrator' : 'gmIntent'
+            ),
+            8192
+          ),
           maxOutputTokens: Math.min(320, params.settings.maxOutputTokens),
           latestUserInput:
             '[后台记忆压缩任务] 请将以上已公开的剧情进展、已确认线索、关键 NPC 互动与未解悬念浓缩为 120~220 字的客观中文前情摘要（严禁编造或剧透未公开信息，不要复述属性数值）。'
@@ -554,7 +560,7 @@ export class TurnOrchestrator {
             characterCard,
             audience: 'gm',
             purpose: 'intent',
-            tokenLimit: settings.contextWindowTokens,
+            tokenLimit: resolveContextWindowForRole(settings, 'gmIntent'),
             maxOutputTokens: Math.min(256, settings.maxOutputTokens),
             latestUserInput: parsed.text,
             userPersonaName: settings.userPersonaName,
@@ -780,7 +786,7 @@ export class TurnOrchestrator {
       characterCard,
       audience: 'public_narrator',
       purpose: 'narrate',
-      tokenLimit: settings.contextWindowTokens,
+      tokenLimit: resolveContextWindowForRole(settings, 'narrator'),
       maxOutputTokens: settings.maxOutputTokens,
       customSystemPrompt: settings.customSystemPrompt,
       userPersonaName: settings.userPersonaName,
@@ -930,7 +936,7 @@ export class TurnOrchestrator {
       characterCard,
       audience: 'public_narrator',
       purpose: 'narrate',
-      tokenLimit: settings.contextWindowTokens,
+      tokenLimit: resolveContextWindowForRole(settings, 'narrator'),
       maxOutputTokens: settings.maxOutputTokens,
       customSystemPrompt: settings.customSystemPrompt,
       userPersonaName: settings.userPersonaName,
@@ -1028,7 +1034,7 @@ export class TurnOrchestrator {
       characterCard,
       audience,
       purpose: 'narrate',
-      tokenLimit: settings.contextWindowTokens,
+      tokenLimit: resolveContextWindowForRole(settings, 'narrator'),
       maxOutputTokens: settings.maxOutputTokens,
       narrationLength: settings.narrationLength,
       narrationTone: settings.narrationTone,
@@ -1154,7 +1160,7 @@ export class TurnOrchestrator {
       characterCard,
       audience: 'public_narrator',
       purpose: 'narrate',
-      tokenLimit: settings.contextWindowTokens,
+      tokenLimit: resolveContextWindowForRole(settings, 'narrator'),
       maxOutputTokens: settings.maxOutputTokens,
       latestUserInput: `[AI 队友扮演请求] ${npcSeat.name}${npcSeat.roleHint ? `（人物设定：${npcSeat.roleHint}）` : ''}${params.prompt ? `: ${params.prompt}` : ' 根据当前局势以队友口吻简短发言并给出行动建议'}`
     });
@@ -1233,7 +1239,7 @@ export class TurnOrchestrator {
         characterCard,
         audience: 'public_narrator',
         purpose: 'narrate',
-        tokenLimit: settings.contextWindowTokens,
+        tokenLimit: resolveContextWindowForRole(settings, 'narrator'),
         maxOutputTokens: Math.min(500, settings.maxOutputTokens),
         latestUserInput:
           '[长团剧情纪要请求] 请基于以上公开线索、已确认正史与最近回合，提炼一份 150-250 字的紧凑客观前情纪要（严禁剧透未公开设定）。'
