@@ -138,7 +138,6 @@ export function ArtGalleryModal({
   const galleryRef = useDialogFocus(open);
   const lightboxRef = useDialogFocus(open && lightboxIdx !== null);
   const allEntries = useMemo(() => listArtGalleryEntries(), []);
-  // The gallery contains sample plates only. Campaign evidence is resolved in PlateView.
   const filtered = useMemo(
     () => (tab === 'all' ? allEntries : allEntries.filter((e) => e.category === tab)),
     [allEntries, tab]
@@ -278,7 +277,7 @@ export function ArtGalleryModal({
         </div>
 
         {/* Masonry-style Responsive Grid */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+        <div key={tab} className="flex-1 overflow-y-auto p-4 sm:p-5">
           <div
             className={`grid gap-3.5 ${
               tab === 'portrait'
@@ -293,12 +292,13 @@ export function ArtGalleryModal({
               >
                 <button
                   type="button"
+                  aria-label={'赏析 · ' + entry.title}
                   onClick={() => setLightboxIdx(idx)}
                   className={`relative w-full overflow-hidden bg-[var(--bg-app)] cursor-zoom-in block ${
                     entry.aspect === 'square' ? 'aspect-square' : 'aspect-video'
                   }`}
                 >
-                  {entry.engraved ? <Plate name={entry.id} className="w-full h-full object-cover"/> : <ArtworkImage
+                  {entry.engraved ? <Plate standee={entry.category === 'bestiary'} name={entry.id} className="w-full h-full object-cover"/> : <ArtworkImage
                     webp={entry.webp}
                     src={entry.src}
                     alt={entry.alt}
@@ -393,7 +393,7 @@ export function ArtGalleryModal({
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
-              {activeEntry.engraved ? <Plate name={activeEntry.id} className="max-w-full max-h-[65dvh] rounded-xl object-contain"/> : <ArtworkImage
+              {activeEntry.engraved ? <Plate standee={activeEntry.category === 'bestiary'} name={activeEntry.id} className="max-w-full max-h-[65dvh] rounded-xl object-contain"/> : <ArtworkImage
                 webp={activeEntry.webp}
                 src={activeEntry.src}
                 alt={activeEntry.alt}

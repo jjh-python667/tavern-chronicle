@@ -14,10 +14,11 @@ const renderers = {
 const cache = new Map<string, string>();
 let slots: Promise<string[]> | undefined;
 
-export function usePlate(plate?: Plate) {
-  const /* async decode */ [image, setImage] = useState<{ key: string; url: string }>();
+export function usePlate(plate?: Plate, standee = false) {
+  const key = plate && (standee ? plate.id + '_figure' : plate.id);
+  const [image, setImage] = useState<{ key: string; url: string }>();
   useEffect(() => {
-    if (!plate) return;
+    if (!plate || !key) return;
     let live = true;
     async function resolve(p: Plate) {
       const paths = await (slots ??= apiJson<string[]>('/api/artwork-slots').catch(() => []));
@@ -28,17 +29,17 @@ export function usePlate(plate?: Plate) {
         try { await test.decode(); return url; } catch { /* retry the next medium */ }
       }
       const library = await renderers[p.family]();
-      const svg = library.default(p.index + (p.family === 'npcs' ? 22 : 0));
+      const svg = library.default(p.index + (p.family === 'npcs' ? 22 : 0), standee);
       return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     }
-    if (!cache.has(plate.id)) void resolve(plate).then(url => {
-      cache.set(plate.id,url);
-      if (live) setImage({ key: plate.id, url });
+    if (!cache.has(key)) void resolve(plate).then(url => {
+      cache.set(key,url);
+      if (live) setImage({ key, url });
     });
-    else setImage({ key: plate.id, url: cache.get(plate.id)! });
+    else setImage({ key, url: cache.get(key)! });
     return () => { live = false; };
-  }, [plate]);
-  return plate && (cache.get(plate.id) ?? (image?.key === plate.id ? image.url : undefined));
+  }, [plate, key, standee]);
+  return key && (cache.get(key) ?? (image?.key === key ? image.url : undefined));
 }
 
 export function MonsterSeal({name,r}:{ name:string; r:number }) {
@@ -46,13 +47,13 @@ export function MonsterSeal({name,r}:{ name:string; r:number }) {
   return url ? <image href={url} x={-r} y={-r} width={r*2} height={r*2} style={{clipPath:'circle(49%)'}}/> : null;
 }
 
-export default function PlateView({name, family, className, inspect, clueId, fallback}:{
-  name?: string; family?: Family; className?: string; inspect?: boolean; clueId?: string; fallback?: React.ReactNode
+export default function PlateView({name, family, className, inspect, clueId, fallback, standee}:{
+  standee?: boolean; name?: string; family?: Family; className?: string; inspect?: boolean; clueId?: string; fallback?: React.ReactNode
 }) {
   const campaign = useAppStore(s => s.campaignState?.campaign.name);
   const clue = useAppStore(s => clueId ? s.campaignState?.projectedState.discoveredClues.find(c => c.id === clueId) : undefined);
   const plate = clueId ? (clue && findPlate(matchSample(clue), 'handouts')) : findPlate(name ?? '', family, campaign);
-  const url = usePlate(plate);
+  const url = usePlate(plate, standee);
   const [open, setOpen] = useState(false);
   const ref = useDialogFocus(open);
   useEffect(() => {

@@ -23,7 +23,19 @@ export default function portrait(i:number) {
   const chin = 116 + i%4*3, tilt = i%5-2;
   const face = 'M66 71C66 28 137 28 135 77L129 99Q123 '+chin+' 99 '+chin+'Q76 117 69 95Z';
   const bust = 'M27 153Q34 134 79 119L84 98H118L123 119Q165 131 173 153Q108 208 27 153Z';
-  const eye = path('M73 80Q83 74 93 81Q82 87 73 80 M71 74Q80 69 94 75',ink,.9)+oval(84,80,2.1,2.8,paper);
+  const eye = group('rotate('+[-12,6,1,11,-3][i%5]+' 83 81)',
+    path('M71 74Q80 '+(67+i%6)+' 94 75L81 72Z',ink,.9)+
+    path('M73 80Q83 '+(70+i%4)+' 93 81Q82 87 73 80',paper,1.2)+oval(82+i%4,80,3,3.6,ink)+oval(82,79,1,1,paper)+
+    path('M74 84Q81 89 89 85 M72 79L69 77','none',.65));
+  const profile = [1,2,5,6,9,12,15,17,19,23,25,26,29,32,35,38,42].includes(i);
+  const faceSide = path('M68 64Q75 33 113 40Q143 48 128 94L101 110Q94 122 74 116L71 105L67 101L70 96L60 93L69 76Z',paper)+
+    path('M86 57L124 68L101 107L75 116L94 97L90 87Z',hatch,0)+
+    path('M63 71Q59 38 99 32Q140 26 144 86L115 113L102 90L103 69L93 53Q81 64 63 71',ink)+
+    repeat(13,n=>path('M'+(66+n*2)+' 62Q104 '+(10+n*3)+' 138 '+(65+n*2),'none',.55,gold))+
+    oval(108,83,5,10)+path('M103 83Q113 73 108 87M68 93L74 92M68 101L82 100L72 104',ink,.9)+
+    group('translate(-3 -4)',eye)+
+    (cut==='long' ? oval(115,44,23,21,ink)+wheel(122,49,9)+path('M111 91L113 110L117 103Z',gold) : '');
+  const lips = ['M88 102Q100 108 112 101Q99 113 88 102','M88 104Q99 100 110 103','M89 102L99 101L112 103L99 106Z'][i%3];
   const lapel = coat==='mail'?'M29 151L40 125L80 116L100 166L57 145L70 169Z':
     coat==='silk'?'M43 133L76 113L110 156L91 180L65 136L54 169Z':'M34 153L56 124L77 112L99 170L58 143L68 165Z';
   const side = path(lapel,wash)+path(lapel,hatch,.6)+path('M45 152L63 131L93 163','none',1,gold);
@@ -37,12 +49,15 @@ export default function portrait(i:number) {
     tie:path('M78 124L100 134L121 124L118 146L100 138L82 146Z',ink),
     star:wheel(99,47,15,7)
   };
-  return print(path(hair[cut],ink)+path(hair[cut],hatch)+path(bust,wash)+path(bust,hatch)+
-    side+group('translate(200) scale(-1 1)',side)+
-    group('rotate('+tilt*2+' 100 98)',oval(68,87,6,11)+oval(133,87,6,11)+path(face,paper)+
+  const front = oval(68,87,6,11)+oval(133,87,6,11)+path(face,paper)+
     path('M104 62L132 64L128 99L111 116L97 116L114 100L105 89Z',hatch,0)+
     path('M61 78Q56 33 104 34Q149 34 137 84L124 63L121 73L106 51Q93 70 64 72Z',ink)+
     repeat(11,k=>path('M'+(60+k)+' 68q'+(18+k*2)+' -8 37 -'+(20+k),'none',.56,gold))+
-    eye+group('translate(200) scale(-1 1)',eye)+path('M99 81L94 95L102 96 M88 103Q98 106 111 102 M96 109H104','none',1.2)+
-    (cut==='metal'?wheel(99,86,33):'')+ornaments[accessory])+wheel(100,157,coat==='mail'?14:8,8),Number(tone));
+    eye+group('translate(200) scale(-1 1)',eye)+path('M99 81L94 95L102 96 M96 109H104','none',1.2)+path(lips,'#92462f',.65)+
+    (cut==='metal'?wheel(99,86,33):'');
+  return print(path(hair[cut],ink)+path(hair[cut],hatch)+path(bust,wash)+path(bust,hatch)+
+    side+group('translate(200) scale(-1 1)',side)+
+    group('rotate('+tilt*2+' 100 98)',profile ?
+      group(i%2 ? 'translate(200) scale(-1 1)' : '',faceSide+ornaments[accessory]) :
+      front+ornaments[accessory])+wheel(100,157,coat==='mail'?14:8,8),Number(tone));
 }

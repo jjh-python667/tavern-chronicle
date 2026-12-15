@@ -59,7 +59,7 @@ export default function BestiaryPanel({
         >
           <div className="min-w-0">
             <div className="font-semibold text-[11px] flex items-center gap-1.5">
-              <Plate inspect family="bestiary" name={tpl.id} className="size-10 rounded-full"/>
+              <Plate standee inspect family="bestiary" name={tpl.id} className="size-10 rounded-full"/>
               <span>{tpl.name}</span>
               <span className="px-1 rounded text-[10px]" style={{color: tpl.threat === '低危' ? 'var(--success)' : tpl.threat === '中危' ? 'var(--accent)' : 'var(--danger)'}}>
                 {tpl.threat}

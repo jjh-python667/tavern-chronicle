@@ -30,6 +30,11 @@ it('provides unique engraved fallbacks and paired slots for the entire collectio
     const svg = render[p.family](p.index + (p.family === 'npcs' ? 22 : 0));
     expect(svg.startsWith('<svg')).toBe(true);
     expect(svg).not.toMatch(/undefined|NaN/);
+    if (p.family === 'bestiary') {
+      const standee = monsters(p.index, true);
+      expect(standee).not.toMatch(/undefined|NaN/);
+      expect(standee === svg).toBe(false);
+    }
     art.add(svg);
   }
   expect(art.size).toBe(106);

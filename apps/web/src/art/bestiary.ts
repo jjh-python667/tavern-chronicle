@@ -13,7 +13,7 @@ const crowns = [
   'M15 42L85 74L99 33L122 68L184 36L158 114L132 117L153 160L100 180L47 160L68 117L42 114Z',
   'M37 157L30 115L53 97L49 60L78 45L98 19L123 45L151 60L147 97L170 115L163 157L100 179Z'
 ];
-export default function monster(i:number) {
+export default function monster(i:number, standee=false) {
   const mechanical = i===9 || i===11, skull = i===1 || i===7;
   const face = i===8?'M59 62L93 82L113 76L143 62L133 112L116 133L100 155L72 127Z':
     mechanical?'M59 80L100 52L141 80L134 124L100 148L66 124Z':
@@ -29,6 +29,31 @@ export default function monster(i:number) {
     i===5 ? path('M27 85L94 36H111L173 85Z',gold)+path('M27 85L94 36H111L173 85Z',hatch) :
     i===10 ? oval(80,95,20,15,hatch,gold)+oval(120,95,20,15,hatch,gold) :
     i===0 ? path('M88 42L100 28L112 42L100 53Z',ink)+oval(100,41,4,4,gold) : '';
-  return print(path(crowns[i],wash)+path(crowns[i],hatch)+path(face,skull || i===4 ? paper : wash)+
-    path('M100 56L129 70L137 111L111 144L100 148Z',hatch,0)+features+ornament,i);
+  const masks = [
+    path('M60 93Q79 60 100 54Q132 61 141 92L108 83L100 95L89 83Z',ink)+path('M62 104L100 127L140 104L115 150L100 156L79 145Z',wash),
+    oval(80,94,15,13,ink)+oval(121,91,15,12,ink)+oval(82,95,3,2,gold)+oval(120,93,3,2,gold),
+    oval(68,92,15,17,gold)+oval(67,92,8,12,ink)+oval(132,92,15,17,gold)+oval(131,92,8,12,ink),
+    path('M64 110Q61 136 99 168L92 135L135 165L134 107L111 119L100 151L90 116Z',wash)+oval(100,74,14,10,gold)+oval(100,74,4,9,ink),
+    path('M64 100Q82 83 98 103Q72 100 66 120Z M136 100Q118 83 102 103Q128 100 134 120Z','#af2726')+path('M82 119L100 123L119 117L110 140L94 144Z',paper)+path('M90 132L100 128L110 132L99 136Z','#b73825'),
+    path('M55 85H148L137 111L112 92L94 107L68 91Z',ink)+path('M74 96L84 101M116 99L126 94','none',2,'#8ecbbe'),
+    path('M98 90L81 115L111 116Z',wash)+path('M78 133L70 110L92 138ZM108 138L132 110L120 136Z',paper),
+    path('M49 83Q58 25 100 33Q145 30 151 83L102 77L96 93L91 78Z',wash)+wheel(100,56,13)+path('M82 120H119V140H82Z',paper)+repeat(6,k=>path('M'+(84+k*6)+' 121v18')),
+    path('M44 61L64 81L54 44ZM156 61L136 81L146 44Z',ink)+path('M94 98L75 130L100 153L127 130L106 98Z',wash)+path('M83 122Q100 118 117 122L100 136Z',ink),
+    path('M84 68L100 37L116 68L100 87Z','#70bccc'),
+    path('M60 112L144 108L112 156L79 142Z',wash)+path('M60 112L144 108L112 156L79 142Z',hatch),
+    wheel(100,65,15,8)
+  ];
+  const head = path(crowns[i],wash)+path(crowns[i],hatch)+path(face,skull || i===4 ? paper : wash)+
+    path('M100 56L129 70L137 111L111 144L100 148Z',hatch,0)+features+ornament+masks[i];
+  if (!standee) return print(head,i);
+  const base = oval(100,166,59,12,ink,gold)+oval(100,163,54,9,wash);
+  const cloak = ['M42 161L63 95L78 72L122 72L137 95L158 161L110 154L100 169L90 154Z',
+    'M57 162L78 131L53 90L86 75L110 83L142 94L122 126L153 163L117 164L99 134L80 162Z',
+    'M44 170Q81 114 56 83L131 73Q129 132 154 142L116 134L132 168L91 148L74 172L71 147Z'][[0,1,2,2,0,2,1,1,1,1,0,1][i]];
+  const limb = mechanical?wheel(61,101,20)+wheel(47,131,12):path('M75 78Q40 74 35 131L22 147L48 142L66 108L84 119Z',wash)+path('M75 78Q40 74 35 131L22 147L48 142L66 108L84 119Z',hatch);
+  const torso = path(cloak,wash)+path(cloak,hatch)+limb+group('translate(200) scale(-1 1)',limb)+
+    path('M71 93L100 130L129 93L106 145H93Z',wash)+wheel(100,119,mechanical?22:11,6+i%5);
+  const silhouette = i===8 ? path('M43 152Q62 101 100 113Q157 143 165 55Q192 140 133 143L147 162H123L104 142L75 167H44Z',wash)+group('translate(4 45) scale(.7)',head) :
+    torso+group('translate(48 8) scale(.52)',head);
+  return print(base+silhouette,i);
 }
