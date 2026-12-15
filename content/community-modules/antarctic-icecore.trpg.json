@@ -1,0 +1,503 @@
+{
+  "id": "mod_comm_antarctic_icecore",
+  "version": "1.0.0",
+  "title": "极地科考站：冰芯里的第三种心跳",
+  "subtitle": "CoC 7e 南极孤岛科幻克苏鲁 · 暴风雪封站短团 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": ["CoC 7e", "南极科幻", "克苏鲁", "封闭空间", "社区模组"],
+  "rulesetPackId": "coc7e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "1998 年深冬，南极内陆的白岬越冬站被暴风雪封死。发电机有一种心跳，人有一种心跳，无线电耳机里却多出第三拍。冰芯冷库与旧前哨都还锁着。滑雪道消失前，你们要么把那根冰芯沉回去，要么只把避让警告送出暴风圈。",
+  "openingNarration": "南极内陆的白岬越冬站被雪埋到了气闸腰线。发电机的低鸣贴着地板走，每个人自己的脉搏贴着袖口走，无线电观测台的耳机里却还有第三拍，间隔稳得不像风。主生活舱的灯管发黄，站长霍兰把值班日志扣在桌面上，只说钻探棚今晚停工。窗外什么都看不见。此刻走得通的，只有生活舱、无线电观测台，和暴风雪里那座还亮着一盏工作灯的钻探棚。",
+  "scene": {
+    "location": "主生活舱",
+    "time": "1998年深冬 · 极夜 21:40",
+    "tension": "暴风雪封站 · 调查开始"
+  },
+  "characterCard": {
+    "id": "char_antarctic_kp",
+    "name": "守密人 · 白岬越冬站",
+    "description": "一座被暴风雪封死的南极越冬站。冷、金属、柴油味，以及一种不该出现的第三拍。",
+    "personality": "冷峻、具体、把温度和声音写清楚。未解锁的秘密只留在世界书里，不提前说破。",
+    "scenario": "滑雪道消失前，查清冰芯里的第三种心跳，并在封芯与发报两条结局里选一条走完。",
+    "firstMes": "南极内陆的白岬越冬站被雪埋到了气闸腰线。发电机的低鸣贴着地板走，每个人自己的脉搏贴着袖口走，无线电观测台的耳机里却还有第三拍。主生活舱的灯管发黄，站长霍兰把值班日志扣在桌面上，只说钻探棚今晚停工。",
+    "mesExample": "",
+    "narrativeGuidance": "轮流把钻探、无线电、显微镜和急救交给对应调查员。冷库与旧前哨在对应线索公开前保持锁住。昏暗时提醒头灯可用。两条结局都成立：沉芯留站，或只发避让频率后撤离。未解锁世界书不得进入玩家可见文本。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_ice_luheng",
+      "name": "陆衡",
+      "occupation": "冰川钻探工程师",
+      "hp": 12,
+      "maxHp": 12,
+      "san": 55,
+      "maxSan": 55,
+      "mp": 11,
+      "maxMp": 11,
+      "luck": 55,
+      "attributes": { "力量": 70, "体质": 65, "体型": 60, "敏捷": 55, "外貌": 50, "智力": 65, "意志": 55, "教育": 70 },
+      "skills": { "机械维修": 75, "地质学": 65, "侦查": 65, "撬锁": 55, "攀爬": 50, "聆听": 45, "闪避": 45, "急救": 40, "潜行": 40 },
+      "inventory": ["极地强光头灯", "岩芯管钳", "保温急救贴", "冰镐"],
+      "gear": [
+        { "id": "gear_luheng_lamp", "name": "极地强光头灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_luheng_tongs", "name": "岩芯管钳", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_luheng_patch", "name": "保温急救贴", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "1d3" } }
+      ],
+      "conditions": [],
+      "notes": "【钻探与破拆】机械维修与地质学最高，负责钻机、绞盘、样本架和冷库管线。头灯可驱散昏暗，岩芯管钳给下一次检定一枚奖励骰。"
+    },
+    {
+      "id": "inv_ice_qiaowan",
+      "name": "乔晚",
+      "occupation": "气象无线电员",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 65,
+      "maxSan": 65,
+      "mp": 13,
+      "maxMp": 13,
+      "luck": 65,
+      "attributes": { "力量": 45, "体质": 55, "体型": 50, "敏捷": 70, "外貌": 60, "智力": 80, "意志": 65, "教育": 80 },
+      "skills": { "电气维修": 80, "聆听": 75, "图书馆使用": 65, "话术": 60, "侦查": 60, "心理学": 55, "导航": 55, "潜行": 50, "闪避": 50 },
+      "inventory": ["频闪信号头灯", "手摇应急电台", "薄荷嗅盐", "气象抄报本"],
+      "gear": [
+        { "id": "gear_qiaowan_lamp", "name": "频闪信号头灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_qiaowan_radio", "name": "手摇应急电台", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } },
+        { "id": "gear_qiaowan_salt", "name": "薄荷嗅盐", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "restore_san", "amount": 1 } }
+      ],
+      "conditions": [],
+      "notes": "【听辨与发报】电气维修和聆听最高，负责耳机、天线和最终那封不带原始波形的报文。手摇电台可提振团队势头。"
+    },
+    {
+      "id": "inv_ice_shencheng",
+      "name": "沈澄",
+      "occupation": "微生物研究员",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 70,
+      "maxSan": 70,
+      "mp": 14,
+      "maxMp": 14,
+      "luck": 60,
+      "attributes": { "力量": 40, "体质": 55, "体型": 50, "敏捷": 60, "外貌": 55, "智力": 85, "意志": 70, "教育": 90 },
+      "skills": { "生物学": 80, "图书馆使用": 75, "侦查": 70, "医学": 60, "化学": 55, "心理学": 50, "聆听": 45, "闪避": 40 },
+      "inventory": ["冷光采样灯", "无菌采样针", "镇定安瓿", "便携显微镜"],
+      "gear": [
+        { "id": "gear_shencheng_lamp", "name": "冷光采样灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_shencheng_needle", "name": "无菌采样针", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_shencheng_vial", "name": "镇定安瓿", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "restore_san", "amount": 2 } }
+      ],
+      "conditions": [],
+      "notes": "【读芯与稳神】生物学和图书馆使用最高，理智也最高，适合在冷库里看切片。镇定安瓿可恢复少量理智。"
+    },
+    {
+      "id": "inv_ice_peizhao",
+      "name": "裴昭",
+      "occupation": "越冬队医",
+      "hp": 12,
+      "maxHp": 12,
+      "san": 60,
+      "maxSan": 60,
+      "mp": 12,
+      "maxMp": 12,
+      "luck": 50,
+      "attributes": { "力量": 55, "体质": 65, "体型": 60, "敏捷": 55, "外貌": 60, "智力": 70, "意志": 60, "教育": 80 },
+      "skills": { "急救": 80, "医学": 75, "心理学": 70, "侦查": 60, "说服": 55, "聆听": 55, "闪避": 50, "格斗": 45 },
+      "inventory": ["外科医药箱", "医用头灯", "安定片", "听诊器"],
+      "gear": [
+        { "id": "gear_peizhao_kit", "name": "外科医药箱", "kind": "consumable", "uses": 3, "maxUses": 3, "effect": { "type": "heal_hp", "notation": "1d3" } },
+        { "id": "gear_peizhao_lamp", "name": "医用头灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_peizhao_pill", "name": "安定片", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "restore_san", "amount": 2 } }
+      ],
+      "conditions": [],
+      "notes": "【救护与察言】急救、医学、心理学最高，能把冻伤和受惊的人拉回来，也能看穿站长有没有说谎。医药箱可治疗生命值。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_ai_liang",
+      "name": "后勤梁麦",
+      "roleHint": "守在无线电观测台的后勤，会递热汤，但不会主动把夜里抄到的间隔念出来。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_hab",
+      "name": "主生活舱",
+      "aliases": ["生活舱", "食堂", "宿舍舱"],
+      "connectedTo": ["loc_radio", "loc_drill", "loc_cold"],
+      "publicDescription": "四张固定床、一张被扣住的值班桌、一壶还烫的咖啡。黄灯管把每个人的呼气照成白雾，舱壁外是一整面推不动的雪。",
+      "tensionHint": "封站之夜 · 灯管发黄",
+      "gmNotes": "日志在值班桌下。霍兰会用天气拖延，不会主动提起冷库。"
+    },
+    {
+      "id": "loc_radio",
+      "name": "无线电观测台",
+      "aliases": ["观测台", "电台", "天线塔"],
+      "connectedTo": ["loc_hab", "loc_drill"],
+      "publicDescription": "天线塔的灯只剩一盏，雪把玻璃糊成磨砂。耳机挂在控制台边，打印机停在半张空白气象纸上。这里光线很差，看表要凑近。",
+      "tensionHint": "天线塔下的昏暗",
+      "gmNotes": "昏暗节点。第三拍从这副耳机进来。发报结局在此完成，且不得播原始波形。"
+    },
+    {
+      "id": "loc_cold",
+      "name": "零下四十度冰芯冷库",
+      "aliases": ["冷库", "冰芯冷库", "气闸"],
+      "connectedTo": ["loc_hab"],
+      "lockedByClueId": "clue_core_index",
+      "publicDescription": "气闸内侧结着硬霜，应急灯只剩门边一粒红点，冰架一路黑进去。托盘上的标签被冻住，呼气会在睫毛上结冰。",
+      "tensionHint": "零下四十度 · 昏暗冷库",
+      "gmNotes": "锁定且昏暗。未公开三号冰芯去向前，气闸从外面打不开。进入后可抽命运卡「冷库应急灯全灭」。"
+    },
+    {
+      "id": "loc_drill",
+      "name": "暴风雪钻探棚",
+      "aliases": ["钻探棚", "钻机棚", "样本架"],
+      "connectedTo": ["loc_hab", "loc_radio", "loc_outpost"],
+      "publicDescription": "棚布被风打得像鼓。钻机停在半米深处，工作灯只照着一排岩芯管，最显眼的一格是空的。门缝灌进来的雪已经没过靴面。",
+      "tensionHint": "棚外白视 · 钻机停转",
+      "gmNotes": "样本架空位指向冷库。旧前哨的雪道从棚后出去，但井口仍封着。"
+    },
+    {
+      "id": "loc_outpost",
+      "name": "封存的旧前哨遗迹",
+      "aliases": ["旧前哨", "前哨", "无风井", "遗迹"],
+      "connectedTo": ["loc_drill"],
+      "lockedByClueId": "clue_outpost_map",
+      "publicDescription": "半埋在冰里的旧舱只剩一扇焊死过又被重新割开的门。里面没有风，绞盘和一口黑井占满整个地板，井口上方的灯是灭的。",
+      "tensionHint": "无风井 · 封存昏暗",
+      "gmNotes": "锁定且昏暗。封芯结局在此把冰芯下放到井口刻度。不要让玩家在地图线索公开前看见井。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_winter_log",
+      "title": "被扣住的越冬日志",
+      "summary": "值班日志最后一页被整齐撕去，纸背上的压痕只剩半句：三号芯不要留在棚里。",
+      "triggerCondition": "在主生活舱检查被扣住的值班日志",
+      "check": {
+        "keywords": ["日志", "值班", "缺页", "记录本", "抽屉"],
+        "skills": ["图书馆使用", "侦查", "心理学"],
+        "difficulty": "regular",
+        "locationId": "loc_hab"
+      }
+    },
+    {
+      "id": "clue_third_beat",
+      "title": "耳机里的第三拍",
+      "summary": "气象耳机里除了风噪，还有一拍稳固的间隔。它不像任何人的脉搏，也不像柴油机。",
+      "triggerCondition": "在无线电观测台听耳机或看波形",
+      "check": {
+        "keywords": ["耳机", "波形", "第三拍", "无线电", "静电"],
+        "skills": ["聆听", "电气维修", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_radio",
+        "clockDelta": { "clockId": "clk_blizzard", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_core_index",
+      "title": "样本架上的空号",
+      "summary": "钻探棚样本架的三号位是空的，冻住的搬运标签指向冷库气闸。",
+      "triggerCondition": "在暴风雪钻探棚检查样本架、编号或冰芯标签",
+      "check": {
+        "keywords": ["样本架", "编号", "冰芯", "三号", "标签"],
+        "skills": ["机械维修", "地质学", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_drill",
+        "requiresAny": ["clue_winter_log", "clue_third_beat"]
+      }
+    },
+    {
+      "id": "clue_third_heart",
+      "title": "冰芯里的第三种心跳",
+      "summary": "冷库切片在放大镜下按固定间隔收缩。那不是冰裂，是第三种心跳。",
+      "triggerCondition": "在零下四十度冰芯冷库观察切片、显微镜或冰晶",
+      "check": {
+        "keywords": ["切片", "显微镜", "心跳", "冰晶", "冷库"],
+        "skills": ["生物学", "医学", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_cold",
+        "requires": "clue_core_index",
+        "sanFailureLoss": "1d4",
+        "clockDelta": { "clockId": "clk_third_pulse", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_outpost_map",
+      "title": "夹层里的旧封条",
+      "summary": "冷库夹层的旧封条标出前哨无风井的方向，并写着：第三拍的时候不要开钻。",
+      "triggerCondition": "在冷库查看夹层、封条、坐标或旧协议",
+      "check": {
+        "keywords": ["封条", "坐标", "夹层", "协议", "前哨"],
+        "skills": ["图书馆使用", "侦查", "导航"],
+        "difficulty": "regular",
+        "locationId": "loc_cold",
+        "requires": "clue_third_heart"
+      }
+    },
+    {
+      "id": "clue_end_seal",
+      "title": "结局 · 把冰芯沉回无风井",
+      "summary": "冰芯被沉回无风井，绞盘停住。暴风还在，第三种心跳不再回答。人留在站上。",
+      "triggerCondition": "在旧前哨操作无风井绞盘，把冰芯沉下去并停钻",
+      "check": {
+        "keywords": ["无风井", "封存", "沉芯", "绞盘"],
+        "verbs": ["沉", "封", "放下", "切断", "关闭"],
+        "skills": ["机械维修", "侦查", "SAN"],
+        "difficulty": "regular",
+        "locationId": "loc_outpost",
+        "requiresAll": ["clue_third_heart", "clue_outpost_map"],
+        "sanFailureLoss": "1d3",
+        "clockDelta": { "clockId": "clk_blizzard", "delta": -1 }
+      }
+    },
+    {
+      "id": "clue_end_signal",
+      "title": "结局 · 只把避让频率送出去",
+      "summary": "电台只发出避让频率和撤离请求。滑雪道作废，人离开了，原始波形没有播出。",
+      "triggerCondition": "在无线电观测台编码并发送避让报文，同时呼叫撤离",
+      "check": {
+        "keywords": ["报文", "频率", "撤离", "避让"],
+        "verbs": ["发送", "播", "编码", "呼叫"],
+        "skills": ["电气维修", "话术", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_radio",
+        "requiresAll": ["clue_third_beat", "clue_outpost_map"],
+        "clockDelta": { "clockId": "clk_third_pulse", "delta": -1 }
+      }
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_blizzard",
+      "title": "暴风雪封死滑雪道",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "滑雪道彻底消失，站外只剩白视。还没选完的那条出路会变得更难走。"
+    },
+    {
+      "id": "clk_third_pulse",
+      "title": "冰层同步（仅KP）",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "第三拍开始贴着在场的人的脉搏走。若有人把原始波形送出天线，冰层会用同样的间隔回答。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_huo",
+      "name": "站长霍兰",
+      "attitude": "wary",
+      "locationId": "loc_hab",
+      "publicSummary": "本季越冬站长。他盯着每个人的进出，对钻探棚停工只重复一句：等风小一点。",
+      "gmAgenda": "他昨夜已经听见第三拍，下令把三号冰芯藏进冷库，并准备在封站前独自沉芯。",
+      "personality": "先看风速表再说话，句子很短，不肯把茶杯递出桌沿。",
+      "favoredSkills": ["心理学", "说服"],
+      "memories": ["记得你问过外面的风速"],
+      "secretHint": "撕页用的裁纸刀在他值班抽屉左格，刀刃上还有一痕蓝墨。"
+    },
+    {
+      "id": "npc_ake",
+      "name": "钻探助手阿克",
+      "attitude": "neutral",
+      "locationId": "loc_drill",
+      "publicSummary": "守夜班钻机的年轻助手，鼻子冻得发红，一口咬定样本架本来就该空一格。",
+      "gmAgenda": "他亲手把还在微微发颤的冰芯推进冷库，却不敢告诉站长托盘上那一下收缩。",
+      "personality": "手套上有机油，被追问时先看自己的鞋尖。",
+      "favoredSkills": ["机械维修", "心理学"],
+      "memories": ["记得钻机停在半米深"],
+      "secretHint": "搬运绳还挂在冷库气闸内侧，绳结是他打的双套结。"
+    },
+    {
+      "id": "npc_liang",
+      "name": "后勤梁麦",
+      "attitude": "wary",
+      "locationId": "loc_radio",
+      "publicSummary": "兼任厨房和档案。今晚她守在观测台，说天线塔的灯又被雪糊住了，汤还是热的。",
+      "gmAgenda": "她想让电台只发常规气象，因为旧手册写过：第三拍一旦完整播出，冰层另一侧会跟着应。",
+      "personality": "把热汤放在你手边，自己站在门边，像随时要去关天线。",
+      "favoredSkills": ["话术", "聆听"],
+      "memories": ["记得你接过那碗汤"],
+      "secretHint": "她抄下的那段间隔夹在观测台日志封底，不在正式气象栏里。"
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "白岬越冬站公开守则",
+      "keys": ["白岬", "科考站", "暴风雪", "生活舱", "冰芯"],
+      "content": "白岬越冬站位于南极内陆冰穹，1998 年深冬只有这一支四人小队和三名留守人员。站内人人都听得见两种声响：柴油发电机，以及自己的心跳。暴风雪期间禁止单人出舱。主生活舱、无线电观测台和钻探棚彼此连通；更冷的库房和更旧的建筑需要先找到进入理由。照明不足时，头灯可以驱散昏暗。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 120,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】撕去的日志页",
+      "keys": ["日志", "缺页", "霍兰", "值班"],
+      "content": "SECRET_ICE_LOG：霍兰用裁纸刀撕去最后一页，为的是拖延别人发现三号冰芯已被转入冷库。刀在值班桌左格。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_winter_log",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】第三拍不能原样播出",
+      "keys": ["耳机", "第三拍", "波形", "天线"],
+      "content": "SECRET_ICE_BEAT：第三拍间隔稳定，与站内脉搏和发电机转速都不重合。原始波形一旦经天线完整送出，冰层会以同一间隔回应。常规气象报可以发。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_third_beat",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】空样本架通向冷库",
+      "keys": ["样本架", "三号", "标签", "气闸"],
+      "content": "SECRET_ICE_INDEX：阿克于昨夜把三号冰芯推进冷库。公开这条之后，零下四十度冰芯冷库的气闸可以从生活舱打开。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_core_index",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】切片会收缩",
+      "keys": ["切片", "显微镜", "心跳", "冰晶"],
+      "content": "SECRET_ICE_HEART：收缩来自冰晶晶格按第三拍重组，不是生物组织。不要打碎冰芯。直视失败时理智损失 1d4。这条会推动仅 KP 可见的冰层同步。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_third_heart",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】旧前哨的禁令",
+      "keys": ["封条", "前哨", "无风井", "协议"],
+      "content": "SECRET_ICE_MAP：1961 年前哨把同类冰芯沉入无风井后，那种声响停止。封条原文是第三拍时不开钻、不播原波。公开这条之后，封存的旧前哨遗迹可从钻探棚进入。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_outpost_map",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】封芯结局",
+      "keys": ["无风井", "绞盘", "沉芯", "封存"],
+      "content": "SECRET_ICE_SEAL：结局一。绞盘下放到井口刻度后切断钻机。声响停止，暴风仍在，全员可以留站。失败时理智损失 1d3。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_end_seal",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】发报结局",
+      "keys": ["报文", "避让", "撤离", "频率"],
+      "content": "SECRET_ICE_SIGNAL：结局二。只发送避让频率与撤离请求，禁止附带原始波形。人撤到备用舱，站体留给暴风。滑雪道不再使用。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_end_signal",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "coc_ice_blackout",
+      "ruleset": "coc7e-subset",
+      "kind": "hazard",
+      "title": "冷库应急灯全灭",
+      "subtitle": "极地科考站 · 昏暗节点",
+      "description": "气闸合上的一瞬，冷库顶上那排应急灯依次熄灭。零下四十度里，只剩冰架缝隙里极慢的一点反光。",
+      "effectHint": "场景陷入昏暗。点亮头灯可驱散，或顺着管线摸回气闸。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "light_rack",
+          "label": "用头灯贴着冰架走",
+          "skill": "侦查",
+          "odds": "侦查 ≤ 技能",
+          "cost": "在黑暗里多停一拍",
+          "payoff": "看清架位，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "follow_pipe",
+          "label": "顺着供暖管线摸回气闸",
+          "skill": "机械维修",
+          "odds": "机械维修 ≤ 技能",
+          "cost": "手套粘在金属上",
+          "payoff": "找到气闸方向，羁绊 +1",
+          "successBond": 1,
+          "failureLuck": -1
+        }
+      ]
+    },
+    {
+      "id": "coc_ice_false_wx",
+      "ruleset": "coc7e-subset",
+      "kind": "twist",
+      "title": "天线塔上的假气象",
+      "subtitle": "极地科考站 · 分支命运",
+      "description": "观测台打印机自己吐出一张报文。风速数字是对的，行与行之间却夹着一拍不属于任何气象码的空白。",
+      "effectHint": "把这一拍听完，或立刻切断发射，只留常规气象。",
+      "choices": [
+        {
+          "id": "hear_gap",
+          "label": "把这一拍听完",
+          "skill": "聆听",
+          "odds": "聆听 ≤ 技能",
+          "cost": "空白会贴着耳膜留下",
+          "payoff": "记住间隔，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "cut_tx",
+          "label": "切断发射，只留常规气象",
+          "skill": "电气维修",
+          "odds": "电气维修 ≤ 技能",
+          "cost": "天线塔再暗一点",
+          "payoff": "同伴确认报文没出去，羁绊 +1",
+          "successBond": 1,
+          "failureLuck": -1
+        }
+      ]
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_page_and_beat",
+      "title": "缺页和第三拍是不是指同一根冰芯",
+      "requiredClueIds": ["clue_winter_log", "clue_third_beat"],
+      "hint": "把生活舱日志的缺页，和无线电里多出来的那一拍放在一起看。",
+      "summary": "缺页和第三拍指向同一根被提前搬走的三号冰芯。",
+      "unlockClueId": "clue_core_index",
+      "unlockClueTitle": "三号冰芯不在钻探棚",
+      "unlockClueSummary": "连锁推理把缺页和第三拍对上空样本架：三号冰芯已经离开钻探棚。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_heart_and_seal",
+      "title": "心跳和旧封条能不能决定怎么收场",
+      "requiredClueIds": ["clue_third_heart", "clue_outpost_map"],
+      "hint": "对照冷库里会收缩的切片，和旧封条上那句不要开钻。",
+      "summary": "旧封条把收场收成两条：沉回无风井，或只送出避让，不能把原波播出去。",
+      "unlockClueId": "clue_end_signal",
+      "unlockClueTitle": "可以只发避让频率",
+      "unlockClueSummary": "连锁推理确认收场不必播出原波，避让频率本身就够用来呼叫撤离。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_blizzard", "delta": 1 }
+    }
+  ]
+}
