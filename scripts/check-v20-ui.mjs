@@ -101,6 +101,20 @@ try {
   await boostBtn.click();
   await page.getByText(/已备好 1 枚道具奖励骰/).first().waitFor({ timeout: 10000 });
 
+  // 2c. Verify Epic Dynamic Background canvas + toggle (动态背景 <-> 静景)
+  await page.waitForFunction(() => {
+    const c = document.querySelector('main canvas');
+    return c && c.width > 0 && c.height > 0;
+  }, { timeout: 8000 });
+  const bgToggle = page.locator('button[title*="动态史诗背景"], button[title*="静景模式"]').first();
+  await bgToggle.click();
+  await page.waitForFunction(() => !document.querySelector('main canvas'), { timeout: 5000 });
+  await bgToggle.click();
+  await page.waitForFunction(() => {
+    const c = document.querySelector('main canvas');
+    return c && c.width > 0 && c.height > 0;
+  }, { timeout: 5000 });
+
   // 3. Verify 6-category Oracle Spark Panel (including 民俗异象 & 奇观小物)
   await page.getByRole('button', { name: '自由掷骰' }).click();
   await page.getByRole('button', { name: /灵感神谕表/ }).click();
@@ -138,6 +152,7 @@ try {
     artGalleryLightboxNavAndEsc: true,
     celadonPawnshopSceneAndPortraitZoom: true,
     beginnerAidsShuffleStartersCheatSheetAndOneClickItem: true,
+    epicDynamicBackdropAndToggle: true,
     oracleSixCategories: true,
     moduleLibraryFilterAndSearch: true,
     skyArkSceneAndLiuliPortrait: true,

@@ -162,7 +162,15 @@ export function WelcomeHallModal({
         className="chronicle-beat-in w-full max-w-4xl max-h-[95dvh] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Theatrical Hero Header */}
-        <div className="relative px-5 sm:px-6 pt-3 pb-2.5 border-b border-[var(--border)] bg-gradient-to-br from-[var(--accent-soft)] via-[var(--bg-panel)] to-[var(--bg-elevated)] shrink-0">
+        <div className="relative overflow-hidden px-5 sm:px-6 pt-3 pb-2.5 border-b border-[var(--border)] bg-gradient-to-br from-[var(--accent-soft)] via-[var(--bg-panel)] to-[var(--bg-elevated)] shrink-0">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-8 opacity-45 epic-aurora-drift"
+            style={{
+              background:
+                'radial-gradient(ellipse 55% 60% at 18% 20%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 72%), radial-gradient(ellipse 48% 55% at 86% 78%, rgba(251, 191, 36, 0.14), transparent 70%)'
+            }}
+          />
           <button
             type="button"
             onClick={handleClose}

@@ -606,6 +606,57 @@ form:not(:focus-within) > .command-menu { display: none; }
   .desk-overlay > div, .reader-help[open] { animation: chronicleBeatIn .19s ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .choice-card-lift, .desk-overlay * { transition: none !important; animation: none !important; }
+  .choice-card-lift, .desk-overlay *, .epic-bg-ken-burns, .epic-banner-ken-burns, .epic-aurora-drift, .epic-lighthouse-beam, .epic-light-sweep { transition: none !important; animation: none !important; }
   .choice-card-lift:hover { transform: none; }
+}
+
+/* Epic Cinematic Dynamic Background Animations (GPU transform/opacity only) */
+@keyframes epicKenBurnsBg {
+  0% { transform: scale(1.06) translate3d(-1.5%, -1%, 0); }
+  50% { transform: scale(1.13) translate3d(1.2%, 0.8%, 0); }
+  100% { transform: scale(1.08) translate3d(-0.8%, 1.4%, 0); }
+}
+@keyframes epicBannerDrift {
+  0% { transform: scale(1.02) translate3d(0%, 0%, 0); }
+  50% { transform: scale(1.075) translate3d(-1.2%, -0.8%, 0); }
+  100% { transform: scale(1.035) translate3d(0.9%, 0.6%, 0); }
+}
+@keyframes epicAuroraDrift {
+  0% { transform: translate3d(-2%, -1.5%, 0) scale(1); }
+  50% { transform: translate3d(2%, 1.5%, 0) scale(1.05); }
+  100% { transform: translate3d(-1.5%, 1%, 0) scale(1.02); }
+}
+@keyframes epicBeamSweep {
+  0% { transform: translateX(-50%) rotate(-18deg); opacity: 0.22; }
+  50% { transform: translateX(-50%) rotate(18deg); opacity: 0.48; }
+  100% { transform: translateX(-50%) rotate(-18deg); opacity: 0.22; }
+}
+@keyframes epicLightSweep {
+  0% { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
+  25% { opacity: 0.22; }
+  50% { transform: translateX(180%) skewX(-18deg); opacity: 0; }
+  100% { transform: translateX(180%) skewX(-18deg); opacity: 0; }
+}
+.epic-bg-ken-burns {
+  animation: epicKenBurnsBg 34s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.epic-banner-ken-burns {
+  animation: epicBannerDrift 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.epic-aurora-drift {
+  animation: epicAuroraDrift 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.epic-lighthouse-beam {
+  background: conic-gradient(from 165deg at 50% 0%, transparent 0deg, rgba(253, 224, 120, 0.28) 14deg, transparent 28deg);
+  transform-origin: 50% 0%;
+  animation: epicBeamSweep 14s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.epic-light-sweep {
+  background: linear-gradient(90deg, transparent, rgba(255, 244, 214, 0.34), transparent);
+  animation: epicLightSweep 11s ease-in-out infinite;
+  will-change: transform, opacity;
 }

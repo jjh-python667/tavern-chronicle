@@ -53,12 +53,15 @@ const KpCopilotPanel = lazy(() => import('./KpCopilotPanel'));
 const TutorialQuestHud = lazy(() => import('./TutorialQuestHud').then((m) => ({ default: m.TutorialQuestHud })));
 const ExplorationMap = lazy(() => import('./ExplorationMap').then((m) => ({ default: m.ExplorationMap })));
 const TacticalTable = lazy(() => import('./TacticalTable').then((m) => ({ default: m.TacticalTable })));
+const EpicBackdropLayer = lazy(() => import('./EpicBackdropLayer'));
 import {
   buildBeginnerActionOptions,
   buildBeginnerCompassTip,
   buildRoleplayStarters,
   type BeginnerActionOption
 } from '../utils/beginnerGuide';
+import { isEpicBgEnabled, subscribeEpicBg } from '../utils/epicBgPrefs';
+import { detectSceneArtTheme } from '../utils/sceneTheme';
 import { toast } from './Feedback';
 import { compressImageFileToDataUrl } from '../utils/imageCompress';
 import { playUiSoftTapSfx } from '../utils/sfx';
@@ -91,6 +94,7 @@ export function TimelinePane({
   const {
     campaignState,
     viewMode,
+    theme,
     settings,
     seatSession,
     onlineMembers,
@@ -158,6 +162,8 @@ export function TimelinePane({
   const [actionVariant, setActionVariant] = useState(0);
   const [startersOpen, setStartersOpen] = useState(false);
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
+  const [epicBgOn, setEpicBgOn] = useState(() => isEpicBgEnabled());
+  useEffect(() => subscribeEpicBg(setEpicBgOn), []);
   const nearBottomRef = useRef(true);
   const readingAnchorRef = useRef<{ revId: string; deltaTop: number } | null>(null);
   const prevBeginnerModeRef = useRef(beginnerMode);
@@ -726,25 +732,37 @@ export function TimelinePane({
 
       {reader.panel}
       {reader.progress}
-      {/* Timeline Messages */}
-      <div
-        data-tension={projectedState.scene.tension}
-        ref={scrollContainerRef}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          const near = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
-          reader.measure();
-          if (near) setUnread(false);
-          nearBottomRef.current = near;
-          if (near !== isNearBottom) {
-            setIsNearBottom(near);
-          }
-          if (!near) {
-            captureReadingAnchor();
-          }
-        }}
-        className="chronicle-stage-bg flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
-      >
+      {/* Living Epic Backdrop + Timeline Messages */}
+      <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+        <Suspense fallback={null}>
+          <EpicBackdropLayer
+            artTheme={detectSceneArtTheme(campaign.name, projectedState.scene.location, campaign.rulesetPackId)}
+            backdropDataUrl={projectedState.scene.backdropDataUrl}
+            themeMode={theme}
+            isDarkScene={Boolean(projectedState.sceneDarkness && !projectedState.illuminated)}
+            inCombat={Object.values(projectedState.investigators).some((i) => i.isEnemy && i.hp > 0)}
+            omenTension={projectedState.omenTension ?? 0}
+            enabled={epicBgOn}
+          />
+        </Suspense>
+        <div
+          data-tension={projectedState.scene.tension}
+          ref={scrollContainerRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const near = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+            reader.measure();
+            if (near) setUnread(false);
+            nearBottomRef.current = near;
+            if (near !== isNearBottom) {
+              setIsNearBottom(near);
+            }
+            if (!near) {
+              captureReadingAnchor();
+            }
+          }}
+          className="chronicle-stage-bg relative z-10 flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
+        >
         <SceneStageBanner
           campaignName={campaign.name}
           rulesetPackId={campaign.rulesetPackId}
@@ -1092,11 +1110,12 @@ export function TimelinePane({
           );
         })()}
         <div ref={bottomRef} />
+        </div>
       </div>
 
       {/* Scroll-to-latest Pill */}
       {!isNearBottom && (
-        <div className="pointer-events-none w-full max-w-[780px] mx-auto px-3 sm:px-6 flex justify-end -mt-9 mb-2 z-20">
+        <div className="pointer-events-none relative w-full max-w-[780px] mx-auto px-3 sm:px-6 flex justify-end -mt-9 mb-2 z-20">
           <button
             type="button"
             onClick={() => { reader.close(); requestAnimationFrame(() => scrollToBottom('smooth')); }}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Expand, Image as ImageIcon, MapPin, Music, Sparkles, Volume2, X } from 'lucide-react';
+import { Expand, Image as ImageIcon, MapPin, Music, Sparkles, Volume2, Wind, X } from 'lucide-react';
 import {
   AMBIENT_PRESET_LABELS,
   detectAmbientPreset,
@@ -8,6 +8,7 @@ import {
   stopAmbient
 } from '../utils/ambientAudio';
 import { resolveSceneArtwork } from '../utils/artworkManifest';
+import { isEpicBgEnabled, setEpicBgEnabled, subscribeEpicBg } from '../utils/epicBgPrefs';
 import { ArtworkBackdrop } from './ArtworkBackdrop';
 import { detectSceneArtTheme } from '../utils/sceneTheme';
 
@@ -34,9 +35,12 @@ export function SceneStageBanner({
 }: SceneStageBannerProps) {
   const [audioPlaying, setAudioPlaying] = useState(() => isAmbientRunning());
   const [inspectOpen, setInspectOpen] = useState(false);
+  const [epicBgOn, setEpicBgOn] = useState(() => isEpicBgEnabled());
   const artTheme = detectSceneArtTheme(campaignName, location, rulesetPackId);
   const sceneAsset = resolveSceneArtwork(artTheme);
   const ambientPreset = detectAmbientPreset(location, tension, campaignName);
+
+  useEffect(() => subscribeEpicBg(setEpicBgOn), []);
 
   useEffect(() => {
     if (!inspectOpen) return;
@@ -74,15 +78,27 @@ export function SceneStageBanner({
         <img
           src={backdropDataUrl}
           alt={location}
-          className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+          className={`w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03] ${
+            epicBgOn ? 'epic-banner-ken-burns' : ''
+          }`}
         />
       ) : (
         <ArtworkBackdrop
           asset={sceneAsset}
           fallbackTheme={artTheme}
           alt={`${campaignName} · ${location}`}
-          className="transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+          className={`transition-transform duration-700 ease-out group-hover:scale-[1.03] ${
+            epicBgOn ? 'epic-banner-ken-burns' : ''
+          }`}
           priority
+        />
+      )}
+
+      {/* Cinematic volumetric light sweep across the hero painting */}
+      {epicBgOn && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/2 epic-light-sweep"
         />
       )}
 
@@ -95,6 +111,20 @@ export function SceneStageBanner({
           </span>
 
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setEpicBgEnabled(!epicBgOn)}
+              aria-pressed={epicBgOn}
+              className={`opacity-80 hover:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 inline-flex items-center gap-1 px-2 py-1 rounded-full border backdrop-blur-xs text-[10px] transition-all cursor-pointer ${
+                epicBgOn
+                  ? 'border-amber-300/60 bg-amber-400/18 text-amber-100'
+                  : 'border-white/20 bg-black/45 text-slate-300 hover:border-amber-300/50 hover:text-white'
+              }`}
+              title={epicBgOn ? '已开启动态史诗背景与天气粒子，点击切换为静景' : '已切换为静景模式，点击恢复史诗动态背景'}
+            >
+              <Wind className="w-3 h-3" />
+              <span className="hidden sm:inline">{epicBgOn ? '动态背景' : '静景'}</span>
+            </button>
             {(backdropDataUrl || sceneAsset) && (
               <button
                 type="button"
