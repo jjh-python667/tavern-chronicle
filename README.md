@@ -1,23 +1,125 @@
+<div align="center">
+
+<img src="./apps/web/public/app-icon-192.png" alt="跑团编年史 · TRPG Chronicle Icon" width="92" height="92" />
+
 # 跑团编年史 · TRPG Chronicle
 
-面向 **克苏鲁的呼唤 7 版（CoC 7e）** 与 **龙与地下城 5 版（D&D 5e）** 的独立桌面端与多人联机跑团软件。
+**面向克苏鲁的呼唤 7 版（CoC 7e）与龙与地下城 5 版（D&D 5e）的确定性桌面端与多人联机跑团软件**
 
-基于 **服务端确定性事件溯源内核 + 战争迷雾防剧透隔离 + AI 主持 / 真人 KP 双模式协作**（Tauri v2 + React 19 + Fastify 5 + WebSocket + Node 内置 `node:sqlite` WAL）。
+*Deterministic Event-Sourced TRPG Desktop Client & LAN/Mobile Multiplayer Engine (Tauri v2 · React 19 · Fastify 5 · `node:sqlite`)*
 
-> 项目定位：融合轻量级在线跑团工具的零门槛开局体验与专业 VTT 的防剧透席位秩序。新人无需背规则、无需先配 API Key 即可开演；老手与同学群既可单人短团、局域网/异地手机扫码开黑，也可切入真人 KP 协作台精细带团。
->
-> 更多技术资料：[架构设计与不变量](./docs/ARCHITECTURE.md) · [版本路线图](./ROADMAP.md) · [外置规则包 SDK](./docs/RULESET_SDK.md) · [视觉素材清单](./ASSETS_MANIFEST.md) · [开源标杆对标](./OPEN_SOURCE_BENCHMARK_V18.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-9A6B1F?style=flat-square)](./LICENSE)
+[![Rulesets](https://img.shields.io/badge/Rulesets-CoC_7e_%2B_D%26D_5e-2F4858?style=flat-square)](#核心特色)
+[![Desktop](https://img.shields.io/badge/Desktop-Tauri_v2_%2B_React_19-4A5568?style=flat-square)](#本地开发与构建)
+[![Worlds](https://img.shields.io/badge/Official_Worlds-10_Modules-8C5A2B?style=flat-square)](#4-新手友好剧场动态史诗背景与手机竖屏打磨)
+[![Artwork](https://img.shields.io/badge/Artwork-34_Hand--Painted-7C3AED?style=flat-square)](./ASSETS_MANIFEST.md)
+[![Tests](https://img.shields.io/badge/Verified-170_Tests_%2B_500_Sim-15803D?style=flat-square)](./EVALUATION_REPORT_V21.md)
 
-<!-- TODO: 后续可在此补充实机界面截图或 10 秒演示 GIF（欢迎大厅 / 局内时间线 + 骰盘 / 手机竖屏联机），当前以注释占位确保无失效图片链接 -->
+[架构与不变量](./docs/ARCHITECTURE.md) · [版本路线图](./ROADMAP.md) · [外置规则包 SDK](./docs/RULESET_SDK.md) · [视觉素材清单](./ASSETS_MANIFEST.md) · [开源标杆对标](./OPEN_SOURCE_BENCHMARK_V18.md) · [v2.1 终审实测](./EVALUATION_REPORT_V21.md)
+
+</div>
+
+---
+
+> **项目定位**：融合轻量级在线跑团工具的零门槛开局体验与专业 VTT 的防剧透席位秩序。新人无需背规则、无需先配 API Key 即可开演；老手与同学群既可单人短团、局域网/异地手机扫码开黑，也可切入真人 KP 协作台精细带团。
+
+## 视觉预览 · Artwork & Worlds
+
+全部 **10 套官方剧本** 均配备独立的复古水彩铜版画欢迎海报与局内主场景横幅，叠加 **14 幅核心角色立绘**（共 **34 幅原画 / 68 个 WebP+JPEG 双格式文件**，支持局内全屏「赏画」灯箱、角色立绘放大与独立图鉴）。
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./apps/web/public/assets/artwork/poster-celadon-pawnshop.jpg" alt="青瓷雨夜：古镇当铺的第七口箱" width="100%" />
+      <br />
+      <sub><strong>《青瓷雨夜：古镇当铺的第七口箱》</strong> · CoC 7e 1933 江南民俗悬疑</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./apps/web/public/assets/artwork/poster-sky-ark.jpg" alt="云海方舟：风蚀浮空城遗迹" width="100%" />
+      <br />
+      <sub><strong>《云海方舟：风蚀浮空城遗迹》</strong> · D&D 5e 魔导飞艇轻史诗冒险</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./apps/web/public/assets/artwork/poster-acorn-bell.jpg" alt="微光鼠堡：失落的橡果钟" width="100%" />
+      <br />
+      <sub><strong>《微光鼠堡：失落的橡果钟》</strong> · D&D 5e 治愈系微缩奇幻</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./apps/web/public/assets/artwork/poster-midnight-404.jpg" alt="子夜四〇四：旧实验楼怪谈" width="100%" />
+      <br />
+      <sub><strong>《子夜四〇四：旧实验楼怪谈》</strong> · CoC 7e 校园微恐多人首推</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary>展开查看更多局内主场景横幅与角色水彩立绘（共 34 幅）</summary>
+<br />
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./apps/web/public/assets/artwork/scene-celadon-pawnshop.jpg" alt="永安当铺局内场景" width="100%" />
+      <br />
+      <sub>局内场景 · 永安当铺高柜与雨夜天井</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./apps/web/public/assets/artwork/scene-sky-ark.jpg" alt="云海方舟浮空天文台" width="100%" />
+      <br />
+      <sub>局内场景 · 浮空城汉白玉日晷天文台</sub>
+    </td>
+  </tr>
+</table>
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="./apps/web/public/assets/artwork/portraits/guchangfeng.jpg" alt="顾长风立绘" width="100%" />
+      <br />
+      <sub>顾长风 · 民国报社记者</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./apps/web/public/assets/artwork/portraits/liuli.jpg" alt="琉璃·星械立绘" width="100%" />
+      <br />
+      <sub>琉璃·星械 · 魔导机关师</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./apps/web/public/assets/artwork/portraits/hazel.jpg" alt="榛果·针剑立绘" width="100%" />
+      <br />
+      <sub>榛果·针剑 · 鼠族游侠</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./apps/web/public/assets/artwork/portraits/chenmo.jpg" alt="陈默立绘" width="100%" />
+      <br />
+      <sub>陈默 · 物理系大三生</sub>
+    </td>
+  </tr>
+</table>
+</details>
+
+---
+
+## 系统架构概览
+
+```mermaid
+flowchart LR
+  UI["桌面端 / 手机浏览器<br/>React 19 + Tauri v2"] -- "动作 + action_id / SSE" --> API["Fastify 5 + WS 房主服务"]
+  API --> Judge["AI 判官 / 真人 KP<br/>仅提议意图，无权改数"]
+  Judge --> Kernel["确定性事件溯源内核<br/>CoC 7e / D&D 5e / 命运 / 推理"]
+  Kernel --> DB[("node:sqlite WAL<br/>不可变事件日志 + 分支快照")]
+  DB --> Fog["按席位实时战争迷雾投影<br/>(audience, seatId)"]
+  Fog --> Narrator["三层记忆 + 流式旁白<br/>Swipe 锁骰 / Fork 分叉"]
+  Narrator -- "room_seq 增量帧 / SSE" --> UI
+```
 
 ---
 
 ## 核心特色
 
 ### 1. 真正的确定性规则内核（AI 无权篡改任何数值）
-- **服务端确定性裁决**：所有 `1d100` 奖惩骰、理智与疯狂、`1d20` 优势/劣势、烧幸运 (`/burn`)、孤注一掷、伤害/重伤/急救、法术位 (`/cast`)、专注与死亡豁免 (`/save` / `/death`)、短休/长休 (`/rest`) 与幕间成长 (`/grow`) 全部由服务端引擎计算并写入不可变事件日志，AI 仅负责意图提议与剧情叙事。
+- **服务端确定性裁决**：所有 `1d100` 奖惩骰、理智与疯狂、`1d20` 优势/劣势、烧幸运 (`/burn`)、孤注一掷、伤害/重伤/急救、法术位 (`/cast`)、专注与死亡豁免 (`/save` / `/death`)、短休/长休 (`/rest`)、道具消耗、线索推理与幕间成长 (`/grow`) 全部由服务端引擎计算并写入不可变事件日志，AI 仅负责意图提议与剧情叙事。
 - **重写旁白 (`Swipe`) ≠ 改行动分叉 (`Fork`)**：
-  - **Swipe**：锁死已落库的骰面与状态，仅重新生成叙事文笔；若对历史中段节点重写，自动派生分支保护后续记录。
+  - **Swipe**：锁死已落库的骰面、道具与命运状态，仅重新生成叙事文笔；若对历史中段节点重写，自动派生分支保护后续记录。
   - **Fork**：回到任意历史节点重新抉择并重新投骰，平行时间线严格隔离。
 
 ### 2. 三层记忆管道、双模型降延迟与防出戏主持
@@ -28,10 +130,10 @@
 
 ### 3. 手机免安装联机、断线增量补拉与严格防剧透
 - **局域网 + 异地组网 + 临时公网隧道**：房主桌面端一键开启局域网监听（`0.0.0.0:3456`），生成 6 位邀请码与二维码，兼容同 Wi-Fi、Tailscale / EasyTier / ZeroTier，以及可选的一键 `cloudflared` Quick Tunnel。
-- **断线稳态与动作幂等**：房间事件携带单调 `room_seq` 与 `room_epoch`（200 条环形重放缓冲），手机锁屏切回前台自动探活并增量补拉缺失事件（溢出自动回退全量快照）；回合、投骰、烧幸运、投票、桌外聊天等通过 `action_id` 去重。重试同一操作须沿用原 ID。回合记录持久化，联机消息与部分管理操作的去重缓存为每房间最多 500 条、有效期 5 分钟。
-- **全路径战争迷雾**：实时广播、重连增量补拉、全量快照与战报导出均按已认证席位 `(audience, seatId)` 实时过滤，确保 `/rh` 暗骰、`GM_SECRET_NOTE`、他人私聊、`gm_only` 时钟、`gmAgenda` 与未解锁 `gm_secret` 世界书零泄露。
+- **断线稳态与动作幂等**：房间事件携带单调 `room_seq` 与 `room_epoch`（200 条环形重放缓冲），手机锁屏切回前台自动探活并增量补拉缺失事件（溢出自动回退全量快照）；回合、投骰、烧幸运、道具使用、推理、投票、桌外聊天等均按 `(操作, 房间, 分支, 调用者, action_id)` 隔离去重。
+- **全路径战争迷雾**：实时广播、重连增量补拉、全量快照、记忆账本、战报导出与归档恢复均按已认证席位 `(audience, seatId)` 实时过滤，确保 `/rh` 暗骰、`GM_SECRET_NOTE`、他人私聊、`gm_only` 暗签与时钟、`gmAgenda` 及未解锁秘密零泄露。
 
-### 4. 新手友好剧场 + 手机竖屏手感打磨
+### 4. 新手友好剧场、动态史诗背景与手机竖屏打磨
 - **1 套 2 分钟实战教学 + 9 套开箱即用纯跑团剧本（共 10 套官方剧本）**：
   1. 《失窃的星铜怀表》（2 分钟交互式新手实训：调查、移动、实战对抗）
   2. 《子夜四〇四：旧实验楼怪谈》（CoC 7e 校园微恐，4 名预设调查员，同学开黑首推）
@@ -43,13 +145,17 @@
   8. 《星坠学院：失控的秘法钟楼》（D&D 5e 奇幻学院小队冒险）
   9. 《布莱克伍德庄园的回声》（CoC 7e 维多利亚古宅调查）
   10. 《灰岩哨站：哥布林遗迹》（D&D 5e 经典地城探索）
-- **新手 / 老手随时无缝切换 + 禅意沉浸阅读**：新手模式提供 2×2 实时胜率故事选择卡（始终保留自由输入框、按黑暗/当前地点动态提示未探路线）与判定后果白话解读；支持三档阅读字号持久化、禅模式（`Z`）、数字选卡（`1`–`4`）、行动历史（`↑`/`↓`）、斜杠指令补全（`/`）、快捷键速查（`?`）、模组库分类筛选与实时搜索、以及时间线检索筛选；切换模式时保留输入框草稿与当前阅读位置锚点。
+- **情境智能新手引导 + 老手禅意模式无缝切换**：
+  - 2×2 实时胜率建议卡自动联动右侧当前操作角色，按黑暗状态、伤势、未探房间、敌方目标、推理线索与 NPC 偏好技能（`最吃这套`）动态生成一键使用道具、迎击、交涉与推理卡；始终保留自由输入框、支持 **「换一批」**、**「台词起头」**、**「规则小抄」** 与 **「规则透视」**。
+  - 支持三档阅读字号持久化、禅模式（`Z`）、数字选卡（`1`–`4`）、行动历史（`↑`/`↓`）、斜杠指令补全（`/`）、快捷键速查（`?`）、模组库分类筛选与搜索、时间线检索筛选；切换模式保留输入框草稿与当前阅读锚点。
+- **史诗动态氛围背景 + 柔化 Web Audio**：
+  - 内置按需懒加载的四层动态氛围背景（Ken Burns 缓慢推进主场景残影 + 10 大世界观专属天气粒子：江南微雨、云海流萤、暴雪飞絮、星屑秘法等 + 黑暗/战斗/张力实时响应）；支持 **「动态背景 / 静景」** 持久化开关，后台切页自动停帧，尊重系统 `prefers-reduced-motion` 并针对暗黑与羊皮纸双主题校准正文对比度（AAA 级 ≥ 15.9∶1）。
+  - 柔化离线 Web Audio 氛围音与桌内音效，支持总静音 + 氛围音/音效独立双滑杆。
 - **手机竖屏专项优化**：适配 `safe-area-inset` 与 `visualViewport` 软键盘高度、≥44px 触控热区、弹窗/抽屉互斥防死锁；2D 战术地图窄屏默认提供 **「精简站位 / 距离列表视图」**（支持方向键微调走位与实时测距），一键切回画布。
-- **柔化离线 Web Audio + 34 幅手绘插画与全屏图鉴赏析**：内置无爆音、低通柔化离线氛围音与桌内音效（支持总静音 + 氛围音/音效独立双滑杆）；全部 10 套官方剧本均配备独立的欢迎大厅海报与局内主场景横幅，叠加 14 幅核心预设角色水彩立绘（共 34 幅 / 68 个 WebP+JPEG 双格式文件）；支持局内 **「赏画」** 全屏高清灯箱、右侧 **角色立绘点击放大赏析**，以及独立 **「插画与立绘图鉴」**（支持分类筛选、`←`/`→` 键盘翻页与一键开团，SVG 无缝降级）。
-- **完整玩法闭环、6 类神谕灵感与结团海报**：支持 22 种角色卡次数道具（防风煤油灯、安神香囊、朱砂符纸、魔导照明晶、风语药剂、星尘罗盘、铜哨信号、急救/照明/奖励骰等）、12 套内置怪物图鉴、点选式 **「线索推理板」**（支持连锁推理解锁线索与非剧透疑点方向提示）、活态 NPC 好感与隐秘情报解锁、张力驱动命运抉择、灵感取自 *Ironsworn* 的 **6 类「神谕灵感」**（含新增「民俗异象」与「奇观小物」）、以及 7 枚零重复桌游荣誉勋章与 1080px Canvas 典藏高光海报（支持即时预览与无剧透导出）。
+- **完整玩法闭环、6 类神谕灵感与结团海报**：支持 22 种角色卡次数道具、12 套内置怪物图鉴、点选式 **「线索推理板」**（连锁推理解锁线索与非剧透疑点方向提示）、活态 NPC 好感与隐秘情报解锁、张力驱动的分支与暗签命运抉择、灵感取自 *Ironsworn* 的 **6 类「神谕灵感」**，以及 7 枚零重复桌游荣誉勋章与 1080px Canvas 典藏高光海报（无剧透 PNG 导出）。
 
 ### 5. 模组工坊、战报与 `.trpgarchive` 完整归档
-- **外部剧本自动防剧透拆解**：支持导入 `.docx`、`.md`、`.txt` 与 `.trpg.json`，自动识别含 `【GM秘密】/ 真相 / KP / 暗格` 标题的段落并挂载 `unlockClueId` 线索锁；内置可视化模组编辑器，官方剧本测试使用固定点算法检查线索与地点的可达性。
+- **外部剧本自动防剧透拆解**：支持导入 `.docx`、`.md`、`.txt` 与 `.trpg.json`，自动识别含 `【GM秘密】/ 真相 / KP / 暗格` 标题的段落并挂载 `unlockClueId` 线索锁；内置可视化模组编辑器与固定点可达性校验。
 - **便携归档与战报**：支持导出/恢复含分支、文案校对、隐藏线索与地图资产的 `.trpgarchive`（gzip + SHA-256 校验），以及 LogPainter 风格自包含 HTML / Markdown 战报。
 
 ---
@@ -70,7 +176,7 @@
 | **Anthropic Claude** | `anthropic` | `https://api.anthropic.com` | 原生协议适配，自动兼容 Temperature 范围 |
 | **Google Gemini** | `gemini` | `https://generativelanguage.googleapis.com/v1beta` | 原生协议适配，自动过滤可用生成模型 |
 
-> 支持 **「导出无密钥配置 JSON」** 与导入，便于在多台设备间同步模型地址与叙事偏好且绝不泄露 API Key。若测试未通过，向导会按错误类型（`401/403` 密钥权限、`429` 余额/限流、`404` 缺少 `/v1` 或模型名错误、本机 Ollama/LM Studio 未启动、超时/格式不兼容）直接给出可读中文排查步骤。
+> 支持 **「导出无密钥配置 JSON」** 与导入（严格白名单与字段校验，已有密钥时导入保留本机连接且绝不泄露 API Key）。若测试未通过，向导会按错误类型直接给出可读中文排查步骤。
 
 ---
 
@@ -85,18 +191,30 @@
 # 1. 安装依赖（可选：参考 .env.example 配置端口、数据库路径与限流参数）
 pnpm install --frozen-lockfile
 
-# 2. 一键串行全检（core 构建 → 全仓类型检查 → 全部单测与集成测试 → 生产构建）
+# 2. 一键串行全检（core 构建 → 全仓类型检查 → 170 项单测与集成测试 → 生产构建）
 pnpm verify
 
-# 3. 开发模式（服务端 :3456 + Vite 前端 :5173）
+# 3. 500 局确定性自动化试玩压测
+pnpm playtest:sim
+
+# 4. 开发模式（服务端 :3456 + Vite 前端 :5173）
 pnpm dev
 
-# 4. 以局域网房主模式启动（监听 0.0.0.0:3456 并托管前端构建产物）
+# 5. 以局域网房主模式启动（监听 0.0.0.0:3456 并托管前端构建产物）
 pnpm host:lan
 
-# 5. 打包桌面端 Sidecar 资源
-pnpm bundle:sidecar
+# 6. 打包桌面端 Sidecar 资源与独立安装包
+pnpm bundle:sidecar:release
+pnpm --filter @tavern/desktop tauri build --config src-tauri/tauri.release.conf.json
 ```
+
+---
+
+## 质量保障与实测状态
+
+- **自动化测试**：170/170 单测与集成测试通过（Core 94 + Server 76，零跳过），覆盖确定性重放、战争迷雾隔离、断线补拉、幂等、存档迁移与角色权限边界。
+- **500 局自动化试玩**：10 套官方剧本各 50 局（8,532 指令 / 4,500 次掷骰），崩溃、软锁、泄密、重复勋章与失败无后续均为 0。
+- **多端浏览器回归**：6 套 Edge Playwright 回归覆盖 `1280×800`、`1024×768`、`375×812`、`390×844` 及 `430px` 短屏视口，控制台错误、HTTP 404 与横向溢出均为 0。详见 [v2.1 终审实测报告](./EVALUATION_REPORT_V21.md)。
 
 ---
 
