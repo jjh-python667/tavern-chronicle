@@ -30,6 +30,11 @@ try {
     }
   });
 
+  let brokenPosters = 0;
+  await page.route('**/poster-orpheus.webp', route => {
+    brokenPosters++;
+    return route.fulfill({ contentType: 'image/webp', body: 'broken' });
+  });
   await page.goto(baseUrl, { waitUntil: 'networkidle' });
   await page.getByRole('dialog', { name: '欢迎来到跑团编年史' }).waitFor();
 
@@ -44,11 +49,47 @@ try {
     );
   });
 
+  assert(brokenPosters > 0);
+  await page.locator('img[src*="poster-orpheus.jpg"][data-fallback-applied="1"]').waitFor();
+  const requestsBefore = brokenPosters;
+  await page.waitForTimeout(200);
+  assert.equal(brokenPosters, requestsBefore);
+  await page.unroute('**/poster-orpheus.webp');
+  await page.evaluate(async () => {
+    for (const name of ['artwork/poster-orpheus', 'artwork/scene-orpheus',
+      'battlemaps/map_orpheus_liner', 'battlemaps/map_blackwood_manor',
+      'battlemaps/map_starfall_academy', 'battlemaps/map_watchmaker_shop']) {
+      for (const ext of ['webp', 'jpg']) {
+        const img = new Image();
+        img.src = '/assets/' + name + '.' + ext;
+        await img.decode();
+        const [w, h] = name.startsWith('artwork') ? [1200, 675] : [1280, 800];
+        if (img.naturalWidth !== w || img.naturalHeight !== h) throw Error(img.src + ' unexpected dimensions');
+      }
+    }
+  });
+
   await page.getByRole('button', { name: /插画图鉴 \(36\)/ }).click();
   await page.getByRole('dialog', { name: '插画与立绘图鉴' }).waitFor();
   const galleryAllText = await page.getByRole('button', { name: /全部典藏/ }).innerText();
   assert(galleryAllText.includes('36'), `Expected 36 artworks in gallery, got: ${galleryAllText}`);
   await page.locator('[aria-label="插画与立绘图鉴"] img[src*="poster-orpheus"]').waitFor();
+
+  for (const name of ['剧本海报 (11)', '主场景原画 (11)', '角色立绘 (14)']) {
+    await page.getByRole('button', { name, exact: true }).waitFor();
+  }
+  const artwork = page.locator('[aria-label="插画与立绘图鉴"] button.cursor-zoom-in').first();
+  await artwork.click();
+  const lightbox = page.getByRole('dialog', { name: /^赏画：/ });
+  await lightbox.waitFor();
+  const firstTitle = await lightbox.getAttribute('aria-label');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(title => document.querySelector('[aria-label^="赏画："]')?.getAttribute('aria-label') !== title, firstTitle);
+  await page.keyboard.press('ArrowLeft');
+  await page.getByRole('dialog', { name: firstTitle }).waitFor();
+  await page.keyboard.press('Escape');
+  await lightbox.waitFor({ state: 'hidden' });
+  assert(await artwork.evaluate(node => node === document.activeElement));
 
   // Launch 《零秒乘客：俄耳甫斯号》 directly from Art Gallery!
   const launchWait = page.waitForResponse((r) => r.url().endsWith('/mod_orpheus_zero_second/launch'));
@@ -64,17 +105,44 @@ try {
     return Boolean(img?.complete && img.naturalWidth > 0);
   });
 
+  const gaps = [];
+  for (const [width, height] of [[1280, 800], [1024, 768], [390, 844], [375, 812], [375, 430]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(350);
+    const clearance = await page.locator('[data-scene-hotspot]').evaluateAll(pins => Math.min(...pins.map(pin => {
+      const overlay = pin.parentElement.nextElementSibling;
+      const box = pin.getBoundingClientRect();
+      return Math.min(box.top - overlay.firstElementChild.getBoundingClientRect().bottom,
+        overlay.lastElementChild.getBoundingClientRect().top - box.bottom);
+    })));
+    gaps.push(clearance);
+  }
+  console.log('banner clearance', gaps);
+  assert(gaps.every(g => Number.isFinite(g) && g >= 0));
+  await page.setViewportSize({ width: 1280, height: 800 });
+
   await page.locator('[data-scene-hotspot="sh_orp_clock"]').click();
   await page.getByRole('region', { name: /场景探索点：凝固的航海黄铜时计/ }).waitFor();
+  await page.locator('button[title="全屏欣赏当前场景高清插画"]').click();
+  const sceneArt = page.getByRole('dialog', { name: /^场景原画：/ });
+  await sceneArt.waitFor();
+  await page.keyboard.press('Escape');
+  await sceneArt.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: '✍ 填入行动框' }).click();
   const draftAfterScene = await page.locator('textarea:visible').last().inputValue();
   assert(draftAfterScene.includes('航海时计'), `Expected scene hotspot draft in composer, got: ${draftAfterScene}`);
 
   await page.locator('[data-scene-hotspot="sh_orp_tube"]').click();
   const investigateTurn = page.waitForResponse((r) => r.url().endsWith('/turns') && r.request().method() === 'POST');
-  await page.getByRole('button', { name: '🔍 立即调查' }).click();
+  let investigations = 0;
+  page.on('request', req => {
+    if (req.url().endsWith('/turns') && req.method() === 'POST') investigations++;
+  });
+  await page.getByRole('button', { name: '🔍 立即调查' }).dblclick();
   assert.equal((await investigateTurn).status(), 200);
   await page.waitForTimeout(300);
+
+  assert.equal(investigations, 1);
 
   // Switch to Veteran desktop -> KP 幕后, open ExplorationMap, verify bridge -> jump to 2D Tactical Table -> 1-Click Auto-Setup
   await page.locator('button[title*="当前为"]').first().click();

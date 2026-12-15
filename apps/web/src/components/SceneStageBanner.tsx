@@ -120,7 +120,7 @@ export function SceneStageBanner({
       onMouseLeave={() => {
         if (parallaxWrapRef.current) parallaxWrapRef.current.style.transform = '';
       }}
-      className="group max-w-[780px] mx-auto relative rounded-2xl overflow-hidden border border-[var(--border)] ring-1 ring-inset ring-white/10 h-32 sm:h-36 shadow-lg select-none"
+      className="group max-w-[780px] mx-auto relative rounded-2xl overflow-hidden border border-[var(--border)] ring-1 ring-inset ring-white/10 h-36 sm:h-40 shadow-lg select-none"
     >
       <div ref={parallaxWrapRef} className="w-full h-full transition-transform duration-300 ease-out">
         <ArtworkBackdrop
@@ -159,7 +159,7 @@ export function SceneStageBanner({
                   playUiSoftTapSfx();
                   setActiveHotspotId((cur) => (cur === hs.id ? null : hs.id));
                 }}
-                style={{ left: `${hs.xPct}%`, top: `${hs.yPct}%` }}
+                style={{ left: `${hs.xPct}%`, top: `clamp(58px, ${hs.yPct}%, calc(100% - 80px))` }}
                 className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full border backdrop-blur-xs flex items-center justify-center text-xs shadow-lg transition-all cursor-pointer ${
                   active
                     ? 'scale-110 border-sky-300 bg-sky-950/90 ring-2 ring-sky-400/60'
