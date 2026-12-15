@@ -907,6 +907,11 @@ export class Repository {
       }
 
       for (const d of drafts) {
+        if (d.eventType === 'CLUE_REVEALED') {
+          const config = moduleDetails(this.getCharacter(campaign.characterId));
+          const template = config.clues.find(c => c.id === d.payload.clueId)?.handoutTemplate;
+          if (template) d.payload.handoutTemplate = template;
+        }
         tagSliceIfLocal(d);
       }
 

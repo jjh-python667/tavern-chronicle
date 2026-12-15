@@ -297,6 +297,7 @@ export const FreeformTavernRuleset: RulesetPack = {
           if (!existing) {
             next.discoveredClues.push({
               id: clueId,
+              ...(typeof event.payload.handoutTemplate === 'string' ? { handoutTemplate: event.payload.handoutTemplate } : {}),
               title,
               summary,
               visibleSeatId: targetSeatId,

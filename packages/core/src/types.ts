@@ -236,6 +236,7 @@ export interface PublicLocationNode {
 }
 
 export interface DiscoveredClue {
+  handoutTemplate?: string;
   id: string;
   title: string;
   summary: string;
