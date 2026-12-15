@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   computeActiveContradictions,
   computePunchCardConflicts,
@@ -12,6 +12,20 @@ export default function MetaNarrativeDrawerSection() {
   const [openDiffId, setOpenDiffId] = useState<string | null>(null);
   const [depositItem, setDepositItem] = useState('');
   const [radioDraft, setRadioDraft] = useState('');
+
+  const auditRequested = useAppStore(s => s.auditRequested);
+  const firstConflict = campaignState && auditRequested
+    ? computePunchCardConflicts(campaignState.projectedState).find(c => c.hasConflict)?.card.id : undefined;
+  const auditRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!auditRequested) return;
+    if (firstConflict) {
+      setOpenDiffId(firstConflict);
+      auditRef.current?.focus();
+      auditRef.current?.scrollIntoView({ block: 'center' });
+    }
+    useAppStore.setState({ auditRequested: false });
+  }, [auditRequested, firstConflict]);
 
   const meta = campaignState?.projectedState.meta;
   if (!campaignState || !meta) return null;
@@ -35,6 +49,7 @@ export default function MetaNarrativeDrawerSection() {
   const activeSliceId = ls?.enabled ? resolveActiveLoopSliceId(projectedState, seatSession?.seat.id, actingActorId) : undefined;
   const activeSliceDef = ls?.slices.find((s) => s.id === activeSliceId);
 
+  const partnerLabel = ls?.slices.find(s => s.id === ls.soloPartner?.sliceId)?.label ?? '另一轮';
   const lm = meta.logMutation;
   const punchConflicts = lm?.enabled ? computePunchCardConflicts(projectedState) : [];
   const punchedClueIds = new Set((lm?.punchCards ?? []).map((p) => p.clueId));
@@ -146,7 +161,7 @@ export default function MetaNarrativeDrawerSection() {
                   {ls.soloPartner.radioChannelLabel} · {ls.soloPartner.partnerName}
                 </span>
                 <span className="px-1.5 py-0.5 rounded bg-[var(--info)]/15 text-[var(--info)] text-[10px] font-mono">
-                  托管 {ls.soloPartner.sliceId}
+                  托管 {partnerLabel}
                 </span>
               </div>
               {ls.soloPartner.relayedLog.length > 0 && (
@@ -154,7 +169,7 @@ export default function MetaNarrativeDrawerSection() {
                   {ls.soloPartner.relayedLog.slice(-3).map((entry, idx) => (
                     <div key={`${entry.round}_${idx}`} className="leading-snug text-[var(--text-main)]">
                       <span className="font-semibold text-[var(--info)]">[{ls.soloPartner!.partnerName}] </span>
-                      <span>{entry.reply}</span>
+                      <span>{entry.reply.replaceAll('loop_N_plus_1', '第 N+1 轮')}</span>
                     </div>
                   ))}
                 </div>
@@ -192,7 +207,7 @@ export default function MetaNarrativeDrawerSection() {
                   maxLength={180}
                   value={radioDraft}
                   onChange={(e) => setRadioDraft(e.target.value)}
-                  placeholder={`呼叫 ${ls.soloPartner.partnerName}（${ls.soloPartner.sliceId}）互通情报...`}
+                  placeholder={`呼叫 ${ls.soloPartner.partnerName}（${partnerLabel}）互通情报...`}
                   className="flex-1 min-w-0 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px]"
                 />
                 <button
@@ -275,6 +290,7 @@ export default function MetaNarrativeDrawerSection() {
                       {item.hasConflict ? (
                         <button
                           type="button"
+                          ref={item.card.id === firstConflict ? auditRef : undefined}
                           onClick={() => setOpenDiffId(openDiffId === item.card.id ? null : item.card.id)}
                           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--danger)] text-white text-[10px] font-semibold cursor-pointer shrink-0"
                         >
@@ -286,13 +302,13 @@ export default function MetaNarrativeDrawerSection() {
                       )}
                     </div>
                     {diffOpen && item.diff && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 border-t border-[var(--danger)]/30 text-[10px]">
+                      <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-[var(--danger)]/30 text-[10px]">
                         <div className="rounded border border-[var(--border)] bg-[var(--bg-panel)] p-1.5">
-                          <div className="font-semibold text-[var(--accent)] mb-0.5">打孔原始快照 (Alpha)</div>
+                          <div className="font-semibold text-[var(--accent)] mb-0.5">打孔原始快照</div>
                           <div className="text-[var(--text-main)] leading-relaxed">{item.diff.original}</div>
                         </div>
                         <div className="rounded border border-[var(--danger)]/50 bg-[var(--bg-panel)] p-1.5">
-                          <div className="font-semibold text-[var(--danger)] mb-0.5">当前档案记录 (Beta)</div>
+                          <div className="font-semibold text-[var(--danger)] mb-0.5">当前档案记录</div>
                           <div className="text-[var(--text-main)] leading-relaxed">{item.diff.mutated}</div>
                         </div>
                       </div>

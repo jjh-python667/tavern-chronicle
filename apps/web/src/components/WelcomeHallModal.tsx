@@ -198,17 +198,17 @@ export function WelcomeHallModal({
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>跑团编年史 · 启程大厅</span>
               </div>
-              <h1 className="font-chronicle text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-wide">
+              <h1 className="font-chronicle text-base sm:text-2xl font-bold text-[var(--text-main)] tracking-wide">
                 欢迎入座，今晚想开启哪一段故事？
               </h1>
-              <p className="text-xs sm:text-[13px] text-[var(--text-muted)] leading-relaxed max-w-2xl">
+              <p className="hidden sm:block text-xs sm:text-[13px] text-[var(--text-muted)] leading-relaxed max-w-2xl">
                 选一张海报，独自入戏或邀好友同桌。离线也能玩。
               </p>
             </div>
           </div>
 
           {/* Beginner vs Veteran Instant Experience Toggle */}
-          <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div className="mt-1.5 grid grid-cols-2 gap-2 text-xs">
             <button
               type="button"
               onClick={() => setExperienceMode(true)}
@@ -229,7 +229,7 @@ export function WelcomeHallModal({
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                <div className="hidden sm:block text-[11px] text-[var(--text-muted)] mt-0.5">
                   看胜率，点选行动。
                 </div>
               </div>
@@ -255,7 +255,7 @@ export function WelcomeHallModal({
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                <div className="hidden sm:block text-[11px] text-[var(--text-muted)] mt-0.5">
                   完整属性、先攻与 KP 工具。
                 </div>
               </div>
@@ -264,7 +264,7 @@ export function WelcomeHallModal({
         </div>
 
         {/* Illustrated Story Posters Grid */}
-        <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-2 space-y-1.5">
+        <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-2 space-y-1.5">
           {error && (
             <div className="rounded-xl border border-[var(--danger)]/50 bg-[var(--danger)]/10 px-3.5 py-2 text-xs text-[var(--danger)]">
               {error}
@@ -296,7 +296,7 @@ export function WelcomeHallModal({
               }}
               className="group w-full text-left rounded-2xl border border-sky-500/45 bg-gradient-to-r from-sky-500/12 via-[var(--bg-elevated)] to-[var(--bg-elevated)] hover:border-sky-400 px-3 py-2 flex items-center gap-3 cursor-pointer transition-colors disabled:opacity-60"
             >
-              <div className="relative w-20 sm:w-28 h-12 sm:h-14 rounded-xl overflow-hidden border border-sky-400/35 shrink-0">
+              <div className="hidden sm:block relative w-20 sm:w-28 h-12 sm:h-14 rounded-xl overflow-hidden border border-sky-400/35 shrink-0">
                 <ArtworkBackdrop
                   asset={resolvePosterArtwork('orpheus')}
                   fallbackTheme="orpheus"
@@ -321,7 +321,7 @@ export function WelcomeHallModal({
                 <div className="font-chronicle text-sm sm:text-base font-bold text-[var(--text-main)] truncate">
                   《零秒乘客：俄耳甫斯号》
                 </div>
-                <p className="text-[11px] text-[var(--text-muted)] truncate">
+                <p className="hidden sm:block text-[11px] text-[var(--text-muted)] truncate">
                   1999年闰秒 23:59:60 锁死邮轮：同桌不同轮、不可靠 AI、静默改史与物理盲区反杀（1–4 人均完整可玩）。
                 </p>
               </div>
@@ -332,7 +332,7 @@ export function WelcomeHallModal({
             </button>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {FEATURED_POSTERS.map((poster) => {
               const isLoading = busyId === poster.id;
               return (
@@ -357,7 +357,7 @@ export function WelcomeHallModal({
                   className="choice-card-lift group text-left rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] overflow-hidden flex flex-col cursor-pointer disabled:opacity-60"
                 >
                   {/* Illustrated Poster Cover */}
-                  <div className="relative h-20 sm:h-[78px] w-full overflow-hidden">
+                  <div className="relative h-[72px] sm:h-[65px] w-full overflow-hidden">
                     <div data-poster-parallax className="w-full h-full transition-transform duration-300 ease-out">
                       <ArtworkBackdrop
                         asset={resolvePosterArtwork(poster.theme)}
@@ -372,24 +372,24 @@ export function WelcomeHallModal({
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shadow-sm ${poster.badgeTone}`}>
                           {poster.badge}
                         </span>
-                        <span className="text-[10px] text-slate-200/90 bg-black/45 px-2 py-0.5 rounded-full backdrop-blur-xs">
+                        <span className="hidden sm:inline text-[10px] text-slate-200/90 bg-black/45 px-2 py-0.5 rounded-full backdrop-blur-xs">
                           {poster.meta}
                         </span>
                       </div>
                       <div>
-                        <div className="font-chronicle text-base font-bold text-white leading-tight drop-shadow">
+                        <div className="font-chronicle text-xs sm:text-base font-bold text-white leading-tight drop-shadow">
                           {poster.title}
                         </div>
-                        <div className="text-[11px] text-amber-200/90">{poster.subtitle}</div>
+                        <div className="hidden sm:block text-[11px] text-amber-200/90">{poster.subtitle}</div>
                       </div>
                     </div>
                   </div>
 
                   {/* Poster Pitch + Play CTA */}
-                  <div className="px-3 py-1.5 flex-1 flex flex-col justify-between gap-1">
-                    <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed line-clamp-2">{poster.pitch}</p>
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-[var(--border)]/60">
-                      <span className="text-[11px] text-[var(--text-muted)]">
+                  <div className="px-2 py-1 sm:px-3 flex-1 flex flex-col justify-between gap-1">
+                    <p className="hidden sm:block text-[11.5px] text-[var(--text-muted)] leading-relaxed line-clamp-2">{poster.pitch}</p>
+                    <div className="flex items-center justify-center sm:justify-between text-xs sm:pt-1 border-t border-[var(--border)]/60">
+                      <span className="hidden sm:inline text-[11px] text-[var(--text-muted)]">
                         {poster.kind === 'tutorial' ? '最适合第一次接触跑团' : '开箱即玩 · 支持好友联机'}
                       </span>
                       <span className="inline-flex items-center gap-1 font-semibold rounded-lg px-2.5 py-1.5 bg-[var(--accent)] text-[var(--accent-fg)] motion-safe:group-hover:translate-x-0.5 transition-transform">
@@ -433,7 +433,7 @@ export function WelcomeHallModal({
                   }`}
                 >
                   <span>{w.highlight ? `✦ ${w.title}` : w.title}</span>
-                  <span className="md:sr-only text-[10px] opacity-75">{w.tag}</span>
+                  <span className="sr-only">{w.tag}</span>
                 </button>
               ))}
             </div>

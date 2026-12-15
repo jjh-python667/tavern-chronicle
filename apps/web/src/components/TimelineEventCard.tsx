@@ -1,3 +1,5 @@
+const trackText = (value: unknown) => String(value ?? '').replaceAll('loop_N_plus_1', '第 N+1 轮').replaceAll('loop_N', '第 N 轮');
+
 import { memo, useState } from 'react';
 import {
   Check,
@@ -821,7 +823,7 @@ export const EventBadgeCard = memo(function EventBadgeCard({
           <span>[底层物理校验 · 不可覆写]</span>
           <span>{String(p.title ?? '异常读数')}</span>
         </div>
-        <div className="text-[var(--text-main)] leading-relaxed">{String(p.message ?? '')}</div>
+        <div className="text-[var(--text-main)] leading-relaxed">{String(p.message ?? '').replace(/^PHYSICAL AUDIT:\s*/, '')}</div>
       </div>
     );
   }
@@ -835,7 +837,7 @@ export const EventBadgeCard = memo(function EventBadgeCard({
         </span>
         <span className="text-[var(--text-muted)]">
           {String(p.actorName ?? '')}
-          {deposited && p.fromSliceId ? ` (${String(p.fromSliceId)})` : ''}
+          {deposited && p.fromSliceId ? ` (${trackText(p.fromSliceId)})` : ''}
         </span>
       </div>
     );
@@ -847,11 +849,11 @@ export const EventBadgeCard = memo(function EventBadgeCard({
         <div className="font-semibold text-[var(--info)] flex flex-wrap items-center justify-between gap-2">
           <span>📻 跨轨对讲机通信 · {String(p.partnerName ?? '跨轨搭档')}</span>
           <span className="font-mono text-[10px] text-[var(--text-muted)]">
-            {String(p.fromSliceId ?? '')} ↔ {String(p.targetSliceId ?? '')}
+            {trackText(p.fromSliceId)} ↔ {trackText(p.targetSliceId)}
           </span>
         </div>
-        <div className="text-[var(--text-muted)]">「{String(p.message ?? '')}」</div>
-        <div className="text-[var(--text-main)] leading-relaxed">{String(p.reply ?? '')}</div>
+        <div className="text-[var(--text-muted)]">「{String(p.message ?? '').replace(/^PHYSICAL AUDIT:\s*/, '')}」</div>
+        <div className="text-[var(--text-main)] leading-relaxed">{trackText(p.reply)}</div>
       </div>
     );
   }

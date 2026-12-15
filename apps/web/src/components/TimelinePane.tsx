@@ -1,3 +1,4 @@
+import { computePunchCardConflicts } from '@tavern/core/browser';
 import { useComposerKeys } from './useComposerKeys';
 import { useReadingTools } from './useReadingTools';
 import { includesEvent } from '../utils/reading';
@@ -514,6 +515,15 @@ export function TimelinePane({
 
   return (
     <main className="relative flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--bg-app)]">
+      {projectedState.meta?.logMutation?.enabled && computePunchCardConflicts(projectedState).some(c => c.hasConflict) && (
+        <button type="button" className="self-center rounded-b-lg px-3 py-1 text-xs font-semibold text-[var(--danger)] bg-[var(--bg-panel)] border border-[var(--danger)]/60 cursor-pointer"
+          onClick={() => {
+            if (!leftRailOpen) onToggleLeftRail?.();
+            useAppStore.setState({ auditRequested: true });
+          }}>
+          ⚠ 档案校验异常
+        </button>
+      )}
       {/* Unified Single-Row Scene Header & Rail Toggles */}
       <div className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)]/90 px-3 sm:px-5 py-1.5">
         <div className="scene-toolbar max-w-[780px] mx-auto flex items-center justify-between gap-2 text-xs">

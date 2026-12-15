@@ -31,11 +31,11 @@ export default function BlindZoneChannel() {
     <div className="rounded-xl border border-[var(--success)]/55 bg-[var(--bg-elevated)] p-2.5 space-y-2 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono font-semibold text-[var(--success)] inline-flex items-center gap-1.5">
-          <Radio className="w-3.5 h-3.5 animate-pulse" />
+          <Radio className="w-3.5 h-3.5 motion-safe:animate-pulse" />
           📡 {channelLabel} · 传感器已离线
         </span>
         <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)]">
-          队友直连 · 不写入 AI 记忆
+          仅队友可见 · 不写入主持记录
         </span>
       </div>
       {blindZoneMessages.length > 0 && (
@@ -54,7 +54,7 @@ export default function BlindZoneChannel() {
           maxLength={320}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="在监控盲区与队友秘密对表（仅同步队友，AI 无法读取）..."
+          placeholder="在盲区与队友对表…"
           className="flex-1 min-w-0 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs font-mono"
         />
         <button

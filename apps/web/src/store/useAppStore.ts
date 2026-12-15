@@ -238,6 +238,7 @@ interface AppStore {
   isDrafting: boolean;
   sfxEnabled: boolean;
   clueBoardRequested: boolean;
+  auditRequested: boolean;
   requestClueBoard: () => void;
   selectedInvId: string;
   selectInvestigator: (id: string) => void;
@@ -479,6 +480,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   isDrafting: false,
   sfxEnabled: getSfxEnabled(),
   clueBoardRequested: false,
+  auditRequested: false,
   requestClueBoard: () => set({ clueBoardRequested: true }),
   selectedInvId: '',
   selectInvestigator: (id) => set({ selectedInvId: id }),

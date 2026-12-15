@@ -527,7 +527,10 @@ export default function KpCopilotPanel() {
                   )}
                   {meta.loopSlice?.enabled && (
                     <span className="text-[var(--text-muted)]">
-                      轮回切片：{Object.entries(meta.loopSlice.seatSlices).map(([k, v]) => `${k}=${v}`).join(' · ') || meta.loopSlice.defaultSliceId}
+                      轮回切片：{Object.entries(meta.loopSlice.seatSlices).map(([k, v]) =>
+                        (seats.find(s => s.id === k)?.name ?? '船员') + ' · ' +
+                        (meta.loopSlice?.slices.find(s => s.id === v)?.label ?? '未分轨')
+                      ).join(' / ') || meta.loopSlice.slices.find(s => s.id === meta.loopSlice?.defaultSliceId)?.label}
                     </span>
                   )}
                 </div>

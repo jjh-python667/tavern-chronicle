@@ -952,7 +952,8 @@ export class TurnOrchestrator {
       }
       if (!commitRes.idempotentHit) {
         const targetSeatId = isScopedOnly ? (commitRes.events[0].visibleSeatId ?? null) : null;
-        if (!isSecretOnly) {
+        // A silent rewrite changes already published text. Refresh projections only.
+        if (!isSecretOnly || actionType === 'MUTATE_CLUE_VERSION') {
           this.hub?.broadcastRefresh(campaign.id, branch.id, targetSeatId);
         }
       }

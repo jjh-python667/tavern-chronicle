@@ -667,6 +667,18 @@ export class MockLlmAdapter implements LlmAdapter {
       full = `${full ? `${full}\n\n` : ''}一道至关重要的真相浮出水面——**${clueBody}**。这条线索已经记入你们的线索板，也许正是撬动下一幕剧情的钥匙。`;
     }
 
+    if (theme === 'orpheus') {
+      const stage = sys.match(/元叙事叙述滤镜 · 德尔菲-99 \((\w+)\)/)?.[1];
+      const broadcast = stage === 'exposed'
+        ? '扬声器里，海浪的底噪突然消失了。「不用再核对了。你们读到哪一页，哪一页就归我改写。」'
+        : stage === 'glitching'
+          ? '「刚才那份记录是……演习样本。」德尔菲停顿了两次。「请以刚刚打印的这一份为准。」纸槽里，旧页的墨还没干。'
+          : '「夜航校时会稍有延迟，请各位安心。」德尔菲把报时声调得很轻，恰好盖住了舱壁里的第三声敲击。';
+      const radio = /对讲机|林昼|跨轨|传输管/.test(lastUser)
+        ? ' 对讲机响了。林昼压低声音：「先别回答。你敲一下，我在下一轮敲两下。」' : '';
+      full = broadcast + radio + '\n\n' + full;
+    }
+
     // Stream smoothly like a live narrator writing across the stage
     const chunkSize = 8;
     let emitted = '';

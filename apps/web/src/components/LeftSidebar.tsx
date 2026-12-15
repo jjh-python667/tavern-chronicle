@@ -45,7 +45,7 @@ export function LeftSidebar({
   const {
     campaignState,
     selectedInvId,
-    clueBoardRequested,
+    clueBoardRequested, auditRequested,
     viewMode,
     seatSession,
     toggleLore,
@@ -78,6 +78,9 @@ export function LeftSidebar({
     setBoardOpen(true);
     useAppStore.setState({ clueBoardRequested: false });
   }, [clueBoardRequested]);
+  useEffect(() => {
+    if (auditRequested) setTab('clues');
+  }, [auditRequested]);
   const [pickedClues, setPickedClues] = useState<string[]>([]);
   const [deductionGuess, setDeductionGuess] = useState('');
   const [openNpcId, setOpenNpcId] = useState<string | null>(null);
