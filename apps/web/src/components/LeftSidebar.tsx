@@ -1,3 +1,4 @@
+import { toast } from '../components/Feedback';
 import { useEffect, useState } from 'react';
 import {
   BookMarked,
@@ -40,6 +41,8 @@ export function LeftSidebar({
 } = {}) {
   const {
     campaignState,
+    selectedInvId,
+    clueBoardRequested,
     viewMode,
     seatSession,
     toggleLore,
@@ -65,6 +68,16 @@ export function LeftSidebar({
   const [targetSeatByClue, setTargetSeatByClue] = useState<Record<string, string>>({});
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [lightboxHandout, setLightboxHandout] = useState<HandoutRecord | null>(null);
+  const [boardOpen, setBoardOpen] = useState(false);
+  useEffect(() => {
+    if (!clueBoardRequested) return;
+    setTab('clues');
+    setBoardOpen(true);
+    useAppStore.setState({ clueBoardRequested: false });
+  }, [clueBoardRequested]);
+  const [pickedClues, setPickedClues] = useState<string[]>([]);
+  const [deductionGuess, setDeductionGuess] = useState('');
+  const [openNpcId, setOpenNpcId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!lightboxHandout) return;
@@ -77,6 +90,18 @@ export function LeftSidebar({
     window.addEventListener('keydown', closeOnEscape, true);
     return () => window.removeEventListener('keydown', closeOnEscape, true);
   }, [lightboxHandout]);
+
+  useEffect(() => {
+    if (!boardOpen) return;
+    const closeBoardOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setBoardOpen(false);
+    };
+    window.addEventListener('keydown', closeBoardOnEscape, true);
+    return () => window.removeEventListener('keydown', closeBoardOnEscape, true);
+  }, [boardOpen]);
 
   const activeCampId = campaignState?.campaign.id ?? '';
   useEffect(() => {
@@ -97,8 +122,9 @@ export function LeftSidebar({
     if (activeCampId) {
       try {
         localStorage.setItem(`trpg_clue_notes_${activeCampId}`, JSON.stringify(next));
+        toast('线索备注已保存');
       } catch {
-        // ignore storage limits
+        toast('存储空间不足，备注仅本次可见', 'warning');
       }
     }
     setEditingNoteClueId(null);
@@ -116,11 +142,11 @@ export function LeftSidebar({
   const clocks = projectedState.clocks ?? [];
   const npcTracks = projectedState.npcTracks ?? [];
   const hasPlot = clocks.length > 0 || npcTracks.length > 0;
-  const activeTab = tab === 'plot' && !hasPlot ? 'clues' : tab;
+  const activeTab = tab;
   const referenceTabs: { value: LeftSidebarTab; label: string }[] = [
     { value: 'clues', label: `线索 ${clueCount}` },
     { value: 'lore', label: `设定 ${loreEntries.length}` },
-    ...(hasPlot ? [{ value: 'plot' as const, label: '剧情' }] : []),
+    { value: 'plot', label: '剧情' },
     { value: 'memory', label: '纪要' }
   ];
 
@@ -211,7 +237,7 @@ export function LeftSidebar({
         )}
       </div>
 
-      <nav aria-label="战役资料" className={`grid shrink-0 gap-1 border-b border-[var(--border)] px-2.5 py-2 text-xs ${hasPlot ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <nav aria-label="战役资料" className={`grid shrink-0 gap-1 border-b border-[var(--border)] px-2.5 py-2 text-xs grid-cols-4`}>
         {referenceTabs.map(({ value, label }) => <button key={value} type="button" onClick={() => setTab(value)}
           aria-pressed={activeTab === value}
           className="rounded-md px-1 py-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:font-semibold aria-pressed:text-[var(--accent)]">
@@ -284,7 +310,7 @@ export function LeftSidebar({
 
             {loreEntries.length === 0 ? (
               <div className="rounded-lg border border-dashed border-[var(--border)] p-3 text-xs text-[var(--text-muted)]">
-                当前战役暂无公开世界书条目。
+                档案页还空着。与 NPC 交谈，或请主持人公开设定。
               </div>
             ) : (
               <div className="space-y-1.5">
@@ -366,9 +392,36 @@ export function LeftSidebar({
                 <KeyRound className="w-3.5 h-3.5 text-[var(--accent)]" />
                 可见线索 ({projectedState.discoveredClues.length})
               </div>
+              {(() => {
+                const totalDeductions = (projectedState.deductions ?? []).length;
+                const solvedCount = (projectedState.solvedDeductionIds ?? []).length;
+                const canTryBoard = projectedState.discoveredClues.filter(c => !c.visibleSeatId).length >= 2 && (totalDeductions === 0 || solvedCount < totalDeductions);
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setBoardOpen(true)}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] px-3 text-left text-xs text-[var(--text-main)] cursor-pointer transition-colors"
+                  >
+                    <span className="font-semibold inline-flex items-center gap-1.5">
+                      线索推理板
+                      {canTryBoard && (
+                        <span
+                          className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse"
+                          title="已收集足够线索，可尝试拼合推理！"
+                        />
+                      )}
+                    </span>
+                    <span className="text-[var(--text-muted)]">
+                      {totalDeductions > 0
+                        ? `已破译 ${solvedCount}/${totalDeductions} 条谜团`
+                        : `${projectedState.discoveredClues.length} 条线索 / ${solvedCount} 条已破译`}
+                    </span>
+                  </button>
+                );
+              })()}
               {projectedState.discoveredClues.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-[var(--border)] p-2.5 text-xs text-[var(--text-muted)]">
-                  暂无已解锁线索。调查、掷骰成功或 KP 披露后将出现在此。
+                  第一条线索还藏在现场。点一张建议行动卡，或试试 /rc 侦查。
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -385,7 +438,7 @@ export function LeftSidebar({
                         </div>
                         <div className="text-[var(--text-muted)] leading-relaxed">{c.summary}</div>
                         {note && !editing && (
-                          <div className="rounded border border-amber-400/35 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-200 leading-relaxed">
+                          <div className="rounded border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] text-[var(--text-main)] leading-relaxed">
                             <span className="font-semibold">推理便签：</span>
                             {note}
                           </div>
@@ -559,6 +612,7 @@ export function LeftSidebar({
         )}
 
         {activeTab === 'plot' && <div className="space-y-5">
+          {!hasPlot && <p className="text-xs text-[var(--text-muted)]">剧情尚未展开。和场景里的人聊聊，留意新的关系和倒计时。</p>}
           {clocks.length > 0 && <section className="space-y-2">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
               <Timer className="size-3.5 text-[var(--accent)]" />剧情进度时钟
@@ -609,7 +663,7 @@ export function LeftSidebar({
             {npcTracks.map((npc) => <div key={npc.id} className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <AvatarBadge name={npc.name} size="xs" />
-                <span className="min-w-0 flex-1 font-medium">{npc.name}</span>
+                <button type="button" className="min-h-9 min-w-0 flex-1 text-left font-medium" onClick={() => setOpenNpcId((current) => current === npc.id ? null : npc.id)}>{npc.name}</button>
                 {isHostOrGm ? (
                   <select aria-label={`${npc.name}的态度`} value={npc.attitude} disabled={isStreaming} onChange={(e) => void sendTurn({ directCommand: {
                     actionType: 'UPDATE_NPC_ATTITUDE', payload: { npcId: npc.id, attitude: e.target.value }, seatRole: 'gm'
@@ -619,6 +673,34 @@ export function LeftSidebar({
                 ) : <span className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px] text-[var(--text-muted)]">{ATTITUDE_LABELS[npc.attitude]}</span>}
               </div>
               {npc.publicSummary && <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--text-muted)]">{npc.publicSummary}</p>}
+              {openNpcId === npc.id && (
+                <div className="space-y-1 rounded border border-[var(--border)] bg-[var(--bg-panel)] p-2">
+                  {npc.personality && <p>性格：{npc.personality}</p>}
+                  {npc.favoredSkills && npc.favoredSkills.length > 0 && <p className="text-[var(--text-muted)]">更容易听进去：{npc.favoredSkills.join('、')}（交涉自带优势）</p>}
+                  {(npc.memories ?? []).length > 0 && <p className="text-[var(--text-muted)]">记得：{npc.memories?.join('；')}</p>}
+                  {npc.secretHint && (
+                    <div className="rounded-md border border-[var(--accent)]/45 bg-[var(--accent-soft)]/50 px-2 py-1.5 text-[11px] text-[var(--text-main)]">
+                      <span className="font-semibold text-[var(--accent)]">🔓 已撬开的隐秘情报：</span>
+                      {npc.secretHint}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    disabled={isStreaming}
+                    onClick={() => {
+                      const actors = Object.values(projectedState.investigators).filter((row) => !row.isEnemy);
+                      const mine = actors.find((row) => row.id === seatSession?.seat.actorId) ?? actors[0];
+                      const known = Object.keys(mine?.skills ?? {});
+                      const skill = (npc.favoredSkills ?? []).find((name) => known.includes(name)) ?? known[0] ?? '说服';
+                      if (!mine) return;
+                      void sendTurn({ directCommand: { actionType: 'ATTEMPT_CHECK', payload: { actorId: mine.id, skillName: skill, npcId: npc.id, reason: `向${npc.name}交涉` } } });
+                    }}
+                    className="min-h-11 w-full rounded-lg bg-[var(--accent)] px-2 text-xs font-semibold text-[var(--accent-fg)] disabled:opacity-40"
+                  >
+                    向 TA 交涉 / 察言观色
+                  </button>
+                </div>
+              )}
               {isHostOrGm && npc.gmAgenda && <div className="space-y-1 border-l border-[var(--warning)]/50 pl-2">
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--warning)]"><Lock className="size-3" />KP 暗线</span>
                 <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--text-muted)]">{npc.gmAgenda}</p>
@@ -656,7 +738,7 @@ export function LeftSidebar({
                 )}
               </div>
               <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 text-[11px] leading-relaxed text-[var(--text-muted)] whitespace-pre-wrap">
-                {projectedState.rollingSummary ?? '尚未生成长期记忆摘要（长团每隔若干回合可自动归纳，或由房主点击刷新）。'}
+                {projectedState.rollingSummary ?? '故事刚刚开始。多走几个回合，或请房主刷新纪要，记下关键转折。'}
               </div>
             </div>
 
@@ -750,6 +832,88 @@ export function LeftSidebar({
                 {lightboxHandout.caption}
               </p>
             )}
+          </div>
+        </div>
+      )}
+      {boardOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center" onClick={() => setBoardOpen(false)}>
+          <div
+            role="dialog"
+            aria-label="线索推理板"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[var(--text-main)] sm:rounded-2xl"
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">线索推理板</h3>
+              <button type="button" aria-label="关闭推理板" onClick={() => setBoardOpen(false)} className="min-h-9 min-w-9 rounded"><X className="mx-auto size-4" /></button>
+            </div>
+            {(() => {
+              const solvedSet = new Set(projectedState.solvedDeductionIds ?? []);
+              const nextHint = (projectedState.deductions ?? []).find((d) => !solvedSet.has(d.id) && d.hint)?.hint;
+              return nextHint ? (
+                <div className="mb-2 rounded-lg border border-[var(--accent)]/35 bg-[var(--accent-soft)]/45 px-2.5 py-1.5 text-[11px] text-[var(--text-main)] leading-relaxed">
+                  <span className="font-semibold text-[var(--accent)]">🔍 当前疑点方向：</span>
+                  {nextHint}
+                </div>
+              ) : null;
+            })()}
+            <div className="mb-2 grid grid-cols-3 gap-1 text-center text-[11px]">
+              {[0, 1, 2].map((slot) => (
+                <div key={slot} className="min-h-11 rounded border border-dashed border-[var(--border)] px-1 py-2 text-[var(--text-muted)]">
+                  {pickedClues[slot] ? projectedState.discoveredClues.find((clue) => clue.id === pickedClues[slot])?.title ?? '已选' : '空位'}
+                </div>
+              ))}
+            </div>
+            <div className="space-y-1.5">
+              {projectedState.discoveredClues.some(c => c.visibleSeatId) && (
+                <p className="text-xs text-[var(--text-muted)]">推理结果全桌可见。请先让主持人公开单席线索。</p>
+              )}
+              {projectedState.discoveredClues.filter(c => !c.visibleSeatId).map((clue) => {
+                const selected = pickedClues.includes(clue.id);
+                return (
+                  <button
+                    key={clue.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setPickedClues((prev) => selected ? prev.filter((id) => id !== clue.id) : prev.length >= 3 ? prev : [...prev, clue.id])}
+                    className={`min-h-11 w-full rounded-lg border px-2 py-2 text-left text-xs ${selected ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] bg-[var(--bg-elevated)]'}`}
+                  >
+                    <span className="font-semibold">{clue.title}</span>
+                    <span className="mt-0.5 block text-[var(--text-muted)]">{clue.summary}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <label className="mt-2 block text-[11px] text-[var(--text-muted)]">
+              你的推理
+              <textarea value={deductionGuess} onChange={(e) => setDeductionGuess(e.target.value)} maxLength={200} rows={2} className="mt-1 w-full rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-xs text-[var(--text-main)]" placeholder="可选，用一句话写下你的判断" />
+            </label>
+            <button
+              type="button"
+              disabled={isStreaming || pickedClues.length < 2}
+              onClick={() => {
+                const actor = !seatSession && projectedState.investigators[selectedInvId];
+                void sendTurn({ directCommand: {
+                  actionType: 'SUBMIT_DEDUCTION', seatRole: actor ? 'gm' : 'player',
+                  payload: { actorId: actor ? actor.id : undefined, clueIds: pickedClues, guess: deductionGuess }
+                } });
+                setBoardOpen(false);
+                setPickedClues([]);
+                setDeductionGuess('');
+              }}
+              className="mt-2 min-h-11 w-full rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-40"
+            >
+              验证这条推理
+            </button>
+            <div className="mt-3 space-y-1.5">
+              {(projectedState.deductions ?? []).filter((row) => (projectedState.solvedDeductionIds ?? []).includes(row.id) && row.summary).map((row) => (
+                <div key={row.id} className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-2 text-xs">
+                  <div className="font-semibold">{row.title}</div>
+                  <p className="mt-1 text-[var(--text-muted)]">{row.summary}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

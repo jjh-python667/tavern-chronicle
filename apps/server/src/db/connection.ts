@@ -12,8 +12,20 @@ export function openSqlite(dbPath: string): DatabaseSync {
     PRAGMA synchronous = NORMAL;
     PRAGMA foreign_keys = ON;
     PRAGMA busy_timeout = 5000;
+    PRAGMA temp_store = MEMORY;
+    PRAGMA cache_size = -16000;
+    PRAGMA journal_size_limit = 67108864;
   `);
   return db;
+}
+
+export function checkpointSqlite(db: DatabaseSync, dbPath: string): void {
+  if (dbPath === ':memory:') return;
+  try {
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+  } catch {
+    // ignore checkpoint failures during teardown
+  }
 }
 
 export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {

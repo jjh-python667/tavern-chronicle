@@ -4,6 +4,7 @@ import {
   BookOpenCheck,
   Cpu,
   GraduationCap,
+  Image as ImageIcon,
   Play,
   Sparkles,
   Swords,
@@ -11,8 +12,10 @@ import {
   X
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
-import { markOnboardingSeen } from './OnboardingGuideModal';
-import { SceneIllustration, type SceneArtTheme } from './SceneIllustration';
+import { APP_ICON_URL, resolvePosterArtwork } from '../utils/artworkManifest';
+import { ArtworkBackdrop } from './ArtworkBackdrop';
+import { markOnboardingSeen } from '../utils/onboardingState';
+import { type SceneArtTheme } from './SceneIllustration';
 
 interface StoryPoster {
   id: string;
@@ -52,29 +55,38 @@ const FEATURED_POSTERS: StoryPoster[] = [
     pitch: '暴雨停电的周五深夜，封闭五年的 404 声学实验室亮起暗红灯，失踪的室友去哪了？'
   },
   {
-    id: 'poster_greystone',
+    id: 'poster_acorn_bell',
     kind: 'module',
-    moduleId: 'mod_greystone_ruins',
-    theme: 'dnd_ruins',
-    badge: '剑与魔法冒险',
-    badgeTone: 'bg-emerald-500/90 text-slate-950',
-    title: '《灰岩哨站：哥布林遗迹》',
-    subtitle: '经典地城探索与战斗',
-    meta: 'D&D 5e · 1–4 人 · 战法牧贼齐全',
-    pitch: '圣武士、法师、游荡者与牧师全员就位！潜入太阳石废墟，挥剑施法夺回镇子失窃的符文匣。'
+    moduleId: 'mod_acorn_bell',
+    theme: 'acorn_bell',
+    badge: '微缩童话奇幻 · 新',
+    badgeTone: 'bg-lime-400/95 text-slate-950',
+    title: '《微光鼠堡：失落的橡果钟》',
+    subtitle: '微光森林 · 绘本冒险',
+    meta: 'D&D 5e · 1–4 人 · 轻松奇幻',
+    pitch: '挥舞绣花针细剑与黄铜纽扣盾！潜入苔藓水车磨坊与发条阁楼，在猫头鹰领主醒来前找回橡果钟。'
   },
   {
-    id: 'poster_fog_train',
+    id: 'poster_celadon',
     kind: 'module',
-    moduleId: 'mod_fogharbor_train',
-    theme: 'train',
-    badge: '暴风雪密室推理',
-    badgeTone: 'bg-sky-400/90 text-slate-950',
-    title: '《雾港末班车》',
-    subtitle: '1928 蒸汽列车悬疑',
-    meta: 'CoC 7e · 1–4 人 · 强沉浸推理',
-    pitch: '浓雾锁死铁轨，午夜特快的第七节车厢离奇空无一人，各怀心事的乘客背后藏着什么真相？'
+    moduleId: 'mod_celadon_pawnshop',
+    theme: 'celadon_town',
+    badge: '民国中式悬疑 · 新',
+    badgeTone: 'bg-teal-400/95 text-slate-950',
+    title: '《青瓷雨夜：古镇当铺的第七口箱》',
+    subtitle: '1933 江南烟雨与死当秘辛',
+    meta: 'CoC 7e · 1–4 人 · 民俗志怪',
+    pitch: '江南古镇冷雨倒灌，百年老当铺七口死当樟木箱深夜传出咿呀戏腔与算盘声，揭开青瓷镇水秘闻！'
   }
+];
+
+const MORE_QUICK_WORLDS: Array<{ moduleId: string; title: string; tag: string; highlight?: boolean }> = [
+  { moduleId: 'mod_sky_ark', title: '《云海方舟》', tag: 'D&D · 飞艇空岛 · 新', highlight: true },
+  { moduleId: 'mod_fog_lighthouse', title: '《雾灯守望塔》', tag: 'CoC · 孤岛灯塔' },
+  { moduleId: 'mod_mist_harbor_express', title: '《雾港末班车》', tag: 'CoC · 蒸汽列车' },
+  { moduleId: 'mod_starfall_academy', title: '《星坠学院》', tag: 'D&D · 奇幻学院' },
+  { moduleId: 'mod_blackwood_manor', title: '《布莱克伍德庄园》', tag: 'CoC · 暴雨古宅' },
+  { moduleId: 'mod_greystone_ruins', title: '《灰岩哨站》', tag: 'D&D · 经典地城' }
 ];
 
 export function WelcomeHallModal({
@@ -83,6 +95,7 @@ export function WelcomeHallModal({
   onClose,
   onOpenJoin,
   onOpenModules,
+  onOpenGallery,
   onOpenSettings,
   onOpenManual
 }: {
@@ -91,6 +104,7 @@ export function WelcomeHallModal({
   onClose: () => void;
   onOpenJoin: () => void;
   onOpenModules: () => void;
+  onOpenGallery?: () => void;
   onOpenSettings: () => void;
   onOpenManual: () => void;
 }) {
@@ -137,7 +151,7 @@ export function WelcomeHallModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+      className="desk-overlay fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
       onClick={handleClose}
     >
       <div
@@ -145,10 +159,18 @@ export function WelcomeHallModal({
         aria-modal="true"
         aria-label="欢迎来到跑团编年史"
         onClick={(e) => e.stopPropagation()}
-        className="chronicle-beat-in w-full max-w-4xl max-h-[92dvh] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col"
+        className="chronicle-beat-in w-full max-w-4xl max-h-[95dvh] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Theatrical Hero Header */}
-        <div className="relative px-5 sm:px-7 pt-5 pb-4 border-b border-[var(--border)] bg-gradient-to-br from-[var(--accent-soft)] via-[var(--bg-panel)] to-[var(--bg-elevated)] shrink-0">
+        <div className="relative overflow-hidden px-5 sm:px-6 pt-2.5 pb-2 border-b border-[var(--border)] bg-gradient-to-br from-[var(--accent-soft)] via-[var(--bg-panel)] to-[var(--bg-elevated)] shrink-0">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-8 opacity-45 epic-aurora-drift"
+            style={{
+              background:
+                'radial-gradient(ellipse 55% 60% at 18% 20%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 72%), radial-gradient(ellipse 48% 55% at 86% 78%, rgba(251, 191, 36, 0.14), transparent 70%)'
+            }}
+          />
           <button
             type="button"
             onClick={handleClose}
@@ -158,26 +180,36 @@ export function WelcomeHallModal({
             <X className="w-4 h-4" />
           </button>
 
-          <div className="space-y-2 pr-8">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--accent)]">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>跑团编年史 · TRPG CHRONICLE</span>
+          <div className="flex items-start gap-3 sm:gap-4 pr-8">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl overflow-hidden border border-[var(--accent)]/45 bg-[#0f172a] shadow-md shrink-0 mt-0.5">
+              <img
+                src={APP_ICON_URL}
+                alt="跑团编年史图标"
+                className="w-full h-full object-cover block"
+                draggable={false}
+              />
             </div>
-            <h1 className="font-chronicle text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-wide">
-              欢迎入座，今晚想开启哪一段故事？
-            </h1>
-            <p className="text-xs sm:text-[13px] text-[var(--text-muted)] leading-relaxed max-w-2xl">
-              无需背规则、无需先配 API Key，挑一张故事海报 10 秒直接开演——既可以一个人沉浸探案，也可以随时生成二维码邀请同宿舍或异地同学扫码入桌。
-            </p>
+            <div className="space-y-1.5 min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--accent)]">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>跑团编年史 · 启程大厅</span>
+              </div>
+              <h1 className="font-chronicle text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-wide">
+                欢迎入座，今晚想开启哪一段故事？
+              </h1>
+              <p className="text-xs sm:text-[13px] text-[var(--text-muted)] leading-relaxed max-w-2xl">
+                选一张海报，独自入戏或邀好友同桌。离线也能玩。
+              </p>
+            </div>
           </div>
 
           {/* Beginner vs Veteran Instant Experience Toggle */}
-          <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             <button
               type="button"
               onClick={() => setExperienceMode(true)}
               aria-pressed={beginnerMode}
-              className={`text-left rounded-xl border px-3.5 py-2.5 flex items-start gap-2.5 cursor-pointer transition-all ${
+              className={`text-left rounded-xl border px-3 py-2 flex items-start gap-2.5 cursor-pointer transition-all ${
                 beginnerMode
                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-sm'
                   : 'border-[var(--border)] bg-[var(--bg-elevated)]/70 hover:border-[var(--border-strong)]'
@@ -194,7 +226,7 @@ export function WelcomeHallModal({
                   )}
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  界面干净无术语，提供带实时胜率的故事选择卡，边玩边懂规则。
+                  看胜率，点选行动。
                 </div>
               </div>
             </button>
@@ -203,7 +235,7 @@ export function WelcomeHallModal({
               type="button"
               onClick={() => setExperienceMode(false)}
               aria-pressed={!beginnerMode}
-              className={`text-left rounded-xl border px-3.5 py-2.5 flex items-start gap-2.5 cursor-pointer transition-all ${
+              className={`text-left rounded-xl border px-3 py-2 flex items-start gap-2.5 cursor-pointer transition-all ${
                 !beginnerMode
                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-sm'
                   : 'border-[var(--border)] bg-[var(--bg-elevated)]/70 hover:border-[var(--border-strong)]'
@@ -220,7 +252,7 @@ export function WelcomeHallModal({
                   )}
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  直接展开完整属性、快捷斜杠指令、先攻图鉴、战术迷雾与 KP 幕后台。
+                  完整属性、先攻与 KP 工具。
                 </div>
               </div>
             </button>
@@ -228,14 +260,14 @@ export function WelcomeHallModal({
         </div>
 
         {/* Illustrated Story Posters Grid */}
-        <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-4 space-y-3">
+        <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-2 space-y-1.5">
           {error && (
             <div className="rounded-xl border border-[var(--danger)]/50 bg-[var(--danger)]/10 px-3.5 py-2 text-xs text-[var(--danger)]">
               {error}
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {FEATURED_POSTERS.map((poster) => {
               const isLoading = busyId === poster.id;
               return (
@@ -247,9 +279,15 @@ export function WelcomeHallModal({
                   className="choice-card-lift group text-left rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] overflow-hidden flex flex-col cursor-pointer disabled:opacity-60"
                 >
                   {/* Illustrated Poster Cover */}
-                  <div className="relative h-28 sm:h-32 w-full overflow-hidden">
-                    <SceneIllustration theme={poster.theme} className="transition-transform duration-500 group-hover:scale-105" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/30 to-transparent p-3 flex flex-col justify-between">
+                  <div className="relative h-24 sm:h-[108px] w-full overflow-hidden">
+                    <ArtworkBackdrop
+                      asset={resolvePosterArtwork(poster.theme)}
+                      fallbackTheme={poster.theme}
+                      alt={poster.title}
+                      priority
+                      className="transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/30 to-transparent p-2.5 flex flex-col justify-between">
                       <div className="flex items-center justify-between gap-2">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shadow-sm ${poster.badgeTone}`}>
                           {poster.badge}
@@ -259,7 +297,7 @@ export function WelcomeHallModal({
                         </span>
                       </div>
                       <div>
-                        <div className="font-chronicle text-base sm:text-lg font-bold text-white leading-tight drop-shadow">
+                        <div className="font-chronicle text-base font-bold text-white leading-tight drop-shadow">
                           {poster.title}
                         </div>
                         <div className="text-[11px] text-amber-200/90">{poster.subtitle}</div>
@@ -268,15 +306,15 @@ export function WelcomeHallModal({
                   </div>
 
                   {/* Poster Pitch + Play CTA */}
-                  <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
-                    <p className="text-xs text-[var(--text-muted)] leading-relaxed">{poster.pitch}</p>
+                  <div className="px-3 py-2 flex-1 flex flex-col justify-between gap-1">
+                    <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed line-clamp-2">{poster.pitch}</p>
                     <div className="flex items-center justify-between text-xs pt-1 border-t border-[var(--border)]/60">
                       <span className="text-[11px] text-[var(--text-muted)]">
                         {poster.kind === 'tutorial' ? '最适合第一次接触跑团' : '开箱即玩 · 支持好友联机'}
                       </span>
-                      <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] group-hover:translate-x-0.5 transition-transform">
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>{isLoading ? '正在布置剧场...' : '立刻开演'}</span>
+                      <span className="inline-flex items-center gap-1 font-semibold rounded-lg px-2.5 py-1.5 bg-[var(--accent)] text-[var(--accent-fg)] motion-safe:group-hover:translate-x-0.5 transition-transform">
+                        <Play className="w-3 h-3 fill-current" />
+                        <span>{isLoading ? '正在布置剧场...' : '3 秒开团'}</span>
                       </span>
                     </div>
                   </div>
@@ -284,10 +322,46 @@ export function WelcomeHallModal({
               );
             })}
           </div>
+
+          {!isGuest && (
+            <div className="rounded-xl border border-[var(--border)]/80 bg-[var(--bg-elevated)]/60 px-2 py-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-[var(--text-muted)] font-medium mr-1 shrink-0">更多官方剧本一键直达：</span>
+              {MORE_QUICK_WORLDS.map((w) => (
+                <button
+                  key={w.moduleId}
+                  title={w.tag}
+                  type="button"
+                  disabled={Boolean(busyId)}
+                  onClick={() =>
+                    void handleStartPoster({
+                      id: w.moduleId,
+                      kind: 'module',
+                      moduleId: w.moduleId,
+                      theme: 'sky_ark',
+                      badge: '',
+                      badgeTone: '',
+                      title: w.title,
+                      subtitle: '',
+                      meta: '',
+                      pitch: ''
+                    })
+                  }
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border cursor-pointer transition-colors disabled:opacity-50 ${
+                    w.highlight
+                      ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)] font-semibold hover:bg-[var(--accent)] hover:text-[var(--accent-fg)]'
+                      : 'border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-main)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
+                  }`}
+                >
+                  <span>{w.highlight ? `✦ ${w.title}` : w.title}</span>
+                  <span className="md:sr-only text-[10px] opacity-75">{w.tag}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Warm Quick-Action Footer */}
-        <div className="px-5 sm:px-7 py-3 border-t border-[var(--border)] bg-[var(--bg-elevated)]/65 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+        <div className="px-5 sm:px-7 py-2 border-t border-[var(--border)] bg-[var(--bg-elevated)]/65 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -313,8 +387,22 @@ export function WelcomeHallModal({
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-main)] cursor-pointer"
                 >
                   <BookOpenCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  <span>全部 5 套模组 / 导入剧本</span>
+                  <span>全部 10 套官方剧本 / 导入模组</span>
                 </button>
+                {onOpenGallery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markOnboardingSeen();
+                      onClose();
+                      onOpenGallery();
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-main)] cursor-pointer"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    <span>插画图鉴 (34)</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

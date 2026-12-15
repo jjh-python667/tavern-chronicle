@@ -6,7 +6,7 @@ import type { ModulePack } from '../types/api';
 type Location = ModulePack['locations'][number];
 type Clue = ModulePack['clues'][number];
 type Check = NonNullable<Clue['check']>;
-type Section = 'basic' | 'locations' | 'clues' | 'clocks' | 'npcTracks' | 'loreEntries';
+type Section = 'basic' | 'locations' | 'clues' | 'clocks' | 'npcTracks' | 'loreEntries' | 'destinyEvents' | 'deductions';
 type Option = { value: string; label: string };
 
 const NPC_ATTITUDES = [
@@ -16,7 +16,7 @@ const NPC_ATTITUDES = [
 ] as const;
 const SECTIONS = [
   ['basic', '基本信息'], ['locations', '地点'], ['clues', '线索'],
-  ['clocks', '时钟'], ['npcTracks', 'NPC'], ['loreEntries', '世界书']
+  ['clocks', '时钟'], ['npcTracks', 'NPC'], ['loreEntries', '世界书'], ['destinyEvents', '命运'], ['deductions', '推理']
 ] as const;
 const fieldClass = 'min-w-0 w-full rounded-md border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-2 text-xs text-[var(--text-main)]';
 const fieldGrid = 'grid grid-cols-1 gap-3 sm:grid-cols-2';
@@ -152,7 +152,7 @@ export function ModuleEditor({ draft, onChange }: { draft: ModulePack; onChange:
     <nav aria-label="模组编辑内容" className="flex flex-wrap gap-1.5 border-b border-[var(--border)] pb-3">
       {SECTIONS.map(([value, label]) => <button type="button" key={value} onClick={() => setSection(value)} aria-pressed={section === value}
         className="rounded-md px-2.5 py-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:font-semibold aria-pressed:text-[var(--accent)]">
-        {label}{value !== 'basic' && <span className="ml-1 tabular-nums">{draft[value].length}</span>}
+        {label}{value !== 'basic' && <span className="ml-1 tabular-nums">{(draft[value] ?? []).length}</span>}
       </button>)}
     </nav>
 
@@ -325,6 +325,79 @@ export function ModuleEditor({ draft, onChange }: { draft: ModulePack; onChange:
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={entry.enabled} onChange={(e) => update({ enabled: e.target.checked })} />启用</label>
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={entry.constant} onChange={(e) => update({ constant: e.target.checked })} />常驻上下文</label>
           </div>
+        </Entry>;
+      })}
+    </EditorGroup>}
+
+    {section === 'destinyEvents' && <EditorGroup title="命运事件" itemLabel="事件" onAdd={() => {
+      const ruleset = draft.rulesetPackId === 'dnd5e-subset' ? 'dnd5e-subset' : 'coc7e-subset';
+      onChange({ ...draft, destinyEvents: [...(draft.destinyEvents ?? []), {
+        id: generateClientId('destiny'),
+        ruleset,
+        kind: 'twist',
+        title: '新的命运事件',
+        subtitle: '模组事件',
+        description: '写下这一幕如何打断桌子。',
+        effectHint: '两个选项，各自写明技能、代价和好处。',
+        choices: [
+          { id: generateClientId('choice'), label: '正面应对', skill: ruleset === 'dnd5e-subset' ? '察觉' : '侦查', odds: ruleset === 'dnd5e-subset' ? 'DC 12' : '≤ 技能', cost: '暴露位置', payoff: '团队势头 +1', successMomentum: 1 },
+          { id: generateClientId('choice'), label: '先退半步', skill: ruleset === 'dnd5e-subset' ? '隐匿' : '潜行', odds: ruleset === 'dnd5e-subset' ? 'DC 12' : '≤ 技能', cost: '错过细节', payoff: '羁绊 +1', successBond: 1 }
+        ]
+      }] });
+    }}>
+      {(draft.destinyEvents ?? []).map((card) => {
+        const update = (patch: Partial<typeof card>) => onChange({
+          ...draft,
+          destinyEvents: (draft.destinyEvents ?? []).map((row) => row.id === card.id ? { ...row, ...patch } : row)
+        });
+        const choices = card.choices ?? [];
+        return <Entry key={card.id} title={card.title || '命运事件'} onRemove={() => onChange({
+          ...draft,
+          destinyEvents: (draft.destinyEvents ?? []).filter((row) => row.id !== card.id)
+        })}>
+          <div className={fieldGrid}>
+            <TextField label="标题" value={card.title} onChange={(title) => update({ title })} />
+            <SelectField label="类型" value={card.kind} options={[
+              { value: 'boon', label: '眷顾' }, { value: 'twist', label: '转折' },
+              { value: 'hazard', label: '险情' }, { value: 'encounter', label: '遭遇' }, { value: 'interlude', label: '插曲' }
+            ]} onChange={(value) => update({ kind: value as typeof card.kind })} />
+          </div>
+          <TextField label="场面" multiline value={card.description} onChange={(description) => update({ description })} />
+          {choices.slice(0, 2).map((choice, index) => <div key={choice.id} className={fieldGrid}>
+            <TextField label={`选项 ${index + 1}`} value={choice.label} onChange={(label) => update({
+              choices: choices.map((row) => row.id === choice.id ? { ...row, label } : row)
+            })} />
+            <TextField label="技能" value={choice.skill} onChange={(skill) => update({
+              choices: choices.map((row) => row.id === choice.id ? { ...row, skill } : row)
+            })} />
+          </div>)}
+        </Entry>;
+      })}
+    </EditorGroup>}
+
+    {section === 'deductions' && <EditorGroup title="推理组合" itemLabel="推理" onAdd={() => {
+      const clueIds = draft.clues.slice(0, 2).map((clue) => clue.id);
+      onChange({ ...draft, deductions: [...(draft.deductions ?? []), {
+        id: generateClientId('deduction'),
+        title: '新的推理',
+        requiredClueIds: clueIds.length === 2 ? clueIds : ['clue_a', 'clue_b'],
+        summary: '成立之后才能看见的答案。'
+      }] });
+    }}>
+      {(draft.deductions ?? []).map((row) => {
+        const update = (patch: Partial<typeof row>) => onChange({
+          ...draft,
+          deductions: (draft.deductions ?? []).map((item) => item.id === row.id ? { ...item, ...patch } : item)
+        });
+        return <Entry key={row.id} title={row.title || '推理'} onRemove={() => onChange({
+          ...draft,
+          deductions: (draft.deductions ?? []).filter((item) => item.id !== row.id)
+        })}>
+          <TextField label="标题" value={row.title} onChange={(title) => update({ title })} />
+          <TextField label="需要的线索 ID，用逗号分开" value={row.requiredClueIds.join(', ')} onChange={(value) => update({
+            requiredClueIds: value.split(/[,，]/).map((item) => item.trim()).filter(Boolean).slice(0, 3)
+          })} />
+          <TextField label="成立后的答案" multiline value={row.summary} onChange={(summary) => update({ summary })} />
         </Entry>;
       })}
     </EditorGroup>}

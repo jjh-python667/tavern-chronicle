@@ -91,7 +91,13 @@ export type ActionType =
   | 'ADVANCE_CLOCK'
   | 'UPDATE_NPC_ATTITUDE'
   | 'DRAW_DESTINY'
-  | 'SPEND_MOMENTUM';
+  | 'SPEND_MOMENTUM'
+  | 'RESOLVE_DESTINY_CHOICE'
+  | 'INTERVENE_DESTINY'
+  | 'REVEAL_DESTINY_EVENT'
+  | 'NUDGE_OMEN'
+  | 'USE_ITEM'
+  | 'SUBMIT_DEDUCTION';
 
 export interface Command {
   commandId: string;
@@ -192,6 +198,10 @@ export interface InvestigatorState {
   attributes?: Record<string, number>;
   skills: Record<string, number>;
   inventory: string[];
+  /** Structured uses. Old saves keep a plain string inventory and still resolve known names. */
+  gear?: GearItem[];
+  /** The next skill check gains one bonus die, then this clears. */
+  pendingBonusDie?: boolean;
   conditions: string[];
   notes?: string;
   avatarDataUrl?: string | null;
@@ -260,6 +270,41 @@ export interface ClockState {
   onCompleteNote?: string;
 }
 
+export type GearKind = 'consumable' | 'tool' | 'key_item';
+
+export type GearEffectType = 'heal_hp' | 'restore_san' | 'grant_bonus_die' | 'grant_momentum' | 'clear_darkness';
+
+export interface GearEffect {
+  type: GearEffectType;
+  notation?: string;
+  amount?: number;
+}
+
+export interface GearItem {
+  id: string;
+  name: string;
+  kind: GearKind;
+  uses: number;
+  maxUses: number;
+  effect: GearEffect;
+  exhausted?: boolean;
+}
+
+export interface DeductionDef {
+  id: string;
+  title: string;
+  requiredClueIds: string[];
+  /** Optional public non-spoiler investigation lead shown on the deduction board. */
+  hint?: string;
+  summary: string;
+  unlockClueId?: string;
+  unlockClueTitle?: string;
+  unlockClueSummary?: string;
+  momentumReward?: number;
+  bondReward?: number;
+  clockAdvance?: { clockId: string; delta: number };
+}
+
 export interface NpcTrackState {
   id: string;
   name: string;
@@ -267,6 +312,14 @@ export interface NpcTrackState {
   locationId?: string;
   publicSummary: string;
   gmAgenda?: string;
+  /** Public voice. Safe to show to the table. */
+  personality?: string;
+  /** Public skills this person responds to. */
+  favoredSkills?: string[];
+  /** Public memories of what the party actually did. Capped at 5. */
+  memories?: string[];
+  /** Hidden until the GM view, or until attitude is friendly or trusted. */
+  secretHint?: string;
 }
 
 export interface WorldState {
@@ -287,6 +340,33 @@ export interface WorldState {
   clocks?: ClockState[];
   npcTracks?: NpcTrackState[];
   momentum?: number;
+  /** 0–6. At 6 the engine resets to 0 and draws one destiny event. */
+  omenTension?: number;
+  /** Recent destiny card ids, newest last. Kept short so a card is not drawn twice in a row. */
+  recentDestinyIds?: string[];
+  /** 0–2 while building, resets when resonance fires. */
+  partyBond?: number;
+  /** Pending choice / hidden destiny. Absent on old saves. */
+  openDestiny?: import('./destiny-deck.js').OpenDestiny | null;
+  /** Scenario-authored cards mixed into the deck at draw time. */
+  moduleDestinyEvents?: import('./destiny-deck.js').DestinyCard[];
+  /** Last five flavor-line ids, so narration does not repeat. */
+  recentFlavorLineIds?: string[];
+  /** Short authoritative drama hint for the host and the offline engine. */
+  lastRollDrama?: string;
+  /** Authored reasoning chains. Unsolved answers stay off the player projection. */
+  deductions?: DeductionDef[];
+  solvedDeductionIds?: string[];
+  /** A light source has cleared the environmental darkness penalty. */
+  illuminated?: boolean;
+  /** Environmental darkness imposes a penalty die/disadvantage on sight checks until cleared. */
+  sceneDarkness?: boolean;
+  /** Tracks consecutive failed checks to pace omen tension organically. */
+  consecutiveFailures?: number;
+  /** Deterministic count of social attitude promotions per NPC (capped at 2). */
+  npcTrustAdvances?: Record<string, number>;
+  /** Deterministic count of social check successes per NPC toward attitude shift. */
+  npcSocialHits?: Record<string, number>;
   rollingSummary?: string;
   secretNotes: SecretNote[];
   facts: string[];
@@ -333,6 +413,9 @@ export interface LlmPreset {
   gmIntentModel?: string;
 }
 
+export type NarrationLength = 'concise' | 'standard' | 'literary';
+export type NarrationTone = 'noir' | 'lighthearted' | 'epic';
+
 export interface LlmSettings {
   provider: LlmProviderKind;
   baseUrl: string;
@@ -344,6 +427,8 @@ export interface LlmSettings {
   gmIntentModel?: string;
   savedPresets?: LlmPreset[];
   customSystemPrompt?: string;
+  narrationLength?: NarrationLength;
+  narrationTone?: NarrationTone;
   autoSummaryInterval?: number;
   topP?: number;
   frequencyPenalty?: number;
@@ -368,7 +453,11 @@ export interface ContextTelemetry {
   tokenLimit: number;
   maxOutputTokens: number;
   reservedTokens: number;
+  stateLedgerTokens?: number;
+  rollingSummaryTokens?: number;
   recentTurnsTokens: number;
+  recentTurnsCount?: number;
+  summarySource?: 'async_llm' | 'state_digest' | 'none';
   loreTokens: number;
   personaTokens: number;
   totalPromptTokens: number;

@@ -1,4 +1,4 @@
-import type { LlmSettings, SeatSession, SseHandlers, WsConnectionStatus } from '../types/api';
+import type { LlmSettings, SeatSession, SseHandlers, WsConnectionStatus, WsSyncStatus } from '../types/api';
 
 declare global {
   interface Window {
@@ -29,6 +29,22 @@ export function generateClientId(prefix: string): string {
     return `${prefix}_${hex}`;
   }
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** Generates a standard RFC4122-v4 UUID for write action idempotency (`action_id`). */
+export function generateActionId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const hex = Array.from(b, (v) => v.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  return generateClientId('act');
 }
 
 export async function copyTextSafe(text: string): Promise<boolean> {
@@ -216,7 +232,13 @@ export async function streamPostSse(
     }
     if (!dataLine) return;
     const data = JSON.parse(dataLine) as Record<string, unknown>;
-    if (eventName === 'adjudicated') {
+    if (eventName === 'stage') {
+      const stage =
+        data.stage === 'judging' || data.stage === 'narrating' || data.stage === 'idle'
+          ? data.stage
+          : 'narrating';
+      handlers.onStage?.({ stage, label: String(data.label ?? '') });
+    } else if (eventName === 'adjudicated') {
       handlers.onAdjudicated?.(data as Parameters<NonNullable<SseHandlers['onAdjudicated']>>[0]);
     } else if (eventName === 'narration_delta') {
       handlers.onDelta?.(String(data.delta ?? ''));
@@ -264,31 +286,84 @@ export async function connectCampaignWebSocket(
   audience: 'gm' | 'player',
   onMessage: (msg: Record<string, unknown>) => void,
   hooks?: {
-    onReconnect?: () => void;
+    onResyncRequired?: (reason: string) => void;
     onAuthRevoked?: () => void;
     onStatusChange?: (status: WsConnectionStatus, latencyMs?: number | null) => void;
+    onSyncStatusChange?: (sync: WsSyncStatus) => void;
   }
-): Promise<{ close: () => void; send: (msg: object) => boolean }> {
+): Promise<{ close: () => void; send: (msg: object) => boolean; reconnectNow: () => void }> {
   const base = await getApiBaseUrl();
   const origin = base || window.location.origin;
   const wsOrigin = origin.replace(/^http/i, 'ws');
-  const qs = new URLSearchParams({ audience });
   const seat = getStoredSeatSession();
-  if (seat?.token) {
-    qs.set('token', seat.token);
-  }
 
   let closed = false;
   let openedOnce = false;
   let retryAttempt = 0;
+  let lastSeenSeq: number | null = null;
+  let roomEpoch: string | null = null;
   let ws: WebSocket | null = null;
   let timer: number | null = null;
   let pingTimer: number | null = null;
+  let pongTimeoutTimer: number | null = null;
+  let syncedFadeTimer: number | null = null;
 
-  const sendPing = () => {
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
+  const clearHeartbeatTimers = () => {
+    if (pingTimer !== null) {
+      clearInterval(pingTimer);
+      pingTimer = null;
     }
+    if (pongTimeoutTimer !== null) {
+      clearTimeout(pongTimeoutTimer);
+      pongTimeoutTimer = null;
+    }
+  };
+
+  const clearPongDeadline = () => {
+    if (pongTimeoutTimer !== null) {
+      clearTimeout(pongTimeoutTimer);
+      pongTimeoutTimer = null;
+    }
+  };
+
+  const markSyncedBriefly = () => {
+    hooks?.onSyncStatusChange?.('synced');
+    if (syncedFadeTimer !== null) clearTimeout(syncedFadeTimer);
+    syncedFadeTimer = window.setTimeout(() => {
+      syncedFadeTimer = null;
+      if (!closed) hooks?.onSyncStatusChange?.('idle');
+    }, 2200);
+  };
+
+  const sendPing = (timeoutMs = 8000) => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    try {
+      ws.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
+      clearPongDeadline();
+      pongTimeoutTimer = window.setTimeout(() => {
+        pongTimeoutTimer = null;
+        if (!closed && ws && ws.readyState === WebSocket.OPEN) {
+          // Silent half-open socket detected (e.g., mobile sleep or NAT/Quick Tunnel drop)
+          try {
+            ws.close(4008, 'Client heartbeat timeout');
+          } catch {
+            // ignore close error
+          }
+        }
+      }, timeoutMs);
+    } catch {
+      scheduleReconnect(false);
+    }
+  };
+
+  const buildWsUrl = (isReconnect: boolean): string => {
+    const qs = new URLSearchParams({ audience });
+    if (seat?.token) qs.set('token', seat.token);
+    if (isReconnect && lastSeenSeq !== null) {
+      qs.set('last_seen_seq', String(lastSeenSeq));
+      if (roomEpoch) qs.set('room_epoch', roomEpoch);
+    }
+    return `${wsOrigin}/api/campaigns/${campaignId}/ws?${qs.toString()}`;
   };
 
   const scheduleReconnect = (immediate = false) => {
@@ -297,10 +372,16 @@ export async function connectCampaignWebSocket(
       clearTimeout(timer);
       timer = null;
     }
-    const backoff = immediate ? 150 : Math.min(6000, 1200 * Math.pow(1.6, retryAttempt));
-    retryAttempt = Math.min(6, retryAttempt + 1);
+    const baseDelay = Math.min(15_000, 900 * Math.pow(1.7, retryAttempt));
+    const jitter = Math.floor(Math.random() * 450);
+    const backoff = immediate ? 120 : Math.min(15_000, Math.round(baseDelay + jitter));
+    retryAttempt = Math.min(7, retryAttempt + 1);
     hooks?.onStatusChange?.('reconnecting', null);
-    timer = window.setTimeout(open, backoff);
+    hooks?.onSyncStatusChange?.('reconnecting');
+    timer = window.setTimeout(() => {
+      timer = null;
+      open();
+    }, backoff);
   };
 
   const open = () => {
@@ -308,21 +389,42 @@ export async function connectCampaignWebSocket(
     if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
       return;
     }
-    hooks?.onStatusChange?.(openedOnce ? 'reconnecting' : 'connecting', null);
-    ws = new WebSocket(`${wsOrigin}/api/campaigns/${campaignId}/ws?${qs.toString()}`);
-    ws.onopen = () => {
+    const isReconnect = openedOnce;
+    hooks?.onStatusChange?.(isReconnect ? 'reconnecting' : 'connecting', null);
+    if (isReconnect) {
+      hooks?.onSyncStatusChange?.('reconnecting');
+    }
+
+    const sock = new WebSocket(buildWsUrl(isReconnect));
+    ws = sock;
+
+    sock.onopen = () => {
+      if (closed || ws !== sock) return;
       retryAttempt = 0;
       hooks?.onStatusChange?.('connected');
-      if (openedOnce) {
-        hooks?.onReconnect?.();
+      if (isReconnect) {
+        hooks?.onSyncStatusChange?.('syncing');
+        if (lastSeenSeq === null) {
+          hooks?.onResyncRequired?.('no_seq');
+        }
       }
       openedOnce = true;
-      sendPing();
-      pingTimer = window.setInterval(sendPing, 15000);
+      clearHeartbeatTimers();
+      sendPing(8000);
+      pingTimer = window.setInterval(() => sendPing(8000), 15_000);
     };
-    ws.onmessage = (ev) => {
+
+    sock.onmessage = (ev) => {
+      if (closed || ws !== sock) return;
+      clearPongDeadline();
       try {
         const parsed = JSON.parse(String(ev.data)) as Record<string, unknown>;
+        if (parsed.type === 'ping') {
+          if (sock.readyState === WebSocket.OPEN) {
+            sock.send(JSON.stringify({ type: 'pong', ...(typeof parsed.ts === 'number' ? { ts: parsed.ts } : {}) }));
+          }
+          return;
+        }
         if (parsed.type === 'pong') {
           if (typeof parsed.ts === 'number') {
             const rtt = Math.max(1, Math.min(9999, Date.now() - parsed.ts));
@@ -330,19 +432,51 @@ export async function connectCampaignWebSocket(
           }
           return;
         }
+        if (typeof parsed.room_epoch === 'string' && parsed.room_epoch) {
+          roomEpoch = parsed.room_epoch;
+        }
+        if (parsed.type === 'sync_hello') {
+          if (lastSeenSeq === null && typeof parsed.room_seq === 'number') {
+            lastSeenSeq = parsed.room_seq;
+          }
+          return;
+        }
+        if (parsed.type === 'sync_caught_up') {
+          if (typeof parsed.room_seq === 'number') {
+            lastSeenSeq = Math.max(lastSeenSeq ?? 0, parsed.room_seq);
+          }
+          markSyncedBriefly();
+          return;
+        }
+        if (parsed.type === 'sync_resync_required') {
+          if (typeof parsed.room_seq === 'number') {
+            lastSeenSeq = parsed.room_seq;
+          }
+          hooks?.onSyncStatusChange?.('syncing');
+          hooks?.onResyncRequired?.(String(parsed.reason ?? 'resync'));
+          markSyncedBriefly();
+          return;
+        }
+        if (typeof parsed.room_seq === 'number') {
+          if (lastSeenSeq !== null && parsed.room_seq <= lastSeenSeq && parsed.replay === true) {
+            return;
+          }
+          lastSeenSeq = Math.max(lastSeenSeq ?? 0, parsed.room_seq);
+        }
         onMessage(parsed);
       } catch {
         // ignore invalid frames
       }
     };
-    ws.onclose = (ev) => {
-      if (pingTimer !== null) {
-        clearInterval(pingTimer);
-        pingTimer = null;
-      }
+
+    sock.onclose = (ev) => {
+      if (ws !== sock) return;
+      ws = null;
+      clearHeartbeatTimers();
       if (ev.code === 4001 || ev.code === 4003) {
         closed = true;
         hooks?.onStatusChange?.('disconnected', null);
+        hooks?.onSyncStatusChange?.('idle');
         hooks?.onAuthRevoked?.();
         return;
       }
@@ -352,12 +486,34 @@ export async function connectCampaignWebSocket(
     };
   };
 
+  const reconnectNow = () => {
+    if (closed) return;
+    retryAttempt = 0;
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (ws) {
+      const old = ws;
+      ws = null;
+      clearHeartbeatTimers();
+      try {
+        old.close(4009, 'Manual reconnect');
+      } catch {
+        // ignore
+      }
+    }
+    open();
+  };
+
   const handleNetworkResume = () => {
     if (closed) return;
-    if (!ws || ws.readyState === WebSocket.CLOSED) {
+    if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+      retryAttempt = 0;
       scheduleReconnect(true);
     } else if (ws.readyState === WebSocket.OPEN) {
-      sendPing();
+      // Aggressive 3s liveness check after returning from sleep / background
+      sendPing(3000);
     }
   };
   const handleVisibility = () => {
@@ -375,12 +531,23 @@ export async function connectCampaignWebSocket(
     window.removeEventListener('online', handleNetworkResume);
     document.removeEventListener('visibilitychange', handleVisibility);
     if (timer !== null) clearTimeout(timer);
-    if (pingTimer !== null) clearInterval(pingTimer);
-    if (ws) ws.close();
+    if (syncedFadeTimer !== null) clearTimeout(syncedFadeTimer);
+    clearHeartbeatTimers();
+    if (ws) {
+      const old = ws;
+      ws = null;
+      try {
+        old.close();
+      } catch {
+        // ignore
+      }
+    }
     hooks?.onStatusChange?.('disconnected', null);
+    hooks?.onSyncStatusChange?.('idle');
   };
   return {
     close,
+    reconnectNow,
     send(msg) {
       if (!ws || ws.readyState !== WebSocket.OPEN) return false;
       ws.send(JSON.stringify(msg));

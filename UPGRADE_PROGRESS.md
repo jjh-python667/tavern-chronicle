@@ -1,0 +1,252 @@
+# 《跑团编年史 · TRPG Chronicle》v1.2 升级进度账本
+
+- **目标分支**：`feat/v1.2-polish`（基于 `main@6c03de4` / `v1.1.0` 创建）
+- **执行模式**：`PHASE_GATE`（每阶段完成后更新本账本并创建原子 commit，`ALLOW_GIT_PUSH: false`）
+- **底线边界**：所有掷骰、伤害、重伤/濒死/急救、理智与疯狂、烧幸运、孤注一掷、优劣势、法术位、专注豁免、死亡豁免、短休/长休、幕间成长均由服务端确定性引擎裁决；暂不接入 AI TTS、局内实时 AI 生图、新增第 6/7 套剧本或升级 Cloudflare 付费套餐。
+
+---
+
+## 项目技术栈与基线命令
+
+### 仓库测绘（Monorepo · pnpm Workspace）
+
+| 层级 | 路径 | 技术栈与职责 |
+|---|---|---|
+| **核心规则包** | `packages/core` (`@tavern/core`) | TypeScript + Zod v4 + `@dice-roller/rpg-dice-roller`；CoC 7e (`src/rulesets/coc7e.ts`)、D&D 5e (`src/rulesets/dnd5e.ts`)、Freeform (`src/rulesets/freeform.ts`)、规则 SDK (`src/rulesets/sdk.ts`)、防剧透投影 (`src/projection.ts`)、上下文组装 (`src/context.ts`)、2D 战术图 (`src/tactical-map.ts`)、模组解析校验与 5 套内置模组 (`src/modules/`) |
+| **本地/联机服务端** | `apps/server` (`@tavern/server`) | Node 26 + Fastify v5 + `@fastify/websocket` + `@fastify/cors` + `@fastify/static` + `mammoth` (`.docx`)；本地持久化采用 Node 内置 `node:sqlite` (`DatabaseSync`, WAL 模式：`src/db/connection.ts` / `schema.ts` / `repository.ts` / `archive.ts`)；回合编排与意图解析 (`src/engine/orchestrator.ts` / `intent.ts`)；多模型适配层 (`src/llm/`：`mock` / `openai-compat` / `anthropic` / `gemini`)；联机广播与异地隧道 (`src/realtime/hub.ts` / `tunnel.ts`) |
+| **Web 前端剧场** | `apps/web` (`@tavern/web`) | React 19 + TypeScript + Vite 6 + Tailwind CSS v4 + Zustand v5 + `lucide-react` + `qrcode`；离线 Web Audio 氛围音与交互音效 (`src/utils/ambientAudio.ts` / `sfx.ts`)；程序化 SVG 场景插画 (`src/components/SceneIllustration.tsx` / `SceneStageBanner.tsx`)；新手/老手双模式与全桌同步 (`src/store/useAppStore.ts` / `src/api/client.ts`) |
+| **桌面客户端** | `apps/desktop` (`@tavern/desktop`) | Tauri v2 (Rust `src-tauri/src/lib.rs`)；通过 `scripts/bundle-sidecar.mjs` 以 `esbuild` 打包单文件 `resources/server/server.mjs`、复制 `resources/web` 并可选内嵌 `tavern-node` 便携运行时，支持单机 loopback 与局域网 `0.0.0.0:3456` 一键切换 |
+| **CI / Release** | `.github/workflows/` | `ci.yml`（Ubuntu + Windows 构建/测试/sidecar 冒烟）、`release.yml`（`v*.*.*` 标签触发前置验证 → Windows & macOS Tauri Release 打包 → `SHA256SUMS.txt` 发布） |
+
+### 基线命令与实测结果（2026-12-14 · 基线 `6c03de4`）
+
+| 类别 | 命令 | 实测状态 | 耗时与细节 |
+|---|---|---|---|
+| **安装** | `pnpm install --frozen-lockfile` | 基线锁文件就绪 | Node 26 / pnpm 12.23.0 |
+| **类型检查** | `pnpm typecheck` | ✅ 通过 (exit 0) | `21.54s`（`@tavern/core`、`@tavern/server`、`@tavern/web` 全过） |
+| **全量测试** | `pnpm test` | ✅ 79/79 通过 (exit 0) | `27.33s`（Core 11 文件 45/45 `7.69s`；Server 4 文件 34/34 `16.81s`） |
+| **生产构建** | `pnpm build` | ✅ 基线就绪 | 依次编译 `@tavern/core`、`@tavern/server`、`@tavern/web` |
+| **桌面端侧打包** | `pnpm bundle:sidecar:release` | ✅ 基线就绪 | 输出 `apps/desktop/src-tauri/resources/` 与 `binaries/` |
+
+---
+
+## 阶段总览表
+
+| 阶段 | 状态 | Commit SHA | 核心改动 | 验证结果 |
+|---|---|---|---|---|
+| **Phase 0**：仓库测绘、基线锁定、D1 排查与 CI 巡检 | `DONE` | `49512a3` | 切出 `feat/v1.2-polish`；完成全仓测绘、D1 归属核查、CI/Release 静态巡检并建立 `UPGRADE_PROGRESS.md` | `pnpm typecheck` 通过（21.54s）；`pnpm test` 79/79 通过（27.33s）；`ci.yml` / `release.yml` 近期云端全绿 |
+| **Phase 1**：联机稳态、增量补拉、动作幂等与防剧透加固 (P0) | `DONE` | `e7d13a0` | `room_seq` / `room_epoch` 200 条环形缓冲增量补拉与溢出自动回退；HTTP/WS 全写接口 `action_id` 幂等与并发单飞；双端心跳+切后台主动探活+顶部克制同步状态条；`cloudflared` 进程防孤儿与错误透出；重放/快照全路径防剧透隔离 | `pnpm typecheck` 通过（20.41s）；`pnpm test` 83/83 通过（28.90s，含新增 4 项同步/幂等/防剧透/心跳集成测试）；`pnpm build` 通过（31.33s） |
+| **Phase 2**：AI 三层记忆、双模型降延迟与防出戏提示词 (P1) | `DONE` | `31fa3aa` | 三层上下文记忆管道（防剧透权威状态账本 / 后台非阻塞滚动摘要+安全降级 / 预算内最近原文）与判官上下文瘦身；判官 JSON 轻修复与单模型纯对话快路径；SSE/WS 阶段态实时反馈（`judging` → `narrating`）与超时中止保护；CoC 7e/D&D 5e 分化防出戏提示词；离线演示顶部引导条（一键跳 30 秒接入向导） | `pnpm typecheck` 通过（21.50s）；`pnpm test` 90/90 通过（29.40s，含新增 7 项核心/服务端 AI 管道测试）；`pnpm build` 通过（33.76s） |
+| **Phase 3**：手机竖屏手感、Web Audio 柔化与核心剧本自检 (P2-A) | `DONE` | `41aa3e7` | 375×812 / 390×844 安全区与 `visualViewport` 软键盘适配、44px 触控区、弹窗/抽屉互斥队列、新手/老手切换草稿与阅读锚点保留、2D 战术图「精简站位/距离列表视图」；Web Audio 无缝循环与平滑 ADSR 柔化、总静音+氛围音/交互音效独立双滑杆、移动端首次手势安全解锁；修复新手实训别名与《子夜四〇四》单人软锁，补齐 6 套内置剧本可达性与死锁自动化测试 | `pnpm typecheck` 通过（22.53s）；`pnpm test` 94/94 通过（30.93s，含新增 4 项剧本结构/可达性/单人通关测试）；`pnpm build` 通过（36.57s） |
+| **Phase 4**：静态视觉资源加载层与分批高质量素材升级 (P2-B) | `DONE` | `b83833b` | 集中式静态素材清单 `artworkManifest.ts` + `<ArtworkBackdrop />` 渐进加载/WebP 优先/程序化 SVG 无缝降级；按统一低饱和度复古水彩铜版画风格串行生成并压缩 Batch 1 共 6 张静态插画（4 张欢迎大厅海报 + 2 张核心入门主场景，1200×675，160–221 KB/张，合计 1.12 MB）；新增 `ASSETS_MANIFEST.md` 记录 Batch 1 与 Batch 2 待补项；顺带修复欢迎大厅《雾港末班车》`moduleId` 拼写偏差 | `pnpm typecheck` 通过（20.01s）；`pnpm test` 94/94 通过（28.65s）；`pnpm build` 通过（26.35s，6 张素材均已完整打入 `apps/web/dist/assets/artwork/`） |
+| **Phase 5**：脱敏诊断包、新手引导报错优化、README 与总验收 (P3) | `DONE` | `f82ba15` | 集中式脱敏与报错分类引擎 `diagnostics.ts`（覆盖密钥/Bearer/Cookie/自定义头/席位与 GM 令牌/代理凭据/邮箱/完整隧道域名）；房主专用 `GET /api/diagnostics` + 设置页/帮助页一键导出 TXT/JSON 脱敏诊断包；`POST /api/settings/test` 与 30 秒接入向导可读中文排查指引（新增硅基流动快捷方案）；实用化重写 `README.md`；完成全仓敏感信息、产物追踪与串行总验收 | `pnpm typecheck` 通过（16.09s）；`pnpm test` 97/97 通过（24.09s，含新增 3 项脱敏与向导报错测试）；`pnpm build` 通过（20.01s）；`git diff --check` / 敏感信息扫描 / 产物扫描全 0 告警 |
+
+---
+
+## D1 排查结论
+
+- **归属结论**：**Cloudflare D1 高读取问题不属于当前仓库（情况 B）**；针对用户 Cloudflare 账号下 2 个 D1 数据库的线上指标拉取标记为 **`BLOCKED_EXTERNAL`**。
+- **全仓检索证据**：
+  - 全局扫描所有源码、配置与工作流文件后，仓库中**不存在** `wrangler.toml`、`wrangler.jsonc`、`d1_databases`、`D1Database`、Cloudflare Workers/Pages 绑定或 Cron Triggers。
+  - 当前仓库全部数据库持久化均基于本机嵌入式 SQLite（Node 26 内置 `node:sqlite` `DatabaseSync`，位于 `apps/server/src/db/connection.ts`、`schema.ts`、`repository.ts`、`archive.ts`），无任何远端 D1 读写。
+  - 仓库中唯一提及 Cloudflare 的代码位于 `apps/server/src/realtime/tunnel.ts`（及前端 `RoomModal.tsx` 与对应测试），仅用于可选拉起本地 `cloudflared` Quick Tunnel（`*.trycloudflare.com` 反向代理），不访问 Cloudflare D1。
+  - 本机工作区也未检测到已安装的 `wrangler` 或 `cf` CLI（`WRANGLER=False`、`CF_CLI=False`）。
+- **严守边界**：未编造 D1 配置文件，也未强改当前仓库无关的本地 SQLite 结构。
+- **宿主机终端止血排查命令**（请在您登录了该 Cloudflare 账号的宿主机终端中执行，并将输出喂给实际持有那 2 个 D1 数据库的项目仓库）：
+
+```bash
+# 1. 列出账号下全部 D1 数据库，确认 2 个数据库的名称与 UUID（以及总大小约 55.59 MB 的目标库）
+npx wrangler d1 list
+
+# 2. 按 rows_read 排序查看近 1 天最耗读取的 SQL 语句（将 <DB_NAME> 替换为上一步查到的库名）
+npx wrangler d1 insights <DB_NAME> --sort-by=reads --time-period=1d --limit=20 --json
+
+# 3. 如宿主机安装了新版 cf CLI，可直接按库/SQL/索引建议排行排查：
+cf d1 insights databases --order-by rows_read --limit 5
+cf d1 insights queries --order-by rows_read --limit 10
+cf d1 insights recommendations
+```
+
+> 排查重点（结合 273:1 读写比与重置后 28 分钟即读 109.2k 行的特征）：优先检查对应仓库中是否包含 **Cron Trigger / 后台高频轮询整表扫描**、**缺少 `WHERE`/`ORDER BY` 复合索引的 `SCAN <table>` 查询**、或 **深分页 `OFFSET` 全表扫**。
+
+---
+
+## CI 与 Release 云端构建巡检结论
+
+- `.github/workflows/ci.yml` 与 `.github/workflows/release.yml` 经静态审计**无阻断性缺陷**：
+  - Node 版本（`26`）、pnpm 版本（`12.23.0`）、`--frozen-lockfile`、`pnpm build`、`pnpm test`、`pnpm bundle:sidecar:release`、`--config src-tauri/tauri.release.conf.json` 与 `SHA256SUMS.txt` 校验和上传步骤均一致完整。
+  - 实测远端最新记录：`CI (main)` 在 `6c03de4` 上全绿（`1m17s`），`Release Desktop Installers (v1.1.0)` 双端 Windows + macOS 构建全绿（`6m23s`）。
+- 未修改工作流文件与任何发布密钥。
+
+---
+
+## Phase 1 联机稳态与防剧透加固记录
+
+- **房间有序序号与增量补拉**：`apps/server/src/realtime/hub.ts` 为每间房维护单调递增 `room_seq`、房间纪元 `room_epoch` 与 200 条环形缓冲区；客户端重连携带 `last_seen_seq` / `room_epoch` 时按序补发缺失事件并下发 `sync_caught_up`，遇缓冲区溢出、纪元变化或序号异常则下发 `sync_resync_required` 触发前端全量快照回退。高频逐字流式分片 `narration_delta` 仅实时推送不占环形缓冲，避免长旁白挤爆重放窗口。
+- **全路径防剧透隔离**：实时广播、环形缓冲增量重放、以及全量快照回退均按已认证连接的 `(audience, seatId)` 动态执行 `filterEventsByAudience` 与 `projectWorldStateForAudience`，确保 `/rh` 暗骰、`GM_SECRET_NOTE`、他人 `WHISPER`、`gm_only` 时钟、`gmAgenda` 与 `gm_secret` 词条零泄露。
+- **全链路 `action_id` 幂等与单飞**：新增 `apps/server/src/realtime/idempotency.ts`；回合编排 `apps/server/src/engine/orchestrator.ts` 对并发重复 `action_id` 加单飞锁（防止重复调用 `proposeIntent` 与双扣幸运/资源），对带显式 `action_id` 的断网重放允许跨 head 安全命中幂等；HTTP JSON 写接口（`/gm/publish`、`/ai-npc/act`、`/summary`、`/fork`、`/roster/import`）与 WS 写操作（投票、桌外聊天、反应、聚光灯、协助、准备）统一按 `action_id` 去重。
+- **心跳探活、切后台恢复与 `cloudflared` 健壮性**：服务端 20s 心跳巡检 + 50s 静默死连接剔除；前端 `apps/web/src/api/client.ts` / `useAppStore.ts` / `TimelinePane.tsx` 增加 8s `pong` 超时重连、带抖动指数退避（上限 15s）、`visibilitychange`/`online` 3s 快速探活与顶部克制非阻塞同步状态条（含「立即重连」按钮）；`apps/server/src/realtime/tunnel.ts` 增加并发启动合并、主进程退出子进程清理与中文断连诊断透出。
+- **新增回归测试**：`apps/server/test/sync-hardening.integration.test.ts` 4 项端到端集成测试全部通过（有序补拉 + 溢出/纪元回退、HTTP/WS 并发与跨 head 幂等去重、增量重放 + 快照回退双路径防剧透隔离、原始半开 TCP 静默死连接心跳剔除）。
+
+---
+
+## Phase 2 AI 三层记忆、双模型降延迟与防出戏加固记录
+
+- **三层上下文记忆管道**：重构 `packages/core/src/context.ts` 与 `packages/core/src/types.ts`，将上下文显式拆分为 **第一层·权威状态账本**（`formatAuthoritativeStateLedger`，纵深隔离 `secretNotes`、`gm_only` 时钟、`gmAgenda` 与他人席位线索/物证）、**第二层·滚动剧情摘要**（优先采用后台异步摘要 `asyncRollingSummary`、缺省无缝回退 `state.rollingSummary`，尾部裁剪保留最新节点）、**第三层·最近原文**；同时在 `purpose === 'intent'` 下跳过角色扮演人设示例并将最近对话上限压至 6 条，大幅缩减判官输入 Token 与延迟。
+- **后台非阻塞异步滚动摘要**：在 `apps/server/src/db/schema.ts` 与 `repository.ts` 新增 `branch_memory_summaries` 表；`orchestrator.ts` 在 `emit('done')` 之后触发后台单飞压缩，绝不阻塞首字输出、绝不改动 `headRevisionId` 制造 409 冲突、仅喂入 `public_narrator` 公开视图，失败或超时自动安全回退确定性 `rollingDigest`，并在分叉回溯时校验 `anchor_revision_id` 防止跨支/未来记忆串味。
+- **判官 JSON 轻修复与单模型快路径**：升级 `apps/server/src/llm/adapter.ts` 的 `extractJsonObject` / `parseIntentProposal` / `parseIntentProposalSafe`，容错修复 `<think>` 残留、Markdown 围栏、`//` 注释、尾逗号、中文弯引号、字符串内裸换行、大小写与错位顶层字段，无法修复时安全回落 `SPEAK`；同步更新 `openai-compat.ts` / `anthropic.ts` / `gemini.ts`（并收紧判官 `max_tokens: 256`、`temperature: 0.2`）。在 `intent.ts` 增加 `canSkipRedundantJudgeCall`，单模型预设下的短纯对话跳过冗余串行判官往返。
+- **流式阶段态反馈与超时中止**：`orchestrator.ts` / `client.ts` / `useAppStore.ts` / `TimelinePane.tsx` 打通 SSE `event: stage` 与 WS `turn_stage`（`判定规则与检定条件中…` → `守密人/地下城主组织语言中…`），为判官（25s）与叙事（90s）增加超时保护及宿主机 `AbortController` 干净中止，超时不丢已落库骰点且可一键「重写旁白」重试。
+- **防出戏提示词与离线演示引导**：`context.ts` 区分 CoC 7e（冷峻悬疑）与 D&D 5e（动作史诗）守密人/地下城主基调，严禁越权替玩家行动、篡改数值、剧透【GM秘密】、机械播报与复读；`TimelinePane.tsx` 与 `TopBar.tsx` 增加可收起的「离线演示体验模式（接入模型解锁自由演绎）」提示条与一键跳转 30 秒接入向导，且新手 2×2 选择卡绝不隐藏自由输入框。
+- **新增专项测试**：`packages/core/test/context-v12.test.ts`（3 项）与 `apps/server/test/ai-pipeline.integration.test.ts`（4 项）全部通过，全仓测试由 83/83 增长至 90/90。
+
+---
+
+## Phase 3 手机竖屏手感、Web Audio 柔化与核心剧本自检记录
+
+- **手机竖屏与安全区适配**：`apps/web/index.html` 启用 `viewport-fit=cover`，`apps/web/src/index.css` 与 `App.tsx` 引入 `safe-area-inset-*` 与 `window.visualViewport` 实时高度同步（`--app-vvh`），软键盘弹起时输入区稳贴视口底端不被裁切；主交互按钮配置 ≥44px 触控热区，根节点防横向溢出。
+- **弹窗/抽屉互斥队列与模式切换保护**：`apps/web/src/App.tsx` 统一经由 `openModalSafe` / `openCharacterSheetSafe` / 抽屉切换清空冲突遮罩，杜绝移动端多层蒙层死锁；`useAppStore.ts` 与 `TimelinePane.tsx` 持久化按战役隔离的输入框草稿，并在切换「新手引导 ↔ 老手模式」时用 `useLayoutEffect` 锁定当前阅读回合锚点（`data-rev-id`），绝不丢字或跳回顶部。
+- **战术图窄屏精简站位 / 距离列表视图**：`apps/web/src/components/TacticalTable.tsx` 新增一键「站位列表 / 切回画布」切换（`<640px` 窄屏默认打开列表视图），按地图单位实时计算所有棋子到当前角色的精确距离，支持一步方向键微调走位与 GM 快捷显隐/移除，手机竖屏零双指拖拽负担。
+- **Web Audio 柔化与独立双音量控制**：新增 `apps/web/src/utils/audioMixer.ts`（单共享 `AudioContext` + iOS/移动端首次手势被动安全解锁 + `localStorage` 持久化）；重构 `ambientAudio.ts`（等功率余弦交叉淡入淡出无缝底噪循环、温暖低通母线、缓慢呼吸 LFO、柔和包络）与 `sfx.ts`（去除刺耳裸 `sawtooth`、平滑 ADSR 起音消除咔嗒声、2.6kHz 温暖低通母线）；`AmbientControl.tsx` 新增「总静音 + 氛围音音量 + 桌内音效音量」双滑杆控制。
+- **核心入门剧本打磨与可达性死锁自检**：修复 `TUTORIAL_MODULE_PACK`（《失窃的星铜怀表》）储藏室缺少自然语言别名（`储藏室`/`后屋`）与 `铜粉`/`现场` 关键词缺失、修复 `MODULE_MIDNIGHT_DORM_404`（《子夜四〇四》）`clue_inverse_freq` 导致单人选医学生/散打手软锁的问题；在 `packages/core/src/modules/validator.ts` 新增固定点可达性审计函数 `auditModuleReachability`，并新增 `packages/core/test/starter-modules-v12.test.ts`（4 项测试）覆盖全部 6 套官方剧本（0 error、0 warning、0 死锁、全预设角色单人可通关、0 秘密泄露）。
+
+---
+
+## Phase 4 静态视觉资源加载层与 Batch 1 高质量素材升级记录
+
+- **集中式静态资产清单与渐进降级层**：新增 `apps/web/src/utils/artworkManifest.ts` 与 `apps/web/src/components/ArtworkBackdrop.tsx`，采用相对 `BASE_URL` 路径解析（兼容 Vite 开发态、Fastify 静态托管与 Tauri 桌面端）、原生 `<picture>` WebP 优先 + JPEG/PNG 兼容、懒加载骨架占位与平滑淡入，并在加载失败或 Batch 2 未落盘槽位时无缝回退至原有程序化 `SceneIllustration` SVG，杜绝破图与无意义 404 请求。
+- **Batch 1 统一美学静图（严格 ≤ 6 张 · 串行生成与压缩）**：围绕低饱和度复古水彩铜版画基调（克制光影、无文字、无水印、左下角留暗区保字迹可读），依次生成并经 `System.Drawing` HighQualityBicubic 缩放压缩为 `1200×675`（Quality 84，单张 160.5–220.6 KB，合计 1,119.3 KB）存入 `apps/web/public/assets/artwork/`：
+  1. `poster-tutorial-watch.jpg`（160.5 KB）— 欢迎大厅《失窃的星铜怀表》海报
+  2. `poster-midnight-404.jpg`（169.5 KB）— 欢迎大厅《子夜四〇四》海报
+  3. `poster-greystone-ruins.jpg`（220.6 KB）— 欢迎大厅《灰岩哨站：哥布林遗迹》海报
+  4. `poster-mist-train.jpg`（173.4 KB）— 欢迎大厅《雾港末班车》海报
+  5. `scene-tutorial-watch.jpg`（206.2 KB）— 局内主场景《失窃的星铜怀表》钟表铺前厅全景
+  6. `scene-midnight-404.jpg`（189.0 KB）— 局内主场景《子夜四〇四》暴雨停电旧实验楼走廊全景
+- **接入与顺带修复**：将 `<ArtworkBackdrop />` 接入 `WelcomeHallModal.tsx` 与 `SceneStageBanner.tsx`（保留用户自定义上传底图 `backdropDataUrl` 最高优先级），同步修复 `WelcomeHallModal.tsx` 中《雾港末班车》海报原误填 `mod_fogharbor_train` 改为正确 `mod_mist_harbor_express`；新增仓库根目录 `ASSETS_MANIFEST.md` 完整记录 Batch 1 清单、一键转 WebP 命令及 Batch 2 待补齐规划。
+
+---
+
+## Phase 5 脱敏诊断包、30 秒 AI 报错引导、README 与总验收记录
+
+- **集中式脱敏与报错分类引擎**：新增 `packages/core/src/diagnostics.ts`（并从 `index.ts` 与 `browser.ts` 同步导出），提供 `redactSensitiveText`、`sanitizeDiagnosticsPayload`、`formatDiagnosticsText` 与 `classifyLlmConnectionError`：
+  - 严格脱敏各类 API Key（`sk-*` / `sk-ant-*` / `sk-or-v1-*` / `AIza*` / `gsk_*` / `xai-*` / `gh*_*` / `github_pat_*`）、`Authorization` / `Bearer`、`Cookie` / `Set-Cookie`、自定义请求头、席位/GM 令牌、房间邀请码、代理凭据（URL 内嵌用户名与密码）、邮箱及完整 Cloudflare Quick Tunnel 域名；同时安全保留布尔配置标记（如 `hasApiKey`）与数值 Token 预算字段（如 `contextWindowTokens`、`maxOutputTokens`）。
+  - 将常见模型连接失败按 **401/403 密钥权限、402/429 余额或限流、Ollama 本机未启动、404 缺少 `/v1` 或模型名错误、连接超时、HTML/协议格式不兼容、5xx/网络异常** 自动转为可读中文排查步骤（覆盖 DeepSeek、硅基流动、OpenRouter、Ollama、Anthropic Claude、Google Gemini）。
+- **前后端一键导出与接入向导升级**：`apps/server/src/app.ts` 新增房主专用 `GET /api/diagnostics`（访客返回 `403`）并升级 `POST /api/settings/test` 返回结构化 `guidance`；前端新增 `apps/web/src/utils/diagnosticsExport.ts`，在 `Modals.tsx`（模型设置 → 跑团引擎）与 `OnboardingGuideModal.tsx`（多人联机指南）接入 **「一键导出脱敏诊断包（TXT / JSON）」**，同时在模型向导新增 **硅基流动 SiliconFlow** 快捷方案与结构化报错排查卡片。
+- **实用化重写 `README.md`**：精简并聚焦 1+5 官方剧本、确定性事件溯源内核、三层记忆与双模型快路径、手机竖屏与战术图列表视图、局域网/隧道增量同步、30 秒 AI 接入方案表、Node 26 / pnpm 12 本地开发命令及脱敏诊断导出；保留无失效链接的截图/GIF 注释占位，5 个关联文档链接均已校验存在。
+- **新增专项测试**：`packages/core/test/diagnostics-v12.test.ts`（2 项）与 `apps/server/test/ai-pipeline.integration.test.ts` 第 5 项集成测试（验证 `/api/diagnostics` 访客 403、房主全字段脱敏与 `/api/settings/test` 中文引导不泄露密钥）。
+- **全平台应用图标升级（追加提交）**：按统一黄铜星盘 D20 + 编年史书卷视觉生成平台主图标，替换 `apps/desktop/src-tauri/icons/` 原占位文件为 6 帧多尺寸 `icon.ico` 与 32/128/256/512 抗锯齿圆角 PNG（同步更新 `tauri.conf.json`），新增 `apps/web/public/` 全套 Favicon / Apple Touch / PWA Manifest 图标，并接入 `index.html`、`TopBar.tsx` 与 `WelcomeHallModal.tsx` 品牌徽标。
+
+### Phase 5 当时验收对比（基线 `main@6c03de4` → `feat/v1.2-polish`）
+
+| 验收维度 | 基线 (`main@6c03de4`) | 最终 (`feat/v1.2-polish`) | 说明 |
+|---|---|---|---|
+| **全仓类型检查 (`pnpm typecheck`)** | ✅ 21.54s | ✅ **16.09s** | `@tavern/core` / `@tavern/server` / `@tavern/web` 零报错 |
+| **核心单测 (`@tavern/core`)** | 11 文件 · 45/45 | **14 文件 · 54/54** (+9) | 新增三层记忆、6 套剧本可达性、脱敏与报错分类测试 |
+| **服务端集成测试 (`@tavern/server`)** | 4 文件 · 34/34 | **6 文件 · 43/43** (+9) | 新增增量补拉/幂等/心跳/防剧透、AI 异步摘要/超时、诊断脱敏测试 |
+| **全量测试总计 (`pnpm test`)** | 15 文件 · 79/79 (27.33s) | **20 文件 · 97/97 (24.09s)** | **+18 项真实自动化测试，零跳测、零造假** |
+| **生产构建 (`pnpm build`)** | ✅ 通过 | ✅ **20.01s**（2,324 模块） | 6 张 Batch 1 静态插画均完整打入 `apps/web/dist/assets/artwork/` |
+| **卫生与安全扫描** | — | ✅ **全 0 告警** | `git diff --check` 退出码 0；0 个 `.db`/`dist`/`target`/`resources`/`binaries`/`.env` 被追踪；非测试 diff 敏感信息扫描 0 命中 |
+
+---
+
+## v1.2.0 发布前复检（2026-12-14）
+
+复检起点为 `main@6c03de4..43e0cf0`，本地分支 `feat/v1.2-polish`。四处版本元数据已在 `60c9f71` 同步，Cargo.lock 只修改了应用自身版本。未合入 main、打标签、推送或触发发布。
+
+| 本地提交 | 复检与修复 |
+|---|---|
+| `7058323`、`cd4b16f` | 回合与角色导入的持久化动作键按操作和房间隔离，回合再区分分支及调用者。并发等待方共享失败结果。移除昵称授权，修正首次探活计时、非法游标、隧道启动时取消及分片域名识别。测试覆盖同序号、200 条全量补发、201 条溢出、跨房间同 ID 与重复施法。 |
+| `01bbf96` | 判官超时取消上游并保留断连中止，快路径限定为明确寒暄，修复 JSON 字符串内逗号被误删和公共账本带席位参数时的私有线索过滤。摘要、Swipe、Fork 与断连回归通过。 |
+| `9333891` | 日志脱敏覆盖多 Cookie、非标准查询参数、代理、自定义头、裸域名和内联令牌。连接测试仅返回状态及分类指引，诊断包省略原始错误与地址路径。 |
+| `ffcfdc1` | 对齐无连接表、线索解锁地点、时钟前置与规则包技能。教学加五套剧本均无校验错误或警告，静态可达且预设角色逐个通过技能门槛检查。未对所有角色逐局通关。 |
+| `f510af0`、`9f4a751` | 六张 WebP 共 740,798 字节，比 JPEG 减少 35.37% 的首选传输量。保留 JPEG，故意返回损坏 WebP 时可回退。修复移动端输入框被挤出、选择卡单列、小网格走位、测距精度与静音残余增益，增加独立浏览器回归脚本。 |
+| `0f18f90` | 更正 README 首次构建顺序、幂等范围和诊断说明。5 条文档链接全部有效，保留截图注释占位。 |
+
+### 同步版本后的串行验收
+
+| 命令 | 用时 | 结果 |
+|---|---:|---|
+| `pnpm --filter @tavern/core build; if ($LASTEXITCODE -eq 0) { pnpm typecheck }` | 17.35 s | 通过 |
+| `pnpm test` | 22.74 s | 20 个文件，Core 56/56、Server 48/48，合计 104/104，零跳过 |
+| `pnpm build` | 16.09 s | 2,324 个模块。主包 556.55 kB，gzip 159.38 kB。保留 manualChunks 和 500 kB 告警，未拆低频弹窗。 |
+| `pnpm bundle:sidecar` | 15.93 s | server.mjs 共 6,147,966 字节，24 个 Web 文件与 dist 逐字节一致。检查后删除本轮生成文件，恢复预先存在的 resources，未改动 binaries。 |
+| `node scripts/check-mobile.mjs` | 7.29 s | 使用宿主机 NODE_PATH 中已有的 Playwright、Edge 与内存 SQLite。375×812 和 390×844 均通过。 |
+
+- 通过打包的 server.mjs、临时 SQLite 和本机回环地址启动，Edge 159.0.4402.55 独立上下文实测。三端（1280×800、375×812、390×844）大厅和局内文档宽度均等于视口宽度，无 404 或控制台错误。4 张海报与两张主场景自然宽度均为 1200，图文可辨，上传场景底图优先。Vite 开发态另测通过。Web Manifest、Favicon、品牌图、Tauri 4 个 RGBA PNG 与 6 帧 ICO 解码通过。手机顶栏按原布局隐藏品牌按钮。
+- 实际提交两套剧本调查、移动与检定。自然语言回合可观察到 SSE、WS 和界面判定与叙事阶段。模式切换保留草稿与同一阅读锚点，短视口 430、360 像素高仍能输入。窄屏战术图默认列表、导入、走位、显隐、移除与切回画布正常。总静音和双音量 0/100% 及存储值通过。
+- 六个预设可见。选择硅基流动后改用本机 401 模拟服务，故意回显无效 Key，页面与应用响应均未泄露。设置与指南分别导出 TXT、JSON，共读回 4 份，测试密钥、令牌、房间码与隧道域名无命中。访客诊断与完整归档均为 403。暗骰、秘密笔记和他席私聊未进入访客实时帧、快照、HTML/Markdown 战报和恢复后的访客视图。主动断开访客 WS 后补拉 6 个事件，公开消息可见。重复提交同一动作只扣 7 点幸运（65 → 58）。
+- Batch 2 不新增图片。四个场景使用 SVG，两张未交付海报对应模组库文字卡，五名预设角色使用姓名首字徽章。未请求缺失图片。卫生检查覆盖工作区与 main 差异、Git 跟踪文件和非测试差异中的凭据模式。
+- 验收范围为本机 Edge 和 Windows Sidecar。真实手机输入法、锁屏网络恢复、设备扬声器听感、云模型与公网隧道、完整桌面安装包仍需人工确认。D1 维持 `BLOCKED_EXTERNAL`。
+
+## 遗留事项与 10 分钟真机人工总验收清单
+
+### 外部阻塞与发版前人工确认项
+1. **[外部阻塞 · Cloudflare D1 (`BLOCKED_EXTERNAL`)]** 当前仓库无任何 D1/Workers/Pages/wrangler 配置；请在登录 Cloudflare 的宿主机终端运行上方 `npx wrangler d1 list` 与 `npx wrangler d1 insights`（或 `cf d1 insights`）定位实际产生每日 500 万行读取的另一个项目仓库。
+2. **[未执行远端推送]** 全程严守 `ALLOW_GIT_PUSH: false`，`feat/v1.2-polish` 全部本地原子提交仅保留在本地，请复核后再自行合入 `main` 与推送。
+
+### 10 分钟真机人工验收清单
+1. **[2 分钟 · 联机稳态与幂等]** 桌面端 `pnpm host:lan` 开房，手机同 Wi-Fi 或 Quick Tunnel 扫码入座 → 锁屏/切后台 30 秒后切回前台，确认顶部同步状态条自动补拉无漏消息、无重复消息；弱网下快速连点行动/投票/烧幸运确认不双扣资源，且玩家端看不到 KP 暗骰与秘密备注。
+2. **[2 分钟 · 30 秒 AI 向导与报错指引]** 在「模型」弹窗故意填错密钥或关闭本机 Ollama 点「测试连通性」，核对中文报错卡片给出明确修复步骤且不显示真实 Key；再填入真实 DeepSeek / 硅基流动 / Ollama 密钥实测连续跑 10–15 轮（确认流式阶段提示、不抢戏、不改骰点）。
+3. **[2 分钟 · 手机竖屏手感与柔化音频]** 手机竖屏（375×812 / 390×844）聚焦输入框弹出软键盘确认不被遮挡；切到 2D 战术图确认默认进入「精简站位 / 距离列表视图」且可切回画布；切换「新手 ↔ 老手」确认输入草稿与阅读位置不丢失；开启底噪+交互音效调节独立双滑杆确认柔和无爆音。
+4. **[2 分钟 · Batch 1 静图质感抽查]** 浏览欢迎大厅 4 张剧本海报及进入《失窃的星铜怀表》《子夜四〇四》查看局内主场景横幅，确认复古水彩铜版画质感统一、左下角文字清晰无破图，并评估是否后续安排 Batch 2 剩余场景/头像补齐。
+5. **[2 分钟 · 一键脱敏诊断包核查]** 在「模型设置 → 跑团引擎」与「帮助指南 → 多人联机指南」各点击一次导出 TXT / JSON 诊断包，用文本编辑器搜索您填写的 API Key、房间码或隧道子域名，确认全部被脱敏替换且无泄露。
+
+---
+
+## v1.5 全面优化与 500 局总验收（2026-12-14 · `feat/v1.5-grand-polish`）
+
+在 `feat/v1.4-gameplay-depth@915fcb7` 基础上完成 v1.5 全面收口与体验跃迁，详见 [EVALUATION_REPORT_V15.md](./EVALUATION_REPORT_V15.md) 与 [ASSETS_MANIFEST.md](./ASSETS_MANIFEST.md)：
+
+- **规则与玩法闭环**：统一去重 7 枚结团荣誉称号；拦截敌对目标治疗与重复奖励骰道具；打通「灯光骤灭 → 场景昏暗视觉受罚 → 照明道具驱散并提振势头」环境闭环；打通 NPC 偏好技能奖励骰、交涉升阶解锁 `secretHint` 与大失败降阶；为全部 6 套官方模组补齐推理板非剧透疑点方向 `hint` 及部分命中提示；调优预兆张力节奏（连败/理智失利累积，500 局命运触发率提升至 37.0%）。
+- **剧场表现与典藏海报**：重构 1080px Canvas 典藏结团海报（全自动中英换行、双层黄铜框、内嵌 D20 徽标与弹窗内实时预览）；新增大成功/大失败「全桌起哄」表情条、终局谢幕卡片与 AI 旁白篇幅/口吻预设。
+- **视觉满覆与前端瘦身**：完成 Batch 2 全部 4 张官方主场景横幅与 5 张入门调查员半身立绘（WebP + JPEG 双格式），全部 6 套官方模组实现手绘水彩铜版画全覆盖；对重型弹窗及 2D 战术图/探索图实施 `React.lazy` 分包，主包由 556.55 kB 降至 **343.63 kB**（零 Vite 告警，`vendor-misc` 保持 26.01 kB 零 `zod`）。
+- **串行验收**：`pnpm typecheck` 0 报错；`pnpm test` **133/133 通过**；`pnpm build` 0 告警；500 局模拟 **0 崩溃 / 0 软锁 / 0 泄密 / 0 重复称号**；Edge 桌面端与手机竖屏 Playwright 回归及真实浏览器 E2E 全绿。
+
+---
+
+## v1.6 后端加固与前端减法禅模式（2026-12-14 · `feat/v1.6-backend-power-ui-zen`）
+
+在 `feat/v1.5-grand-polish@167a22e` 基础上聚焦「后端做加法、前端做减法」，详见 [EVALUATION_REPORT_V16.md](./EVALUATION_REPORT_V16.md)：
+
+- **后端工程化加固**：SQLite 增加性能 PRAGMA、关闭前 `WAL TRUNCATE` checkpoint、7 个缺失 `campaign_id` 复合索引、400 条分块 `IN (...)` 安全批查、快照内容强一致 LRU 状态缓存与完整性校验；新增共享上游 LLM 指数退避重试与 `Retry-After` / 流安全回收层（覆盖 OpenAI / Anthropic / Gemini）；全站加入安全响应头、`POST /api/rooms/join` 滑动窗口 IP 限流（429）、WebSocket 单连接突发限流、删除战役全内存清理与本机房主专属 `GET /api/health/metrics`；修复离线叙事「只差一点」正则截断问题。
+- **前端减法与沉浸阅读**：移除重复的新手引导条与品牌副标题；离线引擎提示收敛为第 0 回合轻量提示条并在首步后自动退场；单人离线跑团隐藏顶部「同桌 (1)」占位栏释放约 64px 高度，并将角色定位说明改为职业旁按需 `Info` 图标；场景工具栏新增桌面端一键 **「沉浸 / 还原」（禅模式）**；将 1,140 行事件卡拆出为独立 `React.memo` 组件 `TimelineEventCard.tsx`（`TimelinePane.tsx` 瘦身约 40%），消除流式逐字输出期间的历史卡片重绘。
+- **串行验收**：`pnpm typecheck` 0 报错；`pnpm test` **139/139 通过**（新增 6 项后端加固集成测试）；`pnpm build` 主包 **343.84 kB**（0 告警）；500 局模拟 **0 崩溃 / 0 软锁 / 0 泄密 / 38.6% 命运触发 / 82.83% 骰面贴合**；Edge 三端 Playwright 与真实浏览器 1280×800 视觉及禅模式验收全绿。
+
+---
+
+## v1.7 质感跃迁、极速手感与全面体验精修（2026-12-14 · `feat/v1.7-ui-craft-and-feel`）
+
+基线 `6483b87`，详见 [v1.7 验收报告](./EVALUATION_REPORT_V17.md)。
+
+- 修复上游流等待中止和消费异常未取消的问题。两条新增用例先失败再通过。
+- 新增叙事排版、字号偏好、场景顶光、快捷键、行动历史、指令补全、时间线检索与未读提示。统一轻反馈、空状态与弹窗，拆分 KP 副驾驶和先攻追踪。
+- 全仓类型检查通过，143/143 测试通过。主包 340.61 kB，vendor-misc 26.01 kB，零构建告警。500 局模拟零崩溃、软锁、泄密和重复称号。Edge 原两套回归及新增四视口专项通过。
+
+---
+
+## v1.8 开源题材、配置优化、全量原画精修与新手全流程实测（2026-12-15 · `feat/v1.8-open-craft-and-artwork`）
+
+基线 `9b69ebf`，详见 [开源对标报告](./OPEN_SOURCE_BENCHMARK_V18.md)、[v1.8 验收报告](./EVALUATION_REPORT_V18.md) 与 [Grokbot 新手测试提示词](./GROKBOT_BEGINNER_TEST_PROMPT_V18.md)。
+
+- 配置与模型层：新增 `.env.example` 与 `JOIN_RATE_LIMIT_PER_MIN`、CI `pnpm` 缓存与类型检查、Tauri 居中窗口、通义千问（百炼）/ 智谱 GLM / Kimi / LM Studio 预设与诊断识别、「省额度快团」引擎预设及无密钥配置 JSON 导入导出。
+- 开源题材与交互：新增 2 套全新开源灵感官方模组（官方剧本增至 8 套）——CoC 7e《雾灯守望塔：沉雾中的回声》与致敬 CC-BY *Mausritter/Cairn* 的 D&D 5e《微光鼠堡：失落的橡果钟》；新增 *Ironsworn* 懒加载「灵感神谕表 (Oracle)」面板与上下文感知新手跨地点探索/黑暗照明建议卡。
+- 美术全覆与赏画：新增 10 幅手绘典藏原画与立绘（20 个 WebP/JPEG 文件），8 套官方模组 100% 独立封面与场景覆盖，新增「赏画」全屏原画灯箱。
+- 串行验收：`pnpm typecheck` 0 报错；`pnpm test` **146/146 通过**；`pnpm build` 主包 **349.03 kB**（0 告警）；500 局 8 模组模拟 0 崩溃 / 0 软锁 / 0 泄密 / 633 条去重叙事；`check-beginner-journey.mjs`、`check-mobile.mjs`、`check-v14-ui.mjs`、`check-v17-ui.mjs` 四套 Edge Playwright 全绿。
+
+### v1.9 臻美精修与实机视觉验收（`feat/v1.9-masterpiece-polish`，2026-12-15）
+- 引擎缺陷根治：修复 `scenario-state.ts` 带分支抉择的停电命运卡（如 `coc_lh_blackout`）在公开发牌/揭晓时未立即触发 `sceneDarkness` 的问题（保留 `gm_only` 防剧透与逆转回滚）；修复 `orchestrator.ts` / `projection.ts` / `context.ts` 遗漏 `DEDUCTION_SOLVED.unlockClueId` 导致玩家视图丢失推理解锁线索与阻塞连锁推理的缺陷；补充 `v18-open-modules.integration.test.ts` 双新模组端到端 + 战争迷雾 + 连锁推理 + 归档一致测试。
+- 前端臻美打磨：修复 `useAppStore.ts` 命运卡分镜死分支与理智震颤 `san_glitch` 优先级，补齐推理/道具音效；全量纯中文化所有过场眉标与模组数量文案；升级 `JoinRoomModal.tsx` 为全幅手绘海报底图；强化 `ExplorationMap.tsx`（`已探 X/Y`、在场 NPC 计数角标、双击相邻地点直达、实机验收后优化 SVG 节点字重）并精修 `RightInspector.tsx` 道具栏对齐基线。
+- 文档同步与全检：更新 `README.md`、`ASSETS_MANIFEST.md`（Batch 3 全量实测体积表）与 `EVALUATION_REPORT_V19.md`；串行验收 `pnpm typecheck` 0 报错、`pnpm test` **149/149 通过**、`pnpm build` 主包 **349.63 kB**（0 告警）、500 局模拟 0 崩溃/0 软锁/0 泄密/骰面贴合率 82.45%、4 套 Edge Playwright + 实机浏览器目视验收全绿，并重编独立 Windows 桌面端与刷新桌面快捷方式。
+
+### v2.0 大型内容扩充、Batch 4 插画与前端升级（`feat/v2.0-grand-expansion-and-art`，2026-12-15）
+- 游戏内容全面扩充：新增 2 套高人气官方剧本——《青瓷雨夜：古镇当铺的第七口箱》（CoC 7e 1933 民国江南民俗悬疑）与《云海方舟：风蚀浮空城遗迹》（D&D 5e 蒸汽魔导飞艇空岛，官方剧本扩至 **10 套**）；新增 7 种特色可用道具（共 22 种）、4 套新怪物遭遇（共 12 套）、2 类新神谕灵感表（`民俗异象` 与 `奇观小物`，共 6 类）及 4 张通用分支命运卡；补充 `v20-expansion.test.ts` 与 `v20-expansion.integration.test.ts` 全链路单测与集成测试。
+- Batch 4 博物馆级插画：新增 9 幅原创铜版水彩画作（18 个 WebP+JPEG 文件，涵盖 2 套新剧本独立海报与场景横幅，以及许航、栗壳·橡盾、顾长风、许安澜、琉璃·星械 5 幅立绘），全馆藏增至 **34 幅原画 / 68 文件**，实现 10/10 官方剧本独立海报与独立场景 100% 满覆。
+- 前端优化与分包治理：上线懒加载「插画与立绘图鉴」（`ArtGalleryModal.tsx`，34 幅画作分类浏览、`←`/`→` 灯箱翻页与一键开团）；升级启程大厅紧凑排版 + 更多官方世界直达条；模组库新增规则筛选胶囊与实时搜索；右侧角色卡支持点击头像放大赏析高清立绘；懒加载抽离 `BestiaryPanel.tsx` 将主包稳控于 **352.28 kB**（0 告警）。
+- 串行验收：`pnpm typecheck` 0 报错；`pnpm test` **153/153 通过**；500 局 10 模组模拟 0 崩溃 / 0 软锁 / 0 泄密 / 骰面贴合率 **82.49%** / 643 条去重叙事；5 套 Edge Playwright（含新增 `check-v20-ui.mjs`）+ 实机浏览器目视复检全绿；重编独立 Windows 桌面端并刷新桌面快捷方式。
+- 新手体验专项强化：重构 `beginnerGuide.ts` 与 `TimelinePane.tsx` 的「建议行动」面板——支持一键直接结算道具（昏暗一键点灯驱暗 + 势头 +1、低血一键回血、低理智一键定神、换一批中一键启用奖励骰/势头道具）、遇敌自动切换实战迎击/掩体卡、NPC 偏好技能自动高亮（`最吃这套` + 实时胜率修正）、收集 ≥ 2 线索直达推理板；新增动态局势指南条、「换一批」双组行动切换、「台词起头」扮演句式灵感条、「规则小抄」10 秒速查卡与 7 类新增事件白话解读；同步懒加载拆离 `TutorialQuestHud` 与 `SceneIllustration`，主包进一步精简至 **348.99 kB**（0 告警），5 套 Edge Playwright 全绿。
+- 史诗级动态背景系统：新增懒加载 `EpicBackdropLayer.tsx`（`7.69 kB`）与 `epicBgPrefs.ts`，为主叙事舞台提供 4 层沉浸动效——当前世界手绘原画的柔焦 Ken Burns 呼吸投影、10 套剧本专属 60fps 天气/氛围粒子画布（江南冷雨青瓷微尘、云海金风星尘、鼠堡萤火虫、灯塔探照灯扫光、暴风雪、奥术星屑、营火火星等）、随场景昏暗/实战遇敌/高预兆张力实时联动的暗角与光晕反馈，以及场景横幅 Ken Burns 慢移 + 光束掠影与持久化「动态背景 / 静景」开关（尊重 `prefers-reduced-motion` 并于切后台自动暂停）；主包稳控于 **351.02 kB**，暗黑 `15.99:1` / 羊皮纸 `16.86:1` 对比度保持不变，5 套 Edge Playwright 与实机目视验收全绿。
+
+### v2.1 跨版本发布前复检（2026-12-15）
+
+- 从 `835f682` 切出 `feat/v2.1-codex-audit-and-polish`，复检 v1.8 至 v2.0 的 13 个提交。修复命运停电逆转、暗签越过揭晓、单席线索公开与历史快照、战报、代操作和配置脱敏。
+- 角色选择联动建议与行动，补齐实际战斗目标、逐层退出和焦点归还。天气画布后台停帧，动态偏好实时同步。1280×800 大厅快捷入口完整留白 8 px。
+- 串行验收 170/170，500/500 局，原有 Edge 5/5 和补充套件通过。主包 354.54 kB，vendor-misc 26.01 kB，构建无告警。四视口正文对比度暗黑 15.99∶1、羊皮纸 16.86∶1。详见 [v2.1 复检报告](EVALUATION_REPORT_V21.md)。

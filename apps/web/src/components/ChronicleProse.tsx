@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { Brain, ChevronDown, ChevronRight } from 'lucide-react';
 
 type Segment =
@@ -37,7 +37,7 @@ function splitThinkSegments(raw: string): Segment[] {
   return segments;
 }
 
-const INLINE_PATTERN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\n]+\*|“[^”\n]{2,}”)/;
+const INLINE_PATTERN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\n]+\*|“[^”\n]+”|「[^」\n]+」|"[^"\n]+")/;
 
 function renderInline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -81,7 +81,7 @@ function renderInline(text: string): ReactNode[] {
           {tok.slice(1, -1)}
         </em>
       );
-    } else if (tok.startsWith('“') && tok.endsWith('”')) {
+    } else if (/^[“「"]/.test(tok)) {
       out.push(
         <span key={key++} className="prose-quote">
           {tok}
@@ -123,40 +123,36 @@ function ThinkBlock({ text, closed, isStreaming }: { text: string; closed: boole
 }
 
 function ProseBlock({ text }: { text: string }) {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-
-  const blocks = trimmed.split(/\r?\n{2,}/);
-  return (
-    <div className="space-y-3">
-      {blocks.map((block, bIdx) => {
-        const lines = block.split(/\r?\n/);
-        if (lines.length === 1 && /^(-{3,}|_{3,}|\*{3,})$/.test(lines[0].trim())) {
-          return <hr key={bIdx} className="my-2 border-[var(--border)]/70" />;
-        }
-        const allQuote = lines.every((l) => l.trim().startsWith('>'));
-        if (allQuote) {
-          const quoteBody = lines.map((l) => l.replace(/^\s*>\s?/, '')).join('\n');
-          return (
-            <blockquote
-              key={bIdx}
-              className="border-l-2 border-[var(--accent)]/60 pl-3 py-0.5 text-[var(--text-muted)] italic whitespace-pre-wrap"
-            >
-              {renderInline(quoteBody)}
-            </blockquote>
-          );
-        }
-        return (
-          <p key={bIdx} className="whitespace-pre-wrap">
-            {renderInline(block)}
-          </p>
-        );
-      })}
-    </div>
-  );
+  const lines = text.split(/\r?\n/).map(line => line.trim());
+  const blocks: ReactNode[] = [];
+  const bullet = /^[-•*]\s+/;
+  const numbered = /^\d+\.\s+/;
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i++];
+    if (!line) continue;
+    if (/^###\s+/.test(line)) {
+      blocks.push(<h3 key={i}>{renderInline(line.slice(4))}</h3>);
+    } else if (/^(?:-{3,}|_{3,}|\*{3,})$/.test(line)) {
+      blocks.push(<hr key={i} />);
+    } else if (bullet.test(line) || numbered.test(line)) {
+      const ordered = numbered.test(line);
+      const pattern = ordered ? numbered : bullet;
+      const items = [line];
+      while (i < lines.length && pattern.test(lines[i])) items.push(lines[i++]);
+      const children = items.map((item, k) => <li key={k}>{renderInline(item.replace(pattern, ''))}</li>);
+      blocks.push(ordered
+        ? <ol key={i} start={parseInt(line, 10)}>{children}</ol>
+        : <ul key={i}>{children}</ul>);
+    } else if (line.startsWith('>')) {
+      blocks.push(<blockquote key={i}>{renderInline(line.slice(1).trim())}</blockquote>);
+    } else {
+      blocks.push(<p key={i}>{renderInline(line)}</p>);
+    }
+  }
+  return <div className="reader-copy">{blocks}</div>;
 }
 
-export function ChronicleProse({
+export const ChronicleProse = memo(function ChronicleProse({
   content,
   isStreaming = false,
   className = ''
@@ -183,4 +179,4 @@ export function ChronicleProse({
       )}
     </div>
   );
-}
+});

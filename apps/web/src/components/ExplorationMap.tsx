@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Compass, Footprints, Lock, MapPin, X } from 'lucide-react';
+import { Compass, Footprints, Lock, MapPin, Users, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { PublicLocationNode } from '../types/api';
 
@@ -44,12 +44,24 @@ export function ExplorationMap({ onClose }: ExplorationMapProps) {
     return { width, height, coords };
   }, [locations]);
 
+  const npcsByLocation = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const npc of campaignState?.projectedState.npcTracks ?? []) {
+      if (!npc.locationId) continue;
+      const list = map.get(npc.locationId) ?? [];
+      list.push(npc.name);
+      map.set(npc.locationId, list);
+    }
+    return map;
+  }, [campaignState?.projectedState.npcTracks]);
+
   if (!campaignState || locations.length === 0) return null;
 
   const selected: PublicLocationNode | null =
     locations.find((l) => l.id === selectedId) ?? currentLoc ?? locations[0] ?? null;
   const adjacentIds = new Set(currentLoc?.connectedTo ?? []);
   const isGm = !seatSession && viewMode === 'gm_debug';
+  const visitedCount = locations.filter((l) => l.visited || l.current).length;
 
   // Deduplicate undirected edges
   const edges: Array<{ key: string; from: { x: number; y: number }; to: { x: number; y: number }; locked: boolean; active: boolean }> = [];
@@ -102,7 +114,10 @@ export function ExplorationMap({ onClose }: ExplorationMapProps) {
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-1.5 font-semibold text-[var(--accent)]">
             <Compass className="w-4 h-4" />
-            <span>探索地点图（点击房间查看或一键前往）</span>
+            <span>探索地点图（单击详情 · 双击相邻地点直达）</span>
+            <span className="px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[10px] font-mono">
+              已探 {visitedCount}/{locations.length}
+            </span>
           </div>
           <div className="flex items-center gap-3 text-[10px] text-[var(--text-muted)]">
             <span className="inline-flex items-center gap-1">
@@ -163,14 +178,20 @@ export function ExplorationMap({ onClose }: ExplorationMapProps) {
                     ? 'var(--success)'
                     : 'var(--border-strong)';
               const label = loc.name.length > 9 ? `${loc.name.slice(0, 8)}…` : loc.name;
+              const locNpcs = npcsByLocation.get(loc.id) ?? [];
+              const canQuickTravel = !loc.current && (isGm || (!loc.locked && (adjacentIds.size === 0 || adjacentIds.has(loc.id))));
 
               return (
                 <g
                   key={loc.id}
                   transform={`translate(${pos.x}, ${pos.y})`}
                   onClick={() => setSelectedId(loc.id)}
+                  onDoubleClick={() => {
+                    if (canQuickTravel) void handleMoveTo(loc);
+                  }}
                   className="cursor-pointer"
                 >
+                  <title>{canQuickTravel ? `${loc.name}（双击直接前往）` : loc.name}</title>
                   {loc.current && (
                     <circle r="27" fill="var(--accent)" fillOpacity="0.16" className="animate-pulse" />
                   )}
@@ -185,12 +206,20 @@ export function ExplorationMap({ onClose }: ExplorationMapProps) {
                     strokeWidth={isSelected || loc.current ? 2.4 : 1.5}
                     strokeDasharray={loc.locked ? '4 3' : undefined}
                   />
+                  {locNpcs.length > 0 && !loc.locked && (
+                    <g transform="translate(51, -18)">
+                      <circle r="7.5" fill="var(--accent)" />
+                      <text y="3" textAnchor="middle" fill="var(--accent-fg)" fontSize="8.5" fontWeight="600">
+                        {locNpcs.length}
+                      </text>
+                    </g>
+                  )}
                   <text
                     y="-2"
                     textAnchor="middle"
                     fill="var(--text-main)"
-                    fontSize="11"
-                    fontWeight={loc.current ? '700' : '600'}
+                    fontSize="11.5"
+                    fontWeight={loc.current ? '600' : '500'}
                   >
                     {label}
                   </text>
@@ -225,6 +254,12 @@ export function ExplorationMap({ onClose }: ExplorationMapProps) {
                 )}
               </div>
               <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">{selected.publicDescription}</p>
+              {!selected.locked && (npcsByLocation.get(selected.id)?.length ?? 0) > 0 && (
+                <div className="pt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--accent)]">
+                  <Users className="w-3 h-3 shrink-0" />
+                  <span>在场人物：{(npcsByLocation.get(selected.id) ?? []).join('、')}</span>
+                </div>
+              )}
             </div>
             {!selected.current && (
               <button

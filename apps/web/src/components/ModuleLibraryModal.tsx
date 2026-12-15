@@ -1,3 +1,7 @@
+import { ArtworkBackdrop } from './ArtworkBackdrop';
+import type { SceneArtTheme } from './SceneIllustration';
+import { resolvePosterArtwork } from '../utils/artworkManifest';
+
 import { useEffect, useState } from 'react';
 import type { ModuleValidationReport } from '@tavern/core';
 import {
@@ -19,6 +23,7 @@ import {
   FileText,
   GraduationCap,
   Play,
+  Search,
   Skull,
   Sparkles,
   Trash2,
@@ -136,6 +141,30 @@ const OPEN_SOURCE_SCENARIO_CATALOG = [
     desc: '标准 Markdown 格式的地下城与怪物资料集，适合参照分节拆解入库。'
   },
   {
+    name: 'yochaigal/cairn',
+    url: 'https://github.com/yochaigal/cairn',
+    tag: 'CC-BY-SA 4.0 轻规则奇幻',
+    desc: '经典开源轻规则地下城与荒野探索系统（CC-BY-SA 4.0），拥有海量社区免费单页冒险。'
+  },
+  {
+    name: 'Mausritter Library (CC-BY 4.0)',
+    url: 'https://library.mausritter.com',
+    tag: '微缩奇幻 · 500+ 开源模组',
+    desc: '全球创作者共享的微缩鼠族奇幻冒险库，《微光鼠堡：失落的橡果钟》的创作灵感来源之一。'
+  },
+  {
+    name: 'rsek/dataforged (Ironsworn)',
+    url: 'https://github.com/rsek/dataforged',
+    tag: 'CC-BY 4.0 单人神谕灵感表',
+    desc: '单人/协作跑团神作 Ironsworn 的结构化开源神谕表与行动灵感库，已融入右侧骰盘「灵感神谕」。'
+  },
+  {
+    name: 'Trilemma Adventures',
+    url: 'https://trilemma.com',
+    tag: '系统无关免费双页地城',
+    desc: '极高完成度的系统无关短篇奇幻地点与地城设定集，适合改编为 D&D 5e 或 CoC 一晚短团。'
+  },
+  {
     name: '魔都模组站 (cnmods.net)',
     url: 'https://www.cnmods.net',
     tag: '中文跑团社区',
@@ -173,6 +202,21 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(chunks.join(''));
 }
 
+const covers: Record<string, SceneArtTheme> = {
+  mod_midnight_dorm_404: 'campus',
+  mod_celadon_pawnshop: 'celadon_town',
+  mod_sky_ark: 'sky_ark',
+  mod_mist_harbor_express: 'train',
+  mod_starfall_academy: 'dnd_academy',
+  mod_fog_lighthouse: 'lighthouse',
+  mod_acorn_bell: 'acorn_bell',
+  mod_blackwood_manor: 'manor',
+  mod_greystone_ruins: 'dnd_ruins',
+  mod_tutorial_watch: 'tutorial'
+};
+
+const NEW_V2_MODULE_IDS = new Set(['mod_celadon_pawnshop', 'mod_sky_ark']);
+
 export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
   const {
     modules,
@@ -189,6 +233,8 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
     sendTurn
   } = useAppStore();
   const [tab, setTab] = useState<'browse' | 'import' | 'editor' | 'resources'>('browse');
+  const [moduleFilter, setModuleFilter] = useState<'all' | 'coc' | 'dnd' | 'custom'>('all');
+  const [moduleSearch, setModuleSearch] = useState('');
   const [launchModeByMod, setLaunchModeByMod] = useState<Record<string, CampaignMode>>({});
   const [launchPlayStyle, setLaunchPlayStyle] = useState<CampaignPlayStyle>('classic');
   const [mdText, setMdText] = useState('');
@@ -394,7 +440,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-xs sm:p-4">
+    <div className="desk-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-xs sm:p-4">
       <div role="dialog" aria-modal="true" aria-labelledby="module-library-title"
         className="flex max-h-[calc(100dvh-1rem)] w-full min-w-0 max-w-3xl flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl sm:max-h-[90dvh]">
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2.5 sm:px-5">
@@ -502,7 +548,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
               <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/70 p-3 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[var(--text-main)]">
-                    选择本次开团的游玩模式（支持 4 种不同节奏与难度体验）：
+                    游玩模式
                   </span>
                   <span className="text-[10px] text-[var(--accent)] font-medium">
                     当前：{getPlayStyleMeta(launchPlayStyle).badge} {getPlayStyleMeta(launchPlayStyle).name}
@@ -525,7 +571,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                         <div className={`text-[11px] font-semibold ${active ? 'text-[var(--accent)]' : 'text-[var(--text-main)]'}`}>
                           {style.badge} {style.name}
                         </div>
-                        <div className="text-[10px] text-[var(--text-muted)] truncate">{style.tagline}</div>
+                        <div className="text-[10px] text-[var(--text-muted)] leading-snug whitespace-normal">{style.tagline}</div>
                       </button>
                     );
                   })}
@@ -546,15 +592,99 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                   {MODE_EXPLAINERS.human_gm.consequence}
                 </div>
               </div>
+
+              {/* Filter Pills + Live Search */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {([
+                    { id: 'all', label: `全部 (${modules.length})` },
+                    { id: 'coc', label: `CoC 7e 悬疑 (${modules.filter((m) => m.rulesetPackId === 'coc7e-subset').length})` },
+                    { id: 'dnd', label: `D&D 5e 奇幻 (${modules.filter((m) => m.rulesetPackId === 'dnd5e-subset').length})` },
+                    ...(modules.some((m) => !m.isBuiltin)
+                      ? [{ id: 'custom' as const, label: `自制模组 (${modules.filter((m) => !m.isBuiltin).length})` }]
+                      : [])
+                  ] as Array<{ id: 'all' | 'coc' | 'dnd' | 'custom'; label: string }>).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setModuleFilter(f.id)}
+                      aria-pressed={moduleFilter === f.id}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
+                        moduleFilter === f.id
+                          ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                          : 'border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--accent)]/50'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative min-w-[180px] flex-1 sm:flex-initial">
+                  <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={moduleSearch}
+                    onChange={(e) => setModuleSearch(e.target.value)}
+                    placeholder="搜索剧本、题材或关键词..."
+                    aria-label="搜索模组库"
+                    className="w-full rounded-full border border-[var(--border)] bg-[var(--bg-input)] pl-8 pr-3 py-1 text-[11px] text-[var(--text-main)] outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
+              </div>
+
+              {(() => {
+                const q = moduleSearch.trim().toLowerCase();
+                const visibleModules = modules.filter((mod) => {
+                  if (moduleFilter === 'coc' && mod.rulesetPackId !== 'coc7e-subset') return false;
+                  if (moduleFilter === 'dnd' && mod.rulesetPackId !== 'dnd5e-subset') return false;
+                  if (moduleFilter === 'custom' && mod.isBuiltin) return false;
+                  if (!q) return true;
+                  const hay = `${mod.title} ${mod.subtitle} ${mod.synopsis} ${mod.tags.join(' ')}`.toLowerCase();
+                  return hay.includes(q);
+                });
+                if (visibleModules.length === 0) {
+                  return (
+                    <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg-elevated)]/40 p-6 text-center space-y-2">
+                      <div className="text-xs text-[var(--text-muted)]">没有找到符合「{moduleSearch || moduleFilter}」条件的剧本</div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModuleFilter('all');
+                          setModuleSearch('');
+                        }}
+                        className="px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-xs cursor-pointer"
+                      >
+                        显示全部剧本
+                      </button>
+                    </div>
+                  );
+                }
+                return (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {modules.map((mod) => {
+              {visibleModules.map((mod) => {
                 const chosenMode = launchModeByMod[mod.id] ?? mod.defaultMode;
                 return (
                   <div
                     key={mod.id}
-                    className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 sm:p-4"
+                    className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 sm:p-4 hover:border-[var(--accent)]/60 transition-colors"
                   >
                     <div className="space-y-2">
+                      {covers[mod.id] && (
+                        <div className="group/art relative overflow-hidden h-32 rounded-xl border border-[var(--border)]/80 ring-1 ring-inset ring-white/10 shadow-sm">
+                          <ArtworkBackdrop
+                            asset={resolvePosterArtwork(covers[mod.id])}
+                            fallbackTheme={covers[mod.id]}
+                            alt={mod.title}
+                            className="transition-transform duration-500 ease-out group-hover/art:scale-[1.04]"
+                          />
+                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+                          {NEW_V2_MODULE_IDS.has(mod.id) && (
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-amber-400/95 text-slate-950 text-[10px] font-bold shadow-sm">
+                              ✦ 新剧本
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-sm font-bold text-[var(--text-main)]">{mod.title}</div>
@@ -593,7 +723,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
 
                       {mod.presetInvestigators.length > 0 && (
                         <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2 space-y-1">
-                          <div className="text-[10px] font-semibold text-[var(--text-muted)]">开团即送预设角色阵容（联机可各自认领）</div>
+                          <div className="text-[10px] font-semibold text-[var(--text-muted)]">可认领角色</div>
                           <div className="space-y-1">
                             {mod.presetInvestigators.map((p) => (
                               <div key={p.id} className="text-[10px] leading-snug text-[var(--text-muted)]">
@@ -631,7 +761,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer shrink-0 disabled:opacity-50"
                         >
                           <Play className="w-3.5 h-3.5" />
-                          立即开团
+                          3 秒开团
                         </button>
                       </div>
                       <div className="text-[10px] text-[var(--text-muted)] leading-snug">
@@ -644,6 +774,8 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                 );
               })}
               </div>
+                );
+              })()}
             </div>
           ) : tab === 'import' ? (
             <div className="space-y-4">

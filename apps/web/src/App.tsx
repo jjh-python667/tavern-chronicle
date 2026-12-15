@@ -1,20 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
-import { CharacterSheetModal } from './components/CharacterSheetModal';
+import { Feedback, DeskSkeleton } from './components/Feedback';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { CinematicCutsceneOverlay } from './components/CinematicCutsceneOverlay';
-import { JoinRoomModal } from './components/JoinRoomModal';
 import { LeftSidebar } from './components/LeftSidebar';
-import { NewCampaignModal, SettingsModal } from './components/Modals';
-import { ModuleLibraryModal } from './components/ModuleLibraryModal';
-import { hasSeenOnboarding, OnboardingGuideModal, type GuideTab } from './components/OnboardingGuideModal';
+import type { GuideTab } from './components/OnboardingGuideModal';
 import { RightInspector, type RightInspectorTab } from './components/RightInspector';
-import { RoomModal } from './components/RoomModal';
-import { RosterModal } from './components/RosterModal';
-import { SessionRecapModal } from './components/SessionRecapModal';
 import { TableVfxLayer } from './components/TableVfxLayer';
 import { TimelinePane } from './components/TimelinePane';
 import { TopBar } from './components/TopBar';
-import { WelcomeHallModal } from './components/WelcomeHallModal';
 import { useAppStore } from './store/useAppStore';
+import { hasSeenOnboarding } from './utils/onboardingState';
+
+const ArtGalleryModal = lazy(() => import('./components/ArtGalleryModal').then((m) => ({ default: m.ArtGalleryModal })));
+const CharacterSheetModal = lazy(() => import('./components/CharacterSheetModal').then((m) => ({ default: m.CharacterSheetModal })));
+const JoinRoomModal = lazy(() => import('./components/JoinRoomModal').then((m) => ({ default: m.JoinRoomModal })));
+const NewCampaignModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.NewCampaignModal })));
+const SettingsModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.SettingsModal })));
+const ModuleLibraryModal = lazy(() => import('./components/ModuleLibraryModal').then((m) => ({ default: m.ModuleLibraryModal })));
+const OnboardingGuideModal = lazy(() => import('./components/OnboardingGuideModal').then((m) => ({ default: m.OnboardingGuideModal })));
+const RoomModal = lazy(() => import('./components/RoomModal').then((m) => ({ default: m.RoomModal })));
+const RosterModal = lazy(() => import('./components/RosterModal').then((m) => ({ default: m.RosterModal })));
+const SessionRecapModal = lazy(() => import('./components/SessionRecapModal').then((m) => ({ default: m.SessionRecapModal })));
+const WelcomeHallModal = lazy(() => import('./components/WelcomeHallModal').then((m) => ({ default: m.WelcomeHallModal })));
 
 export function App() {
   const {
@@ -27,7 +33,7 @@ export function App() {
     activeCutscene,
     dismissCutscene
   } = useAppStore();
-  const [modal, setModal] = useState<'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | null>(null);
+  const [modal, setModal] = useState<'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | null>(null);
   const [guideTab, setGuideTab] = useState<GuideTab>('quickstart');
   const [leftPinned, setLeftPinned] = useState(true);
   const [rightPinned, setRightPinned] = useState(true);
@@ -36,20 +42,35 @@ export function App() {
   const [editingSheetInvId, setEditingSheetInvId] = useState<string | null>(null);
   const [winWidth, setWinWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1440));
   const checkedFirstVisitRef = useRef(false);
+  const preZenRailsRef = useRef<{ left: boolean; right: boolean }>({ left: true, right: true });
 
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
 
   useEffect(() => {
+    const updateViewportHeight = () => {
+      const vv = window.visualViewport;
+      const h = vv ? Math.round(vv.height) : window.innerHeight;
+      if (h > 200) {
+        document.documentElement.style.setProperty('--app-vvh', `${h}px`);
+      }
+    };
     const onResize = () => {
       const width = window.innerWidth;
       setWinWidth(width);
-      setDrawer(d => width >= 1280 || (d === 'right' && width >= 1024) ? 'none' : d);
+      setDrawer((d) => (width >= 1280 || (d === 'right' && width >= 1024) ? 'none' : d));
+      updateViewportHeight();
     };
+    updateViewportHeight();
     window.addEventListener('resize', onResize);
+    window.visualViewport?.addEventListener('resize', updateViewportHeight);
+    window.visualViewport?.addEventListener('scroll', updateViewportHeight);
     return () => {
       window.removeEventListener('resize', onResize);
+      window.visualViewport?.removeEventListener('resize', updateViewportHeight);
+      window.visualViewport?.removeEventListener('scroll', updateViewportHeight);
+      document.documentElement.style.removeProperty('--app-vvh');
     };
   }, []);
 
@@ -66,11 +87,45 @@ export function App() {
   const canPinRight = winWidth >= 1024;
   const desktopLeftOpen = canPinLeft && leftPinned;
   const desktopRightOpen = canPinRight && rightPinned;
+  const zenMode = canPinRight && !desktopLeftOpen && !desktopRightOpen;
+
+  const handleToggleZenMode = () => {
+    if (!canPinRight) return;
+    if (zenMode) {
+      setLeftPinned(preZenRailsRef.current.left);
+      setRightPinned(preZenRailsRef.current.right);
+    } else {
+      preZenRailsRef.current = { left: leftPinned, right: rightPinned };
+      setLeftPinned(false);
+      setRightPinned(false);
+      setDrawer('none');
+    }
+  };
+
+  const openModalSafe = (
+    next: 'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | null
+  ) => {
+    if (next !== null) {
+      setDrawer('none');
+      setEditingSheetInvId(null);
+    }
+    setModal(next);
+  };
+
+  const openCharacterSheetSafe = (actorId: string | null) => {
+    if (actorId) {
+      setDrawer('none');
+      setModal(null);
+    }
+    setEditingSheetInvId(actorId);
+  };
 
   const handleToggleLeftRail = () => {
     if (canPinLeft) {
       setLeftPinned((v) => !v);
     } else {
+      setModal(null);
+      setEditingSheetInvId(null);
       setDrawer((d) => (d === 'left' ? 'none' : 'left'));
     }
   };
@@ -79,6 +134,8 @@ export function App() {
     if (canPinRight) {
       setRightPinned((v) => !v);
     } else {
+      setModal(null);
+      setEditingSheetInvId(null);
       setDrawer((d) => (d === 'right' ? 'none' : 'right'));
     }
   };
@@ -88,6 +145,8 @@ export function App() {
     if (canPinRight) {
       setRightPinned(true);
     } else {
+      setModal(null);
+      setEditingSheetInvId(null);
       setDrawer('right');
     }
   };
@@ -115,45 +174,49 @@ export function App() {
       : null;
 
   return (
-    <div className="h-dvh w-screen flex flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-main)]">
+    <div className="app-viewport-shell flex flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-main)]">
+      <Feedback />
       <TopBar
-        onOpenWelcome={() => setModal('welcome')}
-        onOpenSettings={() => setModal('settings')}
-        onOpenNewCampaign={() => setModal('new_campaign')}
-        onOpenModules={() => setModal('modules')}
-        onOpenRoom={() => setModal('room')}
-        onOpenRoster={() => setModal('roster')}
-        onOpenRecap={() => setModal('recap')}
+        onOpenWelcome={() => openModalSafe('welcome')}
+        onOpenSettings={() => openModalSafe('settings')}
+        onOpenNewCampaign={() => openModalSafe('new_campaign')}
+        onOpenModules={() => openModalSafe('modules')}
+        onOpenRoom={() => openModalSafe('room')}
+        onOpenRoster={() => openModalSafe('roster')}
+        onOpenRecap={() => openModalSafe('recap')}
+        onOpenGallery={() => openModalSafe('gallery')}
         onOpenGuide={() => {
           setGuideTab('quickstart');
-          setModal('guide');
+          openModalSafe('guide');
         }}
       />
 
       {loading ? (
-        <div className="flex-1 flex items-center justify-center text-sm text-[var(--text-muted)]">
-          正在连接本地引擎与战役时间线...
-        </div>
+        <DeskSkeleton />
       ) : (
         <>
           <div className="flex-1 flex min-h-0 overflow-hidden">
             {desktopLeftOpen && <LeftSidebar />}
             <TimelinePane
+              shortcutsBlocked={Boolean(modal || showJoinModal || editingSheetInvId || activeCutscene || drawer !== 'none')}
               key={campaignState?.campaign.id}
               leftRailOpen={desktopLeftOpen || drawer === 'left'}
               rightRailOpen={desktopRightOpen || drawer === 'right'}
+              zenMode={zenMode}
               onToggleLeftRail={handleToggleLeftRail}
               onToggleRightRail={handleToggleRightRail}
+              onToggleZenMode={canPinRight ? handleToggleZenMode : undefined}
               onOpenRightBranchTab={handleOpenRightBranchTab}
-              onOpenRecap={() => setModal('recap')}
-              onOpenModules={() => setModal('modules')}
+              onOpenRecap={() => openModalSafe('recap')}
+              onOpenModules={() => openModalSafe('modules')}
+              onOpenSettings={() => openModalSafe('settings')}
             />
             {desktopRightOpen && (
               <RightInspector
                 activeTab={rightTab}
                 onTabChange={setRightTab}
-                onOpenCharacterSheet={(actorId) => setEditingSheetInvId(actorId)}
-                onOpenRoster={() => setModal('roster')}
+                onOpenCharacterSheet={(actorId) => openCharacterSheetSafe(actorId)}
+                onOpenRoster={() => openModalSafe('roster')}
               />
             )}
           </div>
@@ -173,14 +236,8 @@ export function App() {
                     activeTab={rightTab}
                     onTabChange={setRightTab}
                     onCloseDrawer={() => setDrawer('none')}
-                    onOpenCharacterSheet={(actorId) => {
-                      setDrawer('none');
-                      setEditingSheetInvId(actorId);
-                    }}
-                    onOpenRoster={() => {
-                      setDrawer('none');
-                      setModal('roster');
-                    }}
+                    onOpenCharacterSheet={(actorId) => openCharacterSheetSafe(actorId)}
+                    onOpenRoster={() => openModalSafe('roster')}
                   />
                 </>
               )}
@@ -189,59 +246,75 @@ export function App() {
         </>
       )}
 
-      <CharacterSheetModal
-        open={Boolean(editingInvestigator)}
-        onClose={() => setEditingSheetInvId(null)}
-        investigator={editingInvestigator}
-        rulesetPackId={campaignState?.campaign.rulesetPackId ?? 'coc7e-subset'}
-      />
+      <Suspense fallback={null}>
+        {editingInvestigator && (
+          <CharacterSheetModal
+            open={true}
+            onClose={() => openCharacterSheetSafe(null)}
+            investigator={editingInvestigator}
+            rulesetPackId={campaignState?.campaign.rulesetPackId ?? 'coc7e-subset'}
+          />
+        )}
 
-      {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} />}
-      {modal === 'new_campaign' && <NewCampaignModal onClose={() => setModal(null)} />}
-      {modal === 'modules' && <ModuleLibraryModal onClose={() => setModal(null)} />}
-      {modal === 'roster' && <RosterModal onClose={() => setModal(null)} />}
-      {modal === 'recap' && <SessionRecapModal onClose={() => setModal(null)} />}
-      {modal === 'room' && (
-        <RoomModal
-          onClose={() => setModal(null)}
-          onOpenJoin={() => setModal('join')}
-          onOpenGuide={() => {
-            setGuideTab('multiplayer');
-            setModal('guide');
-          }}
-        />
-      )}
-      <WelcomeHallModal
-        open={modal === 'welcome'}
-        isGuest={Boolean(seatSession)}
-        onClose={() => setModal(null)}
-        onOpenJoin={() => setModal('join')}
-        onOpenModules={() => setModal('modules')}
-        onOpenSettings={() => setModal('settings')}
-        onOpenManual={() => {
-          setGuideTab('quickstart');
-          setModal('guide');
-        }}
-      />
-      <OnboardingGuideModal
-        open={modal === 'guide'}
-        initialTab={guideTab}
-        isGuest={Boolean(seatSession)}
-        onClose={() => setModal(null)}
-        onOpenModules={() => setModal('modules')}
-        onOpenRoom={() => setModal('room')}
-        onOpenSettings={() => setModal('settings')}
-      />
-      {showJoinModal && (
-        <JoinRoomModal
-          initialCode={pendingJoinCode}
-          canDismiss={true}
-          onClose={() => {
-            clearPendingJoinCode();
-            if (modal === 'join') setModal(null);
-          }}
-        />
-      )}
+        {modal === 'settings' && <SettingsModal onClose={() => openModalSafe(null)} />}
+        {modal === 'new_campaign' && <NewCampaignModal onClose={() => openModalSafe(null)} />}
+        {modal === 'modules' && <ModuleLibraryModal onClose={() => openModalSafe(null)} />}
+        {modal === 'roster' && <RosterModal onClose={() => openModalSafe(null)} />}
+        {modal === 'recap' && <SessionRecapModal onClose={() => openModalSafe(null)} />}
+        {modal === 'gallery' && (
+          <ArtGalleryModal
+            open={true}
+            isGuest={Boolean(seatSession)}
+            onClose={() => openModalSafe(null)}
+          />
+        )}
+        {modal === 'room' && (
+          <RoomModal
+            onClose={() => openModalSafe(null)}
+            onOpenJoin={() => openModalSafe('join')}
+            onOpenGuide={() => {
+              setGuideTab('multiplayer');
+              openModalSafe('guide');
+            }}
+          />
+        )}
+        {modal === 'welcome' && (
+          <WelcomeHallModal
+            open={true}
+            isGuest={Boolean(seatSession)}
+            onClose={() => openModalSafe(null)}
+            onOpenJoin={() => openModalSafe('join')}
+            onOpenModules={() => openModalSafe('modules')}
+            onOpenGallery={() => openModalSafe('gallery')}
+            onOpenSettings={() => openModalSafe('settings')}
+            onOpenManual={() => {
+              setGuideTab('quickstart');
+              openModalSafe('guide');
+            }}
+          />
+        )}
+        {modal === 'guide' && (
+          <OnboardingGuideModal
+            open={true}
+            initialTab={guideTab}
+            isGuest={Boolean(seatSession)}
+            onClose={() => openModalSafe(null)}
+            onOpenModules={() => openModalSafe('modules')}
+            onOpenRoom={() => openModalSafe('room')}
+            onOpenSettings={() => openModalSafe('settings')}
+          />
+        )}
+        {showJoinModal && (
+          <JoinRoomModal
+            initialCode={pendingJoinCode}
+            canDismiss={true}
+            onClose={() => {
+              clearPendingJoinCode();
+              if (modal === 'join') openModalSafe(null);
+            }}
+          />
+        )}
+      </Suspense>
       <TableVfxLayer />
       <CinematicCutsceneOverlay />
     </div>

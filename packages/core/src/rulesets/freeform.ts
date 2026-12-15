@@ -1,6 +1,8 @@
 import { MAP_ACTIONS } from '../schemas.js';
 import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
 import { SCENARIO_ACTIONS, adjudicateScenario, applyScenarioEvent, isScenarioAction, isScenarioEvent, validateScenario } from '../scenario-state.js';
+import { GAMEPLAY_ACTIONS, adjudicateGameplay, applyGameplayEvent, depthSeed, isGameplayAction, isGameplayEvent, validateGameplay } from '../gameplay-depth.js';
+import { installRollFeel } from '../roll-feel.js';
 import {
   ChangeScenePayloadSchema,
   EstablishFactPayloadSchema,
@@ -26,6 +28,7 @@ export const FreeformTavernRuleset: RulesetPack = {
     supportedActions: [
       ...MAP_ACTIONS,
       ...SCENARIO_ACTIONS,
+      ...GAMEPLAY_ACTIONS,
       'SPEAK',
       'ESTABLISH_FACT',
       'ROLL_DICE',
@@ -47,6 +50,8 @@ export const FreeformTavernRuleset: RulesetPack = {
       ...(seed?.tacticalMap !== undefined ? { tacticalMap: seed.tacticalMap } : {}),
       ...(seed?.clocks !== undefined ? { clocks: structuredClone(seed.clocks) } : {}),
       ...(seed?.npcTracks !== undefined ? { npcTracks: structuredClone(seed.npcTracks) } : {}),
+      ...(seed?.moduleDestinyEvents !== undefined ? { moduleDestinyEvents: structuredClone(seed.moduleDestinyEvents) } : {}),
+      ...depthSeed(seed),
       scene: seed?.scene ?? {
         location: '提灯者酒馆',
         time: '雨夜 21:30',
@@ -62,6 +67,7 @@ export const FreeformTavernRuleset: RulesetPack = {
   validate(state: WorldState, command: Command, seat: Seat): ValidationResult {
     if (isMapAction(command.actionType)) return validateMap(state, command, seat);
     if (isScenarioAction(command.actionType)) return validateScenario(state, command, seat);
+    if (isGameplayAction(command.actionType)) return validateGameplay(state, command, seat);
     switch (command.actionType) {
       case 'SPEAK': {
         const res = SpeakPayloadSchema.safeParse(command.payload);
@@ -129,7 +135,8 @@ export const FreeformTavernRuleset: RulesetPack = {
 
   adjudicate(state: WorldState, command: Command, rng: DiceSource): EventDraft[] {
     if (isMapAction(command.actionType)) return adjudicateMap(command.actionType, command.payload);
-    if (isScenarioAction(command.actionType)) return adjudicateScenario(state, command);
+    if (isScenarioAction(command.actionType)) return adjudicateScenario(state, command, rng);
+    if (isGameplayAction(command.actionType)) return adjudicateGameplay(state, command, rng);
     switch (command.actionType) {
       case 'SPEAK': {
         const p = SpeakPayloadSchema.parse(command.payload);
@@ -251,6 +258,7 @@ export const FreeformTavernRuleset: RulesetPack = {
   reduce(state: WorldState, event: Pick<GameEvent, 'eventType' | 'payload'>): WorldState {
     if (isMapEvent(event.eventType)) return applyMapEvent(state, event);
     if (isScenarioEvent(event.eventType)) return applyScenarioEvent(state, event);
+    if (isGameplayEvent(event.eventType)) return applyGameplayEvent(state, event);
     const next: WorldState = structuredClone(state);
     switch (event.eventType) {
       case 'DIALOGUE_SPOKEN': {
@@ -326,3 +334,4 @@ export const FreeformTavernRuleset: RulesetPack = {
     }
   }
 };
+installRollFeel(FreeformTavernRuleset);

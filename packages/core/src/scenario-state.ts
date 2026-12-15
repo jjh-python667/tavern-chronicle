@@ -1,16 +1,80 @@
 import type { DiceSource } from './dice.js';
-import { listDestinyDeck, pickDestinyCardByIndex } from './destiny-deck.js';
+import { buildDestinyDraw, type DestinyChoice, type OpenDestiny } from './destiny-deck.js';
 import {
   AdvanceClockPayloadSchema,
   DrawDestinyPayloadSchema,
+  InterveneDestinyPayloadSchema,
+  NudgeOmenPayloadSchema,
+  ResolveDestinyChoicePayloadSchema,
+  RevealDestinyPayloadSchema,
   SpendMomentumPayloadSchema,
   UpdateNpcAttitudePayloadSchema
 } from './schemas.js';
-import type { Command, EventDraft, GameEvent, Seat, WorldState } from './types.js';
+import type { Command, EventDraft, GameEvent, InvestigatorState, Seat, WorldState } from './types.js';
 import type { ValidationResult } from './rulesets/interface.js';
 
-export const SCENARIO_ACTIONS = ['ADVANCE_CLOCK', 'UPDATE_NPC_ATTITUDE', 'DRAW_DESTINY', 'SPEND_MOMENTUM'] as const;
+export const SCENARIO_ACTIONS = [
+  'ADVANCE_CLOCK',
+  'UPDATE_NPC_ATTITUDE',
+  'DRAW_DESTINY',
+  'SPEND_MOMENTUM',
+  'RESOLVE_DESTINY_CHOICE',
+  'INTERVENE_DESTINY',
+  'REVEAL_DESTINY_EVENT',
+  'NUDGE_OMEN'
+] as const;
 export type ScenarioAction = (typeof SCENARIO_ACTIONS)[number];
+
+function fallbackRng(): DiceSource {
+  return {
+    roll: (notation: string) => ({ notation, rolls: [1], total: 1, detail: notation }),
+    rollD100WithModifiers: () => ({ total: 50, unitsDie: 0, tensDice: [5], chosenTens: 5, bonusDice: 0, penaltyDice: 0 })
+  };
+}
+
+function resolveChoice(
+  state: WorldState,
+  choice: DestinyChoice,
+  actor: InvestigatorState | undefined,
+  rng: DiceSource
+): Record<string, unknown> {
+  if (state.rulesetPackId === 'dnd5e-subset') {
+    const roll = rng.roll('1d20').total;
+    const modifier = Number(actor?.skills[choice.skill] ?? actor?.attributes?.[choice.skill] ?? 0);
+    const dc = choice.difficulty === 'extreme' ? 20 : choice.difficulty === 'hard' ? 15 : 12;
+    const total = roll + modifier;
+    const success = roll === 20 || (roll !== 1 && total >= dc);
+    const tier = roll === 20 ? 'critical' : roll === 1 ? 'fumble' : success ? (total >= dc + 5 ? 'hard' : 'regular') : 'failure';
+    return { roll, rolls: [roll], total, dc, requiredThreshold: dc, modifier, tier, success, dieType: 'd20', skillName: choice.skill };
+  }
+  const d100 = rng.rollD100WithModifiers(0, 0);
+  const skillValue = Number(actor?.skills[choice.skill] ?? 25);
+  const fumble = d100.total >= 96;
+  const success = !fumble && d100.total <= skillValue;
+  const tier = fumble
+    ? 'fumble'
+    : d100.total <= 1
+      ? 'critical'
+      : success && d100.total <= Math.floor(skillValue / 5)
+        ? 'extreme'
+        : success && d100.total <= Math.floor(skillValue / 2)
+          ? 'hard'
+          : success
+            ? 'regular'
+            : 'failure';
+  return {
+    roll: d100.total,
+    unitsDie: d100.unitsDie,
+    tensDice: d100.tensDice,
+    chosenTens: d100.chosenTens,
+    skillValue,
+    requiredThreshold: skillValue,
+    tier,
+    success,
+    dieType: 'd100',
+    skillName: choice.skill
+  };
+}
 
 export function isScenarioAction(action: string): action is ScenarioAction {
   return (SCENARIO_ACTIONS as readonly string[]).includes(action);
@@ -21,6 +85,11 @@ export function isScenarioEvent(eventType: string): boolean {
     eventType === 'CLOCK_ADVANCED' ||
     eventType === 'NPC_ATTITUDE_UPDATED' ||
     eventType === 'DESTINY_CARD_DRAWN' ||
+    eventType === 'DESTINY_ATMOSPHERE' ||
+    eventType === 'DESTINY_CHOICE_RESOLVED' ||
+    eventType === 'DESTINY_INTERVENED' ||
+    eventType === 'DESTINY_REVEALED' ||
+    eventType === 'OMEN_NUDGED' ||
     eventType === 'MOMENTUM_SPENT'
   );
 }
@@ -38,6 +107,40 @@ export function validateScenario(state: WorldState, command: Command, seat: Seat
     if (!state.investigators[res.data.actorId]) {
       return { ok: false, error: `找不到角色: ${res.data.actorId}` };
     }
+    return { ok: true };
+  }
+
+  if (command.actionType === 'RESOLVE_DESTINY_CHOICE' || command.actionType === 'INTERVENE_DESTINY') {
+    const open = state.openDestiny;
+    if (!open) return { ok: false, error: '当前没有待决的命运抉择' };
+    if (open.hidden && !open.revealed) return { ok: false, error: '请先由主持人揭晓暗命运' };
+    if (command.actionType === 'RESOLVE_DESTINY_CHOICE') {
+      const parsed = ResolveDestinyChoicePayloadSchema.safeParse(command.payload);
+      if (!parsed.success) return { ok: false, error: parsed.error.message };
+      const choice = open.choices?.find((c) => c.id === parsed.data.choiceId);
+      if (!choice) return { ok: false, error: '这张命运牌没有这个选项' };
+      const actorId = parsed.data.actorId ?? open.actorId ?? '';
+      if (actorId && !state.investigators[actorId]) return { ok: false, error: `找不到角色: ${actorId}` };
+      if (seat.role === 'player' && seat.actorId && actorId && seat.actorId !== actorId) {
+        return { ok: false, error: '只能为自己的角色做出命运抉择' };
+      }
+      return { ok: true };
+    }
+    if (open.intervened) return { ok: false, error: '这张命运牌已经改写过一次' };
+    const parsed = InterveneDestinyPayloadSchema.safeParse(command.payload);
+    if (!parsed.success) return { ok: false, error: parsed.error.message };
+    if (parsed.data.payWith === 'luck') {
+      if (state.rulesetPackId === 'dnd5e-subset') return { ok: false, error: '只有 CoC 调查能用 5 点幸运改写命运' };
+      const actorId = parsed.data.actorId ?? seat.actorId ?? open.actorId ?? '';
+      const inv = actorId ? state.investigators[actorId] : undefined;
+      if (!inv) return { ok: false, error: '找不到支付幸运的角色' };
+      if (seat.role === 'player' && seat.actorId && seat.actorId !== inv.id) {
+        return { ok: false, error: '只能消耗自己的幸运' };
+      }
+      if (inv.luck < 5) return { ok: false, error: '幸运不足 5 点，无法改写命运' };
+      return { ok: true };
+    }
+    if ((state.momentum ?? 0) < 1) return { ok: false, error: '团队势头不足，无法改写命运' };
     return { ok: true };
   }
 
@@ -61,6 +164,16 @@ export function validateScenario(state: WorldState, command: Command, seat: Seat
     }
     return { ok: true };
   }
+  if (command.actionType === 'NUDGE_OMEN') {
+    const res = NudgeOmenPayloadSchema.safeParse(command.payload);
+    return res.success ? { ok: true } : { ok: false, error: res.error.message };
+  }
+  if (command.actionType === 'REVEAL_DESTINY_EVENT') {
+    if (!state.openDestiny?.hidden || state.openDestiny.revealed) {
+      return { ok: false, error: '没有可揭晓的暗命运' };
+    }
+    return { ok: true };
+  }
   if (command.actionType === 'UPDATE_NPC_ATTITUDE') {
     const res = UpdateNpcAttitudePayloadSchema.safeParse(command.payload);
     if (!res.success) return { ok: false, error: res.error.message };
@@ -76,30 +189,161 @@ export function validateScenario(state: WorldState, command: Command, seat: Seat
 export function adjudicateScenario(state: WorldState, command: Command, rng?: DiceSource): EventDraft[] {
   if (command.actionType === 'DRAW_DESTINY') {
     const p = DrawDestinyPayloadSchema.parse(command.payload);
-    const deck = listDestinyDeck(state.rulesetPackId);
-    const explicit = p.cardId ? deck.find((c) => c.id === p.cardId) : undefined;
-    const roll = explicit ? 1 : rng ? rng.roll(`1d${deck.length}`).total : 1;
-    const card = explicit ?? pickDestinyCardByIndex(state.rulesetPackId, roll);
     const targetActor =
       (p.actorId ? state.investigators[p.actorId] : undefined) ??
       Object.values(state.investigators).find((i) => !i.isEnemy);
+    const drawn = buildDestinyDraw(state, rng ?? fallbackRng(), {
+      cardId: p.cardId,
+      visibility: p.visibility,
+      actorId: targetActor?.id ?? null
+    });
+    return drawn.events;
+  }
+  if (command.actionType === 'NUDGE_OMEN') {
+    const p = NudgeOmenPayloadSchema.parse(command.payload);
+    const current = state.omenTension ?? 0;
+    const summed = Math.max(0, Math.min(6, current + p.delta));
+    const fired = summed >= 6 && p.delta > 0;
+    const events: EventDraft[] = [
+      {
+        visibility: 'public',
+        eventType: 'OMEN_NUDGED',
+        payload: {
+          delta: p.delta,
+          omenDelta: p.delta,
+          omenTensionAfter: fired ? 0 : summed
+        }
+      }
+    ];
+    if (fired && rng) {
+      events.push(
+        ...buildDestinyDraw({ ...state, omenTension: 0 }, rng, {
+          actorId: Object.values(state.investigators).find((i) => !i.isEnemy)?.id ?? null
+        }).events
+      );
+    }
+    return events;
+  }
+  if (command.actionType === 'RESOLVE_DESTINY_CHOICE') {
+    const p = ResolveDestinyChoicePayloadSchema.parse(command.payload);
+    const open = state.openDestiny;
+    const choice = open?.choices?.find((c) => c.id === p.choiceId);
+    if (!open || !choice) return [];
+    const actorId = p.actorId ?? open.actorId ?? Object.keys(state.investigators)[0] ?? '';
+    const actor = state.investigators[actorId];
+    const rolled = resolveChoice(state, choice, actor, rng ?? fallbackRng());
+    const success = rolled.success;
+    const momentumDelta = success ? (choice.successMomentum ?? 0) : (choice.failureMomentum ?? 0);
+    const hpDelta = success ? (choice.successHp ?? 0) : (choice.failureHp ?? 0);
+    const luckDelta = success ? (choice.successLuck ?? 0) : (choice.failureLuck ?? 0);
+    const bondDelta = 1 + (success ? (choice.successBond ?? 0) : (choice.failureBond ?? 0));
+    return [
+      {
+        visibility: open.hidden && !open.revealed ? 'gm_only' : 'public',
+        eventType: 'DESTINY_CHOICE_RESOLVED',
+        payload: {
+          cardId: open.cardId,
+          title: open.title,
+          choiceId: choice.id,
+          choiceLabel: choice.label,
+          skill: choice.skill,
+          actorId: actor?.id ?? actorId,
+          actorName: actor?.name ?? actorId,
+          ...rolled,
+          success,
+          momentumDelta,
+          hpDelta,
+          luckDelta,
+          bondDelta,
+          clearOpenDestiny: true,
+          applyNow: true
+        }
+      }
+    ];
+  }
+  if (command.actionType === 'INTERVENE_DESTINY') {
+    const p = InterveneDestinyPayloadSchema.parse(command.payload);
+    const open = state.openDestiny;
+    if (!open) return [];
+    const actorId = p.actorId ?? open.actorId ?? Object.keys(state.investigators)[0] ?? null;
+    const costMomentum = p.payWith === 'momentum' ? -1 : 0;
+    const costLuck = p.payWith === 'luck' ? -5 : 0;
+    const drawn = buildDestinyDraw(
+      { ...state, recentDestinyIds: [...(state.recentDestinyIds ?? []), open.cardId] },
+      rng ?? fallbackRng(),
+      {
+        visibility: open.hidden && !open.revealed ? 'gm_only' : 'public',
+        actorId,
+        avoidIds: [open.cardId],
+        intervened: true
+      }
+    );
+    const replacement = drawn.events[0];
+    return [
+      {
+        visibility: open.hidden && !open.revealed ? 'gm_only' : 'public',
+        eventType: 'DESTINY_INTERVENED',
+        payload: {
+          previousCardId: open.cardId,
+          payWith: p.payWith,
+          actorId,
+          actorName: actorId ? state.investigators[actorId]?.name ?? actorId : null,
+          momentumDelta: costMomentum + (open.effectsApplied ? -(open.momentumDelta ?? 0) : 0),
+          luckDelta: costLuck + (open.effectsApplied ? -(open.luckDelta ?? 0) : 0),
+          hpDelta: open.effectsApplied ? -(open.hpDelta ?? 0) : 0,
+          ...(open.triggersDarkness && state.sceneDarkness && !state.illuminated
+            ? { revertDarkness: true, priorLighting: open.priorLighting } : {}),
+          applyNow: true,
+          clearOpenDestiny: true
+        }
+      },
+      ...drawn.events.map((ev) =>
+        ev === replacement
+          ? {
+              ...ev,
+              payload: {
+                ...ev.payload,
+                intervened: true,
+                openDestiny: ev.payload.openDestiny
+                  ? { ...(ev.payload.openDestiny as OpenDestiny), intervened: true }
+                  : ev.payload.openDestiny
+              }
+            }
+          : ev
+      )
+    ];
+  }
+  if (command.actionType === 'REVEAL_DESTINY_EVENT') {
+    RevealDestinyPayloadSchema.parse(command.payload);
+    const open = state.openDestiny;
+    if (!open || !open.hidden || open.revealed) return [];
+    const hasChoices = Boolean(open.choices && open.choices.length >= 2);
     return [
       {
         visibility: 'public',
-        eventType: 'DESTINY_CARD_DRAWN',
+        eventType: 'DESTINY_REVEALED',
         payload: {
-          cardId: card.id,
-          kind: card.kind,
-          title: card.title,
-          subtitle: card.subtitle,
-          description: card.description,
-          effectHint: card.effectHint,
-          actorId: targetActor?.id ?? null,
-          actorName: targetActor?.name ?? null,
-          momentumDelta: card.momentumDelta ?? 0,
-          luckDelta: card.luckDelta ?? 0,
-          hpDelta: card.hpDelta ?? 0,
-          spawnEnemyTemplateId: card.spawnEnemyTemplateId ?? null
+          cardId: open.cardId,
+          kind: open.kind,
+          title: open.title,
+          subtitle: open.subtitle,
+          description: open.description,
+          effectHint: open.effectHint,
+          choices: open.choices ?? null,
+          actorId: open.actorId,
+          actorName: open.actorId ? state.investigators[open.actorId]?.name ?? null : null,
+          momentumDelta: hasChoices ? 0 : open.momentumDelta,
+          luckDelta: hasChoices ? 0 : open.luckDelta,
+          hpDelta: hasChoices ? 0 : open.hpDelta,
+          ...(open.triggersDarkness ? { triggersDarkness: true } : {}),
+          applyNow: !hasChoices && !open.effectsApplied,
+          openDestiny: {
+            ...open, hidden: false, revealed: true, effectsApplied: !hasChoices || open.effectsApplied,
+            ...(open.triggersDarkness ? {
+              priorLighting: { sceneDarkness: !!state.sceneDarkness, illuminated: !!state.illuminated }
+            } : {})
+          },
+          clearOpenDestiny: false
         }
       }
     ];
@@ -169,8 +413,23 @@ export function adjudicateScenario(state: WorldState, command: Command, rng?: Di
 
 export function applyScenarioEvent(state: WorldState, event: Pick<GameEvent, 'eventType' | 'payload'>): WorldState {
   const next = structuredClone(state);
-  if (event.eventType === 'DESTINY_CARD_DRAWN') {
+  if (
+    event.eventType === 'DESTINY_CARD_DRAWN' ||
+    event.eventType === 'DESTINY_CHOICE_RESOLVED' ||
+    event.eventType === 'DESTINY_INTERVENED' ||
+    event.eventType === 'DESTINY_REVEALED'
+  ) {
     const p = event.payload;
+    if (p.triggersDarkness === true && p.hidden !== true) {
+      next.sceneDarkness = true;
+      next.illuminated = false;
+    }
+    if (event.eventType === 'DESTINY_INTERVENED' && p.revertDarkness === true) {
+      const prior = p.priorLighting as OpenDestiny['priorLighting'];
+      next.sceneDarkness = prior?.sceneDarkness === true;
+      if (prior) next.illuminated = prior.illuminated === true;
+    }
+    if (p.deferred === true || p.applyNow === false) return next;
     const mDelta = Number(p.momentumDelta ?? 0);
     if (mDelta !== 0) {
       next.momentum = Math.max(0, Math.min(3, (next.momentum ?? 0) + mDelta));

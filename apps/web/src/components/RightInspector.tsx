@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { createEnemyFromTemplate, listBestiaryByRuleset } from '@tavern/core/browser';
+import { useDialogFocus } from '../utils/useDialogFocus';
+import { ArtworkImage } from './ArtworkImage';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { GEAR_CATALOG, gearEffectLabel, isMedicalEffect } from '@tavern/core/browser';
 import {
   Activity,
   Archive,
@@ -9,6 +11,7 @@ import {
   Flame,
   GitBranch,
   Handshake,
+  Info,
   Megaphone,
   MessageCircle,
   Minus,
@@ -23,17 +26,22 @@ import {
   Users,
   X
 } from 'lucide-react';
-import type { BestiaryTemplate, InvestigatorState } from '../types/api';
+import type { InvestigatorState } from '../types/api';
 import { AvatarBadge } from './AvatarBadge';
 import { QuickActions, type QuickAttackPreset } from './QuickActions';
 import { useAppStore } from '../store/useAppStore';
 import { DIFFICULTY_EXPLAINERS, MODIFIER_EXPLAINERS } from '../utils/beginnerGuide';
+import { resolvePortraitArtwork } from '../utils/artworkManifest';
 import { resolveItemAction } from '../utils/itemActions';
 
 const abilities = [
   ['力量', 'STR'], ['敏捷', 'DEX'], ['体质', 'CON'],
   ['智力', 'INT'], ['感知', 'WIS'], ['魅力', 'CHA']
 ] as const;
+
+const CombatTrackerPanel = lazy(() => import('./CombatTrackerPanel'));
+const OracleSparkPanel = lazy(() => import('./OracleSparkPanel'));
+const BestiaryPanel = lazy(() => import('./BestiaryPanel'));
 
 export type RightInspectorTab = 'sheet' | 'dice' | 'branches';
 
@@ -65,6 +73,8 @@ export function RightInspector({
     turnSpotlight,
     isStreaming,
     beginnerMode,
+    selectedInvId,
+    selectInvestigator,
     selfReady,
     pendingAssists,
     customBestiary,
@@ -81,22 +91,34 @@ export function RightInspector({
     spendMomentum,
     switchBranch,
     updateInvestigator,
-    updateInitiative
   } = useAppStore();
 
   const [difficulty, setDifficulty] = useState<'regular' | 'hard' | 'extreme'>('regular');
   const [bonusPenalty, setBonusPenalty] = useState<'none' | 'b1' | 'p1'>('none');
   const [momentumPrimed, setMomentumPrimed] = useState(false);
-  const [selectedInvId, setSelectedInvId] = useState<string>('');
   const [newItemText, setNewItemText] = useState('');
-  const [showAddEnemy, setShowAddEnemy] = useState(false);
-  const [enemyName, setEnemyName] = useState('');
-  const [enemyScore, setEnemyScore] = useState('15');
   const [showBestiary, setShowBestiary] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [itemTargets, setItemTargets] = useState<Record<string, string>>({});
   const [advancedSheetOpen, setAdvancedSheetOpen] = useState(false);
+  const [roleNoteOpen, setRoleNoteOpen] = useState(false);
+  const [portraitZoomOpen, setPortraitZoomOpen] = useState(false);
+  const portraitRef = useDialogFocus(portraitZoomOpen);
   const [attackPreset, setAttackPreset] = useState<QuickAttackPreset | null>(null);
   const [oocDraft, setOocDraft] = useState('');
+
+  useEffect(() => {
+    if (!portraitZoomOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setPortraitZoomOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [portraitZoomOpen]);
 
   if (!campaignState) return null;
 
@@ -105,9 +127,6 @@ export function RightInspector({
   const allActors = Object.values(projectedState.investigators);
   const investigators = allActors.filter((i) => !i.isEnemy);
   const enemies = allActors.filter((i) => Boolean(i.isEnemy));
-  const builtinBestiary = listBestiaryByRuleset(campaign.rulesetPackId);
-  const importedBestiary = customBestiary.filter((t) => t.rulesetPackId === campaign.rulesetPackId);
-  const bestiary: BestiaryTemplate[] = [...importedBestiary, ...builtinBestiary];
   const momentum = Math.max(0, Math.min(3, projectedState.momentum ?? 0));
   const defaultInvId = seatSession?.seat.actorId ?? investigators[0]?.id ?? allActors[0]?.id ?? '';
   const inv =
@@ -145,31 +164,8 @@ export function RightInspector({
   const showBranchesTab = !beginnerMode || branches.length > 1 || viewMode === 'gm_debug';
   const effectiveTab: RightInspectorTab = !showBranchesTab && currentTab === 'branches' ? 'sheet' : currentTab;
 
-  const handleSpawnBestiary = async (tpl: BestiaryTemplate) => {
+  const handleSpawnEnemy = async (monster: InvestigatorState) => {
     if (isStreaming || seatSession) return;
-    const sameCount = enemies.filter((e) => e.id.includes(tpl.id)).length;
-    const uniqueId = `enemy_${tpl.id}_${Date.now().toString(36).slice(-4)}`;
-    const monster: InvestigatorState =
-      createEnemyFromTemplate(tpl.id, String(sameCount + 1), uniqueId) ?? {
-        id: uniqueId,
-        name: sameCount > 0 ? `${tpl.name} #${sameCount + 1}` : tpl.name,
-        occupation: `敌对单位 · ${tpl.threat}`,
-        hp: tpl.hp,
-        maxHp: tpl.hp,
-        san: 30,
-        maxSan: 30,
-        luck: 30,
-        mp: 6,
-        maxMp: 6,
-        ...(tpl.ac !== undefined ? { ac: tpl.ac } : {}),
-        isEnemy: true,
-        defaultAttack: { ...tpl.defaultAttack },
-        attributes: { ...tpl.attributes },
-        skills: { ...tpl.skills },
-        inventory: [],
-        conditions: [],
-        notes: tpl.summary
-      };
     const ok = await sendTurn({
       directCommand: {
         actionType: 'ADD_INVESTIGATOR',
@@ -221,57 +217,6 @@ export function RightInspector({
     }
   };
 
-  const handleStartInitiative = () => {
-    const activeUnits = [...investigators, ...enemies.filter((e) => e.hp > 0)];
-    if (isDnd) {
-      void sendTurn({ directCommand: {
-        actionType: 'SET_INITIATIVE', seatRole: 'gm',
-        payload: { rollForInvestigatorIds: activeUnits.map(actor => actor.id) }
-      } });
-      return;
-    }
-    const entries = activeUnits.map(actor => ({
-      actorId: actor.id, name: actor.name, isNpc: Boolean(actor.isEnemy),
-      score: actor.attributes?.敏捷 ?? actor.attributes?.DEX ?? 50
-    })).sort((a, b) => b.score - a.score);
-    void updateInitiative({ active: true, round: 1, turnIndex: 0, entries });
-  };
-
-  const handleNextInitiativeTurn = () => {
-    if (!initiative || initiative.entries.length === 0) return;
-    const nextIdx = initiative.turnIndex + 1;
-    const wrapped = nextIdx >= initiative.entries.length;
-    void updateInitiative({
-      active: true,
-      round: wrapped ? initiative.round + 1 : initiative.round,
-      turnIndex: wrapped ? 0 : nextIdx,
-      entries: initiative.entries
-    });
-  };
-
-  const handleAddCombatant = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!initiative || !enemyName.trim()) return;
-    const score = Number(enemyScore) || 10;
-    const currentActorId = initiative.entries[initiative.turnIndex]?.actorId;
-    const nextEntries = [
-      ...initiative.entries,
-      { actorId: `npc_${Date.now()}`, name: enemyName.trim(), score, isNpc: true }
-    ].sort((a, b) => b.score - a.score);
-    const nextTurnIdx = currentActorId
-      ? Math.max(0, nextEntries.findIndex((entry) => entry.actorId === currentActorId))
-      : 0;
-    void updateInitiative({
-      active: true,
-      round: initiative.round,
-      turnIndex: nextTurnIdx,
-      entries: nextEntries
-    });
-    setEnemyName('');
-    setEnemyScore('15');
-    setShowAddEnemy(false);
-  };
-
   return (
     <aside
       className={
@@ -294,8 +239,8 @@ export function RightInspector({
         </div>
       )}
 
-      {/* Compact Online Members Strip + OOC Chat & Quick Reactions */}
-      {(onlineMembers.length > 0 || seats.length > 1 || wsStatus === 'connected') && (
+      {/* Compact Online Members Strip + OOC Chat & Quick Reactions (only shown when multiplayer/guest/OOC/reconnecting) */}
+      {(onlineMembers.length > 1 || Boolean(seatSession) || oocOpen || wsStatus === 'reconnecting') && (
         <div className="px-3 py-2 border-b border-[var(--border)] space-y-1.5 shrink-0">
           <div className="flex items-center justify-between gap-1.5">
             <span className="text-[11px] font-semibold text-[var(--text-muted)] inline-flex items-center gap-1.5 min-w-0">
@@ -553,7 +498,8 @@ export function RightInspector({
                           <button
                             key={item.id}
                             type="button"
-                            onClick={() => setSelectedInvId(item.id)}
+                            aria-pressed={active}
+                            onClick={() => selectInvestigator(item.id)}
                             className={`px-2 py-0.5 rounded-md border text-[11px] cursor-pointer ${
                               active
                                 ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
@@ -574,7 +520,15 @@ export function RightInspector({
                 <div className="character-vitals rounded-xl border border-[var(--border)] p-2.5 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <AvatarBadge name={inv.name} avatarDataUrl={inv.avatarDataUrl} isEnemy={Boolean(inv.isEnemy)} size="md" />
+                      <button
+                        type="button"
+                        onClick={() => setPortraitZoomOpen(true)}
+                        className="grid place-items-center size-11 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-zoom-in shrink-0"
+                        title={`点击放大欣赏 ${inv.name} 角色立绘`}
+                        aria-label={`放大欣赏 ${inv.name} 角色立绘`}
+                      >
+                        <AvatarBadge name={inv.name} avatarDataUrl={inv.avatarDataUrl} isEnemy={Boolean(inv.isEnemy)} size="md" />
+                      </button>
                       <div className="min-w-0">
                         <div className="font-semibold text-sm truncate flex items-center gap-1.5">
                           <span className="truncate">{inv.name}</span>
@@ -584,7 +538,20 @@ export function RightInspector({
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-[var(--text-muted)] truncate">{inv.occupation}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] truncate flex items-center gap-1">
+                          <span className="truncate">{inv.occupation}</span>
+                          {beginnerMode && inv.notes && (
+                            <button
+                              type="button"
+                              onClick={() => setRoleNoteOpen((v) => !v)}
+                              aria-expanded={roleNoteOpen}
+                              className="inline-flex items-center text-[var(--accent)]/80 hover:text-[var(--accent)] cursor-pointer shrink-0"
+                              title="查看角色定位说明"
+                            >
+                              <Info className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                     {onOpenCharacterSheet && !viewingOtherSeat && !inv.isEnemy && (
@@ -623,14 +590,20 @@ export function RightInspector({
                     )}
                   </div>
 
-                  {beginnerMode && inv.notes && (
+                  {beginnerMode && inv.notes && roleNoteOpen && (
                     <p
-                      className="rounded-lg border border-[var(--accent)]/25 bg-[var(--accent-soft)]/35 px-2 py-1 text-[10px] leading-relaxed text-[var(--text-muted)] line-clamp-2"
+                      className="rounded-lg border border-[var(--accent)]/25 bg-[var(--accent-soft)]/35 px-2 py-1 text-[10px] leading-relaxed text-[var(--text-muted)]"
                       title={inv.notes}
                     >
                       <strong className="text-[var(--accent)]">定位：</strong>
                       {inv.notes}
                     </p>
+                  )}
+
+                  {inv.pendingBonusDie && (
+                    <div className="rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)]/60 px-2 py-1 text-[10px] font-semibold text-[var(--accent)]">
+                      ✨ 已备好 1 枚道具奖励骰 · 下次检定自动生效
+                    </div>
                   )}
 
                   {/* Compact 2x2 Vitals HUD Grid */}
@@ -841,6 +814,14 @@ export function RightInspector({
                         ))}
                       </span>
                       <span className="font-mono text-[10px] text-[var(--text-muted)]">{momentum}/3</span>
+                      <span className="inline-flex items-center gap-0.5 ml-1" aria-label={`预兆张力 ${projectedState.omenTension ?? 0}/6`}>
+                        {Array.from({ length: 6 }, (_, idx) => (
+                          <span key={idx} className={`w-1.5 h-1.5 rounded-full border ${idx < (projectedState.omenTension ?? 0) ? 'bg-violet-300 border-violet-200 omen-pip' : 'border-[var(--border-strong)]'}`} />
+                        ))}
+                      </span>
+                      <span className="font-mono text-[10px] text-[var(--text-muted)]" title="队伍羁绊满 3 点会共鸣，团队势头 +1">
+                        羁绊 {projectedState.partyBond ?? 0}/3
+                      </span>
                     </div>
                     <div className="flex items-center gap-1">
                       {momentumPrimed ? (
@@ -1051,38 +1032,15 @@ export function RightInspector({
                     )}
 
                     {showBestiary && !seatSession && (
-                      <div className="space-y-1.5 pt-1.5 border-t border-[var(--border)]">
-                        <div className="text-[10px] text-[var(--text-muted)]">
-                          点选一键生成真实敌人入场（攻击将自动扣除敌方血量）：
-                        </div>
-                        {bestiary.map((tpl) => (
-                          <div
-                            key={tpl.id}
-                            className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2 flex items-center justify-between gap-2"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-semibold text-[11px] flex items-center gap-1.5">
-                                <span>{tpl.name}</span>
-                                <span className="px-1 py-0.2 rounded bg-[var(--danger)]/15 text-[var(--danger)] text-[9px]">
-                                  {tpl.threat}
-                                </span>
-                                <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                                  HP {tpl.hp}{tpl.ac ? ` · AC ${tpl.ac}` : ''}
-                                </span>
-                              </div>
-                              <div className="text-[10px] text-[var(--text-muted)] truncate">{tpl.summary}</div>
-                            </div>
-                            <button
-                              type="button"
-                              disabled={isStreaming}
-                              onClick={() => void handleSpawnBestiary(tpl)}
-                              className="px-2 py-1 rounded bg-[var(--danger)] text-white text-[10px] font-semibold cursor-pointer disabled:opacity-40 shrink-0"
-                            >
-                              + 刷怪
-                            </button>
-                          </div>
-                        ))}
-                      </div>
+                      <Suspense fallback={<div className="pt-1.5 text-[10px] text-[var(--text-muted)]">加载怪物图鉴中…</div>}>
+                        <BestiaryPanel
+                          rulesetPackId={campaign.rulesetPackId}
+                          customBestiary={customBestiary}
+                          enemies={enemies}
+                          isStreaming={isStreaming}
+                          onSpawnEnemy={handleSpawnEnemy}
+                        />
+                      </Suspense>
                     )}
                   </div>
                 )}
@@ -1094,23 +1052,79 @@ export function RightInspector({
                     onClick={() => setInventoryOpen((v) => !v)}
                     className="w-full flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                   >
-                    <span>随身装备与道具 ({inv.inventory.length})</span>
+                    <span>
+                      随身装备与道具 (
+                      {(inv.gear?.length ?? 0) +
+                        inv.inventory.filter((it) => !(inv.gear ?? []).some((g) => g.name === it)).length}
+                      )
+                    </span>
                     <span className="text-[10px] font-normal text-[var(--accent)]">
                       {inventoryOpen ? '收起' : '展开使用'}
                     </span>
                   </button>
                   {(inventoryOpen || inv.inventory.length <= 4) && (
                     <div className="space-y-1.5">
-                      {inv.inventory.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                          {inv.inventory.map((it, idx) => {
-                            const itemAction = canEditInv ? resolveItemAction(it, isDnd) : null;
+                      {(inv.gear?.length || inv.inventory.length > 0) && (
+                        <div className="flex flex-col gap-1.5">
+                          {(inv.gear ?? []).map((gear) => {
+                            const medical = isMedicalEffect(gear.effect);
+                            const targetId = itemTargets[gear.id] ?? inv.id;
+                            const canUse = canEditInv && !dead && !isStreaming && gear.uses > 0 && !gear.exhausted;
+                            return (
+                              <div key={gear.id} className="flex items-center justify-between gap-1.5 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px] text-[var(--text-main)]">
+                                <div className="min-w-0 flex flex-wrap items-center gap-1">
+                                  <span className="font-medium truncate">{gear.name}</span>
+                                  <span className="rounded border border-[var(--border)] px-1 text-[10px] text-[var(--text-muted)] shrink-0">{gearEffectLabel(gear.effect)} {gear.uses}/{gear.maxUses}</span>
+                                  {gear.uses <= 0 || gear.exhausted ? <span className="text-[10px] text-[var(--text-muted)] shrink-0">已用尽</span> : null}
+                                </div>
+                                {canUse && (
+                                  <div className="ml-auto flex items-center gap-1 shrink-0">
+                                    {medical && (
+                                      <select
+                                        aria-label={`${gear.name}的使用对象`}
+                                        value={targetId}
+                                        onChange={(e) => setItemTargets((prev) => ({ ...prev, [gear.id]: e.target.value }))}
+                                        className="min-h-9 max-w-[74px] rounded border border-[var(--border)] bg-[var(--bg-panel)] px-1 text-[11px] text-[var(--text-main)]"
+                                      >
+                                        {investigators
+                                          .filter((mate) => !mate.isEnemy)
+                                          .map((mate) => (
+                                            <option key={mate.id} value={mate.id}>
+                                              {mate.id === inv.id ? '自己' : mate.name}
+                                            </option>
+                                          ))}
+                                      </select>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => void act('USE_ITEM', { itemId: gear.id, itemName: gear.name, targetActorId: medical ? targetId : inv.id })}
+                                      className="min-h-9 px-2.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-semibold cursor-pointer disabled:opacity-40 shrink-0"
+                                    >
+                                      使用
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                          {inv.inventory.map((it, index) => ({ it, index })).filter((row) => !(inv.gear ?? []).some((gear) => gear.name === row.it)).map(({ it, index }) => {
+                            const catalog = GEAR_CATALOG[it];
+                            const itemAction = !catalog && canEditInv ? resolveItemAction(it, isDnd) : null;
                             return (
                               <span
-                                key={`${it}-${idx}`}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[11px]"
+                                key={`${it}-${index}`}
+                                className="inline-flex flex-wrap items-center gap-1 px-2 py-1 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[11px] text-[var(--text-main)]"
                               >
                                 <span>{it}</span>
+                                {catalog && canEditInv && !dead && !isStreaming && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void act('USE_ITEM', { itemName: it, targetActorId: inv.id })}
+                                    className="min-h-9 px-3 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-semibold cursor-pointer"
+                                  >
+                                    使用
+                                  </button>
+                                )}
                                 {itemAction && (
                                   <button
                                     type="button"
@@ -1145,7 +1159,7 @@ export function RightInspector({
                                         if (incomingAssist) consumeAssist(inv.id, incomingAssist.id);
                                       }
                                     }}
-                                    className="px-1 py-0.2 rounded bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-110 text-[10px] font-medium cursor-pointer disabled:opacity-40"
+                                    className="min-h-9 px-2 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-medium cursor-pointer disabled:opacity-40"
                                     title={itemAction.hint}
                                   >
                                     {itemAction.buttonLabel}
@@ -1156,7 +1170,7 @@ export function RightInspector({
                                     type="button"
                                     onClick={() =>
                                       void updateInvestigator(inv.id, {
-                                        inventory: inv.inventory.filter((_, i) => i !== idx)
+                                        inventory: inv.inventory.filter((_, i) => i !== index)
                                       })
                                     }
                                     className="text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
@@ -1254,133 +1268,12 @@ export function RightInspector({
               </div>
             )}
 
+            {/* Ironsworn-inspired Oracle Sparks & Yes/No Oracle */}
+            <Suspense fallback={null}><OracleSparkPanel /></Suspense>
+
             {/* Combat Initiative Tracker */}
             {(initiative?.active || !seatSession) && (
-              <div className="space-y-2 pt-2 border-t border-[var(--border)]">
-                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-muted)]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Swords className="w-3.5 h-3.5 text-[var(--accent)]" />
-                    战斗先攻追踪 {initiative?.active ? `(第 ${initiative.round} 轮)` : ''}
-                  </span>
-                  {!seatSession && !initiative?.active && (
-                    <button
-                      type="button"
-                      disabled={isStreaming || investigators.length === 0}
-                      onClick={handleStartInitiative}
-                      className="text-[11px] text-[var(--accent)] hover:underline cursor-pointer disabled:opacity-40"
-                    >
-                      + 开启先攻
-                    </button>
-                  )}
-                </div>
-
-                {initiative?.active ? (
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5 space-y-2 text-xs">
-                    <div className="space-y-1">
-                      {initiative.entries.map((entry, idx) => {
-                        const isCurrent = idx === initiative.turnIndex;
-                        return (
-                          <div
-                            key={`${entry.actorId}-${idx}`}
-                            className={`flex items-center justify-between gap-1.5 px-2 py-1 rounded-md border ${
-                              isCurrent
-                                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-main)] font-semibold'
-                                : 'border-transparent text-[var(--text-muted)]'
-                            }`}
-                          >
-                            <span className="truncate flex items-center gap-1">
-                              {isCurrent && <span className="text-[var(--accent)]">▶</span>}
-                              {entry.name}
-                              {entry.isNpc && (
-                                <span className="text-[10px] px-1 rounded bg-[var(--warning)]/20 text-[var(--warning)]">
-                                  NPC
-                                </span>
-                              )}
-                            </span>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <span className="font-mono text-[11px]">{entry.score}</span>
-                              {!seatSession && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const nextEntries = initiative.entries.filter((_, i) => i !== idx);
-                                    void updateInitiative({
-                                      active: nextEntries.length > 0,
-                                      round: initiative.round,
-                                      turnIndex: Math.min(initiative.turnIndex, Math.max(0, nextEntries.length - 1)),
-                                      entries: nextEntries
-                                    });
-                                  }}
-                                  className="text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
-                                >
-                                  ×
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {!seatSession && (
-                      <>
-                        {showAddEnemy && (
-                          <form onSubmit={handleAddCombatant} className="flex gap-1 pt-1 border-t border-[var(--border)]">
-                            <input
-                              type="text"
-                              placeholder="敌人名"
-                              value={enemyName}
-                              onChange={(e) => setEnemyName(e.target.value)}
-                              className="flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-[11px]"
-                            />
-                            <input
-                              type="number"
-                              value={enemyScore}
-                              onChange={(e) => setEnemyScore(e.target.value)}
-                              className="w-14 rounded border border-[var(--border)] bg-[var(--bg-input)] px-1.5 py-1 text-[11px] font-mono"
-                            />
-                            <button
-                              type="submit"
-                              className="px-2 py-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] text-[11px] font-semibold cursor-pointer"
-                            >
-                              加入
-                            </button>
-                          </form>
-                        )}
-                        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[var(--border)] text-[11px]">
-                          <button
-                            type="button"
-                            disabled={isStreaming}
-                            onClick={handleNextInitiativeTurn}
-                            className="px-2 py-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer disabled:opacity-40"
-                          >
-                            下一顺位
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowAddEnemy((v) => !v)}
-                            className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg-panel)] cursor-pointer"
-                          >
-                            + 敌人
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isStreaming}
-                            onClick={() => updateInitiative({ active: false, round: 1, turnIndex: 0, entries: [] })}
-                            className="px-2 py-1 rounded border border-[var(--danger)]/40 text-[var(--danger)] cursor-pointer disabled:opacity-40"
-                          >
-                            结束
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                ) : (
-                  <div className="rounded-lg border border-dashed border-[var(--border)] p-2.5 text-xs text-[var(--text-muted)]">
-                    未进入战斗轮次；房主可点上方「+ 开启先攻」按敏捷/d20 自动排序。
-                  </div>
-                )}
-              </div>
+              <Suspense fallback={null}><CombatTrackerPanel /></Suspense>
             )}
           </div>
         )}
@@ -1490,6 +1383,58 @@ export function RightInspector({
           </div>
         )}
       </div>
+
+      {portraitZoomOpen && inv && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          ref={portraitRef}
+          aria-label={`${inv.name} 角色立绘`}
+          onClick={() => setPortraitZoomOpen(false)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chronicle-beat-in max-w-sm max-h-[90dvh] w-full rounded-2xl border border-white/15 bg-[var(--bg-panel)] shadow-2xl overflow-y-auto"
+          >
+            <div className="relative aspect-square w-full bg-[var(--bg-app)] flex items-center justify-center overflow-hidden">
+              {inv.avatarDataUrl && inv.avatarDataUrl.startsWith('data:image/') ? (
+                <img src={inv.avatarDataUrl} alt={inv.name} className="w-full h-full object-cover" />
+              ) : (() => {
+                const art = !inv.isEnemy ? resolvePortraitArtwork(inv.name) : null;
+                if (art) {
+                  return (
+                    <ArtworkImage webp={art.webp} src={art.src} alt={art.alt} className="w-full h-full object-cover" />
+                  );
+                }
+                return <AvatarBadge name={inv.name} isEnemy={Boolean(inv.isEnemy)} size="lg" />;
+              })()}
+              <button
+                type="button"
+                onClick={() => setPortraitZoomOpen(false)}
+                aria-label="关闭立绘预览"
+                className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-black/60 hover:bg-black/85 text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-3.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-chronicle text-base font-bold text-[var(--text-main)]">{inv.name}</div>
+                <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[10px] font-medium">
+                  {inv.occupation}
+                </span>
+              </div>
+              {inv.notes && (
+                <p className="text-xs text-[var(--text-muted)] leading-relaxed">{inv.notes}</p>
+              )}
+              <div className="text-[10px] text-[var(--text-muted)]/80 pt-1">
+                按 ESC 或点击背景关闭
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

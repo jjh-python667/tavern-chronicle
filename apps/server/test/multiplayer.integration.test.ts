@@ -443,8 +443,9 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
       const expectedRevisionId = repo.getBranch(branchId)!.headRevisionId;
       const params = { campaignId: camp.id, branchId, expectedRevisionId };
       adapter.proposeIntent = async input => {
-        expect(input.signal).toBe(abort.signal);
+        expect(input.signal?.aborted).toBe(false);
         abort.abort();
+        expect(input.signal?.aborted).toBe(true);
         return { actionType: 'SPEAK', payload: {} };
       };
       await expect(orchestrator.executeTurn({ ...params, input: '行动', signal: abort.signal }, () => {})).rejects.toThrow();
@@ -2048,10 +2049,23 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
         payload: {
           branchId: dnd.activeBranchId,
           expectedRevisionId: head(),
+          action_id: 'elric-spell',
           input: '/cast 1 魔法飞弹 专注'
         }
       });
       expect(castRes.body).toContain('SPELL_CAST');
+      const afterCast = head();
+      const retryCast = await srv.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${dnd.id}/turns`,
+        headers: { 'x-seat-token': tokenElric },
+        payload: {
+          branchId: dnd.activeBranchId, expectedRevisionId: afterCast,
+          action_id: 'elric-spell', input: '/cast 1 魔法飞弹 专注'
+        }
+      });
+      expect(retryCast.body).toContain('"idempotentHit":true');
+      expect(head()).toBe(afterCast);
 
       const atkRes = await srv.app.inject({
         method: 'POST',
@@ -2679,7 +2693,7 @@ describe('Phase 2 Multiplayer, Auth Isolation, Modules & Human GM Integration', 
         headers: { 'x-seat-token': guest.token }
       });
       expect(htmlLog.statusCode).toBe(200);
-      expect(htmlLog.body).toContain('全场骰神');
+      expect(htmlLog.body).toContain('天选之子');
       expect(htmlLog.body).not.toContain('旧海祭司');
     } finally {
       for (const s of sockets) s.close();

@@ -146,6 +146,15 @@ export function initSchema(db: DatabaseSync): void {
       PRIMARY KEY (branch_id, record_id)
     );
 
+    CREATE TABLE IF NOT EXISTS branch_memory_summaries (
+      branch_id TEXT PRIMARY KEY REFERENCES branches(id) ON DELETE CASCADE,
+      campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+      anchor_revision_id TEXT NOT NULL,
+      anchor_seq_no INTEGER NOT NULL DEFAULT 0,
+      summary_text TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS snapshots (
       revision_id TEXT PRIMARY KEY REFERENCES revisions(id) ON DELETE CASCADE,
       campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
@@ -185,6 +194,15 @@ export function initSchema(db: DatabaseSync): void {
       updated_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_roster_ruleset ON roster_characters(ruleset_pack_id, updated_at DESC);
+
+    -- Composite & campaign-scoped indexes to keep long-running multi-branch campaigns O(log N)
+    CREATE INDEX IF NOT EXISTS idx_branches_campaign ON branches(campaign_id, created_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_seats_campaign ON seats(campaign_id);
+    CREATE INDEX IF NOT EXISTS idx_commands_campaign ON commands(campaign_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_events_campaign_rev ON events(campaign_id, revision_id, seq_in_rev);
+    CREATE INDEX IF NOT EXISTS idx_snapshots_campaign ON snapshots(campaign_id);
+    CREATE INDEX IF NOT EXISTS idx_assets_campaign ON campaign_assets(campaign_id);
+    CREATE INDEX IF NOT EXISTS idx_branch_memory_campaign ON branch_memory_summaries(campaign_id);
   `);
 
   // Safe migration for existing Phase 1 DBs missing actor_id / claimed_by on seats

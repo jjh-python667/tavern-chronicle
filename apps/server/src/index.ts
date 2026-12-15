@@ -9,6 +9,10 @@ const PORT = process.env.PORT !== undefined && process.env.PORT !== '' ? Number(
 const DATA_DIR = process.env.DATA_DIR || join(homedir(), '.tavern-chronicle');
 const DB_PATH = process.env.DB_PATH || join(DATA_DIR, 'chronicle.db');
 const GM_TOKEN = process.env.GM_TOKEN || undefined;
+const JOIN_RATE_LIMIT_PER_MIN =
+  process.env.JOIN_RATE_LIMIT_PER_MIN && Number.isFinite(Number(process.env.JOIN_RATE_LIMIT_PER_MIN))
+    ? Math.max(1, Math.floor(Number(process.env.JOIN_RATE_LIMIT_PER_MIN)))
+    : undefined;
 
 function resolveStaticDir(): string | undefined {
   if (process.env.STATIC_DIR) return process.env.STATIC_DIR;
@@ -28,6 +32,7 @@ async function main() {
     dbPath: DB_PATH,
     staticDir,
     gmToken: GM_TOKEN,
+    joinRateLimitPerMin: JOIN_RATE_LIMIT_PER_MIN,
     runtimeInfo
   });
 

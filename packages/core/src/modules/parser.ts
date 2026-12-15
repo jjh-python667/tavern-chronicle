@@ -51,6 +51,14 @@ export function serializeModuleToMarkdown(pack: ModulePack): string {
     lines.push('');
   }
 
+  if (pack.destinyEvents && pack.destinyEvents.length > 0) {
+    lines.push('## 命运事件');
+    for (const card of pack.destinyEvents) {
+      lines.push(`- ${card.title}（${card.kind}）${card.choices?.map((c) => c.label).join(' / ') ?? ''}`);
+    }
+    lines.push('');
+  }
+
   if (pack.npcTracks && pack.npcTracks.length > 0) {
     lines.push('## 关键 NPC 关系');
     for (const npc of pack.npcTracks) {

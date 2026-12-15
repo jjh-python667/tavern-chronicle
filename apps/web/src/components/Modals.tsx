@@ -1,14 +1,39 @@
 import { useRef, useState } from 'react';
-import { PLAY_STYLE_LIST, getPlayStyleMeta } from '@tavern/core/browser';
-import { Check, ChevronDown, ChevronRight, Copy, Cpu, Dices, ExternalLink, Loader2, Plus, RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
+import {
+  PLAY_STYLE_LIST,
+  redactSensitiveText,
+  classifyLlmConnectionError,
+  getPlayStyleMeta,
+  type LlmErrorGuidance
+} from '@tavern/core/browser';
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Cpu,
+  Dices,
+  Download,
+  ExternalLink,
+  Loader2,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Upload,
+  X
+} from 'lucide-react';
 import { copyTextSafe } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
+import { downloadSanitizedDiagnostics } from '../utils/diagnosticsExport';
+import { toast } from './Feedback';
 import type { CampaignMode, CampaignPlayStyle, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings, LocalRuntimeDiscovery } from '../types/api';
 
 function ModalShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full min-w-0 [overflow-wrap:anywhere] max-w-xl rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="desk-overlay fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div role="dialog" aria-modal="true" aria-label={title} className="w-full min-w-0 [overflow-wrap:anywhere] max-w-xl rounded-2xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
           <h2 className="text-base font-semibold">{title}</h2>
           <button type="button" onClick={onClose} className="p-1 rounded hover:bg-[var(--bg-elevated)] cursor-pointer">
@@ -34,7 +59,9 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           frequencyPenalty: settings.frequencyPenalty ?? 0,
           presencePenalty: settings.presencePenalty ?? 0,
           userPersonaName: settings.userPersonaName ?? '旅者',
-          userPersonaDesc: settings.userPersonaDesc ?? ''
+          userPersonaDesc: settings.userPersonaDesc ?? '',
+          narrationLength: settings.narrationLength ?? 'standard',
+          narrationTone: settings.narrationTone ?? 'noir'
         }
       : {
           provider: 'mock',
@@ -51,7 +78,9 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           frequencyPenalty: 0,
           presencePenalty: 0,
           userPersonaName: '旅者',
-          userPersonaDesc: ''
+          userPersonaDesc: '',
+          narrationLength: 'standard',
+          narrationTone: 'noir'
         }
   );
   const savedApiKeyRef = useRef(settings?.apiKey ?? '');
@@ -64,7 +93,9 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const [showDualModel, setShowDualModel] = useState(
     Boolean(settings?.gmIntentProvider || settings?.gmIntentModel !== undefined || settings?.gmIntentBaseUrl || settings?.gmIntentApiKey)
   );
-  const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
+  const [testResult, setTestResult] = useState<{ ok: boolean; detail: string; guidance?: LlmErrorGuidance } | null>(null);
+  const [diagNotice, setDiagNotice] = useState<string | null>(null);
+  const [diagBusy, setDiagBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [scanBusy, setScanBusy] = useState(false);
   const [localRuntimes, setLocalRuntimes] = useState<LocalRuntimeDiscovery[] | null>(null);
@@ -118,8 +149,32 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   };
 
   const presets: Array<{ label: string; provider: LlmProviderKind; baseUrl: string; model: string; clearKey?: boolean }> = [
-    { label: '本地演示 Mock (免 Key)', provider: 'mock', baseUrl: '', model: 'local-mock-chronicle-v1', clearKey: true },
+    { label: '离线演示引擎 (免 Key)', provider: 'mock', baseUrl: '', model: 'local-mock-chronicle-v1', clearKey: true },
     { label: 'DeepSeek', provider: 'openai-compat', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+    {
+      label: '硅基流动',
+      provider: 'openai-compat',
+      baseUrl: 'https://api.siliconflow.cn/v1',
+      model: 'deepseek-ai/DeepSeek-V3'
+    },
+    {
+      label: '通义千问 (百炼)',
+      provider: 'openai-compat',
+      baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+      model: 'qwen-plus'
+    },
+    {
+      label: '智谱 GLM',
+      provider: 'openai-compat',
+      baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+      model: 'glm-4-plus'
+    },
+    {
+      label: 'Kimi (Moonshot)',
+      provider: 'openai-compat',
+      baseUrl: 'https://api.moonshot.cn/v1',
+      model: 'moonshot-v1-32k'
+    },
     {
       label: 'OpenRouter / 中转站',
       provider: 'openai-compat',
@@ -127,13 +182,14 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
       model: 'deepseek/deepseek-chat-v3-0324'
     },
     { label: 'Ollama 本地', provider: 'openai-compat', baseUrl: 'http://127.0.0.1:11434/v1', model: 'qwen2.5:14b', clearKey: true },
+    { label: 'LM Studio 本地', provider: 'openai-compat', baseUrl: 'http://127.0.0.1:1234/v1', model: 'local-model', clearKey: true },
     { label: 'Anthropic Claude', provider: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-20250514' },
     { label: 'Google Gemini', provider: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash' }
   ];
 
   const handleFetchRemoteModels = async () => {
     if (form.provider === 'mock' || !form.baseUrl.trim()) {
-      setRemoteStatus({ ok: false, detail: '请先选择非 Mock 接口并填写 Base URL' });
+      setRemoteStatus({ ok: false, detail: '请先选择在线或本机接口并填写 接口地址' });
       return;
     }
     setRemoteBusy(true);
@@ -179,12 +235,110 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setTestResult(null);
     try {
-      const res = await testSettings(form);
+      const res = (await testSettings(form)) as { ok: boolean; detail: string; guidance?: LlmErrorGuidance };
+      if (!res.ok && !res.guidance) {
+        res.guidance = classifyLlmConnectionError({
+          provider: form.provider,
+          baseUrl: form.baseUrl,
+          model: form.model,
+          rawError: res.detail
+        });
+      }
       setTestResult(res);
     } catch (err) {
-      setTestResult({ ok: false, detail: err instanceof Error ? err.message : '测试失败' });
+      const raw = err instanceof Error ? err.message : '测试失败';
+      const guidance = classifyLlmConnectionError({
+        provider: form.provider,
+        baseUrl: form.baseUrl,
+        model: form.model,
+        rawError: raw
+      });
+      setTestResult({ ok: false, detail: `${guidance.title}：${guidance.summary}`, guidance });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleExportDiagnostics = async (format: 'json' | 'txt') => {
+    setDiagBusy(true);
+    setDiagNotice(null);
+    try {
+      const filename = await downloadSanitizedDiagnostics(format);
+      setDiagNotice(`已导出脱敏诊断包：${filename}（API Key / 令牌 / 邮箱 / 隧道域名已自动剔除）`);
+    } catch (err) {
+      setDiagNotice(err instanceof Error ? err.message : '导出诊断包失败');
+    } finally {
+      setDiagBusy(false);
+    }
+  };
+
+  const handleExportSafeProfile = () => {
+    const keys = [form.apiKey, form.gmIntentApiKey, savedApiKeyRef.current, ...(form.savedPresets ?? []).map(p => p.apiKey)];
+    const clean = (text: string) => keys.reduce<string>((value, key) =>
+      key ? value.replaceAll(key, '[已隐藏]') : value, redactSensitiveText(text));
+    // Custom routes can contain opaque credentials. Only share known service endpoints.
+    const endpoint = presets.find(p => p.baseUrl === form.baseUrl)?.baseUrl;
+
+    const safeProfile = {
+      schema: 'trpg-chronicle-llm-profile-v1',
+      provider: form.provider,
+      baseUrl: endpoint,
+      model: clean(form.model),
+      contextWindowTokens: form.contextWindowTokens,
+      maxOutputTokens: form.maxOutputTokens,
+      temperature: form.temperature,
+      topP: form.topP,
+      narrationLength: form.narrationLength ?? 'standard',
+      narrationTone: form.narrationTone ?? 'noir',
+      autoSummaryInterval: form.autoSummaryInterval ?? 12,
+      customSystemPrompt: clean(form.customSystemPrompt ?? '')
+    };
+    const blob = new Blob([JSON.stringify(safeProfile, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `trpg-ai-profile-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('已导出无密钥 AI 调参配置（不含任何 API Key）');
+  };
+
+  const handleImportSafeProfile = async (file: File) => {
+    try {
+      if (file.size > 64 * 1024) {
+        toast('配置文件过大，请选择不超过 64 KB 的 JSON 文件', 'warning');
+        return;
+      }
+      const raw = JSON.parse(await file.text());
+      if (!raw || raw.schema !== 'trpg-chronicle-llm-profile-v1' ||
+          !['mock', 'openai-compat', 'anthropic', 'gemini'].includes(raw.provider) ||
+          !['concise', 'standard', 'literary'].includes(raw.narrationLength) ||
+          !['noir', 'lighthearted', 'epic'].includes(raw.narrationTone) ||
+          typeof raw.model !== 'string' || raw.model.length > 512 ||
+          typeof raw.customSystemPrompt !== 'string' || raw.customSystemPrompt.length > 4000 ||
+          ![raw.contextWindowTokens, raw.maxOutputTokens, raw.temperature, raw.topP, raw.autoSummaryInterval].every(Number.isFinite) ||
+          (raw.baseUrl !== undefined && typeof raw.baseUrl !== 'string')) {
+        toast('配置文件格式无效，请选择本应用导出的模型配置', 'warning');
+        return;
+      }
+      // Never attach a retained key to an imported destination.
+      const preset = presets.find(p => p.provider === raw.provider && p.baseUrl === raw.baseUrl);
+      setForm(prev => ({
+        ...prev,
+        ...(!prev.apiKey && !prev.gmIntentApiKey && preset ? { provider: preset.provider, baseUrl: preset.baseUrl } : {}),
+        model: raw.model,
+        contextWindowTokens: Math.max(4096, Math.min(200000, Math.round(raw.contextWindowTokens))),
+        maxOutputTokens: Math.max(128, Math.min(8192, Math.round(raw.maxOutputTokens))),
+        temperature: Math.max(0, Math.min(2, raw.temperature)),
+        topP: Math.max(0.05, Math.min(1, raw.topP)),
+        narrationLength: raw.narrationLength,
+        narrationTone: raw.narrationTone,
+        autoSummaryInterval: Math.max(0, Math.min(100, Math.round(raw.autoSummaryInterval))),
+        customSystemPrompt: raw.customSystemPrompt
+      }));
+      toast('已导入模型参数并保留本机密钥，请核对接口地址');
+    } catch {
+      toast('配置文件 JSON 格式无效', 'warning');
     }
   };
 
@@ -401,7 +555,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="space-y-1 block">
-                <span className="text-xs text-[var(--text-muted)]">Provider 类型</span>
+                <span className="text-xs text-[var(--text-muted)]">服务类型</span>
                 <select
                   value={form.provider}
                   onChange={(e) => {
@@ -413,14 +567,14 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                   }}
                   className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-xs"
                 >
-                  <option value="mock">本地演示 Mock（无需 Key）</option>
+                  <option value="mock">本地演示（无需密钥）</option>
                   <option value="openai-compat">OpenAI 兼容 (DeepSeek / 中转站 / OpenRouter / Ollama)</option>
                   <option value="anthropic">Anthropic Claude</option>
                   <option value="gemini">Google Gemini</option>
                 </select>
               </label>
               <label className="space-y-1 block">
-                <span className="text-xs text-[var(--text-muted)]">模型名称 (Model ID)</span>
+                <span className="text-xs text-[var(--text-muted)]">模型名称</span>
                 <input
                   type="text"
                   value={form.model}
@@ -434,7 +588,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="space-y-1 block">
-                    <span className="text-xs text-[var(--text-muted)]">Base URL</span>
+                    <span className="text-xs text-[var(--text-muted)]">接口地址</span>
                     <input
                       type="text"
                       value={form.baseUrl}
@@ -711,25 +865,79 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {[
-                    { label: '规则严谨', temperature: 0.6, topP: 0.88 },
-                    { label: '均衡沉浸', temperature: 0.8, topP: 0.94 },
-                    { label: '悬疑叙事', temperature: 0.95, topP: 0.96 }
+                    { label: '规则严谨', temperature: 0.6, topP: 0.88, maxOutputTokens: 896, narrationLength: 'standard' as const, autoSummaryInterval: 10 },
+                    { label: '均衡沉浸', temperature: 0.8, topP: 0.94, maxOutputTokens: 1024, narrationLength: 'standard' as const, autoSummaryInterval: 12 },
+                    { label: '省额度快团', temperature: 0.7, topP: 0.9, maxOutputTokens: 512, narrationLength: 'concise' as const, autoSummaryInterval: 8 },
+                    { label: '文学深沉浸', temperature: 0.92, topP: 0.96, maxOutputTokens: 1536, narrationLength: 'literary' as const, autoSummaryInterval: 16 }
                   ].map((sp) => (
                     <button
                       key={sp.label}
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
                         setForm({
                           ...form,
                           temperature: sp.temperature,
-                          topP: sp.topP
-                        })
-                      }
+                          topP: sp.topP,
+                          maxOutputTokens: Math.min(sp.maxOutputTokens, Math.max(256, form.contextWindowTokens - 2048)),
+                          narrationLength: sp.narrationLength,
+                          autoSummaryInterval: sp.autoSummaryInterval
+                        });
+                        toast(`已套用「${sp.label}」引擎参数`);
+                      }}
                       className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors cursor-pointer"
                     >
                       {sp.label}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="space-y-1">
+                  <div className="text-xs text-[var(--text-muted)]">旁白篇幅节奏</div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {([
+                      { id: 'concise', label: '简洁快节奏' },
+                      { id: 'standard', label: '标准剧场' },
+                      { id: 'literary', label: '文学沉浸' }
+                    ] as const).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setForm({ ...form, narrationLength: opt.id })}
+                        className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
+                          (form.narrationLength ?? 'standard') === opt.id
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                            : 'border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-[var(--text-muted)]">主持叙述口吻</div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {([
+                      { id: 'noir', label: '冷峻悬疑' },
+                      { id: 'lighthearted', label: '轻松吐槽' },
+                      { id: 'epic', label: '热血史诗' }
+                    ] as const).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setForm({ ...form, narrationTone: opt.id })}
+                        className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
+                          (form.narrationTone ?? 'noir') === opt.id
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                            : 'border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -840,7 +1048,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               {showDualModel && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                   <label className="space-y-1 block">
-                    <span className="text-[11px] text-[var(--text-muted)]">意图模型 Provider</span>
+                    <span className="text-[11px] text-[var(--text-muted)]">意图模型服务</span>
                     <select
                       value={form.gmIntentProvider ?? ''}
                       onChange={(e) => {
@@ -854,7 +1062,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                       className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
                     >
                       <option value="">跟随主模型</option>
-                      <option value="mock">Mock</option>
+                      <option value="mock">离线演示</option>
                       <option value="openai-compat">OpenAI 兼容</option>
                       <option value="anthropic">Anthropic Claude</option>
                       <option value="gemini">Google Gemini</option>
@@ -871,7 +1079,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                     />
                   </label>
                   <label className="space-y-1 block">
-                    <span className="text-[11px] text-[var(--text-muted)]">意图 Base URL</span>
+                    <span className="text-[11px] text-[var(--text-muted)]">意图 接口地址</span>
                     <input
                       type="text"
                       placeholder="留空跟随主模型"
@@ -901,22 +1109,109 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 </div>
               )}
             </div>
+            {/* One-Click Sanitized Diagnostics Export */}
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <div className="text-xs font-semibold text-[var(--text-main)] inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[var(--success)]" />
+                    <span>故障排查 · 一键导出脱敏诊断包</span>
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    自动剥离全部 API Key、认证头与会话凭据、席位令牌、代理凭据、邮箱与完整隧道地址。
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={diagBusy}
+                    onClick={() => void handleExportDiagnostics('txt')}
+                    className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>导出 TXT</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={diagBusy}
+                    onClick={() => void handleExportDiagnostics('json')}
+                    className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>导出 JSON</span>
+                  </button>
+                </div>
+              </div>
+              {diagNotice && (
+                <div className="text-[11px] text-[var(--success)] bg-[var(--success)]/10 border border-[var(--success)]/30 rounded-lg px-2.5 py-1.5">
+                  {diagNotice}
+                </div>
+              )}
+              <div className="pt-2 border-t border-[var(--border)]/60 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  分享主持文风与参数。导出排除密钥和自定义地址，请先检查提示词中的隐私。
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleExportSafeProfile}
+                    className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>导出配置</span>
+                  </button>
+                  <label className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer">
+                    <Upload className="w-3 h-3" />
+                    <span>导入配置</span>
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) void handleImportSafeProfile(f);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
         {testResult && (
           <div
-            className={`rounded-lg border px-3 py-2 text-xs ${
+            className={`rounded-xl border px-3 py-2.5 text-xs space-y-1.5 ${
               testResult.ok
                 ? 'border-[var(--success)]/50 bg-[var(--success)]/10 text-[var(--success)]'
                 : 'border-[var(--danger)]/50 bg-[var(--danger)]/10 text-[var(--danger)]'
             }`}
           >
-            {testResult.detail}
+            <div className="font-semibold">{testResult.detail}</div>
+            {!testResult.ok && testResult.guidance && (
+              <div className="space-y-1.5 pt-1 border-t border-[var(--danger)]/25 text-[11px] text-[var(--text-main)]">
+                <ul className="list-disc list-inside space-y-0.5 text-[var(--text-muted)]">
+                  {testResult.guidance.actions.map((step, idx) => (
+                    <li key={idx}>{step}</li>
+                  ))}
+                </ul>
+                {testResult.guidance.sanitizedDetail && (
+                  <details className="text-[10px] text-[var(--text-muted)]">
+                    <summary className="cursor-pointer hover:text-[var(--text-main)]">
+                      查看上游 HTTP 状态
+                    </summary>
+                    <div className="mt-1 rounded bg-[var(--bg-input)] border border-[var(--border)] p-2 font-mono break-all">
+                      {testResult.guidance.sanitizedDetail}
+                    </div>
+                  </details>
+                )}
+              </div>
+            )}
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+        <div className="flex items-center justify-end gap-2 desk-actions border-t border-[var(--border)]">
           <button
             type="button"
             disabled={busy}
@@ -1133,7 +1428,7 @@ export function NewCampaignModal({ onClose }: { onClose: () => void }) {
           />
         </label>
 
-        <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border)]">
+        <div className="flex justify-end gap-2 desk-actions border-t border-[var(--border)]">
           <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs cursor-pointer">
             取消
           </button>

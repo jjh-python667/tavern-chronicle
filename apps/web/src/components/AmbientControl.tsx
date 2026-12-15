@@ -4,12 +4,18 @@ import { useAppStore } from '../store/useAppStore';
 import {
   AMBIENT_PRESET_LABELS,
   detectAmbientPreset,
-  getAmbientVolume,
   setAmbientVolume,
   startAmbient,
   stopAmbient,
   type AmbientPreset
 } from '../utils/ambientAudio';
+import {
+  getAudioPrefs,
+  installAudioGestureUnlock,
+  setMasterMuted,
+  subscribeAudioPrefs
+} from '../utils/audioMixer';
+import { playUiSoftTapSfx, setSfxVolume } from '../utils/sfx';
 
 interface AmbientControlProps {
   location: string;
@@ -28,18 +34,28 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
     toggleVfx,
     toggleCutscene
   } = useAppStore();
+  const [size, setSize] = useState(() => localStorage.getItem('chronicle.reading') ?? 'standard');
+  useEffect(() => {
+    document.documentElement.dataset.reading = size;
+    localStorage.setItem('chronicle.reading', size);
+  }, [size]);
   const [open, setOpen] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [preset, setPreset] = useState<AmbientPreset>('auto');
-  const [volume, setVolume] = useState(() => getAmbientVolume());
+  const [audioPrefs, setAudioPrefs] = useState(() => getAudioPrefs());
   const boxRef = useRef<HTMLDivElement | null>(null);
 
   const effectivePreset =
     preset === 'auto' ? detectAmbientPreset(location, tension, campaignName) : preset;
 
   useEffect(() => {
+    installAudioGestureUnlock();
+    return subscribeAudioPrefs((next) => setAudioPrefs(next));
+  }, []);
+
+  useEffect(() => {
     if (enabled) {
-      startAmbient(effectivePreset, volume);
+      startAmbient(effectivePreset);
     } else {
       stopAmbient();
     }
@@ -67,6 +83,8 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
     };
   }, [open]);
 
+  const activeVisual = enabled && !audioPrefs.masterMuted;
+
   return (
     <div className="relative" ref={boxRef}>
       <button
@@ -74,18 +92,98 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] cursor-pointer shrink-0 ${
-          enabled
-            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
-            : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text-main)]'
+          audioPrefs.masterMuted
+            ? 'border-[var(--danger)]/45 bg-[var(--danger)]/10 text-[var(--danger)]'
+            : activeVisual
+              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+              : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text-main)]'
         }`}
-        title="音画设置：离线氛围音 / 掷骰音效 / 全桌动效骰盘"
+        title="音画设置：总静音 / 离线氛围音 / 桌内音效独立音量 / 动效骰盘"
       >
-        {enabled ? <Music className="w-3.5 h-3.5" /> : <SlidersHorizontal className="w-3.5 h-3.5" />}
-        <span className="hidden md:inline">{enabled ? AMBIENT_PRESET_LABELS[effectivePreset] : '音画'}</span>
+        {audioPrefs.masterMuted ? (
+          <VolumeX className="w-3.5 h-3.5" />
+        ) : activeVisual ? (
+          <Music className="w-3.5 h-3.5" />
+        ) : (
+          <SlidersHorizontal className="w-3.5 h-3.5" />
+        )}
+        <span className="hidden md:inline">
+          {audioPrefs.masterMuted ? '已静音' : activeVisual ? AMBIENT_PRESET_LABELS[effectivePreset] : '音画'}
+        </span>
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-1.5 w-64 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl p-3 text-xs space-y-3 z-40">
+        <div className="absolute right-0 mt-1.5 max-h-[calc(var(--app-vvh,100dvh)-9rem)] overflow-y-auto w-68 max-w-[calc(100vw-1rem)] rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] shadow-2xl p-3 text-xs space-y-3 z-40">
+          <div className="flex items-center gap-1" role="group" aria-label="阅读字号">
+            <span className="mr-auto">阅读字号</span>
+            {[['compact', '紧凑', 'A-'], ['standard', '标准', 'A'], ['large', '舒适大字', 'A+']].map(([id, label, glyph]) =>
+              <button key={id} type="button" title={label} aria-pressed={size === id} onClick={() => setSize(id)}
+                className="rounded-lg px-3 py-2 bg-[var(--bg-elevated)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)]">{glyph}</button>
+            )}
+          </div>
+          {/* Master Mute Header */}
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+            <span className="font-semibold text-[var(--text-main)]">声画与音量控制</span>
+            <button
+              type="button"
+              onClick={() => setMasterMuted(!audioPrefs.masterMuted)}
+              aria-pressed={audioPrefs.masterMuted}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                audioPrefs.masterMuted
+                  ? 'bg-[var(--danger)] text-white'
+                  : 'border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              }`}
+            >
+              {audioPrefs.masterMuted ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+              <span>{audioPrefs.masterMuted ? '已总静音' : '总静音'}</span>
+            </button>
+          </div>
+
+          {/* Independent Volume Sliders */}
+          <div className={`space-y-2.5 pb-2.5 border-b border-[var(--border)] ${audioPrefs.masterMuted ? 'opacity-50' : ''}`}>
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                <span>氛围音音量</span>
+                <span className="font-mono">{Math.round(audioPrefs.ambientVolume * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                aria-label="氛围音音量"
+                min={0}
+                max={100}
+                value={Math.round(audioPrefs.ambientVolume * 100)}
+                onChange={(e) => {
+                  const next = Number(e.target.value) / 100;
+                  setAmbientVolume(next);
+                  if (audioPrefs.masterMuted && next > 0) setMasterMuted(false);
+                }}
+                className="w-full accent-[var(--accent)] cursor-pointer"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                <span>桌内音效音量</span>
+                <span className="font-mono">{sfxEnabled ? `${Math.round(audioPrefs.sfxVolume * 100)}%` : '已关'}</span>
+              </div>
+              <input
+                type="range"
+                aria-label="桌内音效音量"
+                min={0}
+                max={100}
+                value={sfxEnabled ? Math.round(audioPrefs.sfxVolume * 100) : 0}
+                onChange={(e) => {
+                  const next = Number(e.target.value) / 100;
+                  if (!sfxEnabled && next > 0) toggleSfx();
+                  setSfxVolume(next);
+                  if (audioPrefs.masterMuted && next > 0) setMasterMuted(false);
+                }}
+                onPointerUp={() => playUiSoftTapSfx()}
+                className="w-full accent-[var(--accent)] cursor-pointer"
+              />
+            </div>
+          </div>
+
           {/* Quick Table AV Switches */}
           <div className="space-y-1.5 pb-2.5 border-b border-[var(--border)]">
             <div className="text-[11px] font-semibold text-[var(--text-muted)]">史诗演出与桌面反馈</div>
@@ -140,7 +238,7 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
                 }`}
               >
                 {sfxEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                <span>{sfxEnabled ? '音效开启' : '音效静音'}</span>
+                <span>{sfxEnabled ? '音效开启' : '音效关闭'}</span>
               </button>
             </div>
           </div>
@@ -154,7 +252,10 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
               </span>
               <button
                 type="button"
-                onClick={() => setEnabled((v) => !v)}
+                onClick={() => {
+                  if (!enabled && audioPrefs.masterMuted) setMasterMuted(false);
+                  setEnabled((v) => !v);
+                }}
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer ${
                   enabled
                     ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
@@ -172,9 +273,10 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
                   type="button"
                   onClick={() => {
                     setPreset(key);
+                    if (audioPrefs.masterMuted) setMasterMuted(false);
                     if (!enabled) setEnabled(true);
                   }}
-                  className={`px-2 py-1 rounded-md border text-[11px] text-left cursor-pointer truncate ${
+                  className={`px-2 py-1.5 rounded-md border text-[11px] text-left cursor-pointer truncate ${
                     preset === key
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
                       : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -185,26 +287,8 @@ export function AmbientControl({ location, tension, campaignName }: AmbientContr
               ))}
             </div>
 
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                <span>氛围音量</span>
-                <span className="font-mono">{Math.round(volume * 100)}%</span>
-              </div>
-              <input
-                type="range"
-                min={5}
-                max={100}
-                value={Math.round(volume * 100)}
-                onChange={(e) => {
-                  const next = Number(e.target.value) / 100;
-                  setVolume(next);
-                  setAmbientVolume(next);
-                }}
-                className="w-full accent-[var(--accent)] cursor-pointer"
-              />
-            </div>
-            <div className="text-[10px] text-[var(--text-muted)] leading-snug">
-              当前自动匹配：{AMBIENT_PRESET_LABELS[effectivePreset]}
+            <div className="text-[10px] text-[var(--text-muted)] leading-relaxed">
+              柔化离线 Web Audio 合成，无需外部音频文件；音量与静音偏好自动保存。
             </div>
           </div>
         </div>

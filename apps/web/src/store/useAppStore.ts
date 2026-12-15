@@ -1,9 +1,11 @@
+import { toast } from '../components/Feedback';
 import type { MapAction, TacticalMapState } from '@tavern/core';
 import { create } from 'zustand';
 import {
   apiJson,
   connectCampaignWebSocket,
   downloadFromApi,
+  generateActionId,
   generateClientId,
   getStoredSeatSession,
   setDesktopLanMode,
@@ -39,9 +41,11 @@ import type {
   TableReaction,
   TunnelStatus,
   TurnSpotlight,
+  TurnStageStatus,
   UiViewMode,
   VfxBurst,
-  WsConnectionStatus
+  WsConnectionStatus,
+  WsSyncStatus
 } from '../types/api';
 import {
   getSfxEnabled,
@@ -50,8 +54,10 @@ import {
   playCritSfx,
   playCutsceneStingSfx,
   playDestinyCardSfx,
+  playBandSting,
   playDiceRollSfx,
   playFumbleSfx,
+  playOmenTick,
   playHealSfx,
   playMomentumSfx,
   playPageTurnSfx,
@@ -253,6 +259,47 @@ function extractDiceStageRoll(events: GameEvent[]): DiceStageRoll | null {
   return null;
 }
 
+function extractDiceStageQueue(events: GameEvent[]): DiceStageRoll[] {
+  const queue: DiceStageRoll[] = [];
+  for (const ev of events) {
+    const one = extractDiceStageRoll([ev]);
+    if (!one) continue;
+    const p = ev.payload;
+    const band = typeof p.band === 'string' ? (p.band as DiceStageRoll['band']) : undefined;
+    const tens = Array.isArray(p.tensDice) ? (p.tensDice as number[]) : undefined;
+    const d20s = Array.isArray(p.rolls) ? (p.rolls as number[]) : undefined;
+    queue.push({
+      ...one,
+      band,
+      margin: typeof p.margin === 'number' ? p.margin : undefined,
+      pairKey: ev.id,
+      flavorLine: typeof p.flavorLine === 'string' ? p.flavorLine : undefined,
+      consequences: Array.isArray(p.consequences) ? (p.consequences as { id: string; label: string }[]) : undefined,
+      faces: {
+        ...(tens && tens.length > 1 ? { tens, chosenTens: Number(p.chosenTens ?? tens[0]), units: Number(p.unitsDie ?? 0) } : {}),
+        ...(d20s && d20s.length > 1 ? { d20s, kept: Number(p.roll ?? d20s[0]) } : {})
+      }
+    });
+    const damage = Number(p.damage ?? p.sanLoss ?? 0);
+    if ((ev.eventType === 'SAN_CHECK_RESOLVED' || ev.eventType === 'COC_COMBAT_RESOLVED' || ev.eventType === 'DND_ATTACK_RESOLVED') && damage > 0) {
+      queue.push({
+        id: `${ev.id}:follow`,
+        pairKey: ev.id,
+        actorName: one.actorName,
+        title: ev.eventType === 'SAN_CHECK_RESOLVED' ? '理智损失' : '伤害',
+        dieLabel: ev.eventType === 'DND_ATTACK_RESOLVED' ? String(p.damageNotation ?? 'dmg') : 'dmg',
+        value: damage,
+        maxFace: Math.max(4, damage),
+        formula: ev.eventType === 'SAN_CHECK_RESOLVED' ? `SAN -${damage}` : `${damage} 点伤害`,
+        outcome: one.outcome,
+        badgeText: ev.eventType === 'SAN_CHECK_RESOLVED' ? `SAN -${damage}` : `-${damage}`,
+        band
+      });
+    }
+  }
+  return queue;
+}
+
 const seenStageEventIds = new Set<string>();
 const seenVfxEventIds = new Set<string>();
 let activeStreamController: AbortController | null = null;
@@ -272,14 +319,17 @@ interface AppStore {
   theme: 'dark' | 'light';
   settings: LlmSettings | null;
   isStreaming: boolean;
+  turnStage: TurnStageStatus;
   streamingText: string;
   streamingEvents: GameEvent[];
+  remoteTurnStage: TurnStageStatus;
   remoteStreamingText: string;
   remoteStreamingRevisionId: string | null;
   errorBanner: string | null;
 
   // Phase 2 Multiplayer & Module state
   wsStatus: WsConnectionStatus;
+  wsSyncStatus: WsSyncStatus;
   wsLatencyMs: number | null;
   seatSession: SeatSession | null;
   pendingJoinCode: string | null;
@@ -302,11 +352,17 @@ interface AppStore {
   } | null;
   isDrafting: boolean;
   sfxEnabled: boolean;
+  clueBoardRequested: boolean;
+  requestClueBoard: () => void;
+  selectedInvId: string;
+  selectInvestigator: (id: string) => void;
   beginnerMode: boolean;
   diceAnimEnabled: boolean;
   vfxEnabled: boolean;
   cutsceneEnabled: boolean;
-  activeDiceStage: DiceStageRoll | null;
+  activeDiceStage: DiceStageRoll[];
+  settledDiceIds: string[];
+  diceFastMotion: boolean;
   activeCutscene: CutsceneBanner | null;
   vfxBursts: VfxBurst[];
   customBestiary: BestiaryTemplate[];
@@ -314,7 +370,9 @@ interface AppStore {
   pendingAssists: TableAssist[];
   selfReady: boolean;
   typingMembers: Array<{ seatId: string; playerName: string; expiresAt: number }>;
+  composerDrafts: Record<string, string>;
 
+  setComposerDraft: (campaignId: string, text: string) => void;
   setTheme: (theme: 'dark' | 'light') => void;
   toggleSfx: () => void;
   toggleBeginnerMode: () => void;
@@ -327,6 +385,8 @@ interface AppStore {
   importCustomBestiary: (templates: BestiaryTemplate[]) => number;
   clearCustomBestiary: () => void;
   dismissDiceStage: () => void;
+  toggleDiceFast: () => void;
+  commitDiceSettle: (stage: DiceStageRoll) => void;
   triggerTableEventsFeedback: (events: GameEvent[]) => void;
   createPoll: (question: string, options: string[]) => boolean;
   votePoll: (optionId: string) => boolean;
@@ -340,6 +400,7 @@ interface AppStore {
   setOocOpen: (open: boolean) => void;
   sendTableReaction: (emoji: string, label: string) => boolean;
   setTurnSpotlight: (targetSeatId: string | null, targetName?: string, note?: string) => boolean;
+  reconnectRealtimeNow: () => void;
   abortActiveStream: () => void;
   setViewMode: (mode: UiViewMode) => Promise<void>;
   clearError: () => void;
@@ -353,6 +414,7 @@ interface AppStore {
 
   sendTurn: (params: {
     input?: string;
+    actingActorId?: string;
     directCommand?: { actionType: string; payload: Record<string, unknown>; seatRole?: 'player' | 'gm' };
   }) => Promise<boolean>;
   swipeRevision: (revisionId: string) => Promise<void>;
@@ -491,13 +553,16 @@ export const useAppStore = create<AppStore>((set, get) => ({
   theme: 'dark',
   settings: null,
   isStreaming: false,
+  turnStage: { stage: 'idle', label: '' },
   streamingText: '',
   streamingEvents: [],
+  remoteTurnStage: { stage: 'idle', label: '' },
   remoteStreamingText: '',
   remoteStreamingRevisionId: null,
   errorBanner: null,
 
   wsStatus: 'disconnected',
+  wsSyncStatus: 'idle',
   wsLatencyMs: null,
   seatSession: getStoredSeatSession(),
   pendingJoinCode: null,
@@ -514,11 +579,19 @@ export const useAppStore = create<AppStore>((set, get) => ({
   gmDraft: null,
   isDrafting: false,
   sfxEnabled: getSfxEnabled(),
+  clueBoardRequested: false,
+  requestClueBoard: () => set({ clueBoardRequested: true }),
+  selectedInvId: '',
+  selectInvestigator: (id) => set({ selectedInvId: id }),
   beginnerMode: loadBeginnerMode(),
   diceAnimEnabled: loadDiceAnimEnabled(),
   vfxEnabled: loadVfxEnabled(),
   cutsceneEnabled: loadCutsceneEnabled(),
-  activeDiceStage: null,
+  activeDiceStage: [],
+  settledDiceIds: [],
+  diceFastMotion: (() => {
+    try { return localStorage.getItem('trpg_dice_fast') === '1'; } catch { return false; }
+  })(),
   activeCutscene: null,
   vfxBursts: [],
   customBestiary: loadCustomBestiary(),
@@ -526,10 +599,19 @@ export const useAppStore = create<AppStore>((set, get) => ({
   pendingAssists: [],
   selfReady: false,
   typingMembers: [],
+  composerDrafts: {},
+
+  setComposerDraft: (campaignId, text) => {
+    set((s) => {
+      if ((s.composerDrafts[campaignId] ?? '') === text) return s;
+      return { composerDrafts: { ...s.composerDrafts, [campaignId]: text } };
+    });
+  },
 
   setTheme: (theme) => {
     document.documentElement.setAttribute('data-theme', theme);
     set({ theme });
+    toast(theme === 'dark' ? '已切换至暗色剧场' : '已切换至护眼羊皮纸', 'info');
   },
 
   toggleSfx: () => {
@@ -555,7 +637,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     } catch {
       // ignore storage errors
     }
-    set({ diceAnimEnabled: next, ...(next ? {} : { activeDiceStage: null }) });
+    set({ diceAnimEnabled: next, ...(next ? {} : { activeDiceStage: [] }) });
   },
 
   toggleVfx: () => {
@@ -624,28 +706,66 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ customBestiary: [] });
   },
 
-  dismissDiceStage: () => set({ activeDiceStage: null }),
+  dismissDiceStage: () => set((s) => {
+    const head = s.activeDiceStage[0];
+    if (!head) return { activeDiceStage: [] };
+    const pair = head.pairKey;
+    const rest = pair ? s.activeDiceStage.filter((roll) => roll.pairKey !== pair) : s.activeDiceStage.slice(1);
+    return { activeDiceStage: rest };
+  }),
+
+  toggleDiceFast: () => set((s) => {
+    const next = !s.diceFastMotion;
+    try { localStorage.setItem('trpg_dice_fast', next ? '1' : '0'); } catch { /* ignore */ }
+    return { diceFastMotion: next };
+  }),
+
+  commitDiceSettle: (stage) => {
+    set((s) => ({
+      settledDiceIds: s.settledDiceIds.includes(stage.id)
+        ? s.settledDiceIds
+        : [...s.settledDiceIds, stage.id].slice(-80)
+    }));
+    const band =
+      stage.band ??
+      (stage.outcome === 'critical'
+        ? 'critical'
+        : stage.outcome === 'fumble'
+          ? 'fumble'
+          : stage.outcome === 'san_shock'
+            ? 'san_shock'
+            : stage.outcome === 'success'
+              ? 'success'
+              : 'failure');
+    if (get().sfxEnabled) {
+      playBandSting(band);
+    }
+    if (!get().vfxEnabled) return;
+    if (band === 'fumble') {
+      document.documentElement.classList.add('table-shake');
+      window.setTimeout(() => document.documentElement.classList.remove('table-shake'), 320);
+      get().pushVfxBurst({ kind: 'fumble_recoil', label: '大失败' });
+    } else if (band === 'critical') {
+      get().pushVfxBurst({ kind: 'combat_crit', label: '大成功', sublabel: stage.badgeText });
+    } else if (band === 'narrow_loss') {
+      get().pushVfxBurst({ kind: 'san_glitch', label: '只差一线' });
+    }
+  },
 
   triggerTableEventsFeedback: (events) => {
-    const stage = extractDiceStageRoll(events);
-    if (stage && !seenStageEventIds.has(stage.id)) {
+    const incoming = extractDiceStageQueue(events).filter((stage) => !seenStageEventIds.has(stage.id));
+    for (const stage of incoming) {
       seenStageEventIds.add(stage.id);
       if (seenStageEventIds.size > 120) {
         const first = seenStageEventIds.values().next().value;
         if (first) seenStageEventIds.delete(first);
       }
+    }
+    if (incoming.length > 0) {
       if (get().diceAnimEnabled) {
-        set({ activeDiceStage: stage });
-      }
-      if (get().sfxEnabled) {
-        if (stage.outcome === 'critical') playCritSfx();
-        else if (stage.outcome === 'fumble') playFumbleSfx();
-        else if (stage.outcome === 'san_shock') playSanShockSfx();
-        else if (events.some((e) => e.eventType === 'COC_COMBAT_RESOLVED' || e.eventType === 'DND_ATTACK_RESOLVED')) {
-          playCombatHitSfx();
-        } else {
-          playDiceRollSfx();
-        }
+        set((s) => ({ activeDiceStage: [...s.activeDiceStage, ...incoming].slice(-8) }));
+      } else {
+        for (const stage of incoming) get().commitDiceSettle(stage);
       }
     }
 
@@ -659,15 +779,43 @@ export const useAppStore = create<AppStore>((set, get) => ({
       }
       const p = ev.payload;
 
-      if (ev.eventType === 'SKILL_CHECK_RESOLVED') {
-        if (p.tier === 'critical') {
+      // Independent omen tension tick so failed SAN/combat checks never have their primary VFX swallowed
+      if (ev.eventType === 'OMEN_NUDGED' || (typeof p.omenDelta === 'number' && Number(p.omenDelta) > 0)) {
+        if (get().sfxEnabled && Number(p.omenDelta ?? 1) > 0) playOmenTick();
+      }
+
+      if (ev.eventType === 'DESTINY_CARD_DRAWN' || ev.eventType === 'DESTINY_REVEALED') {
+        const isHiddenCard = ev.eventType === 'DESTINY_CARD_DRAWN' && Boolean(p.hidden);
+        if (!isHiddenCard) {
+          if (get().sfxEnabled) playDestinyCardSfx();
           get().pushVfxBurst({
-            kind: 'combat_crit',
-            label: '✨ 大成功！',
-            sublabel: '团队势头 +1'
+            kind: 'destiny_card',
+            label: `🃏 ${String(p.title ?? '命运事件')}`,
+            sublabel: String(p.effectHint ?? p.subtitle ?? '')
           });
-        } else if (p.tier === 'fumble') {
-          get().pushVfxBurst({ kind: 'fumble_recoil', label: '💥 大失败！' });
+          get().triggerCutscene({
+            kind: 'destiny',
+            eyebrow: '命运牌翻开 · 局势突变',
+            title: String(p.title ?? '命运转折'),
+            subtitle: String(p.description ?? p.effectHint ?? ''),
+            durationMs: 2200
+          });
+        }
+      } else if (ev.eventType === 'DEDUCTION_SOLVED') {
+        get().pushVfxBurst({
+          kind: 'clue_starburst',
+          label: `🧩 推理成立`,
+          sublabel: String(p.title ?? '')
+        });
+        if (get().sfxEnabled) playClueChimeSfx();
+      } else if (ev.eventType === 'ITEM_USED') {
+        const hpDelta = Number(p.hpDelta ?? 0);
+        if (hpDelta > 0) {
+          get().pushVfxBurst({ kind: 'heal_motes', label: `💚 +${hpDelta} HP`, sublabel: String(p.itemName ?? '') });
+          if (get().sfxEnabled) playHealSfx();
+        } else if (Boolean(p.illuminatedScene)) {
+          get().pushVfxBurst({ kind: 'clue_starburst', label: '🔦 驱散昏暗', sublabel: String(p.itemName ?? '') });
+          if (get().sfxEnabled) playClueChimeSfx();
         }
       } else if (ev.eventType === 'COC_COMBAT_RESOLVED') {
         const dmg = Number(p.damage ?? 0);
@@ -723,20 +871,6 @@ export const useAppStore = create<AppStore>((set, get) => ({
         if (get().sfxEnabled) playClueChimeSfx();
       } else if (ev.eventType === 'HANDOUT_SHARED' || ev.eventType === 'CHECK_REQUESTED') {
         if (get().sfxEnabled) playClueChimeSfx();
-      } else if (ev.eventType === 'DESTINY_CARD_DRAWN') {
-        get().pushVfxBurst({
-          kind: 'destiny_card',
-          label: `🃏 ${String(p.title ?? '命运事件')}`,
-          sublabel: String(p.effectSummary ?? '')
-        });
-        if (get().sfxEnabled) playDestinyCardSfx();
-        get().triggerCutscene({
-          kind: 'destiny',
-          eyebrow: 'DESTINY CARD · 命运事件降临',
-          title: String(p.title ?? '命运转折'),
-          subtitle: String(p.summary ?? ''),
-          durationMs: 2200
-        });
       } else if (ev.eventType === 'MOMENTUM_SPENT') {
         get().pushVfxBurst({
           kind: 'momentum_surge',
@@ -748,7 +882,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         if (get().sfxEnabled) playPageTurnSfx();
         get().triggerCutscene({
           kind: 'scene',
-          eyebrow: 'SCENE TRANSITION · 场景转场',
+          eyebrow: '场景转场',
           title: String(p.location ?? '新区域'),
           subtitle: `${String(p.time ?? '')} · ${String(p.tension ?? '')}`,
           durationMs: 1900
@@ -758,7 +892,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         if (inv?.isEnemy) {
           get().triggerCutscene({
             kind: 'encounter',
-            eyebrow: 'ENCOUNTER · 遭遇战打响',
+            eyebrow: '突发遭遇 · 战斗打响',
             title: inv.name || '敌对目标现身',
             subtitle: inv.occupation || '请立即准备检定或展开对抗！',
             durationMs: 2000
@@ -770,7 +904,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         if (p.visibility === 'public' && cur >= max) {
           get().triggerCutscene({
             kind: 'crisis',
-            eyebrow: 'CLOCK FILLED · 倒计时触发',
+            eyebrow: '进度时钟满格 · 危机触发',
             title: String(p.title ?? '危机降临'),
             subtitle: typeof p.note === 'string' && p.note ? p.note : '局势已经迈入关键拐点！',
             durationMs: 2300
@@ -781,34 +915,34 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   createPoll: (question, options) => {
-    const sent = realtime?.send({ type: 'poll_create', question, options });
+    const sent = realtime?.send({ type: 'poll_create', action_id: generateActionId(), question, options });
     if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法发起队伍表决。' });
     return Boolean(sent);
   },
 
   votePoll: (optionId) => {
-    const sent = realtime?.send({ type: 'poll_vote', optionId });
+    const sent = realtime?.send({ type: 'poll_vote', action_id: generateActionId(), optionId });
     if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法投票。' });
     return Boolean(sent);
   },
 
   closePoll: () => {
-    return Boolean(realtime?.send({ type: 'poll_close' }));
+    return Boolean(realtime?.send({ type: 'poll_close', action_id: generateActionId() }));
   },
 
   offerAssist: (targetActorId, note, helperName) => {
-    const sent = realtime?.send({ type: 'offer_assist', targetActorId, note, helperName });
+    const sent = realtime?.send({ type: 'offer_assist', action_id: generateActionId(), targetActorId, note, helperName });
     if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法发送协助。' });
     return Boolean(sent);
   },
 
   consumeAssist: (targetActorId, assistId) => {
-    realtime?.send({ type: 'consume_assist', targetActorId, assistId });
+    realtime?.send({ type: 'consume_assist', action_id: generateActionId(), targetActorId, assistId });
   },
 
   toggleReady: () => {
     const next = !get().selfReady;
-    const sent = realtime?.send({ type: 'set_ready', ready: next });
+    const sent = realtime?.send({ type: 'set_ready', action_id: generateActionId(), ready: next });
     if (sent) {
       set({ selfReady: next });
     } else {
@@ -817,7 +951,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   resetAllReady: () => {
-    const sent = realtime?.send({ type: 'reset_ready' });
+    const sent = realtime?.send({ type: 'reset_ready', action_id: generateActionId() });
     if (sent) set({ selfReady: false });
     return Boolean(sent);
   },
@@ -829,7 +963,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   sendOocMessage: (text) => {
     const clean = text.trim();
     if (!clean) return false;
-    const sent = realtime?.send({ type: 'ooc_chat', text: clean });
+    const sent = realtime?.send({ type: 'ooc_chat', action_id: generateActionId(), text: clean });
     if (!sent) set({ errorBanner: '联机连接尚未就绪，暂时无法发送桌外消息。' });
     return Boolean(sent);
   },
@@ -839,18 +973,28 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   sendTableReaction: (emoji, label) => {
-    return Boolean(realtime?.send({ type: 'table_reaction', emoji, label }));
+    return Boolean(realtime?.send({ type: 'table_reaction', action_id: generateActionId(), emoji, label }));
   },
 
   setTurnSpotlight: (targetSeatId, targetName, note) => {
     return Boolean(
       realtime?.send({
         type: 'turn_spotlight',
+        action_id: generateActionId(),
         targetSeatId: targetSeatId ?? '',
         ...(targetName ? { targetName } : {}),
         ...(note ? { note } : {})
       })
     );
+  },
+
+  reconnectRealtimeNow: () => {
+    if (realtime) {
+      realtime.reconnectNow();
+    } else {
+      const id = get().activeCampaignId;
+      if (id) void get().connectRealtime(id);
+    }
   },
 
   abortActiveStream: () => {
@@ -884,6 +1028,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       remoteStreamingText: '',
       remoteStreamingRevisionId: null,
       wsStatus: 'connecting',
+      wsSyncStatus: 'idle',
       wsLatencyMs: null
     });
     const mode = modeOverride ?? get().viewMode;
@@ -907,6 +1052,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
               };
             });
           } else if (msg.type === 'table_reaction') {
+            if (msg.replay === true) return;
             const st = get().campaignState;
             if (!st || !msg.branchId || msg.branchId === st.activeBranch.id) {
               const id = generateClientId('react');
@@ -938,6 +1084,19 @@ export const useAppStore = create<AppStore>((set, get) => ({
             }
           } else if (msg.type === 'ready_reset') {
             set({ selfReady: false });
+          } else if (msg.type === 'turn_stage') {
+            const st = get().campaignState;
+            if (!get().isStreaming && (!st || !msg.branchId || msg.branchId === st.activeBranch.id)) {
+              const stage =
+                msg.stage === 'judging' || msg.stage === 'narrating' || msg.stage === 'idle'
+                  ? msg.stage
+                  : 'idle';
+              const label = typeof msg.label === 'string' ? msg.label : '';
+              set({
+                remoteTurnStage: { stage, label },
+                ...(stage === 'idle' ? { remoteStreamingText: '', remoteStreamingRevisionId: null } : {})
+              });
+            }
           } else if (msg.type === 'narration_delta' && typeof msg.delta === 'string') {
             const st = get().campaignState;
             if (!get().isStreaming && (!st || !msg.branchId || msg.branchId === st.activeBranch.id)) {
@@ -992,11 +1151,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
               set({ campaignState: { ...st, activeBranch: { ...st.activeBranch, headRevisionId: msg.headRevisionId } } });
             }
           } else if (msg.type === 'turn_adjudicated' || msg.type === 'state_sync') {
-            if (msg.type === 'turn_adjudicated' && Array.isArray(msg.events)) {
+            if (msg.type === 'turn_adjudicated' && Array.isArray(msg.events) && msg.replay !== true) {
               get().triggerTableEventsFeedback(msg.events as GameEvent[]);
             }
             if (msg.type === 'state_sync') {
-              set({ remoteStreamingText: '', remoteStreamingRevisionId: null });
+              set({
+                remoteTurnStage: { stage: 'idle', label: '' },
+                remoteStreamingText: '',
+                remoteStreamingRevisionId: null
+              });
             }
             if (!get().isStreaming) {
               void get().loadCampaignState(campaignId);
@@ -1011,7 +1174,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
               wsLatencyMs: latencyMs === undefined ? s.wsLatencyMs : latencyMs
             }));
           },
-          onReconnect: () => {
+          onSyncStatusChange: (wsSyncStatus) => {
+            if (mySeq !== wsSessionSeq) return;
+            set({ wsSyncStatus });
+          },
+          onResyncRequired: () => {
             if (mySeq === wsSessionSeq && get().activeCampaignId === campaignId) {
               void get().loadCampaignState(campaignId);
             }
@@ -1115,14 +1282,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const prevId = get().activeCampaignId;
     const camp = get().campaigns.find((c) => c.id === campaignId);
     const nextMode: UiViewMode = !get().seatSession && camp?.mode === 'human_gm' ? 'gm_debug' : 'trpg';
-    set({ activeCampaignId: campaignId, campaignState: null, viewMode: nextMode, errorBanner: null, gmDraft: null });
+    set({ selectedInvId: '', activeCampaignId: campaignId, campaignState: null, viewMode: nextMode, errorBanner: null, gmDraft: null });
     await get().loadCampaignState(campaignId, undefined, nextMode);
     await get().connectRealtime(campaignId, nextMode);
     if (camp && prevId && prevId !== campaignId) {
       const loaded = get().campaignState;
       get().triggerCutscene({
         kind: 'chapter',
-        eyebrow: camp.rulesetPackId === 'dnd5e-subset' ? 'D&D 5e CAMPAIGN · 冒险启程' : 'CoC 7e CHRONICLE · 帷幕拉开',
+        eyebrow: camp.rulesetPackId === 'dnd5e-subset' ? 'D&D 5e · 冒险启程' : 'CoC 7e · 帷幕拉开',
         title: camp.name,
         subtitle: loaded ? `${loaded.projectedState.scene.location} · ${loaded.projectedState.scene.time}` : undefined,
         durationMs: 1850
@@ -1149,8 +1316,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const gm = !seatSession && viewMode === 'gm_debug';
     set({ mapBusy: true, errorBanner: null });
     try {
+      const mapActionId = generateActionId();
       await streamPostSse('/api/campaigns/' + id + '/turns', {
-        branchId, expectedRevisionId, commandId: generateClientId('map'),
+        branchId, expectedRevisionId, action_id: mapActionId, commandId: mapActionId,
         directCommand: { actionType, payload, seatRole: gm ? 'gm' : 'player' }
       }, {
         onAdjudicated: ({ state, revision }) => {
@@ -1173,7 +1341,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
-  sendTurn: async ({ input, directCommand }) => {
+  sendTurn: async ({ input, directCommand, actingActorId }) => {
     const st = get().campaignState;
     if (!st || get().isStreaming) return false;
     const startCampaignId = st.campaign.id;
@@ -1183,31 +1351,46 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const controller = new AbortController();
     activeStreamController = controller;
     get().sendTyping(false);
+    const initialStageLabel = directCommand
+      ? st.campaign.rulesetPackId === 'dnd5e-subset'
+        ? '地下城主结算中…'
+        : '守密人结算中…'
+      : '判定规则与检定条件中…';
     set({
       isStreaming: true,
+      turnStage: { stage: directCommand ? 'narrating' : 'judging', label: initialStageLabel },
       streamingText: '',
       streamingEvents: [],
+      remoteTurnStage: { stage: 'idle', label: '' },
       remoteStreamingText: '',
       remoteStreamingRevisionId: null,
       errorBanner: null
     });
 
+    // Single UUID action_id per user action submission so network/conflict retries are strictly idempotent
+    const actionId = generateActionId();
     const executeAttempt = async (expectedRevisionId: string): Promise<{ conflict: boolean }> => {
       let conflict = false;
       hadError = false;
-      const commandId = generateClientId('cmd');
       try {
         await streamPostSse(
           `/api/campaigns/${startCampaignId}/turns`,
           {
             branchId: startBranchId,
             expectedRevisionId,
-            commandId,
+            action_id: actionId,
+            commandId: actionId,
             input,
+            actingActorId,
             beginnerMode: get().beginnerMode,
             directCommand
           },
           {
+            onStage: (stageInfo) => {
+              if (get().activeCampaignId === startCampaignId) {
+                set({ turnStage: stageInfo });
+              }
+            },
             onAdjudicated: (data) => {
               adjudicated = true;
               if (get().activeCampaignId === startCampaignId) {
@@ -1264,7 +1447,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       if (activeStreamController === controller) {
         activeStreamController = null;
       }
-      set({ isStreaming: false, streamingText: '', streamingEvents: [] });
+      set({ isStreaming: false, turnStage: { stage: 'idle', label: '' }, streamingText: '', streamingEvents: [] });
       if (get().activeCampaignId === startCampaignId) {
         await get().loadCampaignState(startCampaignId).catch(() => set({ errorBanner: '回合同步失败，请检查连接后刷新时间线。' }));
       }
@@ -1278,13 +1461,26 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const startBranchId = st.activeBranch.id;
     const controller = new AbortController();
     activeStreamController = controller;
-    set({ isStreaming: true, streamingText: '', errorBanner: null });
+    set({
+      isStreaming: true,
+      turnStage: {
+        stage: 'narrating',
+        label: st.campaign.rulesetPackId === 'dnd5e-subset' ? '地下城主重写旁白中…' : '守密人重写旁白中…'
+      },
+      streamingText: '',
+      errorBanner: null
+    });
 
     try {
       await streamPostSse(
         `/api/campaigns/${startCampaignId}/revisions/${revisionId}/swipe`,
         { branchId: startBranchId, beginnerMode: get().beginnerMode },
         {
+          onStage: (stageInfo) => {
+            if (get().activeCampaignId === startCampaignId) {
+              set({ turnStage: stageInfo });
+            }
+          },
           onDelta: (delta) => {
             if (get().activeCampaignId === startCampaignId) {
               set((s) => ({ streamingText: s.streamingText + delta }));
@@ -1302,7 +1498,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       if (activeStreamController === controller) {
         activeStreamController = null;
       }
-      set({ isStreaming: false, streamingText: '' });
+      set({ isStreaming: false, turnStage: { stage: 'idle', label: '' }, streamingText: '' });
       if (get().activeCampaignId === startCampaignId) {
         await get().loadCampaignState(startCampaignId).catch(() => set({ errorBanner: '回合同步失败，请检查连接后刷新时间线。' }));
       }
@@ -1328,6 +1524,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const res = await apiJson<{ branch: { id: string } }>(`/api/campaigns/${st.campaign.id}/fork`, {
       method: 'POST',
       body: JSON.stringify({
+        action_id: generateActionId(),
         sourceBranchId: st.activeBranch.id,
         fromRevisionId,
         name
@@ -1380,12 +1577,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
     });
     await get().refreshCampaignList();
     const nextMode: UiViewMode = res.campaign.mode === 'human_gm' ? 'gm_debug' : 'trpg';
-    set({ viewMode: nextMode, activeCampaignId: res.campaign.id, gmDraft: null });
+    set({ selectedInvId: '', viewMode: nextMode, activeCampaignId: res.campaign.id, gmDraft: null });
     await get().loadCampaignState(res.campaign.id, res.campaign.activeBranchId, nextMode);
     await get().connectRealtime(res.campaign.id, nextMode);
     get().triggerCutscene({
       kind: 'chapter',
-      eyebrow: 'PROLOGUE · 新战役序章',
+      eyebrow: '新战役序章',
       title: res.campaign.name,
       subtitle: get().campaignState?.projectedState.scene.location,
       durationMs: 2100
@@ -1419,6 +1616,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       });
       await get().refreshCampaignList();
       await get().loadCampaignState(st.campaign.id, st.activeBranch.id);
+      toast('剧情风格已切换', 'info');
       return true;
     } catch (err) {
       set({ errorBanner: err instanceof Error ? err.message : '切换游玩模式失败' });
@@ -1503,12 +1701,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
     });
     await get().refreshCampaignList();
     const nextMode: UiViewMode = res.campaign.mode === 'human_gm' ? 'gm_debug' : 'trpg';
-    set({ viewMode: nextMode, activeCampaignId: res.campaign.id, gmDraft: null });
+    set({ selectedInvId: '', viewMode: nextMode, activeCampaignId: res.campaign.id, gmDraft: null });
     await get().loadCampaignState(res.campaign.id, res.campaign.activeBranchId, nextMode);
     await get().connectRealtime(res.campaign.id, nextMode);
     get().triggerCutscene({
       kind: 'chapter',
-      eyebrow: res.campaign.rulesetPackId === 'dnd5e-subset' ? 'ADVENTURE BEGINS · D&D 5e 启程' : 'CASE OPENED · CoC 7e 开团',
+      eyebrow: res.campaign.rulesetPackId === 'dnd5e-subset' ? 'D&D 5e · 冒险启程' : 'CoC 7e · 档案启封',
       title: res.campaign.name,
       subtitle: get().campaignState?.projectedState.scene.location,
       durationMs: 2200
@@ -1521,7 +1719,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       body: JSON.stringify({ playStyle: 'story' })
     });
     await get().refreshCampaignList();
-    set({ viewMode: 'trpg', activeCampaignId: res.campaign.id, gmDraft: null, beginnerMode: true });
+    set({ selectedInvId: '', viewMode: 'trpg', activeCampaignId: res.campaign.id, gmDraft: null, beginnerMode: true });
     try {
       localStorage.setItem(BEGINNER_MODE_KEY, '1');
     } catch {
@@ -1531,7 +1729,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     await get().connectRealtime(res.campaign.id, 'trpg');
     get().triggerCutscene({
       kind: 'chapter',
-      eyebrow: 'TUTORIAL QUEST · 2 分钟可玩实训',
+      eyebrow: '2 分钟实战实训 · 帷幕拉开',
       title: '失窃的星铜怀表',
       subtitle: '跟着上方 5 步任务栏，亲手完成一次调查寻证与实战对抗！',
       durationMs: 2300
@@ -1552,7 +1750,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   spendMomentum: async (actorId, purpose) => {
-    return get().sendTurn({
+    const ok = await get().sendTurn({
       directCommand: {
         actionType: 'SPEND_MOMENTUM',
         payload: {
@@ -1561,6 +1759,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
         }
       }
     });
+    if (ok) toast('已消耗势头');
+    return ok;
   },
 
   importModule: async (payload) => {
@@ -1644,6 +1844,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       body: JSON.stringify(payload)
     });
     await get().loadRoster();
+    toast('角色已归档');
     return res.character;
   },
 
@@ -1658,7 +1859,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     try {
       await apiJson(`/api/campaigns/${id}/roster/import`, {
         method: 'POST',
-        body: JSON.stringify({ rosterId })
+        body: JSON.stringify({ action_id: generateActionId(), rosterId })
       });
       await get().loadCampaignState(id, get().campaignState?.activeBranch.id);
       return true;
@@ -1698,7 +1899,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       body: JSON.stringify(payload)
     });
     storeSeatSession(res);
-    set({ seatSession: res, pendingJoinCode: null, activeCampaignId: res.campaignId, errorBanner: null });
+    set({ selectedInvId: '', seatSession: res, pendingJoinCode: null, activeCampaignId: res.campaignId, errorBanner: null });
     await get().refreshCampaignList();
     const camp = get().campaigns.find((c) => c.id === res.campaignId);
     const nextMode: UiViewMode = 'trpg';
@@ -1709,7 +1910,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   restoreSeatSession: async (session) => {
     storeSeatSession(session);
-    set({ seatSession: session, pendingJoinCode: null, activeCampaignId: session.campaignId, errorBanner: null, viewMode: 'trpg' });
+    set({ selectedInvId: '', seatSession: session, pendingJoinCode: null, activeCampaignId: session.campaignId, errorBanner: null, viewMode: 'trpg' });
     try {
       await get().refreshCampaignList();
       const camp = get().campaigns.find((c) => c.id === session.campaignId);
@@ -1748,6 +1949,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       `/api/campaigns/${st.campaign.id}/export-log?${qs.toString()}`,
       `${st.campaign.name}-战报.${ext}`
     );
+    toast('战报已导出');
   },
 
   exportCampaignArchive: async () => {
@@ -1757,6 +1959,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       `/api/campaigns/${st.campaign.id}/archive`,
       `${st.campaign.name}.trpgarchive`
     );
+    toast('存档已导出');
   },
 
   importCampaignArchiveFile: async (file) => {
@@ -1821,6 +2024,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       await apiJson(`/api/campaigns/${st.campaign.id}/gm/publish`, {
         method: 'POST',
         body: JSON.stringify({
+          action_id: generateActionId(),
           branchId: st.activeBranch.id,
           expectedRevisionId: st.activeBranch.headRevisionId,
           text: text.trim(),
@@ -1842,6 +2046,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     await apiJson(`/api/campaigns/${st.campaign.id}/ai-npc/act`, {
       method: 'POST',
       body: JSON.stringify({
+        action_id: generateActionId(),
         branchId: st.activeBranch.id,
         expectedRevisionId: st.activeBranch.headRevisionId,
         npcSeatId,
@@ -1939,7 +2144,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   burnLuck: async (payload) => {
-    return get().sendTurn({
+    const ok = await get().sendTurn({
       directCommand: {
         actionType: 'BURN_LUCK',
         payload: {
@@ -1952,6 +2157,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
         }
       }
     });
+    if (ok) toast('已消耗幸运');
+    return ok;
   },
 
   editNarration: async (narrationId, content) => {
@@ -1993,6 +2200,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const res = await apiJson<{ summary: string }>(`/api/campaigns/${st.campaign.id}/summary`, {
         method: 'POST',
         body: JSON.stringify({
+          action_id: generateActionId(),
           branchId: st.activeBranch.id,
           expectedRevisionId: st.activeBranch.headRevisionId,
           manualText

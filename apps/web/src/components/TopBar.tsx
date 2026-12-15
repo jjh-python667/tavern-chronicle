@@ -10,6 +10,7 @@ import {
   Edit3,
   GraduationCap,
   HelpCircle,
+  Image as ImageIcon,
   LogOut,
   Moon,
   MoreHorizontal,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { UiViewMode } from '../types/api';
+import { APP_ICON_URL } from '../utils/artworkManifest';
 
 interface TopBarProps {
   onOpenWelcome?: () => void;
@@ -34,6 +36,7 @@ interface TopBarProps {
   onOpenRoom: () => void;
   onOpenRoster: () => void;
   onOpenRecap: () => void;
+  onOpenGallery?: () => void;
   onOpenGuide: () => void;
 }
 
@@ -45,6 +48,7 @@ export function TopBar({
   onOpenRoom,
   onOpenRoster,
   onOpenRecap,
+  onOpenGallery,
   onOpenGuide
 }: TopBarProps) {
   const {
@@ -109,7 +113,7 @@ export function TopBar({
 
   const aiBadge =
     !settings || settings.provider === 'mock'
-      ? '内置引擎'
+      ? '离线演示'
       : settings.baseUrl.includes('127.0.0.1') || settings.baseUrl.includes('localhost')
         ? '本机 AI'
         : settings.baseUrl.includes('deepseek')
@@ -121,7 +125,7 @@ export function TopBar({
               : '真实 AI';
 
   return (
-    <header className="h-13 shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)] px-2.5 sm:px-4 flex items-center justify-between gap-2 z-30">
+    <header className="safe-top min-h-12 max-sm:gap-1 max-sm:px-1.5 shrink-0 border-b border-[var(--border)] bg-[var(--bg-panel)] px-2.5 sm:px-4 py-1 flex items-center justify-between gap-2 z-30">
       {/* Left: Brand (opens Welcome Hall) + Campaign Switching & Module Library */}
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <button
@@ -130,12 +134,16 @@ export function TopBar({
           className="hidden sm:flex items-center gap-2 shrink-0 rounded-lg px-1 py-0.5 hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer text-left"
           title="打开故事启程大厅（挑剧本 / 切新手或老手模式）"
         >
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center font-bold text-xs sm:text-sm shadow-sm">
-            骰
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg overflow-hidden border border-[var(--accent)]/40 bg-[#0f172a] shadow-sm shrink-0">
+            <img
+              src={APP_ICON_URL}
+              alt="跑团编年史"
+              className="w-full h-full object-cover block"
+              draggable={false}
+            />
           </div>
           <div className="hidden xl:block leading-tight">
             <div className="text-sm font-bold tracking-tight">跑团编年史</div>
-            <div className="text-[10px] text-[var(--text-muted)]">点击回启程大厅</div>
           </div>
         </button>
 
@@ -215,7 +223,7 @@ export function TopBar({
                 key={m.id}
                 type="button"
                 onClick={() => setViewMode(m.id)}
-                className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-colors cursor-pointer ${
                   active
                     ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm font-semibold'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -247,7 +255,7 @@ export function TopBar({
               : '当前为「老手桌面」：已展开 KP 幕后、快捷指令与完整属性（点击可切回清爽的「新手模式」）'
           }
         >
-          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <Sparkles className="hidden sm:inline w-3.5 h-3.5 shrink-0" />
           <span className="hidden md:inline">{beginnerMode ? '新手模式' : '老手桌面'}</span>
           <span className="md:hidden">{beginnerMode ? '新手' : '老手'}</span>
         </button>
@@ -322,7 +330,7 @@ export function TopBar({
               <Users className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span className="hidden md:inline">联机</span>
               {onlineMembers.length > 0 && (
-                <span className="px-1.5 rounded-full bg-[var(--success)]/20 text-[var(--success)] font-mono text-[10px]">
+                <span className="hidden sm:inline px-1.5 rounded-full bg-[var(--success)]/20 text-[var(--success)] font-mono text-[10px]">
                   {onlineMembers.length}
                 </span>
               )}
@@ -600,6 +608,19 @@ export function TopBar({
                     <GraduationCap className="w-3.5 h-3.5 text-[var(--accent)]" />
                     2 分钟交互式新手实训
                   </button>
+                  {onOpenGallery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        onOpenGallery();
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
+                      插画与立绘图鉴 (34)
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

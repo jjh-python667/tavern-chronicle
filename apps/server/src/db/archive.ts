@@ -233,7 +233,21 @@ const snapshotSchema = z.object({
   tacticalMap: TacticalMapStateSchema.nullish(),
   clocks: z.array(z.object({ id: z.string(), current: z.number(), max: z.number().positive(), visibility: z.enum(['public', 'gm_only']) })).optional(),
   npcTracks: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
-  momentum: z.number().int().min(0).max(3).optional()
+  momentum: z.number().int().min(0).max(3).optional(),
+  omenTension: z.number().int().min(0).max(6).optional(),
+  partyBond: z.number().int().min(0).max(3).optional(),
+  recentDestinyIds: z.array(z.string()).optional(),
+  recentFlavorLineIds: z.array(z.string()).optional(),
+  lastRollDrama: z.string().optional(),
+  moduleDestinyEvents: z.array(z.object({ id: z.string() }).passthrough()).optional(),
+  openDestiny: z.object({ cardId: z.string() }).passthrough().nullable().optional(),
+  deductions: z.array(z.object({ id: z.string(), title: z.string() }).passthrough()).optional(),
+  solvedDeductionIds: z.array(z.string()).optional(),
+  illuminated: z.boolean().optional(),
+  sceneDarkness: z.boolean().optional(),
+  consecutiveFailures: z.number().int().min(0).optional(),
+  npcTrustAdvances: z.record(z.string(), z.number().int().min(0)).optional(),
+  npcSocialHits: z.record(z.string(), z.number().int().min(0)).optional()
 });
 
 // Remap structural references only. User-authored prose and actor/skill dictionary keys are local to a campaign.
@@ -298,9 +312,11 @@ function prepareHistory(data: ArchiveData, seatMap: Map<string, string>, assetMa
     group.push(r.id);
     children.set(r.parent_revision_id, group);
   }
-  const pending = [{ id: rootId, state: initial }];
+  const snapshotRows = new Map(data.snapshots.map(row => [row.revision_id, row]));
+  // Recognize only exact historical seat copies observed on this ancestry.
+  const pending = [{ id: rootId, state: initial, legacy: new Map<string, WorldState['discoveredClues'][number]>() }];
   while (pending.length) {
-    let { id, state } = pending.pop()!;
+    let { id, state, legacy } = pending.pop()!;
     const events = eventGroups.get(id) ?? [];
     events.sort((a, b) => a.seq_in_rev - b.seq_in_rev);
     for (const [index, e] of events.entries()) {
@@ -312,13 +328,21 @@ function prepareHistory(data: ArchiveData, seatMap: Map<string, string>, assetMa
           throw new ValidationFailedError('存档中的私有时钟被公开');
         }
       }
+      if (e.event_type === 'DEDUCTION_SOLVED' && payload.unlockClueId && e.visibility === 'public') {
+        const prior = state.discoveredClues.find(c => c.id === payload.unlockClueId);
+        if (prior?.visibleSeatId) legacy = new Map(legacy).set(prior.id, prior);
+      }
       state = pack.reduce(state, { eventType: e.event_type, payload });
     }
     const snap = snapshots.get(id);
     if (snap && !isDeepStrictEqual(JSON.parse(JSON.stringify(state)), snap)) {
-      throw new ValidationFailedError('存档快照与事件重放结果不一致');
+      const previous = { ...state, discoveredClues: state.discoveredClues.map(c => legacy.get(c.id) ?? c) };
+      if (!legacy.size || !isDeepStrictEqual(JSON.parse(JSON.stringify(previous)), snap)) {
+        throw new ValidationFailedError('存档快照与事件重放结果不一致');
+      }
+      snapshotRows.get(id)!.state_json = JSON.stringify(state);
     }
-    for (const child of children.get(id) ?? []) pending.push({ id: child, state });
+    for (const child of children.get(id) ?? []) pending.push({ id: child, state, legacy });
   }
 }
 

@@ -9,6 +9,29 @@ export type Consequence = {
 
 const difficultyOrder: CheckDifficulty[] = ['regular', 'hard', 'extreme'];
 
+// Unknown verbs (including non-Chinese input) must still reach the judge.
+const CASUAL_REMARK = /^(?:嗯+|哦+|好[的啊吧呀]?|你好|大家好|谢谢你?|不客气|明白了?|知道了?|没问题|没错|是的|对[呀啊]?|我同意(?:你的看法)?|大家一起吧|再见|哈哈+)$/;
+
+/**
+ * In single-model presets (where judge & narrator share the exact same model endpoint),
+ * pure short conversational remarks with no candidate clues, destination movement, or risky action verbs
+ * can safely bypass the serial judge round-trip to cut first-token latency in half.
+ */
+export function canSkipRedundantJudgeCall(params: {
+  isSingleModel: boolean;
+  hasAdapterOverride: boolean;
+  hasLockedClues: boolean;
+  hasDestination: boolean;
+  userInput: string;
+}): boolean {
+  if (params.hasAdapterOverride || !params.isSingleModel) return false;
+  if (params.hasLockedClues || params.hasDestination) return false;
+  const trimmed = params.userInput.trim();
+  if (!trimmed || trimmed.length > 120) return false;
+  const phrases = trimmed.split(/[，。！？、,.!?\s]+/).filter(Boolean);
+  return phrases.length > 0 && phrases.every((phrase) => CASUAL_REMARK.test(phrase));
+}
+
 // Only IDs survive a proposal. All display text and restrictions come from the campaign.
 export function prepareIntent(
   card: CharacterCard | null, lore: LoreEntry[], state: WorldState,

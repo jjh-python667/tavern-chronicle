@@ -2,6 +2,7 @@ import { isMapEvent } from './tactical-map.js';
 import { moduleDetails } from './modules/schema.js';
 import { getPlayStyleMeta } from './play-modes.js';
 import { filterEventsByAudience, filterLoreByAudience } from './projection.js';
+import { ATTITUDE_LABELS_CN } from './gameplay-depth.js';
 import type {
   AudienceScope,
   Campaign,
@@ -12,6 +13,9 @@ import type {
   EventDraft,
   LoreEntry,
   Narration,
+  NarrationLength,
+  NarrationTone,
+  NpcAttitude,
   Revision,
   WorldState
 } from './types.js';
@@ -41,12 +45,12 @@ export function stripReasoningTags(raw: string): string {
 // Keep the latest public anchor (including a KP's manual summary) and only new public beats.
 export function rollingDigest(events: EventDraft[]): string {
   const lines: string[] = [];
-  for (let i = events.length - 1; i >= 0 && lines.length < 16; i--) {
+  for (let i = events.length - 1; i >= 0 && lines.length < 18; i--) {
     const ev = events[i];
     if (ev.visibility !== 'public') continue;
     const p = ev.payload;
     if (ev.eventType === 'SUMMARY_UPDATED') {
-      lines.unshift(...String(p.summary).split('\n').slice(-(16 - lines.length)));
+      lines.unshift(...String(p.summary).split('\n').slice(-(18 - lines.length)));
       break;
     }
     let beat: string;
@@ -55,16 +59,40 @@ export function rollingDigest(events: EventDraft[]): string {
       case 'SAN_CHECK_RESOLVED':
         beat = `${p.actorName} · ${p.skillName ?? '理智'}${p.success ? '成功' : '失败'} ${p.reason ?? ''}`;
         break;
-      case 'SCENE_CHANGED': beat = '抵达 ' + p.location; break;
-      case 'CLUE_REVEALED': beat = '发现 ' + p.title; break;
-      case 'FACT_ESTABLISHED': beat = '确认 ' + p.fact; break;
-      case 'DIALOGUE_SPOKEN': beat = `${p.actorName ?? p.actorId}说「${p.text}」`; break;
-      default: continue;
+      case 'SCENE_CHANGED':
+        beat = '抵达 ' + p.location;
+        break;
+      case 'CLUE_REVEALED':
+        beat = '发现线索「' + p.title + '」';
+        break;
+      case 'DEDUCTION_SOLVED':
+        beat = '推理成立「' + p.title + '」' + (p.unlockClueTitle ? '，发现线索「' + p.unlockClueTitle + '」' : '');
+        break;
+      case 'FACT_ESTABLISHED':
+        beat = '确认正史 ' + p.fact;
+        break;
+      case 'COC_COMBAT_RESOLVED':
+        beat = `${p.actorName}对抗${p.targetName}·${p.winner === 'attacker' ? `命中伤${p.damage}` : p.winner === 'defender' ? '被反制/闪避' : '未命中'}`;
+        break;
+      case 'DND_ATTACK_RESOLVED':
+        beat = `${p.actorName}攻击${p.targetName}·${p.hit ? `命中伤${p.damage}` : '未命中'}`;
+        break;
+      case 'CLOCK_ADVANCED':
+        beat = `时钟「${p.title ?? p.clockId}」推进至 ${p.current}/${p.max}`;
+        break;
+      case 'NPC_ATTITUDE_UPDATED':
+        beat = `NPC「${p.name ?? p.npcId}」态度变为 ${p.attitude}`;
+        break;
+      case 'DIALOGUE_SPOKEN':
+        beat = `${p.actorName ?? p.actorId}说「${p.text}」`;
+        break;
+      default:
+        continue;
     }
-    const line = stripReasoningTags(beat).replace(/\s+/g, ' ').slice(0, 64);
+    const line = stripReasoningTags(beat).replace(/\s+/g, ' ').slice(0, 72);
     if (line && !lines.includes(line)) lines.unshift(line);
   }
-  return [...new Set(lines.reverse())].reverse().join('\n').slice(-720);
+  return [...new Set(lines.reverse())].reverse().join('\n').slice(-820);
 }
 
 function fit(text: string, budget: number): string {
@@ -77,6 +105,19 @@ function fit(text: string, budget: number): string {
     else hi = mid - 1;
   }
   return text.slice(0, lo) + '…';
+}
+
+function fitTail(text: string, budget: number): string {
+  if (budget < 3) return '';
+  if (estimateTokens(text) <= budget) return text;
+  let lo = 0;
+  let hi = text.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (estimateTokens('…' + text.slice(text.length - mid)) <= budget) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo > 0 ? '…' + text.slice(text.length - lo) : '';
 }
 
 export function expandRoleplayMacros(
@@ -110,7 +151,15 @@ export interface AssembleContextInput {
   userPersonaName?: string;
   userPersonaDesc?: string;
   beginnerMode?: boolean;
+  narrationLength?: NarrationLength;
+  narrationTone?: NarrationTone;
+  asyncRollingSummary?: string | null;
   excludedCrossBranchCount?: number;
+}
+
+function dramaSuffix(p: Record<string, unknown>): string {
+  if (!p.band && !p.lastRollDrama && !p.flavorLine) return '';
+  return ` 戏剧=${String(p.bandLabel ?? p.lastRollDrama ?? p.band ?? '')} 差额=${String(p.margin ?? '')} 钩子=${String(p.flavorLine ?? '')}`;
 }
 
 export function summarizeEventForPrompt(ev: GameEvent): string {
@@ -119,11 +168,25 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
     case 'DIALOGUE_SPOKEN':
       return `[玩家/角色发言] ${String(p.actorName ?? p.actorId ?? '角色')}: ${String(p.text ?? '')}`;
     case 'SKILL_CHECK_RESOLVED': {
+      const npcShift =
+        typeof p.npcAttitudeBefore === 'string' &&
+        typeof p.npcAttitudeAfter === 'string' &&
+        p.npcAttitudeBefore !== p.npcAttitudeAfter
+          ? ` [NPC态度变化:${String(p.npcName ?? p.npcId)}->${ATTITUDE_LABELS_CN[p.npcAttitudeAfter as NpcAttitude] ?? String(p.npcAttitudeAfter)}${p.npcSecretUnlocked ? ',撬开隐秘情报' : ''}]`
+          : '';
+      const modTag = [
+        p.npcFavored ? '投其所好' : '',
+        p.darknessPenalty ? '昏暗受阻' : '',
+        p.consumedBonusDie ? '道具奖励骰' : ''
+      ]
+        .filter(Boolean)
+        .join('/');
+      const modPart = modTag ? ` [${modTag}]` : '';
       if (p.dieType === 'd20') {
         const mod = Number(p.modifier ?? 0);
-        return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(DC ${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d20=${String(p.roll)} (${mod >= 0 ? `+${mod}` : mod}) = ${String(p.total)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}`;
+        return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(DC ${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d20=${String(p.roll)} (${mod >= 0 ? `+${mod}` : mod}) = ${String(p.total)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${modPart}${npcShift}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}${dramaSuffix(p)}`;
       }
-      return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(目标≤${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d100=${String(p.roll)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}`;
+      return `[规则检定结果] ${String(p.actorName)} 检定「${String(p.skillName)}」(目标≤${String(p.requiredThreshold)}, 难度:${String(p.difficulty)}), 骰出 1d100=${String(p.roll)}, 等级=${String(p.tier)}, 结果=${p.success ? '成功' : '失败'}${modPart}${npcShift}${p.reason ? ' 行动=' + String(p.reason).slice(0, 180) : ''}${p.stakes ? ` (代价/赌注: ${String(p.stakes)})` : ''}${dramaSuffix(p)}`;
     }
     case 'SAN_CHECK_RESOLVED':
       return `[理智检定] ${String(p.actorName)} (${String(p.reason).slice(0, 140)}) 骰出 ${String(p.roll)}/${String(p.currentSan)}, ${p.success ? '成功' : '失败'}, 理智损失 ${String(p.sanLoss)}${p.temporaryInsanityTriggered ? '【触发临时性疯狂】' : ''}`;
@@ -171,6 +234,12 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
       return `[死亡豁免] ${String(p.actorName)} 骰出 1d20=${String(p.roll)} (${String(p.outcome)})`;
     case 'HEALING_APPLIED':
       return `[治疗/急救] ${String(p.actorName)} 对 ${String(p.targetName)} 使用 ${String(p.mode)}，回复 ${String(p.amount)} HP`;
+    case 'ITEM_USED':
+      return `[道具使用] ${String(p.summary ?? `${String(p.actorName)}使用了${String(p.itemName)}`)}`;
+    case 'DEDUCTION_SOLVED':
+      return `[推理成立] ${String(p.actorName)}把线索对上了：「${String(p.title)}」。${String(p.summary ?? '')}${p.guess ? ` 玩家的想法：${String(p.guess)}` : ''}`;
+    case 'DEDUCTION_MISSED':
+      return `[推理未中] ${String(p.note ?? '这几条线索还对不上')}。不要透露尚未解锁的答案。`;
     case 'SKILLS_GROWN':
       return `[幕间成长] ${String(p.actorName)} 完成技能成长结算`;
     case 'REST_TAKEN':
@@ -183,6 +252,16 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
       return `[NPC 态度] ${String(p.name ?? p.npcId)} -> ${String(p.attitude)}${p.reason ? ` (${String(p.reason)})` : ''}`;
     case 'DESTINY_CARD_DRAWN':
       return `[命运事件卡] 「${String(p.title)}」(${String(p.subtitle ?? '')}): ${String(p.description ?? '')}`;
+    case 'DESTINY_ATMOSPHERE':
+      return `[命运低语] ${String(p.line ?? '空气沉了一沉')}`;
+    case 'DESTINY_CHOICE_RESOLVED':
+      return `[命运抉择] 「${String(p.title)}」选择「${String(p.choiceLabel)}」，${String(p.skill)} 骰出 ${String(p.roll)}，${p.success ? '成功' : '失败'}。戏剧=${String(p.bandLabel ?? p.lastRollDrama ?? '')} 钩子=${String(p.flavorLine ?? '')}`;
+    case 'DESTINY_REVEALED':
+      return `[命运揭晓] 「${String(p.title)}」：${String(p.description ?? '')}`;
+    case 'DESTINY_INTERVENED':
+      return `[命运改写] ${String(p.actorName ?? '有人')} 用${p.payWith === 'luck' ? '幸运' : '团队势头'}把命运翻了一面`;
+    case 'OMEN_NUDGED':
+      return `[预兆] 张力现在是 ${String(p.omenTensionAfter ?? '')}/6`;
     case 'MOMENTUM_SPENT':
       return `[消耗团队势头] ${String(p.actorName ?? p.actorId)} 消耗 1 点团队势头：${String(p.purpose ?? '')}`;
     default:
@@ -190,9 +269,15 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
   }
 }
 
-function formatAuthoritativeState(state: WorldState, audience: AudienceScope): string {
+export function formatAuthoritativeStateLedger(
+  state: WorldState,
+  audience: AudienceScope,
+  seatId?: string,
+  scenePublicDescription?: string
+): string {
+  const isGm = audience === 'gm';
   const lines: string[] = [
-    `[当前权威状态投影 — 回合 ${state.round} | 场景: ${state.scene.location} (${state.scene.time})]`
+    `[第一层 · 权威状态账本（唯一数值准绳） — 回合 ${state.round} | 场景: ${state.scene.location} (${state.scene.time}${state.scene.tension ? ` · 氛围:${state.scene.tension}` : ''})]`
   ];
   const details: string[] = [];
   for (const inv of Object.values(state.investigators)) {
@@ -211,18 +296,29 @@ function formatAuthoritativeState(state: WorldState, audience: AudienceScope): s
         (inv.conditions.length ? ', 状态 ' + inv.conditions.join(',').slice(0, 64) : '')
     );
     if (inv.inventory.length) details.push(inv.name + ' 携带 ' + inv.inventory.join('、'));
+    if (inv.gear?.length) {
+      details.push(inv.name + ' 可用道具 ' + inv.gear.map((item) => `${item.name}×${item.uses}`).join('、'));
+    }
+    if (inv.pendingBonusDie) details.push(inv.name + ' 的下一次检定有一枚奖励骰');
   }
-  if (state.discoveredClues.length > 0) {
-    const clues = [...state.discoveredClues].reverse();
-    lines.push('已公开线索: ' + clues.map(c => c.title).join('、'));
-    details.push(...clues.map(c => c.title + ' · ' + c.summary.slice(0, 100)));
+
+  // Defense-in-depth: strictly filter seat-scoped clues even if caller passed an unprojected WorldState
+  const visibleClues = state.discoveredClues.filter(
+    (c) => isGm || c.visibleSeatId == null || (audience === 'player' && seatId !== undefined && c.visibleSeatId === seatId)
+  );
+  if (visibleClues.length > 0) {
+    const clues = [...visibleClues].reverse();
+    lines.push('已公开线索: ' + clues.map((c) => c.title).join('、'));
+    details.push(...clues.map((c) => c.title + ' · ' + c.summary.slice(0, 100)));
   }
-  if (state.handouts && state.handouts.length > 0) {
-    details.push(`已分发物证/图片线索: ${state.handouts.map((h) => h.title).join(', ')}`);
+
+  const visibleHandouts = (state.handouts ?? []).filter(
+    (h) => isGm || h.visibleSeatId == null || (audience === 'player' && seatId !== undefined && h.visibleSeatId === seatId)
+  );
+  if (visibleHandouts.length > 0) {
+    details.push(`已分发物证/图片线索: ${visibleHandouts.map((h) => h.title).join(', ')}`);
   }
-  if (state.rollingSummary) {
-    lines.push('[长团剧情纪要]\n' + state.rollingSummary.slice(-480));
-  }
+
   if (state.initiative?.active && state.initiative.entries.length > 0) {
     const order = state.initiative.entries
       .map((e, idx) => `${idx === state.initiative!.turnIndex ? '▶' : ''}${e.name}(${e.score})`)
@@ -232,11 +328,14 @@ function formatAuthoritativeState(state: WorldState, audience: AudienceScope): s
   if (state.facts.length > 0) {
     lines.push(`已确认正史事实: ${state.facts.join('; ')}`);
   }
-  if (state.clocks && state.clocks.length > 0) {
+
+  const visibleClocks = (state.clocks ?? []).filter((c) => isGm || c.visibility !== 'gm_only');
+  if (visibleClocks.length > 0) {
     lines.push(
-      `当前进度时钟: ${state.clocks.map((c) => `${c.title}(${c.current}/${c.max})`).join('、')}`
+      `当前进度时钟: ${visibleClocks.map((c) => `${c.title}(${c.current}/${c.max})`).join('、')}`
     );
   }
+
   if (state.npcTracks && state.npcTracks.length > 0) {
     const attitudeLabel: Record<string, string> = {
       hostile: '敌对',
@@ -247,14 +346,85 @@ function formatAuthoritativeState(state: WorldState, audience: AudienceScope): s
     };
     lines.push(
       `关键 NPC 态度: ${state.npcTracks
-        .map((n) => `${n.name}[${attitudeLabel[n.attitude] ?? n.attitude}]${audience === 'gm' && n.gmAgenda ? `(密:${n.gmAgenda})` : ''}`)
+        .map((n) => {
+          const open = isGm || n.attitude === 'friendly' || n.attitude === 'trusted';
+          const voice = [n.personality, n.favoredSkills?.length ? `吃${n.favoredSkills.join('/')}` : '', n.memories?.length ? `记得:${n.memories.join('；')}` : '']
+            .filter(Boolean)
+            .join(' ');
+          const hidden = open && n.secretHint ? ` 暗线:${n.secretHint}` : '';
+          const agenda = isGm && n.gmAgenda ? `(密:${n.gmAgenda})` : '';
+          return `${n.name}[${attitudeLabel[n.attitude] ?? n.attitude}]${voice ? `{${voice}}` : ''}${hidden}${agenda}`;
+        })
         .join('、')}`
     );
   }
-  if (audience === 'gm' && state.secretNotes.length > 0) {
+  const solvedIds = new Set(state.solvedDeductionIds ?? []);
+  for (const row of state.deductions ?? []) {
+    if (isGm) {
+      lines.push(`推理「${row.title}」${solvedIds.has(row.id) ? '已成立' : '尚未成立'}：${row.summary}`);
+    } else if (solvedIds.has(row.id)) {
+      lines.push(`推理「${row.title}」已成立：${row.summary}`);
+    } else {
+      lines.push(`未解推理：${row.title}`);
+    }
+  }
+  lines.push(`预兆张力 ${state.omenTension ?? 0}/6 · 队伍羁绊 ${state.partyBond ?? 0}/3`);
+  if (state.sceneDarkness && !state.illuminated) {
+    lines.push('环境光线: 当前场景陷入昏暗，视觉类检定受阻（使用照明道具可驱散黑暗并提振士气）');
+  }
+  if (state.lastRollDrama) lines.push(`最近掷骰戏剧: ${state.lastRollDrama}`);
+  if (state.openDestiny) {
+    const hidden = state.openDestiny.hidden && !state.openDestiny.revealed;
+    if (!hidden || isGm) {
+      lines.push(`待决命运「${state.openDestiny.title}」${state.openDestiny.choices?.length ? '，等待选择' : ''}`);
+    } else if (state.openDestiny.atmosphereLine) {
+      lines.push(`桌面气氛: ${state.openDestiny.atmosphereLine}`);
+    }
+  }
+  if (isGm && state.secretNotes.length > 0) {
     lines.push(`GM 秘密笔记: ${state.secretNotes.map((n) => `${n.title}:${n.content}`).join('; ')}`);
   }
+  if (scenePublicDescription) {
+    details.push(`当前场景公开描写: ${scenePublicDescription}`);
+  }
   return [...lines, ...details].join('\n');
+}
+
+function buildNarrationSystemPrompt(input: AssembleContextInput): string {
+  const isCoc = input.campaign.rulesetPackId === 'coc7e-subset';
+  const isDnd = input.campaign.rulesetPackId === 'dnd5e-subset';
+  const roleHeader = isCoc
+    ? `你是「${input.campaign.name}」的克苏鲁的呼唤 7e 守密人 (KP)（Audience: ${input.audience}）。文风基调：冷峻克制、细腻悬疑，善用光影、温度、声响、气味与细微违和感营造未知压迫，绝不廉价剧透或直白念出怪物百科。`
+    : isDnd
+      ? `你是「${input.campaign.name}」的龙与地下城 5e 地下城主 (DM)（Audience: ${input.audience}）。文风基调：画面鲜明、动作凌厉、兼具奇幻史诗感与鲜活冒险节奏，突出招式碰撞、法术辉光、地形互动与同伴协作。`
+      : `你是「${input.campaign.name}」的桌面跑团主持人 / 故事导演（Audience: ${input.audience}）。文风基调：沉浸生动、节奏紧凑、贴合当下剧本氛围。`;
+
+  return [
+    roleHeader,
+    '请以地道自然、具画面感的第二人称中文小说笔触推进剧情，严格遵守以下底线：',
+    '1) 【严禁越权与篡改数值】绝不替玩家角色做决定、说台词或越权推进下一步行动；绝不编造或修改骰点数字与属性状态（一切数值与事实以【第一层·权威状态账本】与本轮已落库事件为唯一准绳）。',
+    '2) 【严禁剧透】绝不泄露尚未解锁的【GM秘密】、隐藏动机或幕后真相；仅依据本轮已落库事件确认线索解锁与场景切换。',
+    '3) 【去翻译腔与去复读】禁止机械播报「检定成功/1d100=xx/你感到一阵…」等欧化或系统腔，将成功、险胜、大成功或挫败自然转化为动作、感官与 NPC 台词（NPC 说话使用中文双引号“……”）；绝不复述玩家刚说过的话或重复上一轮已描写过的开场环境。',
+    '4) 【失败推进与互动钩子】检定失败时不冷场不卡死，用合理代价、新阻碍或意外转机推动局势；篇幅精炼（2~3 短段），结尾自然留出一个具体可互动的画面焦点或悬念钩子，把主动权交回玩家；若已达结局则优雅收束。',
+    ...(input.campaign.playStyle && input.campaign.playStyle !== 'classic'
+      ? [getPlayStyleMeta(input.campaign.playStyle).promptDirective]
+      : []),
+    ...(input.narrationLength === 'concise'
+      ? ['【篇幅偏好 · 简洁快节奏】严格控制在 1~2 短段（100~180 字），直接落地动作结果与核心悬念钩子，零冗余铺垫。']
+      : input.narrationLength === 'literary'
+        ? ['【篇幅偏好 · 文学沉浸】可展开至 3~4 精炼段落（280~420 字），细描光影、材质、微表情与潜台词，但依然保持节奏紧凑。']
+        : []),
+    ...(input.narrationTone === 'lighthearted'
+      ? ['【口吻偏好 · 轻松吐槽】在守住世界观逻辑的前提下，允许适度机智幽默与生动吐槽，让围桌氛围更轻快讨喜。']
+      : input.narrationTone === 'epic'
+        ? ['【口吻偏好 · 热血史诗】强化动作张力、命运厚重感与同伴并肩作战的戏剧爆发力，像电影高潮镜头般推进。']
+        : []),
+    ...(input.beginnerMode
+      ? [
+          '5) 【新手友好模式】保持故事代入感，在结尾用自然简短的一两句顺带点出 2~3 个当下可行的调查/行动方向及大致风险（不剧透暗线）。'
+        ]
+      : [])
+  ].join('\n');
 }
 
 export function triggerWorldInfo(visibleLore: LoreEntry[], scanText: string): LoreEntry[] {
@@ -371,51 +541,97 @@ export function assembleContext(input: AssembleContextInput): {
     ...turnMessages.slice(-6).map((m) => m.content),
     input.latestUserInput ?? ''
   ].join('\n');
-  const freshIds = new Set(eventsByRev.get(headRev?.id)
-    ?.filter(e => e.eventType === 'CLUE_REVEALED').map(e => e.payload.clueId));
+  const freshIds = new Set(
+    (eventsByRev.get(headRev?.id) ?? []).flatMap((e) => {
+      if (e.eventType === 'CLUE_REVEALED' && typeof e.payload.clueId === 'string') return [e.payload.clueId];
+      if (e.eventType === 'DEDUCTION_SOLVED' && typeof e.payload.unlockClueId === 'string' && e.payload.unlockClueId) {
+        return [e.payload.unlockClueId];
+      }
+      return [];
+    })
+  );
   const freshLore = visibleLore.filter(l => l.unlockClueId && freshIds.has(l.unlockClueId));
   const triggeredDetailed = [
     ...freshLore.map(entry => ({ entry, reason: '本回合公开' })),
     ...triggerWorldInfoDetailed(visibleLore.filter(l => !freshLore.includes(l)), scanCorpus)
   ];
 
-  // Stage 4: Token Budgeting
+  // Stage 4: 3-Tier Context Memory Budgeting
+  // Tier 1: Authoritative State Ledger (strictly audience-isolated)
+  // Tier 2: Rolling Summary (async LLM summary preferred, deterministic digest fallback)
+  // Tier 3: Recent N verbatim turns (slimmed for intent judge latency)
   const baseSystemPrompt =
     input.purpose === 'intent'
       ? [
-          `你是战役「${input.campaign.name}」的规则主持判官（规则包: ${input.campaign.rulesetPackId}）。`,
-          '职责：判断玩家行动是否需要规则检定、理智检定、状态变更或揭示线索。',
-          '严禁编造骰点结果——所有骰点由服务端确定性引擎执行。'
+          `你是战役「${input.campaign.name}」的规则判官（规则包: ${input.campaign.rulesetPackId}）。`,
+          '仅输出严格 JSON 决定是否触发检定、理智检定、移动或无检定线索解锁；严禁编造骰点或篡改数值。'
         ].join('\n')
-      : [
-            `你是「${input.campaign.name}」的桌面跑团主持人 / 故事导演（Audience: ${input.audience}）。`,
-            '请用极富画面感与温度的第二人称中文小说笔触，严格依据已落库的骰点结果、角色状态与已公开线索推进故事：',
-            '1) 绝不编造骰点数字或替玩家越权行动；不要生硬复读「检定成功/1d100=xx」等机翻术语，把成功、险胜、大成功或挫败自然化作感官细节、情绪张力与 NPC 台词（NPC 说话请用中文双引号“……”）；',
-            '2) 严禁剧透尚未解锁的 GM 秘密；检定失败时不要冷场或原地踏步，而是抛出合乎情理的新阻碍、代价或转机；',
-            '3) 篇幅精炼（2~3 短段，节奏紧凑、不水字数），直接承接本轮行动、不复述上文；仅以本轮事件确认解锁与转场；结尾留下一个让人忍不住想接话的画面细节或悬念，已达结局则优雅收束。',
-            ...(input.campaign.playStyle && input.campaign.playStyle !== 'classic'
-              ? [getPlayStyleMeta(input.campaign.playStyle).promptDirective]
-              : []),
-            ...(input.beginnerMode
-              ? [
-                  '4) 【新手友好模式】行文通俗有代入感，自然点出刚才这一步让局势发生了什么变化，并在结尾用轻松的口吻给出 2~3 个当下最值得一试的方向（点出大致风险即可，绝不剧透暗线）。'
-                ]
-              : [])
-          ].join('\n');
+      : buildNarrationSystemPrompt(input);
 
-  const budget = Math.max(0, input.tokenLimit - input.maxOutputTokens - 120);
-  const instructions = fit([baseSystemPrompt, input.intentInstruction, input.customSystemPrompt?.trim()]
-    .filter(Boolean).join('\n\n'), Math.floor(budget * 0.35));
+  const effectiveTokenLimit =
+    input.purpose === 'intent' ? Math.min(input.tokenLimit, 6144) : input.tokenLimit;
+  const budget = Math.max(0, effectiveTokenLimit - input.maxOutputTokens - 120);
+  const instructions = fit(
+    [
+      baseSystemPrompt,
+      input.intentInstruction,
+      input.purpose === 'narrate' ? input.customSystemPrompt?.trim() : undefined
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+    Math.floor(budget * 0.35)
+  );
   const latestActionBlock = fit(input.latestUserInput ?? '', Math.floor(budget * 0.2));
-  const available = budget - estimateTokens(instructions) - estimateTokens(latestActionBlock);
-  const scene = moduleDetails(input.characterCard ?? null).locations.find(l => l.name === input.projectedState.scene.location);
-  const snapshot = [formatAuthoritativeState(input.projectedState, input.audience), scene?.publicDescription].filter(Boolean).join('\n');
-  const stateSnapshotBlock = fit(snapshot, Math.floor(available * 0.58));
-  const fixedReservedTokens = input.maxOutputTokens + 120 + estimateTokens(instructions) +
-    estimateTokens(stateSnapshotBlock) + estimateTokens(latestActionBlock);
-  const remainingBudget = Math.max(0, input.tokenLimit - fixedReservedTokens);
+  const available = Math.max(0, budget - estimateTokens(instructions) - estimateTokens(latestActionBlock));
+
+  // Tier 1: Authoritative State Ledger
+  const scene = moduleDetails(input.characterCard ?? null).locations.find(
+    (l) => l.name === input.projectedState.scene.location
+  );
+  const rawStateLedger = formatAuthoritativeStateLedger(
+    input.projectedState,
+    input.audience,
+    input.seatId,
+    input.purpose === 'narrate' ? scene?.publicDescription : undefined
+  );
+  const stateLedgerBlock = fit(rawStateLedger, Math.floor(available * 0.42));
+  const stateLedgerTokens = estimateTokens(stateLedgerBlock);
+
+  // Tier 2: Rolling Summary (async LLM summary if available, otherwise deterministic state digest)
+  const asyncSummaryClean = input.asyncRollingSummary?.trim()
+    ? stripReasoningTags(input.asyncRollingSummary.trim())
+    : '';
+  const stateDigestClean = input.projectedState.rollingSummary?.trim()
+    ? stripReasoningTags(input.projectedState.rollingSummary.trim())
+    : '';
+  const summarySource: 'async_llm' | 'state_digest' | 'none' = asyncSummaryClean
+    ? 'async_llm'
+    : stateDigestClean
+      ? 'state_digest'
+      : 'none';
+  const rawSummaryBody = asyncSummaryClean || stateDigestClean;
+  const summaryBudget = Math.floor(available * (input.purpose === 'intent' ? 0.12 : 0.18));
+  let rollingSummaryBlock = '';
+  if (rawSummaryBody && summaryBudget >= 12) {
+    const header = '[第二层 · 滚动剧情摘要（仅作前情参考，数值以第一层为准）]\n';
+    const bodyBudget = Math.max(0, summaryBudget - estimateTokens(header));
+    const fittedBody = fitTail(rawSummaryBody.slice(-900), bodyBudget);
+    if (fittedBody) {
+      rollingSummaryBlock = header + fittedBody;
+    }
+  }
+  const rollingSummaryTokens = estimateTokens(rollingSummaryBlock);
+
+  const fixedReservedTokens =
+    input.maxOutputTokens +
+    120 +
+    estimateTokens(instructions) +
+    stateLedgerTokens +
+    rollingSummaryTokens +
+    estimateTokens(latestActionBlock);
+  const remainingBudget = Math.max(0, effectiveTokenLimit - fixedReservedTokens);
   const loreBudget = Math.floor(remainingBudget * 0.3);
-  const personaBudget = Math.floor(remainingBudget * 0.15);
+  const personaBudget = input.purpose === 'intent' ? 0 : Math.floor(remainingBudget * 0.15);
 
   const macroVars = {
     charName: input.characterCard?.name ?? input.campaign.name,
@@ -441,10 +657,10 @@ export function assembleContext(input: AssembleContextInput): {
     }
   }
 
-  // Select sandboxed character persona block (never merges untrusted card guidance into host directives)
+  // Select sandboxed character persona block (narrator only; intent judge skips roleplay voice examples for lower latency)
   let personaBlock = '';
   let personaTokens = 0;
-  if (input.characterCard) {
+  if (input.characterCard && personaBudget > 0) {
     const card = input.characterCard;
     const expandedGuidance = expandRoleplayMacros(card.narrativeGuidance, macroVars);
     const untrustedGuidance = expandedGuidance
@@ -508,18 +724,34 @@ export function assembleContext(input: AssembleContextInput): {
 
   const loreText = selectedLoreBlocks.join('\n\n');
 
-  const systemContent = [instructions, stateSnapshotBlock, loreText, personaBlock, userPersonaBlock]
+  const systemContent = [
+    instructions,
+    stateLedgerBlock,
+    rollingSummaryBlock,
+    loreText,
+    personaBlock,
+    userPersonaBlock
+  ]
     .filter(Boolean)
     .join('\n\n');
-  const recentBudget = budget - estimateTokens(systemContent) - estimateTokens(latestActionBlock);
+
+  // Tier 3: Recent N verbatim turns (strictly within remaining budget; capped at 6 messages for intent judge)
+  const recentBudget = Math.max(0, budget - estimateTokens(systemContent) - estimateTokens(latestActionBlock));
+  const maxTurnMessages = input.purpose === 'intent' ? 6 : turnMessages.length;
   const selectedTurns: ChatMessage[] = [];
   let recentTurnsTokens = 0;
-  for (let i = turnMessages.length - 1; i >= 0; i--) {
+  for (let i = turnMessages.length - 1; i >= 0 && selectedTurns.length < maxTurnMessages; i--) {
     const t = turnMessages[i];
-    const content = i === turnMessages.length - 1 ? fit(t.content, recentBudget - 4) : t.content;
-    const cost = estimateTokens(content) + 4;
-    if (!content || recentTurnsTokens + cost > recentBudget) break;
-    selectedTurns.unshift({ role: t.role, content });
+    const perTurnCap = input.purpose === 'intent' ? 220 : recentBudget - 4;
+    const rawContent =
+      i === turnMessages.length - 1
+        ? fit(t.content, Math.min(perTurnCap, Math.max(0, recentBudget - 4)))
+        : input.purpose === 'intent'
+          ? fit(t.content, perTurnCap)
+          : t.content;
+    const cost = estimateTokens(rawContent) + 4;
+    if (!rawContent || recentTurnsTokens + cost > recentBudget) break;
+    selectedTurns.unshift({ role: t.role, content: rawContent });
     recentTurnsTokens += cost;
   }
   const messages: ChatMessage[] = [{ role: 'system', content: systemContent }, ...selectedTurns];
@@ -539,7 +771,11 @@ export function assembleContext(input: AssembleContextInput): {
       tokenLimit: input.tokenLimit,
       maxOutputTokens: input.maxOutputTokens,
       reservedTokens: fixedReservedTokens,
+      stateLedgerTokens,
+      rollingSummaryTokens,
       recentTurnsTokens,
+      recentTurnsCount: selectedTurns.length,
+      summarySource,
       loreTokens,
       personaTokens,
       totalPromptTokens,

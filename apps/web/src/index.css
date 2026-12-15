@@ -41,11 +41,34 @@ html,
 body,
 #root {
   height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   overscroll-behavior: none;
   overflow-wrap: anywhere;
   background-color: var(--bg-app);
   color: var(--text-main);
   font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+}
+
+.app-viewport-shell {
+  height: var(--app-vvh, 100dvh);
+  max-height: var(--app-vvh, 100dvh);
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+.safe-x {
+  padding-left: max(0.625rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.625rem, env(safe-area-inset-right, 0px));
 }
 
 .font-chronicle {
@@ -310,7 +333,32 @@ button:disabled { cursor: not-allowed; opacity: .48; }
     max-width: none;
     opacity: 0;
   }
-  .campaign-picker span { max-height: 4.05em; overflow-y: auto; text-wrap: balance; }
+  .campaign-picker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header button { justify-content: center; }
+  .scene-toolbar button,
+  .choice-card-lift button,
+  header button,
+  .campaign-picker,
+  .touch-target-mobile {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .map-tools button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .scene-toolbar button { justify-content: center; }
+  .scene-controls button { padding-inline: 4px; }
+  .choice-card-lift > button {
+    min-height: 48px;
+  }
+}
+
+@media (pointer: coarse) {
+  .touch-target-mobile {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 
 @keyframes diceStageShake {
@@ -408,7 +456,7 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 /* Warm theatrical depth & micro-interactions */
 .chronicle-stage-bg {
   background-image:
-    radial-gradient(ellipse 68% 42% at 50% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%),
+    radial-gradient(ellipse 68% 42% at 50% 0%, color-mix(in srgb, var(--stage-light, var(--accent)) 13%, transparent), transparent 76%),
     radial-gradient(ellipse 52% 36% at 50% 100%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 76%);
 }
 
@@ -453,4 +501,162 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .prose-quote {
   color: color-mix(in srgb, var(--accent) 42%, var(--text-main));
   font-weight: 500;
+}
+.table-shake { animation: tableShake 0.28s ease-in-out; }
+@keyframes tableShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-2px); }
+  75% { transform: translateX(2px); }
+}
+.dice-breath { animation: diceBreath 0.22s ease-in-out 2; }
+@keyframes diceBreath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.015); }
+}
+.omen-pip { box-shadow: 0 0 6px rgba(196, 181, 253, 0.65); }
+.destiny-arrive { animation: chronicleBeatIn 0.36s ease-out both; }
+
+/* Reading room */
+.reader-copy { font-size: 1rem; line-height: 1.88; overflow-wrap: anywhere; }
+[data-reading=compact] .reader-copy { font-size: .9rem; line-height: 1.72; }
+[data-reading=large] .reader-copy { font-size: 1.15rem; line-height: 1.94; }
+.reader-copy > * + * { margin-block-start: .8em; }
+.reader-copy h3 { font-weight: 650; letter-spacing: .06em; font-size: 1.14em; }
+.reader-copy hr { margin: 1.6em auto; width: 34%; border-color: var(--border-strong); }
+.reader-copy ul, .reader-copy ol { padding-inline-start: 1.7em; list-style: disc; }
+.reader-copy ol { list-style: decimal; }
+.reader-copy li::marker { color: var(--accent); }
+.reader-copy blockquote { border-inline-start: 2px solid var(--accent); padding-inline-start: 1em; color: var(--text-muted); }
+.chronicle-stage-bg:is([data-tension*=悬],[data-tension*=紧]) { --stage-light: #609cca; }
+.chronicle-stage-bg:is([data-tension*=诡],[data-tension*=异]) { --stage-light: #9572cd; }
+.chronicle-stage-bg:is([data-tension*=战],[data-tension*=危]) { --stage-light: #c44c38; }
+.chronicle-beat-in.rounded-2xl, .choice-card-lift {
+  box-shadow: inset 0 1px rgb(255 255 255 / .065), 0 5px 20px rgb(0 0 0 / .09);
+}
+[data-theme=light] :is(.chronicle-beat-in.rounded-2xl,.choice-card-lift) {
+  box-shadow: 0 3px 7px #68462408, 0 10px 26px #6846240b;
+}
+
+.reader-search, .command-menu, .reader-help {
+  background: var(--bg-panel);
+  color: var(--text-main);
+  font-size: .8rem;
+}
+.reader-search {
+  display: flex; gap: .35rem; align-items: center; padding: .45rem .65rem;
+  width: min(100%, 780px); margin-inline: auto; flex: none;
+}
+.reader-search :is(input,select) {
+  padding: .42rem; min-width: 0; background: var(--bg-input);
+  border-radius: .45rem; border: 1px solid var(--border);
+}
+.reader-search input { flex: 1; }
+.reader-search button { padding: .2rem; }
+.reader-search svg { width: 1rem; }
+.reader-search output, .reader-help kbd, .command-menu strong { color: var(--accent); }
+[data-found] { outline: 1px solid var(--accent); outline-offset: 3px; border-radius: 1rem; }
+.command-menu, .reader-help {
+  border-radius: 1rem; padding: .5rem; box-shadow: 0 14px 48px #0003;
+  border: 1px solid var(--border-strong);
+}
+.command-menu {
+  position: absolute; bottom: calc(100% + .5rem); left: 0; z-index: 35;
+  max-height: min(33dvh, 16rem); overflow: auto; width: min(21rem,100%);
+}
+form:not(:focus-within) > .command-menu { display: none; }
+.command-menu button { display: flex; padding: .52rem .8rem; width: 100%; border-radius: .6rem; }
+.command-menu strong { width: 4rem; text-align: left; }
+.command-menu button:is(:hover,[aria-selected=true]) { background: var(--accent-soft); }
+.reader-help { margin: auto; padding: 1.5rem; width: min(22rem,92vw); }
+.reader-help::backdrop { background: #08091088; backdrop-filter: blur(6px); }
+@container (width < 480px) {
+  .scene-toolbar .scene-controls { gap: 1px; }
+  .scene-toolbar .scene-controls button { padding-inline: 3px; }
+}
+
+.notice-layer { position: fixed; z-index: 120; pointer-events: none; inset: 4rem 0 auto; text-align: center; }
+.notice-layer span {
+  display: inline-block; padding: .55rem 1rem; font-size: .82rem; border-radius: 2rem;
+  background: var(--bg-panel); box-shadow: 0 5px 24px #0003; border: 1px solid var(--border);
+}
+.desk-loading { display: grid; grid-template-columns: 1fr; gap: 1rem; padding: 1.5rem; }
+.desk-loading > div:not(:nth-child(2)) { display: none; }
+.desk-loading > div > div { height: 12vh; background: var(--bg-elevated); border-radius: 1rem; margin-bottom: 1rem; }
+.desk-loading > div > div:nth-child(2) { height: 26vh; }
+@media (min-width: 1024px) {
+  .desk-loading { grid-template-columns: 1fr 2.5fr 1fr; }
+  .desk-loading > div:not(:nth-child(2)) { display: block; }
+}
+.desk-overlay { background: rgb(7 10 16 / .62); backdrop-filter: blur(7px); }
+.desk-overlay > div { max-height: min(92dvh, calc(var(--app-vvh,100dvh) - 1.5rem)); }
+.desk-overlay > div > :first-child { position: sticky; top: 0; z-index: 2; flex-shrink: 0; }
+.desk-actions { position: sticky; bottom: -1.25rem; padding-block: .8rem; background: var(--bg-panel); z-index: 2; }
+.desk-overlay .overflow-y-auto { overscroll-behavior: contain; scroll-padding-bottom: 5rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-height: 660px) {
+  .desk-overlay > div { overflow-y: auto; }
+  .desk-overlay > div > :first-child { background-color: var(--bg-panel); }
+  .desk-overlay > div > .overflow-y-auto { flex: none; overflow: visible; }
+}
+@keyframes noticeFade { 0%,100% { opacity: 0; } 9%,88% { opacity: 1; } }
+@keyframes deskGlimmer { to { opacity: .45; } }
+@media (prefers-reduced-motion: no-preference) {
+  .notice-layer span { animation: noticeFade 2.2s both; }
+  .desk-loading > div { animation: deskGlimmer 1.2s ease-in-out infinite alternate; }
+  .desk-overlay > div, .reader-help[open] { animation: chronicleBeatIn .19s ease-out both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice-card-lift, .desk-overlay *, .epic-bg-ken-burns, .epic-banner-ken-burns, .epic-aurora-drift, .epic-lighthouse-beam, .epic-light-sweep { transition: none !important; animation: none !important; }
+  .choice-card-lift:hover { transform: none; }
+}
+
+/* Epic Cinematic Dynamic Background Animations (GPU transform/opacity only) */
+@keyframes epicKenBurnsBg {
+  0% { transform: scale(1.06) translate3d(-1.5%, -1%, 0); }
+  50% { transform: scale(1.13) translate3d(1.2%, 0.8%, 0); }
+  100% { transform: scale(1.08) translate3d(-0.8%, 1.4%, 0); }
+}
+@keyframes epicBannerDrift {
+  0% { transform: scale(1.02) translate3d(0%, 0%, 0); }
+  50% { transform: scale(1.075) translate3d(-1.2%, -0.8%, 0); }
+  100% { transform: scale(1.035) translate3d(0.9%, 0.6%, 0); }
+}
+@keyframes epicAuroraDrift {
+  0% { transform: translate3d(-2%, -1.5%, 0) scale(1); }
+  50% { transform: translate3d(2%, 1.5%, 0) scale(1.05); }
+  100% { transform: translate3d(-1.5%, 1%, 0) scale(1.02); }
+}
+@keyframes epicBeamSweep {
+  0% { transform: translateX(-50%) rotate(-18deg); opacity: 0.22; }
+  50% { transform: translateX(-50%) rotate(18deg); opacity: 0.48; }
+  100% { transform: translateX(-50%) rotate(-18deg); opacity: 0.22; }
+}
+@keyframes epicLightSweep {
+  0% { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
+  25% { opacity: 0.22; }
+  50% { transform: translateX(180%) skewX(-18deg); opacity: 0; }
+  100% { transform: translateX(180%) skewX(-18deg); opacity: 0; }
+}
+.epic-bg-ken-burns {
+  animation: epicKenBurnsBg 34s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.epic-banner-ken-burns {
+  animation: epicBannerDrift 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.epic-aurora-drift {
+  animation: epicAuroraDrift 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.epic-lighthouse-beam {
+  background: conic-gradient(from 165deg at 50% 0%, transparent 0deg, rgba(253, 224, 120, 0.28) 14deg, transparent 28deg);
+  transform-origin: 50% 0%;
+  animation: epicBeamSweep 14s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.epic-light-sweep {
+  background: linear-gradient(90deg, transparent, rgba(255, 244, 214, 0.34), transparent);
+  animation: epicLightSweep 11s ease-in-out infinite;
+  will-change: transform, opacity;
 }

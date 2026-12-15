@@ -14,7 +14,7 @@ import type { GameEvent, Seat } from '../src/index.js';
 
 describe('Module Packs & Seat-Scoped Fog-of-War', () => {
   it('validates all 5 built-in pure-TRPG Module Packs with full multiplayer casts cleanly', () => {
-    expect(BUILTIN_MODULE_PACKS).toHaveLength(5);
+    expect(BUILTIN_MODULE_PACKS).toHaveLength(9);
     for (const mod of BUILTIN_MODULE_PACKS) {
       expect(() => ModulePackSchema.parse(mod)).not.toThrow();
       expect(mod.rulesetPackId).not.toBe('freeform-tavern');

@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import { resolvePortraitArtwork } from '../utils/artworkManifest';
+
 const PALETTE = [
   ['#3b2a1a', '#e6b86e', '#9c6e2f'],
   ['#1b2e36', '#67d5e8', '#2b7085'],
@@ -31,6 +34,12 @@ export function AvatarBadge({
   const [bg, fg, border] = isEnemy
     ? ['#3d1818', '#f87171', '#991b1b']
     : PALETTE[hashName(clean) % PALETTE.length];
+  const staticPortrait = !isEnemy ? resolvePortraitArtwork(clean) : null;
+  const [portraitStage, setPortraitStage] = useState<'webp' | 'jpg' | 'failed'>('webp');
+
+  useEffect(() => {
+    setPortraitStage('webp');
+  }, [staticPortrait?.id]);
 
   const dims =
     size === 'xs'
@@ -53,12 +62,28 @@ export function AvatarBadge({
     );
   }
 
+  if (staticPortrait && portraitStage !== 'failed') {
+    const imgSrc = portraitStage === 'webp' ? staticPortrait.webp : staticPortrait.src;
+    return (
+      <img
+        src={imgSrc}
+        alt={staticPortrait.alt}
+        title={clean}
+        loading="lazy"
+        decoding="async"
+        onError={() => setPortraitStage((prev) => (prev === 'webp' ? 'jpg' : 'failed'))}
+        className={`${dims} rounded-full object-cover object-top shrink-0 select-none shadow-sm ring-1 ring-inset ring-white/15 bg-[var(--bg-elevated)] transition-transform duration-300 hover:scale-105`}
+        style={{ border: `1.5px solid ${border}` }}
+      />
+    );
+  }
+
   return (
     <span
       aria-hidden="true"
-      className={`${dims} rounded-full inline-flex items-center justify-center font-bold shrink-0 select-none shadow-xs`}
+      className={`${dims} rounded-full inline-flex items-center justify-center font-bold shrink-0 select-none shadow-xs ring-1 ring-inset ring-white/15`}
       style={{
-        backgroundColor: bg,
+        background: `radial-gradient(circle at 32% 28%, ${border}, ${bg} 78%)`,
         color: fg,
         border: `1.5px solid ${border}`
       }}

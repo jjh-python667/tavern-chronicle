@@ -1,12 +1,15 @@
 {
   "name": "tavern-chronicle",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "description": "TRPG Chronicle · CoC 7e and D&D 5e desktop and LAN tabletop",
   "scripts": {
     "build": "pnpm --filter @tavern/core build && pnpm --filter @tavern/server build && pnpm --filter @tavern/web build",
     "test": "pnpm --filter @tavern/core test && pnpm --filter @tavern/server test",
     "typecheck": "pnpm --filter @tavern/core typecheck && pnpm --filter @tavern/server typecheck && pnpm --filter @tavern/web typecheck",
+    "verify": "pnpm --filter @tavern/core build && pnpm typecheck && pnpm test && pnpm build",
+    "playtest:sim": "node scripts/playtest-sim.mjs --sessions 500 --label local",
+    "check:beginner": "node scripts/check-beginner-journey.mjs",
     "dev": "pnpm --parallel --filter @tavern/server --filter @tavern/web dev",
     "host:lan": "pnpm build && node scripts/host-lan.mjs",
     "dev:desktop": "pnpm --filter @tavern/core build && pnpm --filter @tavern/server build && pnpm --filter @tavern/desktop tauri dev",

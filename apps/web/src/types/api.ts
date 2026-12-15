@@ -42,6 +42,11 @@ export interface SeatSession {
 }
 
 export type WsConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+export type WsSyncStatus = 'idle' | 'reconnecting' | 'syncing' | 'synced';
+export interface TurnStageStatus {
+  stage: 'idle' | 'judging' | 'narrating';
+  label: string;
+}
 
 export interface OocChatMessage {
   id: string;
@@ -165,6 +170,18 @@ export interface DiceStageRoll {
   outcome: 'critical' | 'success' | 'failure' | 'fumble' | 'san_shock' | 'neutral';
   badgeText: string;
   subtitle?: string;
+  band?: 'critical' | 'strong' | 'narrow_win' | 'success' | 'narrow_loss' | 'failure' | 'fumble';
+  margin?: number;
+  pairKey?: string;
+  flavorLine?: string;
+  faces?: {
+    tens?: number[];
+    chosenTens?: number;
+    units?: number;
+    d20s?: number[];
+    kept?: number;
+  };
+  consequences?: { id: string; label: string }[];
 }
 
 export interface CutsceneBanner {
@@ -226,6 +243,7 @@ export interface CampaignsListResponse {
 }
 
 export interface SseHandlers {
+  onStage?: (stage: TurnStageStatus) => void;
   onAdjudicated?: (data: {
     revision: Revision;
     events: GameEvent[];

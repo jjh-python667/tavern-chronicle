@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import type { FogShape, MapPoint, MapToken, TacticalMapState } from '@tavern/core';
 import {
-  CloudFog, Eye, EyeOff, Grid2X2, ImageUp, Lock, LockOpen, Magnet, MapPin,
-  Move, Plus, Ruler, Trash2, Users, X
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CloudFog, Eye, EyeOff, Grid2X2, ImageUp,
+  List, Lock, LockOpen, Magnet, Map as MapIcon, MapPin, Move, Plus, Ruler, Trash2, Users, X
 } from 'lucide-react';
 import { apiJson, generateClientId } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
@@ -72,6 +72,9 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
   const [snap, setSnap] = useState(true);
   const [polygon, setPolygon] = useState(false);
   const [tool, setTool] = useState<Tool>('move');
+  const [viewStyle, setViewStyle] = useState<'canvas' | 'list'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 'list' : 'canvas'
+  );
   const [panel, setPanel] = useState<Panel>();
   const [selected, setSelected] = useState<string>();
   const token = board?.tokens.find(t => t.id === selected);
@@ -151,6 +154,42 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
   const addFog = (mode: 'cover' | 'reveal', points: MapPoint[]) =>
     updateFog([...fog, { id: generateClientId('fog'), mode, points }]);
 
+  const formatDistance = (a: MapToken, b: MapToken): string => {
+    const px = Math.hypot(a.x - b.x, a.y - b.y);
+    const cells = px / Math.max(1, board.grid.size);
+    const dist = cells * board.grid.unitScale;
+    const rounded = Number(dist.toFixed(1));
+    return `${rounded} ${board.grid.unitLabel}`;
+  };
+
+  const toGridCoords = (t: MapToken): string => {
+    const col = Math.max(1, Math.floor((t.x - board.grid.offsetX) / Math.max(1, board.grid.size)) + 1);
+    const row = Math.max(1, Math.floor((t.y - board.grid.offsetY) / Math.max(1, board.grid.size)) + 1);
+    return `(${col}, ${row})`;
+  };
+
+  const anchorToken =
+    board.tokens.find((t) => t.id === selected) ??
+    board.tokens.find((t) => actorId && t.actorId === actorId) ??
+    board.tokens.find((t) => t.kind === 'pc') ??
+    board.tokens[0] ??
+    null;
+
+  const stepToken = (t: MapToken, dxCells: number, dyCells: number) => {
+    if (busy) return;
+    const nx = Math.max(0, Math.min(board.width, t.x + dxCells * board.grid.size));
+    const ny = Math.max(0, Math.min(board.height, t.y + dyCells * board.grid.size));
+    if (nx === t.x && ny === t.y) return;
+    void mapCommand('MOVE_MAP_TOKEN', { id: t.id, x: nx, y: ny });
+  };
+
+  const kindLabel: Record<MapToken['kind'], string> = {
+    pc: '调查员',
+    npc: 'NPC',
+    monster: '敌人',
+    prop: '物件'
+  };
+
   return <section aria-label="战术地图" className="tactical-table relative flex flex-col border-b border-[var(--border)]"
     onKeyDown={event => {
       if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
@@ -159,12 +198,25 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
       }
     }}>
     <div className="map-tools justify-center">
-      <button title="移动 · 拖空白平移，滚轮或双指缩放" aria-pressed={tool === 'move' && !panel}
-        onClick={() => switchTool('move')}><Move /><span>移动</span></button>
-      <button title="测距 · 拖出直尺" aria-pressed={tool === 'measure'} onClick={() => switchTool('measure')}><Ruler /><span>测距</span></button>
-      <button title="标点 · Alt + 单击" aria-pressed={tool === 'ping'} onClick={() => switchTool('ping')}><MapPin /><span>标点</span></button>
-      <button title="吸附格心 · 按住 Shift 暂时自由移动" disabled={!board.grid.enabled}
-        aria-pressed={board.grid.enabled && snap} onClick={() => setSnap(!snap)}><Magnet /><span>吸附</span></button>
+      <button
+        type="button"
+        title={viewStyle === 'list' ? '切回 2D 网格地图画布' : '切换精简站位 / 距离列表视图（手机竖屏推荐）'}
+        aria-pressed={viewStyle === 'list'}
+        onClick={() => setViewStyle((v) => (v === 'list' ? 'canvas' : 'list'))}
+      >
+        {viewStyle === 'list' ? <MapIcon /> : <List />}
+        <span>{viewStyle === 'list' ? '切回画布' : '站位列表'}</span>
+      </button>
+      {viewStyle === 'canvas' && (
+        <>
+          <button title="移动 · 拖空白平移，滚轮或双指缩放" aria-pressed={tool === 'move' && !panel}
+            onClick={() => switchTool('move')}><Move /><span>移动</span></button>
+          <button title="测距 · 拖出直尺" aria-pressed={tool === 'measure'} onClick={() => switchTool('measure')}><Ruler /><span>测距</span></button>
+          <button title="标点 · Alt + 单击" aria-pressed={tool === 'ping'} onClick={() => switchTool('ping')}><MapPin /><span>标点</span></button>
+          <button title="吸附格心 · 按住 Shift 暂时自由移动" disabled={!board.grid.enabled}
+            aria-pressed={board.grid.enabled && snap} onClick={() => setSnap(!snap)}><Magnet /><span>吸附</span></button>
+        </>
+      )}
       {gm && <>
         <i className="mx-1 h-4 border-l border-[var(--border-strong)]" />
         {upload}
@@ -174,11 +226,13 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
           x: 0, y: 0, color: colors[i % colors.length], locked: false, hidden: false
         })))}><Users /><span>导入</span></button>
         <button title="添加棋子" aria-pressed={panel === 'add'} onClick={() => toggle('add')}><Plus /><span>棋子</span></button>
-        <button title="战争迷雾" aria-pressed={panel === 'fog'} onClick={() => toggle('fog')}><CloudFog /><span>迷雾</span></button>
+        {viewStyle === 'canvas' && (
+          <button title="战争迷雾" aria-pressed={panel === 'fog'} onClick={() => toggle('fog')}><CloudFog /><span>迷雾</span></button>
+        )}
       </>}
     </div>
-    {gm && (panel || token) && <div className={'map-tools map-controls justify-center' +
-      (token ? ' absolute top-11 left-2 max-w-[calc(100%-1rem)] z-10 rounded-md shadow' : '')}>
+    {gm && (panel || (viewStyle === 'canvas' && token)) && <div className={'map-tools map-controls justify-center' +
+      (viewStyle === 'canvas' && token ? ' absolute top-11 left-2 max-w-[calc(100%-1rem)] z-10 rounded-md shadow' : '')}>
       {panel === 'grid' && <GridForm board={board} blank={() => void newBoard()}
         save={async grid => {
           const { assetId, width, height } = board;
@@ -206,7 +260,7 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
         <button disabled={busy || !fog.length} onClick={() => updateFog(fog.slice(0, -1))}>撤一步</button>
         <button disabled={busy || !fog.length} onClick={() => updateFog([])}>清除迷雾</button>
       </>}
-      {token && <>
+      {viewStyle === 'canvas' && token && <>
         <strong className="max-w-32">{token.label}</strong>
         <button disabled={busy} title={token.hidden ? '公开棋子' : '隐藏棋子'}
           onClick={() => mapCommand('UPSERT_MAP_TOKEN', { ...token, hidden: !token.hidden })}>
@@ -220,9 +274,138 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
       </>}
       <button title="关闭工具" onClick={() => switchTool('move')}><X /></button>
     </div>}
-    <MapCanvas key={board.assetId ?? 'grid'} campaignId={state.campaign.id} branchId={state.activeBranch.id}
-      board={board} actors={investigators} gm={gm} actorId={actorId} tool={tool} snap={snap}
-      selected={selected} select={id => { setSelected(id); setPanel(undefined); }}
-      polygon={polygon} addFog={addFog} />
+    {viewStyle === 'list' ? (
+      <div className="flex-1 overflow-y-auto bg-[var(--bg-app)]/70 p-2.5 space-y-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[var(--text-muted)]">
+          <span>
+            精简站位 / 距离列表 · 每格 {board.grid.unitScale} {board.grid.unitLabel}
+            {anchorToken ? ` · 测距基准：${anchorToken.label}` : ''}
+          </span>
+          <button
+            type="button"
+            onClick={() => setViewStyle('canvas')}
+            className="text-[var(--accent)] hover:underline cursor-pointer shrink-0"
+          >
+            展开 2D 画布
+          </button>
+        </div>
+        {board.tokens.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg-panel)]/70 p-4 text-center text-[var(--text-muted)]">
+            当前地图尚未放置棋子{gm ? '，可点上方「导入」或「棋子」添加。' : '，等待主持人布置站位。'}
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            {board.tokens.map((t) => {
+              const isAnchor = anchorToken?.id === t.id;
+              const canMoveToken = gm || (t.kind === 'pc' && !t.locked && Boolean(actorId && t.actorId === actorId));
+              return (
+                <div
+                  key={t.id}
+                  onClick={() => setSelected(t.id)}
+                  className={`rounded-xl border px-2.5 py-2 bg-[var(--bg-panel)] flex flex-wrap items-center justify-between gap-2 cursor-pointer ${
+                    isAnchor ? 'border-[var(--accent)] bg-[var(--accent-soft)]/25' : 'border-[var(--border)]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-3 h-3 rounded-full shrink-0 border border-white/30"
+                      style={{ backgroundColor: t.color }}
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-semibold text-[var(--text-main)] truncate max-w-[140px]">
+                          {t.label}
+                        </span>
+                        <span className="px-1.5 py-0.2 rounded bg-[var(--bg-elevated)] border border-[var(--border)] text-[10px] text-[var(--text-muted)]">
+                          {kindLabel[t.kind]}
+                        </span>
+                        {t.hidden && (
+                          <span className="px-1.5 py-0.2 rounded bg-[var(--warning)]/15 text-[var(--warning)] text-[10px]">
+                            仅 KP
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-mono text-[10px] text-[var(--text-muted)] mt-0.5">
+                        格位 {toGridCoords(t)}
+                        {anchorToken && !isAnchor ? ` · 距「${anchorToken.label}」约 ${formatDistance(anchorToken, t)}` : ' · 当前测距基准'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    {canMoveToken && (
+                      <div className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-0.5">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={`将 ${t.label} 向上移动一格`}
+                          onClick={() => stepToken(t, 0, -1)}
+                          className="w-11 h-11 sm:w-7 sm:h-7 rounded flex items-center justify-center hover:bg-[var(--bg-panel)]"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={`将 ${t.label} 向下移动一格`}
+                          onClick={() => stepToken(t, 0, 1)}
+                          className="w-11 h-11 sm:w-7 sm:h-7 rounded flex items-center justify-center hover:bg-[var(--bg-panel)]"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={`将 ${t.label} 向左移动一格`}
+                          onClick={() => stepToken(t, -1, 0)}
+                          className="w-11 h-11 sm:w-7 sm:h-7 rounded flex items-center justify-center hover:bg-[var(--bg-panel)]"
+                        >
+                          <ArrowLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={`将 ${t.label} 向右移动一格`}
+                          onClick={() => stepToken(t, 1, 0)}
+                          className="w-11 h-11 sm:w-7 sm:h-7 rounded flex items-center justify-center hover:bg-[var(--bg-panel)]"
+                        >
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                    {gm && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          title={t.hidden ? '公开棋子' : '隐藏棋子'}
+                          onClick={() => void mapCommand('UPSERT_MAP_TOKEN', { ...t, hidden: !t.hidden })}
+                          className="w-11 h-11 sm:w-7 sm:h-7 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] flex items-center justify-center"
+                        >
+                          {t.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          title="移除棋子"
+                          onClick={() => void mapCommand('REMOVE_MAP_TOKEN', { id: t.id })}
+                          className="w-11 h-11 sm:w-7 sm:h-7 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--danger)] flex items-center justify-center"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    ) : (
+      <MapCanvas key={board.assetId ?? 'grid'} campaignId={state.campaign.id} branchId={state.activeBranch.id}
+        board={board} actors={investigators} gm={gm} actorId={actorId} tool={tool} snap={snap}
+        selected={selected} select={id => { setSelected(id); setPanel(undefined); }}
+        polygon={polygon} addFog={addFog} />
+    )}
   </section>;
 }

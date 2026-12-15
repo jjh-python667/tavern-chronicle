@@ -199,9 +199,10 @@ describe('Package C gameplay core: bestiary enemies & deterministic session reca
     expect(recap.totals.healingDone).toBe(3);
     expect(recap.totals.sanLost).toBe(5);
     expect(recap.totals.luckBurned).toBe(6);
-    expect(recap.awards.some((a) => a.title === '全场骰神' && a.actorName === '沈岚')).toBe(true);
-    expect(recap.awards.some((a) => a.title === '非酋喜剧人' && a.actorName === '周衡')).toBe(true);
-    expect(recap.awards.some((a) => a.title === '战地天使' && a.actorName === '周衡')).toBe(true);
+    expect(recap.awards.some((a) => a.title === '天选之子' && a.actorName === '沈岚')).toBe(true);
+    expect(recap.awards.some((a) => a.title === '厄运磁铁' && a.actorName === '周衡')).toBe(true);
+    expect(recap.awards.some((a) => a.title === '最佳搭档' && a.actorName === '周衡')).toBe(true);
+    expect(new Set(recap.awards.map((a) => a.title)).size).toBe(recap.awards.length);
     expect(JSON.stringify(recap)).not.toContain('SECRET_LEAK');
     expect(JSON.stringify(recap)).not.toContain('DO_NOT_SHOW');
   });

@@ -18,7 +18,9 @@ import type {
   ContextTelemetry,
   DiceSource,
   DiscoveredClue,
+  GameEvent,
   HandoutRecord,
+  LlmSettings,
   Narration,
   PublicLocationNode,
   Revision
@@ -26,13 +28,70 @@ import type {
 import { ForbiddenError, NotFoundError, Repository, RevisionConflictError, ValidationFailedError } from '../db/repository.js';
 import type { IntentProposal, LlmAdapter } from '../llm/adapter.js';
 import { stripThinkTags } from '../llm/adapter.js';
-import { prepareIntent, type Consequence } from './intent.js';
+import { canSkipRedundantJudgeCall, prepareIntent, type Consequence } from './intent.js';
 import { resolveAdapters } from '../llm/factory.js';
 import type { RealtimeHub } from '../realtime/hub.js';
 
 export interface SsePacket {
-  event: 'adjudicated' | 'narration_delta' | 'done' | 'error';
+  event: 'stage' | 'adjudicated' | 'narration_delta' | 'done' | 'error';
   data: unknown;
+}
+
+export interface TurnOrchestratorOptions {
+  judgeTimeoutMs?: number;
+  narratorTimeoutMs?: number;
+  summaryTimeoutMs?: number;
+  enableAsyncSummaryForOverride?: boolean;
+}
+
+function createLinkedTimeoutSignal(
+  parentSignal: AbortSignal | undefined,
+  timeoutMs: number
+): { signal: AbortSignal; didTimeout: () => boolean; cleanup: () => void } {
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onParentAbort = () => {
+    controller.abort(parentSignal?.reason ?? new Error('Aborted by host'));
+  };
+
+  if (parentSignal) {
+    if (parentSignal.aborted) {
+      controller.abort(parentSignal.reason ?? new Error('Aborted by host'));
+    } else {
+      parentSignal.addEventListener('abort', onParentAbort, { once: true });
+    }
+  }
+
+  const timer =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort(new Error(`AI 响应超时 (${Math.round(timeoutMs / 1000)}s)`));
+        }, timeoutMs)
+      : null;
+
+  return {
+    signal: controller.signal,
+    didTimeout: () => timedOut && !parentSignal?.aborted,
+    cleanup: () => {
+      if (timer) clearTimeout(timer);
+      parentSignal?.removeEventListener('abort', onParentAbort);
+    }
+  };
+}
+
+function isSingleModelPreset(settings: LlmSettings): boolean {
+  if (settings.provider === 'mock') return false;
+  const hasCustomGmProvider = Boolean(settings.gmIntentProvider && settings.gmIntentProvider !== settings.provider);
+  const hasCustomGmModel = Boolean(
+    settings.gmIntentModel?.trim() && settings.gmIntentModel.trim() !== settings.model.trim()
+  );
+  const hasCustomGmUrl = Boolean(
+    settings.gmIntentBaseUrl?.trim() &&
+      settings.gmIntentBaseUrl.trim().replace(/\/+$/, '') !== settings.baseUrl.trim().replace(/\/+$/, '')
+  );
+  return !hasCustomGmProvider && !hasCustomGmModel && !hasCustomGmUrl;
 }
 
 function escapeHtml(raw: string): string {
@@ -47,13 +106,168 @@ function escapeHtml(raw: string): string {
 export class TurnOrchestrator {
   private readonly lastTelemetryByCampaign = new Map<string, ContextTelemetry>();
   private readonly pendingInitialNarrations = new Map<string, Promise<Narration>>();
+  private readonly pendingCommandCommits = new Map<string, Promise<void>>();
+  private readonly pendingAsyncSummaries = new Map<string, Promise<void>>();
+  private readonly summaryControllers = new Set<AbortController>();
+  private readonly judgeTimeoutMs: number;
+  private readonly narratorTimeoutMs: number;
+  private readonly summaryTimeoutMs: number;
+  private readonly enableAsyncSummaryForOverride: boolean;
+  private closed = false;
 
   constructor(
     private readonly repo: Repository,
     private readonly rng: DiceSource = new LiveDiceSource(),
     private readonly adapterOverride?: { narrator: LlmAdapter; gmIntent: LlmAdapter },
-    private readonly hub?: RealtimeHub
-  ) {}
+    private readonly hub?: RealtimeHub,
+    options?: TurnOrchestratorOptions
+  ) {
+    this.judgeTimeoutMs = options?.judgeTimeoutMs ?? 25_000;
+    this.narratorTimeoutMs = options?.narratorTimeoutMs ?? 90_000;
+    this.summaryTimeoutMs = options?.summaryTimeoutMs ?? 15_000;
+    this.enableAsyncSummaryForOverride = Boolean(options?.enableAsyncSummaryForOverride);
+  }
+
+  close(): void {
+    this.closed = true;
+    for (const ctrl of this.summaryControllers) {
+      try {
+        ctrl.abort();
+      } catch {
+        // ignore abort errors during shutdown
+      }
+    }
+    this.summaryControllers.clear();
+  }
+
+  async waitForPendingAsyncSummaries(): Promise<void> {
+    await Promise.allSettled(Array.from(this.pendingAsyncSummaries.values()));
+  }
+
+  private resolveActiveAsyncSummary(
+    branchId: string,
+    ancestry: Revision[],
+    allEvents: GameEvent[]
+  ): string | null {
+    const cached = this.repo.getBranchMemorySummary(branchId);
+    if (!cached || !cached.summaryText.trim()) return null;
+    const revById = new Map(ancestry.map((r) => [r.id, r]));
+    // Strict fork/rewind isolation: cached summary MUST belong to current ancestry
+    if (!revById.has(cached.anchorRevisionId)) return null;
+    // Respect newer explicit/manual SUMMARY_UPDATED events on this ancestry
+    for (const ev of allEvents) {
+      if (ev.eventType === 'SUMMARY_UPDATED') {
+        const rev = revById.get(ev.revisionId);
+        if (rev && rev.seqNo > cached.anchorSeqNo) {
+          return null;
+        }
+      }
+    }
+    return cached.summaryText;
+  }
+
+  /**
+   * Fires a strictly non-blocking background summary condensation after a turn finishes.
+   * Never delays first-token latency, never mutates branch headRevisionId, and feeds ONLY
+   * public_narrator-projected state & public events. Errors/timeouts safely preserve rollingDigest.
+   */
+  private scheduleAsyncSummaryIfNeeded(params: {
+    campaignId: string;
+    branchId: string;
+    anchorRevision: Revision;
+    round: number;
+    settings: LlmSettings;
+    adapters: { narrator: LlmAdapter; gmIntent: LlmAdapter };
+  }): void {
+    if (this.closed) return;
+    const interval = params.settings.autoSummaryInterval ?? 0;
+    if (interval <= 0 || params.round <= 0 || params.round % interval !== 0) return;
+    const allowForRealLlm = !this.adapterOverride && params.settings.provider !== 'mock';
+    if (!allowForRealLlm && !this.enableAsyncSummaryForOverride) return;
+    if (this.pendingAsyncSummaries.has(params.branchId)) return;
+
+    const controller = new AbortController();
+    this.summaryControllers.add(controller);
+
+    const task = (async () => {
+      const timeoutGuard = createLinkedTimeoutSignal(controller.signal, this.summaryTimeoutMs);
+      try {
+        const campaign = this.repo.getCampaign(params.campaignId);
+        if (!campaign || this.closed) return;
+        const characterCard = this.repo.getCharacter(campaign.characterId);
+        const loreEntries = this.repo.getLoreEntries(campaign.id);
+        const { ancestry, state, allEvents } = this.repo.reconstructStateAtRevision(
+          campaign,
+          params.anchorRevision.id
+        );
+        const narMap = this.buildNarrationMap(params.branchId, ancestry);
+
+        // Strictly isolated public_narrator view: zero GM secrets, zero /rh, zero private whispers
+        const ctx = assembleContext({
+          campaign,
+          projectedState: projectWorldStateForAudience(state, 'public_narrator'),
+          revisionChain: ancestry,
+          allAncestryEvents: allEvents,
+          activeNarrationsByRevision: narMap,
+          loreEntries,
+          characterCard,
+          audience: 'public_narrator',
+          purpose: 'narrate',
+          tokenLimit: Math.min(params.settings.contextWindowTokens, 8192),
+          maxOutputTokens: Math.min(320, params.settings.maxOutputTokens),
+          latestUserInput:
+            '[后台记忆压缩任务] 请将以上已公开的剧情进展、已确认线索、关键 NPC 互动与未解悬念浓缩为 120~220 字的客观中文前情摘要（严禁编造或剧透未公开信息，不要复述属性数值）。'
+        });
+
+        const summaryAdapter = isSingleModelPreset(params.settings)
+          ? params.adapters.narrator
+          : params.adapters.gmIntent;
+        const raw = await summaryAdapter.streamNarration(
+          {
+            messages: ctx.messages,
+            temperature: 0.3,
+            maxTokens: Math.min(320, params.settings.maxOutputTokens),
+            swipeIndex: 0,
+            mode: campaign.mode,
+            signal: timeoutGuard.signal
+          },
+          () => {}
+        );
+        if (this.closed || timeoutGuard.signal.aborted) return;
+        const clean = stripThinkTags(raw).trim();
+        if (clean) {
+          this.repo.upsertBranchMemorySummary({
+            branchId: params.branchId,
+            campaignId: params.campaignId,
+            anchorRevisionId: params.anchorRevision.id,
+            anchorSeqNo: params.anchorRevision.seqNo,
+            summaryText: clean
+          });
+        }
+      } catch {
+        // Safe fallback: swallow async summary failures so deterministic rollingDigest remains intact
+      } finally {
+        timeoutGuard.cleanup();
+        this.summaryControllers.delete(controller);
+        this.pendingAsyncSummaries.delete(params.branchId);
+      }
+    })();
+
+    this.pendingAsyncSummaries.set(params.branchId, task);
+  }
+
+  private setTelemetry(campaignId: string, telemetry: ContextTelemetry): void {
+    this.lastTelemetryByCampaign.delete(campaignId);
+    this.lastTelemetryByCampaign.set(campaignId, telemetry);
+    if (this.lastTelemetryByCampaign.size > 50) {
+      const oldest = this.lastTelemetryByCampaign.keys().next().value;
+      if (oldest !== undefined) this.lastTelemetryByCampaign.delete(oldest);
+    }
+  }
+
+  purgeCampaign(campaignId: string): void {
+    this.lastTelemetryByCampaign.delete(campaignId);
+  }
 
   getLastTelemetry(campaignId: string): ContextTelemetry | null {
     return this.lastTelemetryByCampaign.get(campaignId) ?? null;
@@ -80,9 +294,11 @@ export class TurnOrchestrator {
       branchId: string;
       expectedRevisionId: string;
       commandId?: string;
+      actionIdUsed?: boolean;
       input?: string;
       callerSeatId?: string;
       isGmAuthorized?: boolean;
+      actingActorId?: string;
       beginnerMode?: boolean;
       signal?: AbortSignal;
       directCommand?: {
@@ -119,37 +335,82 @@ export class TurnOrchestrator {
     const loreEntries = this.repo.getLoreEntries(campaign.id);
 
     const { ancestry, state, allEvents } = this.repo.reconstructStateAtRevision(campaign, branch.headRevisionId);
+    // Only an authenticated host may speak or roll for a different investigator.
+    const selected = params.isGmAuthorized && !params.directCommand && params.actingActorId
+      ? state.investigators[params.actingActorId] : undefined;
+    if (params.isGmAuthorized && !params.directCommand && params.actingActorId && (!selected?.id || selected.isEnemy)) {
+      throw new ValidationFailedError('请选择可操作的队伍角色');
+    }
     const defaultActorId =
-      actingSeat.actorId ?? (callerIsPlayerSeat ? actingSeat.id : Object.keys(state.investigators)[0] ?? actingSeat.id);
-    const actingActorName = actingSeat.claimedBy || actingSeat.name;
+      selected?.id ?? actingSeat.actorId ?? (callerIsPlayerSeat ? actingSeat.id : Object.keys(state.investigators)[0] ?? actingSeat.id);
+    const actingActorName = selected?.name || actingSeat.claimedBy || actingSeat.name;
     const totalCampaignRevs = this.repo.getAllCampaignRevisionsCount(campaign.id);
     const excludedCrossBranchCount = Math.max(0, totalCampaignRevs - ancestry.length);
 
     let effects: Consequence[] = [];
     let actionType: ActionType;
     let payload: Record<string, unknown>;
-    let seatId = actingSeat.id;
+    let seatId = selected ? gmSeat.id : actingSeat.id;
     let usedPath: 'ai_gm_two_phase' | 'fast_direct' = 'fast_direct';
 
-    const existingCommandRec = params.commandId ? this.repo.getCommandRecord(params.commandId) : null;
-    if (existingCommandRec) {
-      if (
-        existingCommandRec.campaignId !== campaign.id ||
-        existingCommandRec.branchId !== branch.id ||
-        existingCommandRec.expectedRevisionId !== params.expectedRevisionId
-      ) {
-        throw new RevisionConflictError(`commandId ${params.commandId} 与已提交命令上下文不一致`);
+    // Single-flight guard across intent proposal + atomic SQLite commit for identical action_id/commandId
+    const flightKey = params.commandId
+      ? `${campaign.id}:${branch.id}:${actingSeat.id}:${params.commandId}`
+      : null;
+    if (flightKey) {
+      const inFlightCommit = this.pendingCommandCommits.get(flightKey);
+      if (inFlightCommit) await inFlightCommit;
+    }
+
+    let resolveCommitGate: (() => void) | null = null;
+    let rejectCommitGate: ((err: unknown) => void) | null = null;
+    let ownsCommitGate = false;
+    const ensureCommitGate = () => {
+      if (!flightKey || ownsCommitGate) return;
+      ownsCommitGate = true;
+      const gate = new Promise<void>((res, rej) => {
+        resolveCommitGate = res;
+        rejectCommitGate = rej;
+      });
+      // Prevent unhandled rejection warning if no follower awaits this gate
+      gate.catch(() => {});
+      this.pendingCommandCommits.set(flightKey, gate);
+    };
+    const releaseCommitGate = (err?: unknown) => {
+      if (!ownsCommitGate || !flightKey) return;
+      ownsCommitGate = false;
+      this.pendingCommandCommits.delete(flightKey);
+      if (err !== undefined) {
+        rejectCommitGate?.(err);
+      } else {
+        resolveCommitGate?.();
       }
-      if (
-        callerIsPlayerSeat &&
-        existingCommandRec.seatId !== actingSeat.id
-      ) {
-        throw new ForbiddenError('无权访问其他席位的命令记录');
-      }
-      actionType = existingCommandRec.actionType as ActionType;
-      payload = {};
-      seatId = existingCommandRec.seatId;
-    } else if (params.directCommand) {
+      resolveCommitGate = null;
+      rejectCommitGate = null;
+    };
+
+    let commitRes: ReturnType<Repository['commitCommandAtomic']>;
+    try {
+      const existingCommandRec = params.commandId ? this.repo.getCommandRecord(params.commandId) : null;
+      if (existingCommandRec) {
+        if (
+          existingCommandRec.campaignId !== campaign.id ||
+          existingCommandRec.branchId !== branch.id ||
+          (!params.actionIdUsed && existingCommandRec.expectedRevisionId !== params.expectedRevisionId)
+        ) {
+          throw new RevisionConflictError(`commandId ${params.commandId} 与已提交命令上下文不一致`);
+        }
+        if (
+          callerIsPlayerSeat &&
+          existingCommandRec.seatId !== actingSeat.id
+        ) {
+          throw new ForbiddenError('无权访问其他席位的命令记录');
+        }
+        actionType = existingCommandRec.actionType as ActionType;
+        payload = {};
+        seatId = existingCommandRec.seatId;
+      } else if (params.directCommand) {
+        ensureCommitGate();
       actionType = params.directCommand.actionType;
       payload = { ...params.directCommand.payload };
       if (params.directCommand.seatRole === 'gm' || (isMapAction(actionType) && params.isGmAuthorized)) {
@@ -172,7 +433,9 @@ export class TurnOrchestrator {
             'UPDATE_SUMMARY',
             'ADVANCE_CLOCK',
             'UPDATE_NPC_ATTITUDE',
-            'DRAW_DESTINY'
+            'DRAW_DESTINY',
+            'REVEAL_DESTINY_EVENT',
+            'NUDGE_OMEN'
           ].includes(actionType)
         ) {
           throw new ForbiddenError(`玩家席位无权直接执行 ${actionType}`);
@@ -191,7 +454,11 @@ export class TurnOrchestrator {
           'REMOVE_ITEM',
           'UPDATE_INVESTIGATOR',
           'BURN_LUCK',
-          'SPEND_MOMENTUM'
+          'SPEND_MOMENTUM',
+          'RESOLVE_DESTINY_CHOICE',
+          'INTERVENE_DESTINY',
+          'USE_ITEM',
+          'SUBMIT_DEDUCTION'
         ].includes(actionType)
       ) {
         if (callerIsPlayerSeat || !payload.actorId) {
@@ -235,6 +502,7 @@ export class TurnOrchestrator {
         payload.targetName = targetSeat.name;
       }
     } else {
+      ensureCommitGate();
       const rawText = (params.input ?? '').trim();
       if (!rawText) throw new ValidationFailedError('行动内容不能为空');
       const parsed = parseSlashCommand(rawText, defaultActorId, campaign.rulesetPackId);
@@ -255,83 +523,122 @@ export class TurnOrchestrator {
         payload = { actorId: defaultActorId, actorName: actingActorName, text: parsed.text };
       } else {
         // Path A: Natural language AI-GM Two-Phase Intent Proposal (GM audience)
-        usedPath = 'ai_gm_two_phase';
-        const narMap = this.buildNarrationMap(branch.id, ancestry);
         const intent = prepareIntent(characterCard, loreEntries, state, defaultActorId, parsed.text);
-        const gmCtx = assembleContext({
-          intentInstruction: intent.instruction,
-          campaign,
-          projectedState: state,
-          revisionChain: ancestry,
-          allAncestryEvents: allEvents,
-          activeNarrationsByRevision: narMap,
-          loreEntries,
-          characterCard,
-          audience: 'gm',
-          purpose: 'intent',
-          tokenLimit: settings.contextWindowTokens,
-          maxOutputTokens: Math.min(512, settings.maxOutputTokens),
-          latestUserInput: parsed.text,
-          userPersonaName: settings.userPersonaName,
-          userPersonaDesc: settings.userPersonaDesc,
-          excludedCrossBranchCount
+        const skipJudge = canSkipRedundantJudgeCall({
+          isSingleModel: isSingleModelPreset(settings),
+          hasAdapterOverride: Boolean(this.adapterOverride),
+          hasLockedClues: intent.lockedClues.length > 0,
+          hasDestination: Boolean(intent.destination),
+          userInput: parsed.text
         });
 
-        let proposal: IntentProposal;
-        try {
-          proposal = await adapters.gmIntent.proposeIntent({
-            messages: gmCtx.messages,
-            actorId: defaultActorId,
-            availableSkills: intent.availableSkills,
-            lockedClues: intent.lockedClues,
-            destination: intent.destination,
-            signal: params.signal,
-            userInput: parsed.text,
-            temperature: settings.temperature,
-            maxTokens: settings.maxOutputTokens
-          });
-        } catch (err) {
-          if (params.signal?.aborted) throw err;
-          proposal = {
-            actionType: 'SPEAK',
-            payload: { actorId: defaultActorId, text: parsed.text }
-          };
-        }
-
-        params.signal?.throwIfAborted();
-        if (callerIsPlayerSeat && this.repo.getCampaign(campaign.id)?.activeBranchId !== branch.id) {
-          throw new RevisionConflictError('主持人已切换时间线，请刷新后重试');
-        }
-        const result = intent.resolve(proposal);
-        if (proposal.actionType === 'ATTEMPT_CHECK' && intent.availableSkills.includes(result.skill)) {
-          actionType = 'ATTEMPT_CHECK';
-          payload = { actorId: defaultActorId, skillName: result.skill, difficulty: result.difficulty, reason: parsed.text };
-          effects = result.effects;
-        } else if (proposal.actionType === 'SAN_CHECK' && campaign.rulesetPackId === 'coc7e-subset') {
-          actionType = 'SAN_CHECK';
-          payload = { actorId: defaultActorId, successLoss: '0', failureLoss: result.failureLoss ?? '1d6', reason: parsed.text };
-          effects = result.effects;
-        } else {
+        if (skipJudge) {
           actionType = 'SPEAK';
           payload = { actorId: defaultActorId, actorName: actingActorName, text: parsed.text };
-          if (proposal.actionType === 'REVEAL_CLUE' || proposal.actionType === 'SPEAK') effects = result.effects;
+        } else {
+          usedPath = 'ai_gm_two_phase';
+          const judgeLabel = '判定规则与检定条件中…';
+          emit({ event: 'stage', data: { stage: 'judging', label: judgeLabel } });
+          this.hub?.broadcastStageStatus(campaign.id, branch.id, 'judging', judgeLabel);
+
+          const narMap = this.buildNarrationMap(branch.id, ancestry);
+          const asyncSummary = this.resolveActiveAsyncSummary(branch.id, ancestry, allEvents);
+          const gmCtx = assembleContext({
+            intentInstruction: intent.instruction,
+            campaign,
+            projectedState: state,
+            revisionChain: ancestry,
+            allAncestryEvents: allEvents,
+            activeNarrationsByRevision: narMap,
+            loreEntries,
+            characterCard,
+            audience: 'gm',
+            purpose: 'intent',
+            tokenLimit: settings.contextWindowTokens,
+            maxOutputTokens: Math.min(256, settings.maxOutputTokens),
+            latestUserInput: parsed.text,
+            userPersonaName: settings.userPersonaName,
+            userPersonaDesc: settings.userPersonaDesc,
+            asyncRollingSummary: asyncSummary,
+            excludedCrossBranchCount
+          });
+
+          let proposal: IntentProposal;
+          const judgeGuard = createLinkedTimeoutSignal(params.signal, this.judgeTimeoutMs);
+          try {
+            const judgePromise = adapters.gmIntent.proposeIntent({
+              messages: gmCtx.messages,
+              actorId: defaultActorId,
+              availableSkills: intent.availableSkills,
+              lockedClues: intent.lockedClues,
+              destination: intent.destination,
+              signal: judgeGuard.signal,
+              userInput: parsed.text,
+              temperature: settings.temperature,
+              maxTokens: Math.min(256, settings.maxOutputTokens)
+            });
+            // Settle even if a third-party adapter ignores its abort signal.
+            proposal = await Promise.race([
+              judgePromise,
+              new Promise<never>((_, reject) => {
+                const signal = judgeGuard.signal;
+                signal.throwIfAborted();
+                signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+              })
+            ]);
+          } catch (err) {
+            if (params.signal?.aborted) throw err;
+            proposal = {
+              actionType: 'SPEAK',
+              payload: { actorId: defaultActorId, text: parsed.text }
+            };
+          } finally {
+            judgeGuard.cleanup();
+          }
+
+          params.signal?.throwIfAborted();
+          if (callerIsPlayerSeat && this.repo.getCampaign(campaign.id)?.activeBranchId !== branch.id) {
+            throw new RevisionConflictError('主持人已切换时间线，请刷新后重试');
+          }
+          const result = intent.resolve(proposal);
+          if (proposal.actionType === 'ATTEMPT_CHECK' && intent.availableSkills.includes(result.skill)) {
+            actionType = 'ATTEMPT_CHECK';
+            payload = { actorId: defaultActorId, skillName: result.skill, difficulty: result.difficulty, reason: parsed.text };
+            effects = result.effects;
+          } else if (proposal.actionType === 'SAN_CHECK' && campaign.rulesetPackId === 'coc7e-subset') {
+            actionType = 'SAN_CHECK';
+            payload = { actorId: defaultActorId, successLoss: '0', failureLoss: result.failureLoss ?? '1d6', reason: parsed.text };
+            effects = result.effects;
+          } else {
+            actionType = 'SPEAK';
+            payload = { actorId: defaultActorId, actorName: actingActorName, text: parsed.text };
+            if (proposal.actionType === 'REVEAL_CLUE' || proposal.actionType === 'SPEAK') effects = result.effects;
+          }
         }
       }
     }
 
-    const commandId = params.commandId || `cmd_${randomUUID().slice(0, 12)}`;
-    const cmd: Command = {
-      commandId,
-      campaignId: campaign.id,
-      branchId: branch.id,
-      expectedRevisionId: params.expectedRevisionId,
-      seatId,
-      actionType,
-      payload
-    };
+      const commandId = params.commandId || `cmd_${randomUUID().slice(0, 12)}`;
+      const cmd: Command = {
+        commandId,
+        campaignId: campaign.id,
+        branchId: branch.id,
+        expectedRevisionId: existingCommandRec?.expectedRevisionId ?? params.expectedRevisionId,
+        seatId,
+        actionType,
+        payload
+      };
 
-    // Short atomic SQLite transaction (never holds DB lock across LLM streaming!)
-    const commitRes = this.repo.commitCommandAtomic(cmd, this.rng, effects);
+      // Short atomic SQLite transaction (never holds DB lock across LLM streaming!)
+      commitRes = this.repo.commitCommandAtomic(cmd, this.rng, effects);
+      releaseCommitGate();
+    } catch (err) {
+      releaseCommitGate(err);
+      if (usedPath === 'ai_gm_two_phase') {
+        this.hub?.broadcastStageStatus(campaign.id, branch.id, 'idle');
+      }
+      throw err;
+    }
     const responseAudience = isMapAction(actionType) && params.isGmAuthorized && params.directCommand?.seatRole === 'gm'
       ? 'gm' : 'player';
     const { visible: publicCommittedEvents } = filterEventsByAudience(
@@ -383,12 +690,16 @@ export class TurnOrchestrator {
       'ADVANCE_CLOCK',
       'UPDATE_NPC_ATTITUDE',
       'DRAW_DESTINY',
-      'SPEND_MOMENTUM'
+      'SPEND_MOMENTUM',
+      'NUDGE_OMEN'
     ].includes(actionType);
     const skipAiNarratorForHumanGm =
       campaign.mode === 'human_gm';
 
     if (isSecretOnly || isScopedOnly || isTabletopStateOp || skipAiNarratorForHumanGm) {
+      if (usedPath === 'ai_gm_two_phase') {
+        this.hub?.broadcastStageStatus(campaign.id, branch.id, 'idle');
+      }
       if (!commitRes.idempotentHit) {
         const targetSeatId = isScopedOnly ? (commitRes.events[0].visibleSeatId ?? null) : null;
         if (!isSecretOnly) {
@@ -452,6 +763,12 @@ export class TurnOrchestrator {
     const updatedAncestry = this.repo.getRevisionAncestry(campaign.id, commitRes.revision.id);
     const updatedEvents = this.repo.getEventsForRevisions(updatedAncestry.map((r) => r.id));
     const narMap = this.buildNarrationMap(branch.id, updatedAncestry);
+    const activeAsyncSummary = this.resolveActiveAsyncSummary(branch.id, updatedAncestry, updatedEvents);
+
+    const narratingLabel =
+      campaign.rulesetPackId === 'dnd5e-subset' ? '地下城主组织语言中…' : '守密人组织语言中…';
+    emit({ event: 'stage', data: { stage: 'narrating', label: narratingLabel } });
+    this.hub?.broadcastStageStatus(campaign.id, branch.id, 'narrating', narratingLabel);
 
     const narratorCtx = assembleContext({
       campaign,
@@ -469,12 +786,16 @@ export class TurnOrchestrator {
       userPersonaName: settings.userPersonaName,
       userPersonaDesc: settings.userPersonaDesc,
       beginnerMode: params.beginnerMode,
+      narrationLength: settings.narrationLength,
+      narrationTone: settings.narrationTone,
+      asyncRollingSummary: activeAsyncSummary,
       excludedCrossBranchCount
     });
-    this.lastTelemetryByCampaign.set(campaign.id, narratorCtx.telemetry);
+    this.setTelemetry(campaign.id, narratorCtx.telemetry);
 
     const generationPromise = (async (): Promise<Narration> => {
       let streamedSoFar = '';
+      const narGuard = createLinkedTimeoutSignal(params.signal, this.narratorTimeoutMs);
       try {
         const content = await adapters.narrator.streamNarration(
           {
@@ -487,7 +808,7 @@ export class TurnOrchestrator {
             includeReasoning: true,
             swipeIndex: 0,
             mode: campaign.mode,
-            signal: params.signal
+            signal: narGuard.signal
           },
           (delta) => {
             streamedSoFar += delta;
@@ -497,9 +818,15 @@ export class TurnOrchestrator {
         );
         streamedSoFar = content.trim() || streamedSoFar.trim();
       } catch {
-        if (!params.signal?.aborted) {
+        if (narGuard.didTimeout()) {
+          streamedSoFar =
+            streamedSoFar.trim() ||
+            '（AI 响应超时，本轮骰点与状态已安全保存。请用回合菜单点击「重写旁白」重试，无需再次投骰。）';
+        } else if (!params.signal?.aborted) {
           streamedSoFar = '（本轮裁决已保存，旁白连接中断。请用回合菜单重写旁白，无需再次投骰。）';
         }
+      } finally {
+        narGuard.cleanup();
       }
 
       return this.repo.saveInitialNarration({
@@ -520,6 +847,7 @@ export class TurnOrchestrator {
       savedNarration = await generationPromise;
     } finally {
       this.pendingInitialNarrations.delete(commitRes.revision.id);
+      this.hub?.broadcastStageStatus(campaign.id, branch.id, 'idle');
     }
 
     if (this.repo.getCampaign(campaign.id)?.activeBranchId === branch.id) {
@@ -535,6 +863,18 @@ export class TurnOrchestrator {
         telemetry: callerIsPlayerSeat ? null : narratorCtx.telemetry
       }
     });
+
+    // Strictly non-blocking background memory condensation after turn completion
+    if (!params.signal?.aborted) {
+      this.scheduleAsyncSummaryIfNeeded({
+        campaignId: campaign.id,
+        branchId: branch.id,
+        anchorRevision: commitRes.revision,
+        round: commitRes.state.round,
+        settings,
+        adapters
+      });
+    }
   }
 
   /**
@@ -574,6 +914,11 @@ export class TurnOrchestrator {
 
     const existingNarrations = this.repo.getNarrationsForRevision(rev.id);
     const totalCampaignRevs = this.repo.getAllCampaignRevisionsCount(campaign.id);
+    const activeAsyncSummary = this.resolveActiveAsyncSummary(branch.id, ancestry, allEvents);
+
+    const swipeLabel =
+      campaign.rulesetPackId === 'dnd5e-subset' ? '地下城主重写旁白中…' : '守密人重写旁白中…';
+    emit({ event: 'stage', data: { stage: 'narrating', label: swipeLabel } });
 
     const narratorCtx = assembleContext({
       campaign,
@@ -591,11 +936,15 @@ export class TurnOrchestrator {
       userPersonaName: settings.userPersonaName,
       userPersonaDesc: settings.userPersonaDesc,
       beginnerMode: params.beginnerMode,
+      narrationLength: settings.narrationLength,
+      narrationTone: settings.narrationTone,
+      asyncRollingSummary: activeAsyncSummary,
       excludedCrossBranchCount: Math.max(0, totalCampaignRevs - ancestry.length)
     });
-    this.lastTelemetryByCampaign.set(campaign.id, narratorCtx.telemetry);
+    this.setTelemetry(campaign.id, narratorCtx.telemetry);
 
     let streamedSoFar = '';
+    const narGuard = createLinkedTimeoutSignal(params.signal, this.narratorTimeoutMs);
     try {
       const content = await adapters.narrator.streamNarration(
         {
@@ -608,7 +957,7 @@ export class TurnOrchestrator {
           includeReasoning: true,
           swipeIndex: existingNarrations.length,
           mode: campaign.mode,
-          signal: params.signal
+          signal: narGuard.signal
         },
         (delta) => {
           streamedSoFar += delta;
@@ -617,9 +966,14 @@ export class TurnOrchestrator {
       );
       streamedSoFar = content.trim() || streamedSoFar.trim();
     } catch (err) {
+      if (narGuard.didTimeout()) {
+        throw new Error('AI 重写旁白响应超时，请稍后重试');
+      }
       if (!params.signal?.aborted) {
         throw err;
       }
+    } finally {
+      narGuard.cleanup();
     }
 
     const saved = this.repo.attachSwipeNarration({
@@ -676,6 +1030,8 @@ export class TurnOrchestrator {
       purpose: 'narrate',
       tokenLimit: settings.contextWindowTokens,
       maxOutputTokens: settings.maxOutputTokens,
+      narrationLength: settings.narrationLength,
+      narrationTone: settings.narrationTone,
       latestUserInput: `[KP 辅助草稿请求] ${params.instruction.trim() || '请结合当前局势写出下一段给玩家的氛围描写，并建议合适的技能检定（不要直接剧透未触发的秘密）。'}`
     });
 
@@ -966,6 +1322,18 @@ export class TurnOrchestrator {
           visibleSeatId: ev.visibleSeatId ?? null
         });
       }
+      if (ev.eventType === 'DEDUCTION_SOLVED' && typeof ev.payload.unlockClueId === 'string' && ev.payload.unlockClueId) {
+        const cid = ev.payload.unlockClueId;
+        revealedIds.add(cid);
+        if (!visibleClueMap.has(cid) || visibleClueMap.get(cid)?.visibleSeatId) {
+          visibleClueMap.set(cid, {
+            id: cid,
+            title: String(ev.payload.unlockClueTitle || '被推理揭开的线索'),
+            summary: String(ev.payload.unlockClueSummary || ev.payload.summary || ''),
+            visibleSeatId: null
+          });
+        }
+      }
       if (ev.eventType === 'HANDOUT_SHARED' && typeof ev.payload.handoutId === 'string') {
         const hid = ev.payload.handoutId;
         visibleHandoutMap.set(hid, {
@@ -1120,6 +1488,9 @@ export class TurnOrchestrator {
             lines.push(`> 🎲 ${String(p.label ?? '投骰')}：${String(p.notation)} = ${String(p.total)}`);
           } else if (ev.eventType === 'CLUE_REVEALED') {
             lines.push(`> 🔑 **线索**：${String(p.title)} —— ${String(p.summary)}`);
+          } else if (ev.eventType === 'DEDUCTION_SOLVED') {
+            lines.push('> **推理成立**：' + p.title + ' —— ' + p.summary);
+            if (p.unlockClueId) lines.push('> **线索**：' + (p.unlockClueTitle || '被推理揭开的线索') + ' —— ' + (p.unlockClueSummary || p.summary));
           } else if (ev.eventType === 'PRIVATE_MESSAGE_SENT') {
             lines.push(`> 🔒 **私聊** ${String(p.senderName)} → ${String(p.targetName)}：${String(p.text)}`);
           } else if (ev.eventType === 'GM_NARRATION_PUBLISHED') {
@@ -1154,7 +1525,7 @@ export class TurnOrchestrator {
             lines.push(`> ⛺ **休整**：${String(p.actorName)} 完成${p.kind === 'long' ? '长休' : '短休'} (+${String(p.hpRestored ?? 0)} HP)`);
           } else if (ev.eventType === 'SKILLS_GROWN') {
             lines.push(`> 📈 **幕间成长**：${String(p.actorName)} 完成技能成长`);
-          } else if (ev.eventType === 'DESTINY_CARD_DRAWN') {
+          } else if (ev.eventType === 'DESTINY_CARD_DRAWN' || ev.eventType === 'DESTINY_REVEALED') {
             lines.push(`> 🃏 **命运事件卡**：【${String(p.title)}】${String(p.summary ?? '')}`);
           } else if (ev.eventType === 'MOMENTUM_SPENT') {
             lines.push(`> 🔥 **燃放势头**：${String(p.actorName)} 消耗 1 点团队势头（${String(p.purpose ?? '强化检定')}）`);
@@ -1210,6 +1581,10 @@ export class TurnOrchestrator {
           if (ev.eventType === 'CLUE_REVEALED') {
             return `<div class="badge clue">🔑 <b>线索：${escapeHtml(String(p.title))}</b> — ${escapeHtml(String(p.summary))}</div>`;
           }
+          if (ev.eventType === 'DEDUCTION_SOLVED') {
+            const clue = p.unlockClueId ? ' · 线索：' + (p.unlockClueTitle || '被推理揭开的线索') + ' —— ' + (p.unlockClueSummary || p.summary) : '';
+            return '<div class="badge clue">推理成立：' + escapeHtml(String(p.title) + ' —— ' + p.summary + clue) + '</div>';
+          }
           if (ev.eventType === 'PRIVATE_MESSAGE_SENT') {
             return `<div class="badge secret">🔒 私聊 ${escapeHtml(String(p.senderName))} → ${escapeHtml(String(p.targetName))}：${escapeHtml(String(p.text))}</div>`;
           }
@@ -1222,7 +1597,7 @@ export class TurnOrchestrator {
           if (ev.eventType === 'GM_SECRET_RECORDED') {
             return `<div class="badge warn">👁️ GM 秘密：${escapeHtml(String(p.title ?? ''))} ${escapeHtml(String(p.content ?? ''))}</div>`;
           }
-          if (ev.eventType === 'DESTINY_CARD_DRAWN') {
+          if (ev.eventType === 'DESTINY_CARD_DRAWN' || ev.eventType === 'DESTINY_REVEALED') {
             return `<div class="badge warn">🃏 <b>命运事件卡 · ${escapeHtml(String(p.title ?? ''))}</b> — ${escapeHtml(String(p.summary ?? ''))}</div>`;
           }
           if (ev.eventType === 'MOMENTUM_SPENT') {

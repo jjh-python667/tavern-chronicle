@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { dirname, join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
@@ -19,6 +19,7 @@ import {
   LoreEntryInputSchema,
   ModulePackSchema,
   TUTORIAL_MODULE_PACK,
+  classifyLlmConnectionError,
   expandRoleplayMacros,
   generateCoc7eInvestigator,
   generateDnd5eHero,
@@ -26,21 +27,29 @@ import {
   importWorldInfoJson,
   listRulesetPacks,
   parseMarkdownScenario,
+  sanitizeDiagnosticsPayload,
   serializeModuleToMarkdown,
   validateModulePack
 } from '@tavern/core';
 import type { AudienceScope, DiceSource, InvestigatorState, ModulePack } from '@tavern/core';
 import { z } from 'zod';
-import { openSqlite } from './db/connection.js';
+import { checkpointSqlite, openSqlite } from './db/connection.js';
 import { NotFoundError, Repository, RevisionConflictError, ValidationFailedError, ForbiddenError } from './db/repository.js';
 import { initSchema } from './db/schema.js';
 import { ARCHIVE_MAX_COMPRESSED_BYTES, exportCampaignArchive, importCampaignArchive } from './db/archive.js';
-import { TurnOrchestrator, type SsePacket } from './engine/orchestrator.js';
+import { TurnOrchestrator, type SsePacket, type TurnOrchestratorOptions } from './engine/orchestrator.js';
 import { matchesImage } from './image-asset.js';
 import type { LlmAdapter } from './llm/adapter.js';
 import { resolveAdapters } from './llm/factory.js';
-import { RealtimeHub, type RoomConnection } from './realtime/hub.js';
+import { getLlmTransportMetrics } from './llm/resilience.js';
+import { RealtimeHub, type RealtimeHubOptions, type RoomConnection } from './realtime/hub.js';
+import { extractActionId, RoomIdempotencyCache } from './realtime/idempotency.js';
 import { QuickTunnelManager, type TunnelStatus } from './realtime/tunnel.js';
+
+// SQLite command IDs share a global primary key across campaigns and operations.
+function actionCommandId(...scope: string[]): string {
+  return 'action:' + createHash('sha256').update(JSON.stringify(scope)).digest('hex');
+}
 
 export interface RuntimeNetworkState {
   host: string;
@@ -54,8 +63,46 @@ export interface CreateAppOptions {
   rng?: DiceSource;
   adapterOverride?: { narrator: LlmAdapter; gmIntent: LlmAdapter };
   tunnelOverride?: Pick<QuickTunnelManager, 'getStatus' | 'installBinary' | 'start' | 'stop'>;
+  hubOptions?: RealtimeHubOptions;
+  orchestratorOptions?: TurnOrchestratorOptions;
+  joinRateLimitPerMin?: number;
   gmToken?: string;
   runtimeInfo?: RuntimeNetworkState;
+}
+
+class SlidingRateLimiter {
+  private readonly buckets = new Map<string, number[]>();
+
+  consume(key: string, limit: number, windowMs = 60_000): { allowed: boolean; retryAfterSec: number } {
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const prev = this.buckets.get(key) ?? [];
+    const recent = prev.filter((ts) => ts > cutoff);
+    if (recent.length >= limit) {
+      const oldest = recent[0] ?? now;
+      const retryAfterSec = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+      this.buckets.set(key, recent);
+      return { allowed: false, retryAfterSec };
+    }
+    recent.push(now);
+    this.buckets.set(key, recent);
+    if (this.buckets.size > 500) {
+      const oldestKey = this.buckets.keys().next().value;
+      if (oldestKey !== undefined) this.buckets.delete(oldestKey);
+    }
+    return { allowed: true, retryAfterSec: 0 };
+  }
+}
+
+class RateLimitError extends Error {
+  readonly statusCode = 429;
+  constructor(
+    message: string,
+    public readonly retryAfterSec: number
+  ) {
+    super(message);
+    this.name = 'RateLimitError';
+  }
 }
 
 class AuthError extends Error {
@@ -178,10 +225,19 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   const repo = new Repository(db, options.rng);
   repo.ensureDemoSeed();
 
-  const hub = new RealtimeHub();
+  const hub = new RealtimeHub(options.hubOptions);
+  const httpIdempotency = new RoomIdempotencyCache<unknown>();
+  const joinLimiter = new SlidingRateLimiter();
+  const startedAtMs = Date.now();
   const tunnelDataDir = options.dbPath === ':memory:' ? process.cwd() : dirname(options.dbPath);
   const tunnel = options.tunnelOverride ?? new QuickTunnelManager(tunnelDataDir);
-  const orchestrator = new TurnOrchestrator(repo, options.rng, options.adapterOverride, hub);
+  const orchestrator = new TurnOrchestrator(
+    repo,
+    options.rng,
+    options.adapterOverride,
+    hub,
+    options.orchestratorOptions
+  );
   const app = Fastify({ logger: false, bodyLimit: 12 * 1024 * 1024 });
 
   const staticUiReady = Boolean(options.staticDir && existsSync(join(options.staticDir, 'index.html')));
@@ -199,7 +255,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       cb(null, {
         origin: isAllowedOrigin(origin, hostHeader),
         methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-        allowedHeaders: ['Content-Type', 'x-seat-token', 'x-gm-token']
+        allowedHeaders: ['Content-Type', 'x-seat-token', 'x-gm-token', 'x-action-id']
       });
     }
   });
@@ -211,6 +267,13 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     if (origin && !isAllowedOrigin(origin, hostHeader)) {
       return reply.status(403).send({ error: `拒绝未授权跨域请求 Origin: ${origin}` });
     }
+  });
+
+  app.addHook('onSend', async (_req, reply, payload) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'no-referrer');
+    reply.header('X-Frame-Options', 'SAMEORIGIN');
+    return payload;
   });
 
   function resolveCaller(
@@ -274,6 +337,10 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   }
 
   app.setErrorHandler((err, _req, reply) => {
+    if (err instanceof RateLimitError) {
+      reply.header('Retry-After', String(err.retryAfterSec));
+      return reply.status(429).send({ error: err.message });
+    }
     if (
       err instanceof AuthError ||
       err instanceof ForbiddenError ||
@@ -296,10 +363,24 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
   app.get('/api/health', async () => ({
     ok: true,
-    version: '0.2.0',
+    version: '1.2.0',
+    uptimeSec: Math.round((Date.now() - startedAtMs) / 1000),
     sqliteWal: true,
     rulesets: listRulesetPacks().map((r) => r.manifest)
   }));
+
+  app.get('/api/health/metrics', async (req) => {
+    assertHost(req);
+    return {
+      ok: true,
+      uptimeSec: Math.round((Date.now() - startedAtMs) / 1000),
+      memoryRssMb: Math.round((process.memoryUsage().rss / (1024 * 1024)) * 10) / 10,
+      storage: repo.getStorageMetrics(),
+      integrity: repo.verifyDatabaseIntegrity(),
+      realtime: hub.getHubMetrics(),
+      llmTransport: getLlmTransportMetrics()
+    };
+  });
 
   app.get('/api/network-info', async (req) => {
     assertHost(req);
@@ -368,45 +449,54 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return { ok: true };
   });
 
-  app.post('/api/campaigns/:id/roster/import', async (req) => {
+  app.post('/api/campaigns/:id/roster/import', async (req, reply) => {
     assertHost(req);
     const { id } = req.params as { id: string };
     const Body = z.object({ rosterId: z.string().min(1) });
     const b = Body.parse(req.body);
-    const camp = repo.getCampaign(id);
-    if (!camp) throw new NotFoundError(`找不到战役: ${id}`);
-    const saved = repo.getRosterCharacter(b.rosterId);
-    if (!saved) throw new NotFoundError(`找不到档案库角色: ${b.rosterId}`);
-    if (saved.rulesetPackId !== camp.rulesetPackId) {
-      throw new ValidationFailedError(
-        `规则体系不匹配：角色「${saved.name}」属于 ${saved.rulesetPackId}，无法导入 ${camp.rulesetPackId} 战役`
-      );
-    }
-    const branch = repo.getBranch(camp.activeBranchId)!;
-    const gmSeat = repo.getSeats(id).find((s) => s.role === 'gm') ?? repo.getSeats(id)[0];
-    const importedInv: InvestigatorState = {
-      ...structuredClone(saved.investigator),
-      id: `${camp.rulesetPackId === 'dnd5e-subset' ? 'hero' : 'inv'}_roster_${randomUUID().slice(0, 6)}`,
-      isEnemy: false
+    const actionId = extractActionId(req.body, req.headers['x-action-id']);
+    const run = async () => {
+      const camp = repo.getCampaign(id);
+      if (!camp) throw new NotFoundError(`找不到战役: ${id}`);
+      const saved = repo.getRosterCharacter(b.rosterId);
+      if (!saved) throw new NotFoundError(`找不到档案库角色: ${b.rosterId}`);
+      if (saved.rulesetPackId !== camp.rulesetPackId) {
+        throw new ValidationFailedError(
+          `规则体系不匹配：角色「${saved.name}」属于 ${saved.rulesetPackId}，无法导入 ${camp.rulesetPackId} 战役`
+        );
+      }
+      const branch = repo.getBranch(camp.activeBranchId)!;
+      const gmSeat = repo.getSeats(id).find((s) => s.role === 'gm') ?? repo.getSeats(id)[0];
+      const importedInv: InvestigatorState = {
+        ...structuredClone(saved.investigator),
+        id: `${camp.rulesetPackId === 'dnd5e-subset' ? 'hero' : 'inv'}_roster_${randomUUID().slice(0, 6)}`,
+        isEnemy: false
+      };
+      const commitRes = repo.commitCommandAtomic({
+        commandId: actionId ? actionCommandId('roster', id, actionId) : `cmd_roster_${randomUUID().slice(0, 10)}`,
+        campaignId: camp.id,
+        branchId: branch.id,
+        expectedRevisionId: branch.headRevisionId,
+        seatId: gmSeat.id,
+        actionType: 'ADD_INVESTIGATOR',
+        payload: { investigator: importedInv }
+      });
+      if (!commitRes.idempotentHit) {
+        hub.broadcastHeadUpdated(camp.id, branch.id, commitRes.revision.id);
+        hub.broadcastAdjudicated(camp.id, {
+          branchId: branch.id,
+          revision: commitRes.revision,
+          events: commitRes.events,
+          state: commitRes.state
+        });
+        hub.broadcastRefresh(camp.id, branch.id);
+      }
+      return { investigator: importedInv, revision: commitRes.revision };
     };
-    const commitRes = repo.commitCommandAtomic({
-      commandId: `cmd_roster_${randomUUID().slice(0, 10)}`,
-      campaignId: camp.id,
-      branchId: branch.id,
-      expectedRevisionId: branch.headRevisionId,
-      seatId: gmSeat.id,
-      actionType: 'ADD_INVESTIGATOR',
-      payload: { investigator: importedInv }
-    });
-    hub.broadcastHeadUpdated(camp.id, branch.id, commitRes.revision.id);
-    hub.broadcastAdjudicated(camp.id, {
-      branchId: branch.id,
-      revision: commitRes.revision,
-      events: commitRes.events,
-      state: commitRes.state
-    });
-    hub.broadcastRefresh(camp.id, branch.id);
-    return { investigator: importedInv, revision: commitRes.revision };
+    if (!actionId) return run();
+    const { value, replayed } = await httpIdempotency.runOnce(id, `roster_import:${actionId}`, run);
+    if (replayed) reply.header('x-idempotent-replay', 'true');
+    return value;
   });
 
   // Public room preview & join endpoints for classmates on LAN / Virtual LAN
@@ -432,6 +522,13 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   });
 
   app.post('/api/rooms/join', async (req) => {
+    const remoteIp = req.ip || 'unknown';
+    const isLocal = isLoopbackIp(remoteIp) && !hasProxyHeaders(req);
+    const limit = options.joinRateLimitPerMin ?? (isLocal ? 120 : 20);
+    const gate = joinLimiter.consume(remoteIp, limit);
+    if (!gate.allowed) {
+      throw new RateLimitError(`加入房间尝试过于频繁，请 ${gate.retryAfterSec} 秒后再试`, gate.retryAfterSec);
+    }
     const Body = z.object({
       roomCode: z.string().min(1),
       playerName: z.string().min(1),
@@ -528,6 +625,9 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   app.delete('/api/campaigns/:id', async (req) => {
     assertHost(req);
     const { id } = req.params as { id: string };
+    hub.purgeCampaign(id);
+    orchestrator.purgeCampaign(id);
+    httpIdempotency.clearRoom(id);
     repo.deleteCampaign(id);
     return { ok: true };
   });
@@ -661,10 +761,17 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return reply.type(asset.mimeType).send(asset.bytes);
   });
 
-  // Realtime WebSocket endpoint with per-seat audience isolation
+  // Realtime WebSocket endpoint with per-seat audience isolation, seq replay & heartbeat
   app.get('/api/campaigns/:id/ws', { websocket: true }, (socket, req) => {
     const { id } = req.params as { id: string };
-    const q = req.query as { token?: string; gmToken?: string; branchId?: string; audience?: string };
+    const q = req.query as {
+      token?: string;
+      gmToken?: string;
+      branchId?: string;
+      audience?: string;
+      last_seen_seq?: string;
+      room_epoch?: string;
+    };
     let caller: CallerContext;
     try {
       caller = resolveCaller(req, id, { token: q.token, gmToken: q.gmToken });
@@ -696,29 +803,57 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       playerName: caller.playerName,
       audience
     };
-    const detach = hub.addConnection(connection);
+
+    const parsedLastSeq =
+      q.last_seen_seq !== undefined && /^\d+$/.test(q.last_seen_seq.trim())
+        ? Number.parseInt(q.last_seen_seq.trim(), 10)
+        : q.last_seen_seq === undefined ? undefined : NaN;
+    const resumeOpts =
+      parsedLastSeq !== undefined
+        ? {
+            lastSeenSeq: parsedLastSeq,
+            roomEpoch: typeof q.room_epoch === 'string' && q.room_epoch.trim() ? q.room_epoch.trim() : undefined
+          }
+        : undefined;
+
+    const detach = hub.addConnection(connection, resumeOpts);
+
+    socket.on('pong', () => hub.markAlive(connection));
 
     socket.on('message', (raw: Buffer | string) => {
       try {
-        if (raw.length > 2048) return;
+        if (raw.length > 4096) return;
+        hub.markAlive(connection);
         const msg = JSON.parse(raw.toString()) as Record<string, unknown>;
+        if (msg.type === 'pong') return;
+        if (msg.type === 'ping') {
+          hub.handleClientPing(connection, msg);
+          return;
+        }
+        if (!hub.allowIncomingMessage(connection)) return;
+        if (msg.type === 'sync_resume') {
+          const rawSeq = msg.last_seen_seq ?? msg.lastSeenSeq;
+          const rawEpoch = msg.room_epoch ?? msg.roomEpoch;
+          hub.handleSyncResume(connection, {
+            lastSeenSeq: typeof rawSeq === 'number' ? rawSeq : Number(rawSeq),
+            roomEpoch: typeof rawEpoch === 'string' ? rawEpoch : undefined
+          });
+          return;
+        }
         if (msg.type === 'map_ping') hub.ping(connection, msg);
-        if (msg.type === 'set_ready') hub.setReady(connection, Boolean(msg.ready));
-        if (msg.type === 'reset_ready') hub.resetAllReady(connection, caller.isHost || caller.isGmAuthorized);
+        if (msg.type === 'set_ready') hub.setReady(connection, Boolean(msg.ready), msg);
+        if (msg.type === 'reset_ready') hub.resetAllReady(connection, caller.isHost || caller.isGmAuthorized, msg);
         if (msg.type === 'typing') hub.typing(connection, msg);
         if (msg.type === 'poll_create') hub.createPoll(connection, msg);
         if (msg.type === 'poll_vote') hub.votePoll(connection, msg);
-        if (msg.type === 'poll_close') hub.closePoll(connection);
+        if (msg.type === 'poll_close') hub.closePoll(connection, msg, caller.isHost || caller.isGmAuthorized);
         if (msg.type === 'offer_assist') hub.offerAssist(connection, msg);
         if (msg.type === 'consume_assist') hub.consumeAssist(connection, msg);
         if (msg.type === 'ooc_chat') hub.sendOocChat(connection, msg);
         if (msg.type === 'table_reaction') hub.sendReaction(connection, msg);
         if (msg.type === 'turn_spotlight') hub.setTurnSpotlight(connection, msg, caller.isHost || caller.isGmAuthorized);
-        if (msg.type === 'ping') {
-          socket.send(JSON.stringify({ type: 'pong', ...(typeof msg.ts === 'number' ? { ts: msg.ts } : {}) }));
-        }
       } catch {
-        // ignore malformed ping frames
+        // ignore malformed frames
       }
     });
 
@@ -731,8 +866,11 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     const Body = z.object({
       branchId: z.string().min(1),
       expectedRevisionId: z.string().min(1),
-      commandId: z.string().optional(),
+      commandId: z.string().refine((id) => !id.startsWith('action:')).optional(),
+      action_id: z.string().min(1).max(128).optional(),
+      actionId: z.string().min(1).max(128).optional(),
       input: z.string().optional(),
+      actingActorId: z.string().min(1).optional(),
       beginnerMode: z.boolean().optional(),
       directCommand: z
         .object({
@@ -743,6 +881,11 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         .optional()
     });
     const body = Body.parse(req.body);
+    const headerActionId = extractActionId(undefined, req.headers['x-action-id']);
+    const resolvedActionId = body.action_id ?? body.actionId ?? headerActionId ?? undefined;
+    const effectiveCommandId = resolvedActionId
+      ? actionCommandId('turn', id, body.branchId, caller.seatId ?? caller.kind, resolvedActionId)
+      : body.commandId;
     const mapTurn = Boolean(body.directCommand && isMapAction(body.directCommand.actionType));
     const gmAuthorized = caller.isGmAuthorized || (mapTurn && caller.isHost);
     if (body.directCommand?.seatRole === 'gm' && !gmAuthorized) {
@@ -765,6 +908,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         'ADVANCE_CLOCK',
         'UPDATE_NPC_ATTITUDE',
         'DRAW_DESTINY',
+        'REVEAL_DESTINY_EVENT',
+        'NUDGE_OMEN',
         'SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN', 'REMOVE_MAP_TOKEN', 'UPDATE_MAP_FOG'
       ].includes(body.directCommand.actionType)
     ) {
@@ -799,7 +944,14 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
           callerSeatId: caller.seatId,
           isGmAuthorized: gmAuthorized,
           signal: abortController.signal,
-          ...body
+          branchId: body.branchId,
+          expectedRevisionId: body.expectedRevisionId,
+          commandId: effectiveCommandId,
+          actionIdUsed: Boolean(resolvedActionId),
+          input: body.input,
+          actingActorId: body.actingActorId,
+          beginnerMode: body.beginnerMode,
+          directCommand: body.directCommand
         },
         (pkt) => {
           if (!reply.raw.writableEnded) {
@@ -844,7 +996,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return orchestrator.generateGmAssistDraft({ campaignId: id, ...b });
   });
 
-  app.post('/api/campaigns/:id/gm/publish', async (req) => {
+  app.post('/api/campaigns/:id/gm/publish', async (req, reply) => {
     const { id } = req.params as { id: string };
     const caller = resolveCaller(req, id);
     if (!caller.isGmAuthorized) throw new AuthError(403, '仅 GM 可发布正式主持人旁白');
@@ -856,10 +1008,18 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       authorName: z.string().optional()
     });
     const b = Body.parse(req.body);
-    return orchestrator.publishGmNarration({ campaignId: id, ...b });
+    const actionId = extractActionId(req.body, req.headers['x-action-id']);
+    if (!actionId) return orchestrator.publishGmNarration({ campaignId: id, ...b });
+    const { value, replayed } = await httpIdempotency.runOnce(
+      id,
+      `gm_publish:${caller.seatId ?? 'gm'}:${actionId}`,
+      () => orchestrator.publishGmNarration({ campaignId: id, ...b })
+    );
+    if (replayed) reply.header('x-idempotent-replay', 'true');
+    return value;
   });
 
-  app.post('/api/campaigns/:id/ai-npc/act', async (req) => {
+  app.post('/api/campaigns/:id/ai-npc/act', async (req, reply) => {
     const { id } = req.params as { id: string };
     const caller = resolveCaller(req, id);
     if (!caller.isHost && !caller.isGmAuthorized) throw new AuthError(403, '仅房主或 GM 可触发 AI 队友行动');
@@ -870,7 +1030,15 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       prompt: z.string().optional()
     });
     const b = Body.parse(req.body);
-    return orchestrator.runAiNpcTurn({ campaignId: id, ...b });
+    const actionId = extractActionId(req.body, req.headers['x-action-id']);
+    if (!actionId) return orchestrator.runAiNpcTurn({ campaignId: id, ...b });
+    const { value, replayed } = await httpIdempotency.runOnce(
+      id,
+      `ai_npc_act:${caller.seatId ?? 'host'}:${actionId}`,
+      () => orchestrator.runAiNpcTurn({ campaignId: id, ...b })
+    );
+    if (replayed) reply.header('x-idempotent-replay', 'true');
+    return value;
   });
 
   app.post('/api/campaigns/:id/revisions/:revId/swipe', async (req, reply) => {
@@ -964,7 +1132,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return { event: updated };
   });
 
-  app.post('/api/campaigns/:id/summary', async (req) => {
+  app.post('/api/campaigns/:id/summary', async (req, reply) => {
     const { id } = req.params as { id: string };
     const caller = resolveCaller(req, id);
     if (!caller.isHost && !caller.isGmAuthorized) {
@@ -976,7 +1144,15 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       manualText: z.string().optional()
     });
     const b = Body.parse(req.body);
-    return orchestrator.generateRollingSummary({ campaignId: id, ...b });
+    const actionId = extractActionId(req.body, req.headers['x-action-id']);
+    if (!actionId) return orchestrator.generateRollingSummary({ campaignId: id, ...b });
+    const { value, replayed } = await httpIdempotency.runOnce(
+      id,
+      `summary:${caller.seatId ?? 'host'}:${actionId}`,
+      () => orchestrator.generateRollingSummary({ campaignId: id, ...b })
+    );
+    if (replayed) reply.header('x-idempotent-replay', 'true');
+    return value;
   });
 
   app.post('/api/campaigns/:id/revisions/:revId/select-narration', async (req) => {
@@ -997,7 +1173,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return res;
   });
 
-  app.post('/api/campaigns/:id/fork', async (req) => {
+  app.post('/api/campaigns/:id/fork', async (req, reply) => {
     const { id } = req.params as { id: string };
     const caller = resolveCaller(req, id);
     if (!caller.isHost && !caller.isGmAuthorized) {
@@ -1009,14 +1185,21 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       name: z.string().optional()
     });
     const b = Body.parse(req.body);
-    const branch = repo.forkBranch({
-      campaignId: id,
-      sourceBranchId: b.sourceBranchId,
-      fromRevisionId: b.fromRevisionId,
-      name: b.name
-    });
-    hub.broadcastRefresh(id, branch.id);
-    return { branch };
+    const actionId = extractActionId(req.body, req.headers['x-action-id']);
+    const run = async () => {
+      const branch = repo.forkBranch({
+        campaignId: id,
+        sourceBranchId: b.sourceBranchId,
+        fromRevisionId: b.fromRevisionId,
+        name: b.name
+      });
+      hub.broadcastRefresh(id, branch.id);
+      return { branch };
+    };
+    if (!actionId) return run();
+    const { value, replayed } = await httpIdempotency.runOnce(id, `fork:${caller.seatId ?? 'host'}:${actionId}`, run);
+    if (replayed) reply.header('x-idempotent-replay', 'true');
+    return value;
   });
 
   app.post('/api/campaigns/:id/switch-branch', async (req) => {
@@ -1283,14 +1466,109 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
     return { settings: repo.saveSettings(next) };
   });
 
+  app.get('/api/diagnostics', async (req) => {
+    assertHost(req);
+    const settings = repo.getSettings();
+    const campaigns = repo.listCampaigns();
+    const tunnelStatus = tunnel.getStatus();
+
+    let safeBaseUrl = '';
+    if (settings.baseUrl) {
+      try {
+        const parsed = new URL(settings.baseUrl);
+        safeBaseUrl = parsed.origin;
+      } catch {
+        safeBaseUrl = '[INVALID_URL]';
+      }
+    }
+
+    const rawBundle = {
+      exportedAt: new Date().toISOString(),
+      server: {
+        nodeVersion: process.version,
+        platform: process.platform,
+        arch: process.arch,
+        lanEnabled: runtimeInfo.host === '0.0.0.0' || runtimeInfo.host === '::',
+        staticUiReady: runtimeInfo.staticUiReady
+      },
+      llmConfig: {
+        provider: settings.provider,
+        baseUrl: safeBaseUrl,
+        model: settings.model,
+        hasApiKey: Boolean(settings.apiKey?.trim()),
+        dualModelEnabled: Boolean(
+          settings.gmIntentProvider || settings.gmIntentModel || settings.gmIntentBaseUrl || settings.gmIntentApiKey
+        ),
+        gmIntentProvider: settings.gmIntentProvider ?? null,
+        gmIntentModel: settings.gmIntentModel ?? null,
+        hasGmIntentApiKey: Boolean(settings.gmIntentApiKey?.trim()),
+        contextWindowTokens: settings.contextWindowTokens,
+        maxOutputTokens: settings.maxOutputTokens,
+        autoSummaryInterval: settings.autoSummaryInterval ?? 12
+      },
+      tunnel: {
+        state: tunnelStatus.state,
+        binaryAvailable: tunnelStatus.binaryAvailable,
+        hasActivePublicUrl: Boolean(tunnelStatus.publicUrl),
+        error: tunnelStatus.error ? '穿透服务异常' : null
+      },
+      campaigns: {
+        totalCount: campaigns.length
+      },
+      storage: repo.getStorageMetrics(),
+      realtime: hub.getHubMetrics(),
+      llmTransport: getLlmTransportMetrics()
+    };
+
+    return { diagnostics: sanitizeDiagnosticsPayload(rawBundle) };
+  });
+
   app.post('/api/settings/test', async (req) => {
     assertHost(req);
     const cfg = LlmSettingsSchema.parse(req.body);
     const { narrator, gmIntent } = resolveAdapters(cfg);
-    const main = await narrator.testConnection(cfg);
-    if (!main.ok || !(cfg.gmIntentProvider || cfg.gmIntentModel || cfg.gmIntentBaseUrl || cfg.gmIntentApiKey)) return main;
-    const judge = await gmIntent.testConnection(cfg);
-    return { ok: judge.ok, detail: '叙事 · ' + main.detail + ' / 判官 · ' + judge.detail };
+
+    const runCheck = async (
+      adapter: LlmAdapter,
+      provider: string,
+      baseUrl: string,
+      model: string
+    ) => {
+      try {
+        const res = await adapter.testConnection(cfg);
+        if (res.ok) return { ok: true, detail: '模型连接成功' };
+        const guidance = classifyLlmConnectionError({
+          provider,
+          baseUrl,
+          model,
+          rawError: res.detail
+        });
+        return { ok: false, detail: `${guidance.title}：${guidance.summary}`, guidance };
+      } catch (err) {
+        const raw = err instanceof Error ? err.message : '连接异常';
+        const guidance = classifyLlmConnectionError({
+          provider,
+          baseUrl,
+          model,
+          rawError: raw
+        });
+        return { ok: false, detail: `${guidance.title}：${guidance.summary}`, guidance };
+      }
+    };
+
+    const main = await runCheck(narrator, cfg.provider, cfg.baseUrl, cfg.model);
+    if (!main.ok || !(cfg.gmIntentProvider || cfg.gmIntentModel || cfg.gmIntentBaseUrl || cfg.gmIntentApiKey)) {
+      return main;
+    }
+    const judgeProvider = cfg.gmIntentProvider ?? cfg.provider;
+    const judgeBaseUrl = cfg.gmIntentBaseUrl?.trim() || cfg.baseUrl;
+    const judgeModel = cfg.gmIntentModel?.trim() || cfg.model;
+    const judge = await runCheck(gmIntent, judgeProvider, judgeBaseUrl, judgeModel);
+    return {
+      ok: judge.ok,
+      detail: '叙事 · ' + main.detail + ' / 判官 · ' + judge.detail,
+      ...(judge.ok ? {} : { guidance: judge.guidance })
+    };
   });
 
   app.get('/api/settings/local-models', async (req) => {
@@ -1541,7 +1819,10 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
   }
 
   app.addHook('onClose', async () => {
+    orchestrator.close();
+    hub.close();
     tunnel.stop();
+    checkpointSqlite(db, options.dbPath);
     db.close();
   });
 

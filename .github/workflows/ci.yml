@@ -18,18 +18,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
       - uses: pnpm/action-setup@v4
         with:
           version: 12.23.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: 'pnpm'
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Build all workspace packages
         run: pnpm build
+
+      - name: Typecheck all workspace packages
+        run: pnpm typecheck
 
       - name: Run deterministic ruleset, core, and server integration tests
         run: pnpm test

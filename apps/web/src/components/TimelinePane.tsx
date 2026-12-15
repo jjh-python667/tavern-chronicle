@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useComposerKeys } from './useComposerKeys';
+import { useReadingTools } from './useReadingTools';
+import { includesEvent } from '../utils/reading';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
-  Bot,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   Compass,
-  Dices,
   Ear,
   Edit3,
   Flame,
@@ -16,25 +18,22 @@ import {
   HeartPulse,
   HelpCircle,
   Image as ImageIcon,
-  KeyRound,
-  Lock,
   MapPin,
   Map as MapIcon,
+  Maximize2,
   Megaphone,
   MessageCircle,
+  Minimize2,
   MoreHorizontal,
   PanelLeft,
   PanelRight,
+  Puzzle,
   RefreshCw,
-  ScrollText,
   Search,
   Send,
   Sparkles,
   Square,
   Swords,
-  Target,
-  UserCheck,
-  UserPlus,
   Users,
   Vote,
   WifiOff,
@@ -43,889 +42,87 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { AmbientControl } from './AmbientControl';
-import { AvatarBadge } from './AvatarBadge';
 import { ClockDial } from './ClockDial';
 import { DiceStageOverlay } from './DiceStageOverlay';
-import { ExplorationMap } from './ExplorationMap';
 import { PartyPollBar } from './PartyPollBar';
 import { SceneStageBanner } from './SceneStageBanner';
-import { TacticalTable } from './TacticalTable';
-import { TutorialQuestHud } from './TutorialQuestHud';
 import { ChronicleProse } from './ChronicleProse';
-import { buildBeginnerActionOptions, explainEventForBeginner } from '../utils/beginnerGuide';
+import { EventBadgeCard } from './TimelineEventCard';
+
+const KpCopilotPanel = lazy(() => import('./KpCopilotPanel'));
+const TutorialQuestHud = lazy(() => import('./TutorialQuestHud').then((m) => ({ default: m.TutorialQuestHud })));
+const ExplorationMap = lazy(() => import('./ExplorationMap').then((m) => ({ default: m.ExplorationMap })));
+const TacticalTable = lazy(() => import('./TacticalTable').then((m) => ({ default: m.TacticalTable })));
+const EpicBackdropLayer = lazy(() => import('./EpicBackdropLayer'));
+import {
+  buildBeginnerActionOptions,
+  buildBeginnerCompassTip,
+  buildRoleplayStarters,
+  type BeginnerActionOption
+} from '../utils/beginnerGuide';
+import { isEpicBgEnabled, subscribeEpicBg } from '../utils/epicBgPrefs';
+import { detectSceneArtTheme } from '../utils/sceneTheme';
 import { compressImageFileToDataUrl } from '../utils/imageCompress';
 import { playUiSoftTapSfx } from '../utils/sfx';
-import type { GameEvent, InvestigatorState } from '../types/api';
-
-function EventBadgeCard({
-  ev,
-  canEdit,
-  isStreaming,
-  beginnerMode,
-  getActorInv,
-  canActForActor,
-  onEditEvent,
-  onBurnLuck,
-  onPushRoll,
-  onAcceptCheckRequest,
-  onPreviewHandout
-}: {
-  ev: GameEvent;
-  canEdit: boolean;
-  isStreaming: boolean;
-  beginnerMode: boolean;
-  getActorInv: (actorId: string) => InvestigatorState | undefined;
-  canActForActor: (actorId: string) => boolean;
-  onEditEvent: (eventId: string, text: string) => Promise<boolean>;
-  onBurnLuck: (payload: {
-    actorId: string;
-    amount: number;
-    skillName: string;
-    previousRoll?: number;
-    requiredThreshold?: number;
-  }) => void;
-  onPushRoll: (skillName: string) => void;
-  onAcceptCheckRequest: (skillName: string, difficulty?: string) => void;
-  onPreviewHandout: (h: { title: string; caption?: string; imageDataUrl?: string | null }) => void;
-}) {
-  const [editingDialogue, setEditingDialogue] = useState(false);
-  const [dialogueDraft, setDialogueDraft] = useState('');
-  const [editBusy, setEditBusy] = useState(false);
-  const [showRuleHelp, setShowRuleHelp] = useState(false);
-  const p = ev.payload;
-  const beginnerNote = beginnerMode ? explainEventForBeginner(ev) : null;
-  const renderBeginnerNote = () =>
-    beginnerNote ? (
-      <div className="pt-1">
-        {showRuleHelp ? (
-          <div className="rounded-lg border border-[var(--border)]/70 bg-[var(--bg-elevated)]/80 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--text-muted)] flex items-start justify-between gap-2">
-            <span>{beginnerNote}</span>
-            <button
-              type="button"
-              onClick={() => setShowRuleHelp(false)}
-              className="text-[10px] text-[var(--accent)] hover:underline shrink-0 cursor-pointer"
-            >
-              收起
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setShowRuleHelp(true)}
-            className="inline-flex items-center gap-1 text-[10px] text-[var(--text-muted)] hover:text-[var(--accent)] cursor-pointer"
-          >
-            <HelpCircle className="w-3 h-3" />
-            <span>看懂这次判定与后果</span>
-          </button>
-        )}
-      </div>
-    ) : null;
-
-  if (ev.eventType === 'DIALOGUE_SPOKEN') {
-    const rawText = String(p.text ?? '');
-    const speakerInv = p.actorId ? getActorInv(String(p.actorId)) : undefined;
-    return (
-      <div className="chronicle-beat-in flex justify-end">
-        <div className="max-w-[84%] rounded-2xl rounded-tr-sm bg-[var(--accent-soft)] border border-[var(--accent)]/40 px-4 py-2.5 text-sm leading-relaxed space-y-1.5 shadow-xs">
-          <div className="flex items-center justify-between gap-3 text-[11px] text-[var(--accent)] font-medium">
-            <span className="inline-flex items-center gap-1.5">
-              <AvatarBadge
-                name={String(p.actorName ?? '调查员')}
-                avatarDataUrl={speakerInv?.avatarDataUrl}
-                size="xs"
-              />
-              <span>{String(p.actorName ?? '调查员')}</span>
-            </span>
-            {canEdit && !editingDialogue && (
-              <button
-                type="button"
-                onClick={() => {
-                  setDialogueDraft(rawText);
-                  setEditingDialogue(true);
-                }}
-                className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center gap-0.5 cursor-pointer"
-                title="编辑发言内容"
-              >
-                <Edit3 className="w-3 h-3" />
-                编辑
-              </button>
-            )}
-          </div>
-          {editingDialogue ? (
-            <div className="space-y-1.5">
-              <textarea
-                rows={2}
-                value={dialogueDraft}
-                onChange={(e) => setDialogueDraft(e.target.value)}
-                className="w-full min-w-[220px] rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--text-main)]"
-              />
-              <div className="flex justify-end gap-1.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => setEditingDialogue(false)}
-                  className="px-2 py-0.5 rounded border border-[var(--border)] cursor-pointer"
-                >
-                  取消
-                </button>
-                <button
-                  type="button"
-                  disabled={editBusy || !dialogueDraft.trim()}
-                  onClick={async () => {
-                    setEditBusy(true);
-                    const ok = await onEditEvent(ev.id, dialogueDraft);
-                    setEditBusy(false);
-                    if (ok) setEditingDialogue(false);
-                  }}
-                  className="px-2 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer disabled:opacity-40 inline-flex items-center gap-1"
-                >
-                  <Check className="w-3 h-3" />
-                  保存
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="whitespace-pre-wrap">{rawText}</div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'SKILL_CHECK_RESOLVED') {
-    const ok = Boolean(p.success);
-    const isD20 = p.dieType === 'd20';
-    const actorId = String(p.actorId ?? '');
-    const skillName = String(p.skillName ?? '');
-    const tierMap: Record<string, string> = {
-      critical: isD20 ? '大成功 (Nat 20)' : '大成功',
-      extreme: '极难成功',
-      hard: '困难成功',
-      regular: isD20 ? '检定成功' : '常规成功',
-      success: '检定成功',
-      failure: '失败',
-      fumble: isD20 ? '大失败 (Nat 1)' : '大失败'
-    };
-    const mod = Number(p.modifier ?? 0);
-    const rollsArr = Array.isArray(p.rolls) ? (p.rolls as number[]) : [];
-    const rollNum = Number(p.roll ?? 0);
-    const thresholdNum = Number(p.requiredThreshold ?? 0);
-    const luckDiff = rollNum - thresholdNum;
-    const actorInv = actorId ? getActorInv(actorId) : undefined;
-    const canAct = !isStreaming && actorId !== '' && canActForActor(actorId);
-    const showBurnLuck = !isD20 && !ok && String(p.tier) !== 'fumble' && canAct && actorInv && luckDiff > 0 && actorInv.luck >= luckDiff;
-    const showPushRoll = !isD20 && !ok && String(p.tier) !== 'fumble' && canAct && !p.pushed;
-    // Visual pass/fail meter (0-100 for CoC lower-is-better; 0-25 for D&D higher-is-better)
-    const totalNum = Number(p.total ?? rollNum);
-    const meterPassPct = isD20
-      ? Math.max(8, Math.min(92, Math.round((thresholdNum / 25) * 100)))
-      : Math.max(5, Math.min(95, thresholdNum));
-    const meterNeedlePct = isD20
-      ? Math.max(3, Math.min(97, Math.round((totalNum / 25) * 100)))
-      : Math.max(2, Math.min(98, rollNum));
-
-    return (
-      <div className="chronicle-beat-in rule-card space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Dices className={`w-4 h-4 ${ok ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`} />
-            <span className="font-semibold text-[var(--text-main)]">
-              {String(p.actorName)} · {skillName}检定
-              {p.pushed ? '（孤注一掷）' : ''}
-            </span>
-          </div>
-          <div className="font-mono font-semibold flex flex-wrap items-center gap-2">
-            {isD20 ? (
-              <span>
-                1d20 ({String(p.roll)}) {mod >= 0 ? `+${mod}` : mod} = {String(p.total)} vs DC {String(p.requiredThreshold)}
-                {rollsArr.length > 1 ? ` [${rollsArr.join(', ')}]` : ''}
-              </span>
-            ) : (
-              <span>
-                1d100 = {String(p.roll)} / ≤{String(p.requiredThreshold)}
-              </span>
-            )}
-            <span
-              className={`px-2 py-0.5 rounded-full ${
-                ok ? 'bg-[var(--success)]/20 text-[var(--success)]' : 'bg-[var(--danger)]/20 text-[var(--danger)]'
-              }`}
-            >
-              {tierMap[String(p.tier)] ?? String(p.tier)}
-            </span>
-          </div>
-        </div>
-        {/* Intuitive Visual Roll Meter: see at a glance whether the die landed in the pass zone */}
-        <div
-          className="space-y-0.5"
-          title={
-            isD20
-              ? `总值 ${totalNum} 需 ≥ 目标难度 ${thresholdNum}（右侧绿色区为成功区）`
-              : `骰出 ${rollNum} 需 ≤ 技能阈值 ${thresholdNum}（左侧绿色区为成功区）`
-          }
-        >
-          <div className="relative h-2 rounded-full bg-[var(--bg-input)] border border-[var(--border)]/70 overflow-hidden">
-            {isD20 ? (
-              <div
-                className="absolute inset-y-0 right-0 bg-[var(--success)]/35"
-                style={{ width: `${Math.max(8, 100 - meterPassPct)}%` }}
-              />
-            ) : (
-              <div
-                className="absolute inset-y-0 left-0 bg-[var(--success)]/35"
-                style={{ width: `${meterPassPct}%` }}
-              />
-            )}
-            <div
-              className="absolute top-0 bottom-0 w-0.5 bg-[var(--text-muted)]/75"
-              style={{ left: `${meterPassPct}%` }}
-            />
-            <div
-              className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full border border-white shadow ${
-                ok ? 'bg-[var(--success)]' : 'bg-[var(--danger)]'
-              }`}
-              style={{ left: `${meterNeedlePct}%` }}
-            />
-          </div>
-          <div className="flex justify-between text-[10px] text-[var(--text-muted)]">
-            <span>{isD20 ? '失手区' : `成功区 (≤${thresholdNum})`}</span>
-            <span className="font-medium text-[var(--text-main)]">
-              {isD20
-                ? ok
-                  ? `超出难度 +${totalNum - thresholdNum}`
-                  : `还差 ${thresholdNum - totalNum} 点`
-                : ok
-                  ? `低于阈值 ${thresholdNum - rollNum} 点`
-                  : `仅高出 ${rollNum - thresholdNum} 点`}
-            </span>
-            <span>{isD20 ? `成功区 (≥${thresholdNum})` : '失手区'}</span>
-          </div>
-        </div>
-        {String(p.reason ?? '').trim() && (
-          <div className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-            行动：{String(p.reason)}
-          </div>
-        )}
-        {(showBurnLuck || showPushRoll) && (
-          <div className="space-y-1.5 pt-1 border-t border-[var(--border)]/50">
-            <div className="flex flex-wrap items-center gap-2">
-              {showBurnLuck && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onBurnLuck({
-                      actorId,
-                      amount: luckDiff,
-                      skillName,
-                      previousRoll: rollNum,
-                      requiredThreshold: thresholdNum
-                    })
-                  }
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--warning)]/60 bg-[var(--warning)]/15 text-[var(--warning)] hover:bg-[var(--warning)]/25 font-medium cursor-pointer"
-                >
-                  <Flame className="w-3.5 h-3.5" />
-                  烧幸运挽回 (-{luckDiff} 幸运)
-                </button>
-              )}
-              {showPushRoll && (
-                <button
-                  type="button"
-                  onClick={() => onPushRoll(skillName)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--danger)]/60 bg-[var(--danger)]/15 text-[var(--danger)] hover:bg-[var(--danger)]/25 font-medium cursor-pointer"
-                >
-                  <Zap className="w-3.5 h-3.5" />
-                  孤注一掷重投
-                </button>
-              )}
-            </div>
-            {beginnerMode && (
-              <div className="text-[10px] text-[var(--text-muted)]">
-                烧幸运：直接改判成功，但永久减少幸运值 ｜ 孤注一掷：免费重投一次，但若再次失败会招致更严重后果
-              </div>
-            )}
-          </div>
-        )}
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'SAN_CHECK_RESOLVED') {
-    const ok = Boolean(p.success);
-    return (
-      <div className="rule-card space-y-1">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="font-semibold">
-            理智检定 · {String(p.reason)} ({String(p.roll)} / {String(p.currentSan)})
-          </div>
-          <div className="font-mono font-semibold text-[var(--warning)]">
-            {ok ? '抵抗成功' : '目睹冲击'} · SAN -{String(p.sanLoss)}
-            {p.temporaryInsanityTriggered ? ' 【触发临时疯狂】' : ''}
-            {p.indefiniteInsanityTriggered ? ' 【不定性疯狂】' : ''}
-          </div>
-        </div>
-        {p.madnessSymptom ? (
-          <div className="text-[11px] text-[var(--warning)] font-medium">
-            临时疯狂症状：{String(p.madnessSymptom)}
-          </div>
-        ) : null}
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'CHECK_REQUESTED') {
-    const skillName = String(p.skillName ?? '侦查');
-    const difficulty = p.difficulty ? String(p.difficulty) : 'regular';
-    return (
-      <div className="rule-card rule-line">
-        <div className="space-y-0.5">
-          <div className="font-semibold text-[var(--accent)] inline-flex items-center gap-1.5">
-            <Target className="w-3.5 h-3.5" />
-            KP 点名检定：{String(p.targetName ?? p.targetSeatId ?? '全员')} · {skillName}
-            {difficulty !== 'regular' ? ` (${difficulty === 'hard' ? '困难' : '极难'})` : ''}
-          </div>
-          {Boolean(p.reason) && <div className="text-[var(--text-muted)]">{String(p.reason)}</div>}
-        </div>
-        <button
-          type="button"
-          disabled={isStreaming}
-          onClick={() => onAcceptCheckRequest(skillName, difficulty)}
-          className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 shrink-0"
-        >
-          <Dices className="w-3.5 h-3.5" />
-          立即投骰
-        </button>
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'HANDOUT_SHARED') {
-    const title = String(p.title ?? '展示物');
-    const caption = p.caption ? String(p.caption) : '';
-    const imageDataUrl = p.imageDataUrl ? String(p.imageDataUrl) : null;
-    return (
-      <div className="rule-card space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-semibold text-[var(--info)] inline-flex items-center gap-1.5">
-            <ImageIcon className="w-3.5 h-3.5" />
-            KP 展示物：{title}
-          </span>
-          {Boolean(p.targetSeatId) && (
-            <span className="px-1.5 py-0.5 rounded bg-[var(--info)]/20 text-[var(--info)] text-[10px]">
-              仅指定玩家可见
-            </span>
-          )}
-        </div>
-        {caption && <div className="text-[var(--text-main)] whitespace-pre-wrap">{caption}</div>}
-        {imageDataUrl && (
-          <button
-            type="button"
-            onClick={() => onPreviewHandout({ title, caption, imageDataUrl })}
-            className="block rounded-lg overflow-hidden border border-[var(--border)] hover:border-[var(--accent)] cursor-pointer"
-          >
-            <img src={imageDataUrl} alt={title} className="max-h-48 object-contain bg-black/30" />
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'COC_COMBAT_RESOLVED') {
-    const cocTierLabel: Record<string, string> = {
-      critical: '大成功',
-      extreme: '极难成功',
-      hard: '困难成功',
-      regular: '常规成功',
-      failure: '失败',
-      fumble: '大失败'
-    };
-    const won = p.winner === 'attacker';
-    const counter = p.winner === 'defender' && p.defenseMode === 'fight_back';
-    return (
-      <div className="rule-card space-y-1">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-semibold">
-            <Swords className="inline mr-1.5 text-[var(--accent)]" size={14} />
-            {String(p.actorName)} → {String(p.targetName)}
-          </span>
-          <span className="font-mono font-semibold text-[var(--warning)]">
-            {won
-              ? `命中 · 伤害 ${String(p.damage)}`
-              : counter
-                ? `反击命中 · 伤害 ${String(p.damage)}`
-                : p.winner === 'defender'
-                  ? '被闪避'
-                  : '未命中'}
-            {p.majorWoundTriggered ? ' · 重伤' : ''}
-            {p.woundOutcome === 'dying' ? ' · 濒死' : p.woundOutcome === 'dead' ? ' · 阵亡' : p.woundOutcome === 'unconscious' ? ' · 昏迷' : ''}
-          </span>
-        </div>
-        <div className="rule-detail">
-          <span>{String(p.attackSkill)} <b>{String(p.attackRoll)}</b> · {cocTierLabel[String(p.attackTier)]}</span>
-          {p.defenseMode !== 'none' && <span>
-            {p.defenseMode === 'fight_back' ? '反击' : '闪避'} <b>{String(p.defenseRoll)}</b> · {cocTierLabel[String(p.defenseTier)]}
-          </span>}
-        </div>
-        {Boolean(p.damageDetail) && <div className="text-[11px] font-mono text-[var(--text-muted)]">{String(p.damageDetail)}</div>}
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'DND_ATTACK_RESOLVED') {
-    const hit = Boolean(p.hit);
-    return (
-      <div className="rule-card space-y-1">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-semibold">
-            <Swords className="inline mr-1.5 text-[var(--accent)]" size={14} />{String(p.actorName)} · {String(p.attackName)} → {String(p.targetName)} (AC {String(p.targetAc)})
-          </span>
-          <span className="font-mono font-semibold">
-            1d20 ({String(p.roll)}) {Number(p.attackBonus) >= 0 ? '+' : ''}{String(p.attackBonus)} = {String(p.total)} ·{' '}
-            <span className={hit ? 'text-[var(--danger)]' : 'text-[var(--text-muted)]'}>
-              {hit ? `${p.critical ? '暴击' : ''}命中 · 伤害 ${String(p.damage)}` : '未命中'}
-            </span>
-          </span>
-        </div>
-        {hit && Boolean(p.damageNotation) && <div className="rule-detail">伤害骰 <b>{String(p.damageNotation)}</b></div>}
-        {p.concentrationCheckDc ? (
-          <div className="text-[11px] text-[var(--warning)] font-medium">
-            目标处于专注，需通过体质专注豁免（DC {String(p.concentrationCheckDc)}）
-          </div>
-        ) : null}
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'SAVING_THROW_RESOLVED') {
-    const ok = Boolean(p.success);
-    return (
-      <div className="rule-card space-y-1">
-        <div className="rule-line">
-          <span className="font-semibold">
-            {String(p.actorName)} · {String(p.ability)}豁免 (DC {String(p.dc)})
-          </span>
-          <span className={ok ? "font-mono text-[var(--success)]" : "font-mono text-[var(--danger)]"}>
-            1d20({String(p.roll)}){Number(p.modifier) >= 0 ? `+${String(p.modifier)}` : String(p.modifier)}={String(p.total)} · {ok ? '成功' : '失败'}
-          </span>
-        </div>
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'SPELL_CAST') {
-    return (
-      <div className="rule-card space-y-1">
-        <div className="rule-line">
-          <span className="font-semibold text-[var(--info)]">
-            {String(p.actorName)} 施放 {Number(p.slotLevel) === 0 ? '戏法' : `${String(p.slotLevel)} 环`}「{String(p.spellName)}」
-            {p.concentration ? '（专注）' : ''}
-          </span>
-          {p.remainingSlots !== null && p.remainingSlots !== undefined && (
-            <span className="font-mono text-[11px] text-[var(--text-muted)]">余 {String(p.remainingSlots)} 个法术位</span>
-          )}
-        </div>
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'DEATH_SAVE_RESOLVED') {
-    const outcomeLabel: Record<string, string> = {
-      revive: '自然 20 · 苏醒 (1 HP)',
-      success: '成功 (+1)',
-      failure: '失败 (+1)',
-      crit_fail: '自然 1 · 失败 (+2)'
-    };
-    return (
-      <div className="rule-card space-y-1">
-        <div className="rule-line">
-          <span className="font-semibold">{String(p.actorName)} · 死亡豁免</span>
-          <span className="font-mono font-semibold text-[var(--warning)]">
-            1d20 = {String(p.roll)} · {outcomeLabel[String(p.outcome)] ?? String(p.outcome)}
-          </span>
-        </div>
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'HEALING_APPLIED') {
-    const modes: Record<string, string> = { first_aid: '急救', medicine: '医学', potion: '药水', spell: '法术治疗' };
-    return (
-      <div className="rule-card space-y-1">
-        <div className="rule-line">
-          <span className="font-semibold text-[var(--success)]">
-            {String(p.actorName)} → {String(p.targetName)} · {modes[String(p.mode)] ?? String(p.mode)}
-          </span>
-          <span className="font-mono font-semibold text-[var(--success)]">
-            {p.stabilizeOnly ? '伤势已稳定' : `+${String(p.amount)} HP${p.stabilized ? ' · 已稳定伤势' : ''}`}
-          </span>
-        </div>
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'SKILLS_GROWN') {
-    const list = Array.isArray(p.results)
-      ? (p.results as Array<{ skillName: string; before: number; after: number; checkRoll: number; improved: boolean; gain: number }>)
-      : [];
-    return (
-      <div className="rule-card space-y-1">
-        <div className="font-semibold text-[var(--accent)]">{String(p.actorName)} · 幕间技能成长</div>
-        <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
-          {list.map((r) => (
-            <span key={r.skillName} className="px-2 py-0.5 rounded bg-[var(--bg-panel)] border border-[var(--border)]">
-              {r.skillName}({r.checkRoll}): {r.improved ? `${r.before}→${r.after} (+${r.gain})` : `${r.before} 未提升`}
-            </span>
-          ))}
-        </div>
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'REST_TAKEN') {
-    return (
-      <div className="rule-card space-y-1">
-        <div className="rule-line">
-          <span className="font-semibold text-[var(--success)]">
-            {String(p.actorName)} 完成{p.kind === 'long' ? '长休' : '短休'}
-          </span>
-          <span className="font-mono text-[11px]">
-            回复 {String(p.hpRestored ?? 0)} HP{p.slotsRestored ? ' · 法术位已回满' : ''}
-          </span>
-        </div>
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'CONDITION_UPDATED') {
-    return (
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs text-[var(--text-muted)]">
-        {String(p.actorName)} {p.op === 'add' ? '附加状态' : '解除状态'}：「{String(p.condition)}」
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'LUCK_BURNED') {
-    return (
-      <div className="rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-3.5 py-2 text-xs space-y-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[var(--warning)] font-medium">
-            <Flame className="w-3.5 h-3.5" />
-            {String(p.actorName)} 消耗 {String(p.amount)} 点幸运挽回「{String(p.skillName)}」检定
-          </span>
-        </div>
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'SCENE_CHANGED') {
-    return (
-      <div className="chronicle-beat-in py-1 flex items-center gap-3 text-xs text-[var(--text-muted)]">
-        <div className="flex-1 h-px bg-gradient-to-r from-transparent via-[var(--border-strong)] to-transparent" />
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[var(--accent)]/40 bg-[var(--bg-panel)] shadow-xs">
-          <MapPin className="w-3.5 h-3.5 text-[var(--accent)]" />
-          <strong className="font-chronicle text-[var(--text-main)]">{String(p.location)}</strong>
-          <span className="opacity-80">· {String(p.time)}</span>
-        </span>
-        <div className="flex-1 h-px bg-gradient-to-r from-transparent via-[var(--border-strong)] to-transparent" />
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'INITIATIVE_UPDATED') {
-    const init = (p.initiative ?? {}) as { active?: boolean; round?: number; entries?: unknown[] };
-    return (
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs flex items-center gap-2 text-[var(--text-muted)]">
-        <Swords className="w-3.5 h-3.5 text-[var(--accent)]" />
-        <span>
-          {init.active
-            ? `战斗先攻已更新 · 第 ${init.round ?? 1} 轮（共 ${init.entries?.length ?? 0} 位参战单位）`
-            : '战斗先攻阶段已结束'}
-        </span>
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'INVESTIGATOR_UPDATED') {
-    return (
-      <div className="rounded-xl border border-[var(--info)]/40 bg-[var(--info)]/10 px-3.5 py-2 text-xs flex items-center gap-2">
-        <UserCheck className="w-3.5 h-3.5 text-[var(--info)]" />
-        <span>{String(p.summary ?? '角色卡属性与随身物品已更新')}</span>
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'SUMMARY_UPDATED') {
-    return (
-      <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3.5 py-2 text-xs flex items-center gap-2">
-        <ScrollText className="w-3.5 h-3.5 text-[var(--accent)]" />
-        <span>已更新长团剧情纪要（可在左侧面板查看）</span>
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'CLUE_REVEALED') {
-    return (
-      <div className="chronicle-beat-in rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/12 via-[var(--bg-panel)] to-[var(--bg-panel)] px-3.5 py-2.5 text-xs space-y-1 shadow-xs">
-        <div className="font-semibold text-[var(--accent)] flex items-center gap-1.5">
-          <KeyRound className="w-3.5 h-3.5" />
-          ✦ 发现关键线索：{String(p.title)}
-        </div>
-        <div className="text-[var(--text-main)]/90 leading-relaxed">{String(p.summary)}</div>
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'CLOCK_ADVANCED') {
-    return (
-      <div className="rule-card space-y-1">
-        <div className="rule-line">
-          <span className="font-semibold text-[var(--warning)]">
-            进度时钟 · {String(p.title ?? p.clockId)}
-          </span>
-          <span className="font-mono font-semibold text-[var(--warning)]">
-            {String(p.current ?? 0)} / {String(p.max ?? 4)}
-            {p.reason ? ` (${String(p.reason)})` : ''}
-          </span>
-        </div>
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'NPC_ATTITUDE_UPDATED') {
-    const attitudeMap: Record<string, string> = {
-      hostile: '敌对',
-      wary: '警惕',
-      neutral: '中立',
-      friendly: '友善',
-      trusted: '信任'
-    };
-    return (
-      <div className="rule-card rule-line">
-        <span className="font-semibold text-[var(--info)]">
-          NPC 态度变化 · {String(p.name ?? p.npcId)}
-        </span>
-        <span className="font-mono text-[var(--text-main)]">
-          → {attitudeMap[String(p.attitude)] ?? String(p.attitude)}
-          {p.reason ? `（${String(p.reason)}）` : ''}
-        </span>
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'PRIVATE_MESSAGE_SENT') {
-    return (
-      <div className="rule-card space-y-1">
-        <div className="font-semibold text-[var(--info)] flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5">
-            <Lock className="w-3.5 h-3.5" />
-            私聊密语 · {String(p.senderName ?? '成员')} → {String(p.targetName ?? '对象')}
-          </span>
-          <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--info)]/20">仅双方与 GM 可见</span>
-        </div>
-        <div className="whitespace-pre-wrap text-[var(--text-main)]">{String(p.text ?? '')}</div>
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'GM_NARRATION_PUBLISHED') {
-    return (
-      <div className="rounded-2xl border border-[var(--accent)]/50 bg-[var(--bg-panel)] p-4 shadow-sm space-y-2">
-        <div className="flex items-center justify-between gap-2 text-xs pb-1.5 border-b border-[var(--border)]/60">
-          <span className="font-semibold text-[var(--accent)]">
-            KP 主持人叙事 · {String(p.authorName ?? '主持人')}
-          </span>
-          {p.targetSeatId ? (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--warning)]/20 text-[var(--warning)] text-[10px]">
-              <Lock className="w-3 h-3" />
-              仅指定席位可见
-            </span>
-          ) : (
-            <span className="text-[11px] text-[var(--text-muted)]">全桌公开</span>
-          )}
-        </div>
-        <div className="font-chronicle text-[15px] leading-7 whitespace-pre-wrap text-[var(--text-main)]">
-          {String(p.text ?? '')}
-        </div>
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'INVESTIGATOR_ADDED') {
-    const inv = (p.investigator ?? {}) as { name?: string; occupation?: string };
-    return (
-      <div className="rounded-xl border border-[var(--info)]/40 bg-[var(--info)]/10 px-3.5 py-2 text-xs flex items-center gap-2">
-        <UserPlus className="w-3.5 h-3.5 text-[var(--info)]" />
-        <span>
-          新调查员入团：<strong>{String(inv.name ?? '新调查员')}</strong>
-          {inv.occupation ? `（${String(inv.occupation)}）` : ''}
-        </span>
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'GM_SECRET_RECORDED' || ev.visibility === 'gm_only') {
-    return (
-      <div className="rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-3.5 py-2 text-xs flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[var(--warning)] font-medium">
-          <Lock className="w-3.5 h-3.5" />
-          GM 暗骰 / 秘密笔记：{String(p.title ?? p.label ?? '私密事件')}
-        </span>
-        <span className="font-mono text-[var(--text-muted)]">
-          {p.total !== undefined ? `${String(p.notation)} = ${String(p.total)}` : String(p.content ?? '')}
-        </span>
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'DICE_ROLLED') {
-    return (
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs flex items-center justify-between">
-        <span className="inline-flex items-center gap-1.5">
-          <Dices className="w-3.5 h-3.5 text-[var(--accent)]" />
-          {String(p.label ?? '投骰')}
-        </span>
-        <span className="font-mono font-semibold text-[var(--accent)]">
-          {String(p.notation)} = {String(p.total)} (骰面 {JSON.stringify(p.rolls)})
-        </span>
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'STAT_CHANGED') {
-    const delta = Number(p.delta ?? 0);
-    return (
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs flex items-center justify-between">
-        <span>
-          状态变更：{String(p.stat).toUpperCase()} {p.reason ? `(${String(p.reason)})` : ''}
-        </span>
-        <span className={`font-mono font-semibold ${delta >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
-          {delta >= 0 ? `+${delta}` : delta}
-        </span>
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'FACT_ESTABLISHED') {
-    return (
-      <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3.5 py-2 text-xs flex items-center gap-1.5">
-        <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
-        <span>已确认正史：{String(p.fact)}</span>
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'DESTINY_CARD_DRAWN') {
-    const tone = String(p.tone ?? 'twist');
-    const toneClass =
-      tone === 'boon'
-        ? 'border-emerald-400/55 bg-emerald-500/10 text-emerald-300'
-        : tone === 'hazard'
-          ? 'border-rose-400/55 bg-rose-500/10 text-rose-300'
-          : 'border-violet-400/55 bg-violet-500/10 text-violet-300';
-    return (
-      <div className={`rounded-xl border px-3.5 py-2.5 text-xs space-y-1 shadow-sm ${toneClass}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-bold inline-flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" />
-            🃏 命运事件卡 · {String(p.title ?? '命运转折')}
-          </span>
-          {Boolean(p.effectSummary) && (
-            <span className="px-2 py-0.5 rounded-full bg-black/25 font-mono text-[10px]">
-              {String(p.effectSummary)}
-            </span>
-          )}
-        </div>
-        {Boolean(p.summary) && (
-          <div className="text-[var(--text-main)] leading-relaxed">{String(p.summary)}</div>
-        )}
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  if (ev.eventType === 'MOMENTUM_SPENT') {
-    return (
-      <div className="rounded-xl border border-amber-400/55 bg-amber-500/12 px-3.5 py-2 text-xs space-y-1">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-amber-300 font-semibold">
-          <span className="inline-flex items-center gap-1.5">
-            <Flame className="w-3.5 h-3.5" />
-            🔥 {String(p.actorName ?? '调查员')} 燃放了 1 点团队势头
-          </span>
-          <span className="font-mono text-[11px]">
-            剩余势头 {String(p.remainingMomentum ?? 0)}/3
-          </span>
-        </div>
-        <div className="text-[var(--text-muted)]">效果：{String(p.purpose ?? '下一次关键检定获得 +1 奖励骰 / 优势')}</div>
-        {renderBeginnerNote()}
-      </div>
-    );
-  }
-
-  return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-muted)]">
-      [{ev.eventType}] {JSON.stringify(p)}
-    </div>
-  );
-}
 
 export function TimelinePane({
+  shortcutsBlocked = false,
   leftRailOpen = false,
   rightRailOpen = false,
+  zenMode = false,
   onToggleLeftRail,
   onToggleRightRail,
+  onToggleZenMode,
   onOpenRightBranchTab,
   onOpenRecap,
-  onOpenModules
+  onOpenModules,
+  onOpenSettings
 }: {
+  shortcutsBlocked?: boolean;
   leftRailOpen?: boolean;
   rightRailOpen?: boolean;
+  zenMode?: boolean;
   onToggleLeftRail?: () => void;
   onToggleRightRail?: () => void;
+  onToggleZenMode?: () => void;
   onOpenRightBranchTab?: () => void;
   onOpenRecap?: () => void;
   onOpenModules?: () => void;
+  onOpenSettings?: () => void;
 } = {}) {
   const {
     campaignState,
     viewMode,
+    theme,
+    settings,
     seatSession,
     onlineMembers,
     isStreaming,
+    turnStage,
     streamingText,
     streamingEvents,
+    remoteTurnStage,
     remoteStreamingText,
     wsStatus,
+    wsSyncStatus,
+    reconnectRealtimeNow,
     turnSpotlight,
     tableReactions,
     setTurnSpotlight,
     errorBanner,
-    gmDraft,
-    isDrafting,
     beginnerMode,
+    selectedInvId,
     activePoll,
     typingMembers,
+    composerDrafts,
+    setComposerDraft,
     sendTyping,
     abortActiveStream,
     clearError,
-    clearGmDraft,
     sendTurn,
     swipeRevision,
     selectNarration,
     forkBranch,
-    requestGmDraft,
-    publishGmNarration,
-    requestCheck,
-    shareHandout,
     changeScene,
     burnLuck,
     editNarration,
@@ -934,26 +131,15 @@ export function TimelinePane({
   const [mapOpen, setMapOpen] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
   const [pollComposerOpen, setPollComposerOpen] = useState(false);
-  const [input, setInput] = useState('');
+  const [offlineDemoDismissed, setOfflineDemoDismissed] = useState(false);
+  const activeCampaignKey = campaignState?.campaign.id ?? '_default';
+  const input = composerDrafts[activeCampaignKey] ?? '';
+  const setInput = (next: string | ((prev: string) => string)) => {
+    const resolved = typeof next === 'function' ? next(useAppStore.getState().composerDrafts[activeCampaignKey] ?? '') : next;
+    setComposerDraft(activeCampaignKey, resolved);
+  };
   const [whisperTargetSeatId, setWhisperTargetSeatId] = useState('');
-  const [gmHint, setGmHint] = useState('');
-  const [gmText, setGmText] = useState('');
-  const [gmTargetSeatId, setGmTargetSeatId] = useState('');
-
-  // Phase 3 & P0/P1 Layout Controls
-  const [kpExpanded, setKpExpanded] = useState(false);
   const [openTurnMenuId, setOpenTurnMenuId] = useState<string | null>(null);
-  const [kpTab, setKpTab] = useState<'draft' | 'check' | 'handout'>('draft');
-  const [reqTargetSeatId, setReqTargetSeatId] = useState('all');
-  const [reqSkillName, setReqSkillName] = useState('侦查');
-  const [reqDifficulty, setReqDifficulty] = useState<'regular' | 'hard' | 'extreme'>('regular');
-  const [reqReason, setReqReason] = useState('');
-
-  const [handoutTitle, setHandoutTitle] = useState('');
-  const [handoutCaption, setHandoutCaption] = useState('');
-  const [handoutTargetSeatId, setHandoutTargetSeatId] = useState('');
-  const [handoutImageDataUrl, setHandoutImageDataUrl] = useState<string | null>(null);
-  const [handoutError, setHandoutError] = useState<string | null>(null);
   const [lightboxHandout, setLightboxHandout] = useState<{
     title: string;
     caption?: string;
@@ -971,26 +157,95 @@ export function TimelinePane({
   const [narrationSaveBusy, setNarrationSaveBusy] = useState(false);
 
   const [isNearBottom, setIsNearBottom] = useState(true);
-  const [beginnerTipsDismissed, setBeginnerTipsDismissed] = useState(false);
   const [choicesExpanded, setChoicesExpanded] = useState(true);
-  const [selectedBeginnerOptId, setSelectedBeginnerOptId] = useState<string | null>(null);
+  const [helpPanel, setHelpPanel] = useState<string | null>(null);
+  const [actionVariant, setActionVariant] = useState(0);
+  const startersOpen = helpPanel === 'starters';
+  const cheatSheetOpen = helpPanel === 'cheat';
+  useEffect(() => {
+    if (!helpPanel || shortcutsBlocked) return;
+    const dismiss = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing || document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setHelpPanel(null);
+    };
+    window.addEventListener('keydown', dismiss, true);
+    return () => window.removeEventListener('keydown', dismiss, true);
+  }, [helpPanel, shortcutsBlocked]);
+  const [epicBgOn, setEpicBgOn] = useState(() => isEpicBgEnabled());
+  useEffect(() => subscribeEpicBg(setEpicBgOn), []);
   const nearBottomRef = useRef(true);
+  const readingAnchorRef = useRef<{ revId: string; deltaTop: number } | null>(null);
+  const prevBeginnerModeRef = useRef(beginnerMode);
   const typingIdleRef = useRef<number | null>(null);
-  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const reader = useReadingTools(campaignState?.timeline, shortcutsBlocked || Boolean(lightboxHandout),
+    onToggleLeftRail, onToggleRightRail, onToggleZenMode);
+  const { stage: scrollContainerRef, input: textareaRef } = reader;
+  const keys = useComposerKeys(JSON.stringify([activeCampaignKey, campaignState?.activeBranch.id, seatSession?.seat.id, viewMode]),
+    input, setInput, campaignState?.campaign.rulesetPackId === 'dnd5e-subset', Boolean(whisperTargetSeatId));
+  const [unread, setUnread] = useState(false);
+  const lastTurn = campaignState?.timeline.at(-1);
+  const latest = lastTurn?.activeNarration?.id ?? lastTurn?.revision.id;
+  useEffect(() => {
+    if (!nearBottomRef.current && (latest || remoteStreamingText)) setUnread(true);
+  }, [latest, remoteStreamingText]);
+  useEffect(() => {
+    setActionVariant(0);
+    setHelpPanel(null);
+  }, [latest]);
+  useEffect(() => setHelpPanel(null), [selectedInvId, beginnerMode, choicesExpanded]);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const captureReadingAnchor = () => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const containerTop = container.getBoundingClientRect().top;
+    const nodes = container.querySelectorAll<HTMLElement>('[data-rev-id]');
+    for (const node of nodes) {
+      const rect = node.getBoundingClientRect();
+      if (rect.bottom > containerTop + 8) {
+        const revId = node.dataset.revId;
+        if (revId) {
+          readingAnchorRef.current = { revId, deltaTop: rect.top - containerTop };
+        }
+        return;
+      }
+    }
+  };
+
+  // Preserve reading anchor (and composer draft via store) smoothly when toggling Beginner <-> Veteran mode
+  useLayoutEffect(() => {
+    if (prevBeginnerModeRef.current === beginnerMode) return;
+    prevBeginnerModeRef.current = beginnerMode;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    if (nearBottomRef.current) {
+      container.scrollTop = container.scrollHeight;
+      return;
+    }
+    const anchor = readingAnchorRef.current;
+    if (!anchor) return;
+    const target = container.querySelector<HTMLElement>(`[data-rev-id="${anchor.revId}"]`);
+    if (target) {
+      const containerTop = container.getBoundingClientRect().top;
+      const currentDelta = target.getBoundingClientRect().top - containerTop;
+      container.scrollTop += currentDelta - anchor.deltaTop;
+    }
+  }, [beginnerMode]);
 
   const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
     nearBottomRef.current = true;
     setIsNearBottom(true);
-    bottomRef.current?.scrollIntoView({ behavior });
+    setUnread(false);
+    bottomRef.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : behavior });
   };
 
   useEffect(() => {
-    if (nearBottomRef.current) {
-      bottomRef.current?.scrollIntoView({ behavior: isStreaming ? 'auto' : 'smooth' });
+    if (nearBottomRef.current && !reader.open) {
+      scrollToBottom('auto');
     }
-  }, [campaignState?.timeline.length, streamingText, streamingEvents.length, isStreaming]);
+  }, [campaignState?.timeline.length, remoteStreamingText, streamingText, streamingEvents.length, isStreaming]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -998,14 +253,6 @@ export function TimelinePane({
     el.style.height = 'auto';
     el.style.height = `${Math.max(44, Math.min(el.scrollHeight, 144))}px`;
   }, [input]);
-
-  useEffect(() => {
-    if (gmDraft) {
-      setGmText(gmDraft.draftText);
-      setKpExpanded(true);
-    }
-  }, [gmDraft]);
-
 
   useEffect(() => {
     if (!openTurnMenuId && !lightboxHandout) return;
@@ -1035,6 +282,14 @@ export function TimelinePane({
     };
   }, []);
 
+  const acceptCheckRequest = useCallback((skillName: string, difficulty?: string) => {
+    const diffFlag = difficulty === 'hard' ? ' 困难' : difficulty === 'extreme' ? ' 极难' : '';
+    void sendTurn({ input: `/rc ${skillName}${diffFlag}` });
+  }, [sendTurn]);
+  const handlePushRoll = useCallback((skillName: string) => {
+    void sendTurn({ input: `/rc ${skillName} 孤注一掷` });
+  }, [sendTurn]);
+
   if (!campaignState) {
     return <main className="flex-1 flex items-center justify-center text-sm text-[var(--text-muted)]">正在加载战役时间线...</main>;
   }
@@ -1044,14 +299,17 @@ export function TimelinePane({
   const selfSeatId = seatSession?.seat.id ?? gmSeat?.id ?? '';
   const whisperCandidates = seats.filter((s) => s.id !== selfSeatId);
   const showHumanGmCopilot = !seatSession && viewMode === 'gm_debug';
-  const playerTargetSeats = seats.filter((s) => s.role === 'player' || s.role === 'ai_npc');
-  const getActorInv = (actorId: string) => projectedState.investigators[actorId];
-  const canActForActor = (actorId: string) => !seatSession || seatSession.seat.actorId === actorId;
-  const acceptCheckRequest = (skillName: string, difficulty?: string) => {
-    const diffFlag = difficulty === 'hard' ? ' 困难' : difficulty === 'extreme' ? ' 极难' : '';
-    void sendTurn({ input: `/rc ${skillName}${diffFlag}` });
-  };
 
+  const defaultActor = Object.values(projectedState.investigators).find(i => !i.isEnemy);
+  const selected = projectedState.investigators[selectedInvId];
+  const actingActorId = !seatSession && selected && !selected.isEnemy && selected.id !== defaultActor?.id
+    ? selected.id : undefined;
+  const selfActorId = seatSession?.seat.actorId ?? actingActorId ?? defaultActor?.id;
+  const sendAction = async (text: string) => {
+    const ok = await sendTurn({ input: text, actingActorId });
+    if (ok) keys.remember(text);
+    return ok;
+  };
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const text = input.trim();
@@ -1076,33 +334,35 @@ export function TimelinePane({
         return;
       }
     }
-    const ok = await sendTurn({ input: text });
-    if (ok) setInput('');
+    if (await sendAction(text)) setInput('');
   };
 
   const isDnd = campaign.rulesetPackId === 'dnd5e-subset';
-  const selfActorId = seatSession?.seat.actorId ?? Object.keys(projectedState.investigators)[0] ?? null;
-  const beginnerOptions = beginnerMode ? buildBeginnerActionOptions(campaignState, selfActorId) : [];
-  const selectedBeginnerOpt = selectedBeginnerOptId
-    ? beginnerOptions.find((o) => o.id === selectedBeginnerOptId) ?? null
+  const beginnerOptions = beginnerMode && (!seatSession || seatSession.seat.actorId) ? buildBeginnerActionOptions(campaignState, selfActorId, actionVariant) : [];
+  const compassTip = beginnerMode ? buildBeginnerCompassTip(campaignState, selfActorId) : null;
+  const roleplayStarters = beginnerMode && startersOpen ? buildRoleplayStarters(campaignState) : [];
+  const selectedBeginnerOpt = helpPanel
+    ? beginnerOptions.find((o) => o.id === helpPanel) ?? null
     : null;
+  const triggerBeginnerOption = (opt: BeginnerActionOption) => {
+    playUiSoftTapSfx();
+    setHelpPanel(null);
+    if (opt.uiAction === 'open_clues') {
+      if (!leftRailOpen && onToggleLeftRail) {
+        onToggleLeftRail();
+      }
+      useAppStore.getState().requestClueBoard();
+      return;
+    }
+    if (opt.directCommand) {
+      void sendTurn({ directCommand: { ...opt.directCommand, seatRole: actingActorId ? 'gm' : 'player' } });
+      return;
+    }
+    void sendAction(opt.actionText);
+  };
   const publicClocks = (projectedState.clocks ?? []).filter((c) => c.visibility === 'public');
   const singlePublicClock = publicClocks.length === 1 ? publicClocks[0] : null;
   const didFirstAction = timeline.length > 1;
-  const didFirstCheck = timeline.some((t) =>
-    t.events.some((e) =>
-      [
-        'SKILL_CHECK_RESOLVED',
-        'SAN_CHECK_RESOLVED',
-        'COC_COMBAT_RESOLVED',
-        'DND_ATTACK_RESOLVED',
-        'SAVING_THROW_RESOLVED',
-        'DICE_ROLLED'
-      ].includes(e.eventType)
-    )
-  );
-  const foundFirstClue = projectedState.discoveredClues.length > 0;
-  const showBeginnerStrip = beginnerMode && !beginnerTipsDismissed && !(didFirstAction && didFirstCheck && foundFirstClue);
   const notifyTyping = (nextText: string) => {
     if (typingIdleRef.current !== null) {
       clearTimeout(typingIdleRef.current);
@@ -1143,7 +403,7 @@ export function TimelinePane({
 
   const useQuickCommand = (chip: typeof quickChips[number]) => {
     if (chip.run) {
-      void sendTurn({ input: chip.run });
+      void sendAction(chip.run);
     } else if (chip.insert) {
       const prefix = chip.insert;
       setInput(prev => prev.startsWith(prefix) ? prev : prefix + prev);
@@ -1160,6 +420,7 @@ export function TimelinePane({
             {onToggleLeftRail && (
               <button
                 type="button"
+                aria-pressed={leftRailOpen}
                 onClick={onToggleLeftRail}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium cursor-pointer shrink-0 ${
                   leftRailOpen
@@ -1241,6 +502,7 @@ export function TimelinePane({
                 {!mapOpen && projectedState.tacticalMap && <span className="rounded-full size-1.5 bg-[var(--success)]" />}
               </button>
             </div>
+            {reader.button}
             <AmbientControl
               location={projectedState.scene.location}
               tension={projectedState.scene.tension}
@@ -1264,9 +526,26 @@ export function TimelinePane({
                 场景
               </button>
             )}
+            {onToggleZenMode && (
+              <button
+                type="button"
+                onClick={onToggleZenMode}
+                aria-pressed={zenMode}
+                className={`hidden lg:inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium cursor-pointer shrink-0 transition-colors ${
+                  zenMode
+                    ? 'border-[var(--accent)]/65 bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+                title={zenMode ? '退出沉浸阅读（恢复两侧栏）' : '一键进入沉浸阅读（收起左右侧栏，专注剧场正文）'}
+              >
+                {zenMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                <span className="hidden xl:inline">{zenMode ? '还原' : '沉浸'}</span>
+              </button>
+            )}
             {onToggleRightRail && (
               <button
                 type="button"
+                aria-pressed={rightRailOpen}
                 onClick={onToggleRightRail}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium cursor-pointer shrink-0 ${
                   rightRailOpen
@@ -1386,16 +665,71 @@ export function TimelinePane({
         </div>
       )}
 
-      {exploreOpen && <ExplorationMap onClose={() => setExploreOpen(false)} />}
-      {mapOpen && <TacticalTable key={activeBranch.id} state={campaignState} />}
+      <Suspense fallback={null}>
+        {exploreOpen && <ExplorationMap onClose={() => setExploreOpen(false)} />}
+        {mapOpen && <TacticalTable key={activeBranch.id} state={campaignState} />}
+      </Suspense>
       <DiceStageOverlay />
 
-      {/* Reconnecting Network Banner */}
-      {wsStatus === 'reconnecting' && (
+      {/* Restrained Non-Blocking Sync & Reconnect Strip */}
+      {(wsStatus === 'reconnecting' || wsSyncStatus !== 'idle') && (
         <div className="mx-auto w-full max-w-[780px] px-3 sm:px-6 pt-2">
-          <div className="rounded-lg border border-[var(--warning)]/55 bg-[var(--warning)]/12 px-3 py-1.5 text-xs text-[var(--warning)] flex items-center gap-2">
-            <WifiOff className="w-3.5 h-3.5 shrink-0 animate-pulse" />
-            <span>联机连接暂时中断，正在自动指数退避重连并同步最新时间线...</span>
+          {wsStatus === 'reconnecting' || wsSyncStatus === 'reconnecting' ? (
+            <div className="rounded-lg border border-[var(--warning)]/55 bg-[var(--warning)]/12 px-3 py-1.5 text-xs text-[var(--warning)] flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <WifiOff className="w-3.5 h-3.5 shrink-0 animate-pulse" />
+                <span className="truncate">连接恢复中…（网络恢复或切回前台后将自动增量补拉）</span>
+              </span>
+              <button
+                type="button"
+                onClick={reconnectRealtimeNow}
+                className="px-2 py-0.5 rounded-md border border-[var(--warning)]/60 bg-[var(--warning)]/15 hover:bg-[var(--warning)]/25 text-[11px] font-semibold shrink-0 cursor-pointer"
+              >
+                立即重连
+              </button>
+            </div>
+          ) : wsSyncStatus === 'syncing' ? (
+            <div className="rounded-lg border border-[var(--info)]/45 bg-[var(--info)]/10 px-3 py-1.5 text-xs text-[var(--info)] flex items-center gap-2">
+              <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />
+              <span>正在同步缺失事件…</span>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-[var(--success)]/45 bg-[var(--success)]/10 px-3 py-1.5 text-xs text-[var(--success)] flex items-center gap-2">
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span>已同步最新桌况</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Quiet Turn-0 Offline Demo Notice (auto-retires after the player's first move; TopBar always shows model status) */}
+      {!seatSession && settings?.provider === 'mock' && !offlineDemoDismissed && !didFirstAction && (
+        <div className="mx-auto w-full max-w-[780px] px-3 sm:px-6 pt-2">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-panel)]/90 px-3 py-1.5 text-[11px] flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)] min-w-0">
+              <Sparkles className="w-3 h-3 text-[var(--accent)] shrink-0" />
+              <span className="font-medium text-[var(--text-main)] shrink-0">内置剧本引擎</span>
+              <span className="truncate">可直接开玩，也可随时接入 DeepSeek 等大模型解锁即兴长记忆</span>
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="px-2 py-0.5 rounded-md border border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)] font-medium hover:brightness-110 cursor-pointer"
+                >
+                  接入模型
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOfflineDemoDismissed(true)}
+                aria-label="收起离线演示提示"
+                className="p-0.5 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1412,19 +746,39 @@ export function TimelinePane({
         </div>
       )}
 
-      {/* Timeline Messages */}
-      <div
-        ref={scrollContainerRef}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          const near = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
-          nearBottomRef.current = near;
-          if (near !== isNearBottom) {
-            setIsNearBottom(near);
-          }
-        }}
-        className="chronicle-stage-bg flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
-      >
+      {reader.panel}
+      {reader.progress}
+      {/* Living Epic Backdrop + Timeline Messages */}
+      <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+        <Suspense fallback={null}>
+          <EpicBackdropLayer
+            artTheme={detectSceneArtTheme(campaign.name, projectedState.scene.location, campaign.rulesetPackId)}
+            backdropDataUrl={projectedState.scene.backdropDataUrl}
+            themeMode={theme}
+            isDarkScene={Boolean(projectedState.sceneDarkness && !projectedState.illuminated)}
+            inCombat={Object.values(projectedState.investigators).some((i) => i.isEnemy && i.hp > 0)}
+            omenTension={projectedState.omenTension ?? 0}
+            enabled={epicBgOn}
+          />
+        </Suspense>
+        <div
+          data-tension={projectedState.scene.tension}
+          ref={scrollContainerRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const near = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+            reader.measure();
+            if (near) setUnread(false);
+            nearBottomRef.current = near;
+            if (near !== isNearBottom) {
+              setIsNearBottom(near);
+            }
+            if (!near) {
+              captureReadingAnchor();
+            }
+          }}
+          className="chronicle-stage-bg relative z-10 flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
+        >
         <SceneStageBanner
           campaignName={campaign.name}
           rulesetPackId={campaign.rulesetPackId}
@@ -1443,51 +797,69 @@ export function TimelinePane({
         />
 
         {campaignState.isTutorial && (
-          <TutorialQuestHud
-            onOpenExploreMap={() => setExploreOpen(true)}
-            onOpenRecap={onOpenRecap}
-            onOpenModules={onOpenModules}
-          />
+          <Suspense fallback={null}>
+            <TutorialQuestHud
+              onOpenExploreMap={() => setExploreOpen(true)}
+              onOpenRecap={onOpenRecap}
+              onOpenModules={onOpenModules}
+            />
+          </Suspense>
         )}
 
-        {showBeginnerStrip && !campaignState.isTutorial && !didFirstAction && (
-          <div className="chronicle-beat-in max-w-[780px] mx-auto rounded-xl border border-[var(--accent)]/35 bg-[var(--accent-soft)]/55 px-3.5 py-2 text-xs flex items-center justify-between gap-2">
-            <span className="text-[var(--text-main)] inline-flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-              <span>故事已经开场——点下方任意一张<strong>故事选择卡</strong>，或直接打字说出你想做什么即可开始！</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setBeginnerTipsDismissed(true)}
-              className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer shrink-0"
-              title="收起提示"
-            >
-              知道了
-            </button>
-          </div>
-        )}
+        {(() => {
+          const activeInv = selfActorId ? projectedState.investigators[selfActorId] : undefined;
+          const isDark = Boolean(projectedState.sceneDarkness && !projectedState.illuminated);
+          const hasGearBonus = Boolean(activeInv?.pendingBonusDie);
+          const omen = projectedState.omenTension ?? 0;
+          if (!isDark && !hasGearBonus && omen < 4) return null;
+          return (
+            <div className="max-w-[780px] mx-auto flex flex-wrap items-center gap-1.5 text-[11px]">
+              {isDark && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--warning)]/55 bg-[var(--warning)]/12 text-[var(--warning)] font-medium">
+                  🌑 场景昏暗 · 视觉类检定受阻（使用右侧照明道具可驱散并提振势头）
+                </span>
+              )}
+              {hasGearBonus && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--accent)]/55 bg-[var(--accent-soft)] text-[var(--accent)] font-medium">
+                  ✨ 已备好 1 枚道具奖励骰 · 下次检定自动生效
+                </span>
+              )}
+              {omen >= 4 && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-violet-400/50 bg-violet-500/12 text-violet-300 font-medium">
+                  🔥 预兆张力 {omen}/6 · {omen >= 5 ? '风暴将至，随时触发命运转折！' : '暗流渐起'}
+                </span>
+              )}
+            </div>
+          );
+        })()}
 
-        {timeline.map((item) => {
-          const { revision, events, activeNarration, narrations } = item;
+        {reader.empty}
+        {timeline.map((item, turnIdx) => {
+          const { revision, narrations } = item;
+          const activeNarration = reader.filter === '全部' || reader.filter === '仅剧情' ? item.activeNarration : null;
+          const events = reader.filter === '全部' ? item.events : item.events.filter(ev => includesEvent(ev.eventType, reader.filter));
+          if (!activeNarration && !events.length) return null;
           if (!activeNarration && events.length && events.every(e => e.eventType.startsWith('MAP_') || e.eventType === 'TACTICAL_MAP_SET')) return null;
           const activeIdx = activeNarration ? narrations.findIndex((n) => n.id === activeNarration.id) : -1;
           const menuOpen = openTurnMenuId === revision.id;
+          const isLatestTurn = turnIdx === timeline.length - 1;
 
           return (
-            <div key={revision.id} className="space-y-2.5 max-w-[780px] mx-auto">
+            <div key={revision.id} data-rev-id={revision.id} className="space-y-2.5 max-w-[780px] mx-auto">
               {/* Committed Structured Events */}
               {events.map((ev) => (
                 <EventBadgeCard
                   key={ev.id}
                   ev={ev}
+                  isLatestTurn={isLatestTurn}
                   canEdit={!seatSession}
                   isStreaming={isStreaming}
                   beginnerMode={beginnerMode}
-                  getActorInv={getActorInv}
-                  canActForActor={canActForActor}
+                  investigators={projectedState.investigators}
+                  seatActorId={seatSession?.seat.actorId ?? null}
                   onEditEvent={editEventText}
                   onBurnLuck={burnLuck}
-                  onPushRoll={(skillName) => void sendTurn({ input: `/rc ${skillName} 孤注一掷` })}
+                  onPushRoll={handlePushRoll}
                   onAcceptCheckRequest={acceptCheckRequest}
                   onPreviewHandout={setLightboxHandout}
                 />
@@ -1539,7 +911,7 @@ export function TimelinePane({
                         )}
 
                         {revision.seqNo > 0 && (
-                          <div className="relative" data-turn-menu>
+                          <div data-turn-menu className={isLatestTurn || menuOpen ? 'relative' : 'relative transition-opacity md:opacity-45 group-hover:opacity-100 focus-within:opacity-100'}>
                             <button
                               type="button"
                               onClick={() => setOpenTurnMenuId(menuOpen ? null : revision.id)}
@@ -1660,70 +1032,120 @@ export function TimelinePane({
               <EventBadgeCard
                 key={ev.id}
                 ev={ev}
+                isLatestTurn={true}
                 canEdit={false}
                 isStreaming={isStreaming}
                 beginnerMode={beginnerMode}
-                getActorInv={getActorInv}
-                canActForActor={canActForActor}
+                investigators={projectedState.investigators}
+                seatActorId={seatSession?.seat.actorId ?? null}
                 onEditEvent={editEventText}
                 onBurnLuck={burnLuck}
-                onPushRoll={(skillName) => void sendTurn({ input: `/rc ${skillName} 孤注一掷` })}
+                onPushRoll={handlePushRoll}
                 onAcceptCheckRequest={acceptCheckRequest}
                 onPreviewHandout={setLightboxHandout}
               />
             ))}
             <div className="rounded-2xl border border-[var(--accent)]/60 bg-[var(--bg-panel)] px-4 sm:px-6 py-4 space-y-2 shadow-sm">
               <div className="text-xs text-[var(--accent)] font-medium flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse" />
-                  ✦ {campaign.rulesetPackId === 'dnd5e-subset' ? '地下城主' : '守密人'}正在执笔描绘现场…
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse shrink-0" />
+                  <span className="truncate">
+                    ✦{' '}
+                    {turnStage.label ||
+                      (campaign.rulesetPackId === 'dnd5e-subset'
+                        ? '地下城主组织语言中…'
+                        : '守密人组织语言中…')}
+                  </span>
                 </span>
                 <button
                   type="button"
                   onClick={abortActiveStream}
-                  className="px-2.5 py-1 rounded-md border border-[var(--danger)]/50 bg-[var(--danger)]/15 text-[var(--danger)] hover:bg-[var(--danger)]/25 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 rounded-md border border-[var(--danger)]/50 bg-[var(--danger)]/15 text-[var(--danger)] hover:bg-[var(--danger)]/25 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <Square className="w-3 h-3 fill-current" />
                   停止生成
                 </button>
               </div>
               <ChronicleProse
-                content={streamingText || '命运的丝线正在编织…'}
+                content={
+                  streamingText ||
+                  (turnStage.stage === 'judging'
+                    ? '正在比对角色技能、线索前置与规则检定条件…'
+                    : '命运的丝线正在编织…')
+                }
                 isStreaming={true}
               />
             </div>
           </div>
-        ) : remoteStreamingText ? (
+        ) : remoteStreamingText || remoteTurnStage.stage !== 'idle' ? (
           <div className="max-w-[780px] mx-auto">
             <div className="rounded-2xl border border-[var(--info)]/55 bg-[var(--bg-panel)] px-4 sm:px-5 py-3.5 space-y-2">
               <div className="text-xs text-[var(--info)] font-medium flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-[var(--info)] animate-pulse" />
-                <span>AI 主持人正在为全桌实时流式叙事...</span>
+                <span>
+                  {remoteTurnStage.label || 'AI 主持人正在为全桌实时流式叙事…'}
+                </span>
               </div>
-              <ChronicleProse content={remoteStreamingText} isStreaming={true} />
+              <ChronicleProse
+                content={
+                  remoteStreamingText ||
+                  (remoteTurnStage.stage === 'judging'
+                    ? '正在判定本轮行动与规则检定条件…'
+                    : '等待主持人首字输出…')
+                }
+                isStreaming={true}
+              />
             </div>
           </div>
         ) : null}
+        {(() => {
+          const totalDed = (projectedState.deductions ?? []).length;
+          const solvedDed = (projectedState.solvedDeductionIds ?? []).length;
+          const allMysteriesSolved = totalDed > 0 && solvedDed >= totalDed;
+          const climaxClock = publicClocks.find((c) => c.current >= c.max);
+          if (timeline.length <= 1 || (!allMysteriesSolved && !climaxClock) || !onOpenRecap) return null;
+          return (
+            <div className="chronicle-beat-in max-w-[780px] mx-auto rounded-2xl border border-[var(--accent)]/60 bg-gradient-to-br from-[var(--accent-soft)]/70 via-[var(--bg-panel)] to-[var(--bg-elevated)] p-4 flex flex-wrap items-center justify-between gap-3 shadow-md">
+              <div className="space-y-1 min-w-0">
+                <div className="text-sm font-bold text-[var(--accent)] inline-flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>{allMysteriesSolved ? '本幕全部谜团已破译 · 谢幕时刻！' : `关键时钟「${climaxClock?.title}」已抵达终点`}</span>
+                </div>
+                <p className="text-xs text-[var(--text-muted)]">
+                  你们已经走到本幕的高潮节点——随时可以查看全队桌游荣誉称号，并保存 1080px 典藏高光海报发群留念！
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenRecap}
+                className="px-4 py-2 min-h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-xs hover:brightness-110 cursor-pointer shrink-0 shadow-xs"
+              >
+                🏆 查看结团称号与海报
+              </button>
+            </div>
+          );
+        })()}
         <div ref={bottomRef} />
+        </div>
       </div>
 
       {/* Scroll-to-latest Pill */}
       {!isNearBottom && (
-        <div className="pointer-events-none flex justify-center -mt-9 mb-2 z-20">
+        <div className="pointer-events-none relative w-full max-w-[780px] mx-auto px-3 sm:px-6 flex justify-end -mt-9 mb-2 z-20">
           <button
             type="button"
-            onClick={() => scrollToBottom('smooth')}
+            onClick={() => { reader.close(); requestAnimationFrame(() => scrollToBottom('smooth')); }}
             className="pointer-events-auto inline-flex items-center gap-1 px-3 py-1 rounded-full border border-[var(--accent)]/60 bg-[var(--bg-panel)]/95 text-[var(--accent)] shadow-lg text-xs font-medium cursor-pointer hover:brightness-110"
           >
             <ArrowDown className="w-3.5 h-3.5" />
-            回到最新
+            {unread && <><i className="size-2 rounded-full bg-current motion-safe:animate-pulse" />有新动态 · </>}回到最新
           </button>
         </div>
       )}
 
       {/* Input Composer */}
-      <div className="shrink-0 max-h-[46dvh] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg-panel)] px-3 sm:px-5 py-2">
-        <div className="max-w-[780px] mx-auto space-y-1.5">
+      <div className="flex flex-col max-h-[calc(var(--app-vvh,100dvh)*0.46)] min-h-0 border-t border-[var(--border)] bg-[var(--bg-panel)] px-3 sm:px-5 pt-2 safe-bottom">
+        <div className="w-full max-w-[780px] mx-auto space-y-1.5 overflow-y-auto min-h-0">
           {/* Live Tabletop Reactions & Turn Spotlight Bar */}
           {tableReactions.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -1783,314 +1205,7 @@ export function TimelinePane({
           })()}
 
           {showHumanGmCopilot && (
-            <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/5 overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setKpExpanded((v) => !v)}
-                className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs hover:bg-[var(--warning)]/10 cursor-pointer"
-              >
-                <span className="font-semibold text-[var(--warning)] inline-flex items-center gap-1.5">
-                  <Bot className="w-3.5 h-3.5" />
-                  KP / DM 协作台（AI 副手 / 点名检定 / 发图片线索）
-                  {(gmDraft || isDrafting) && (
-                    <span className="px-1.5 py-0.2 rounded bg-[var(--warning)] text-black text-[10px] font-semibold">
-                      {isDrafting ? '起草中' : '有草稿'}
-                    </span>
-                  )}
-                </span>
-                {kpExpanded ? (
-                  <ChevronDown className="w-4 h-4 text-[var(--warning)]" />
-                ) : (
-                  <ChevronUp className="w-4 h-4 text-[var(--warning)]" />
-                )}
-              </button>
-
-              {kpExpanded && (
-                <div className="px-3 pb-3 pt-1 border-t border-[var(--warning)]/25 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-input)] p-0.5 text-[11px]">
-                      <button
-                        type="button"
-                        onClick={() => setKpTab('draft')}
-                        className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
-                          kpTab === 'draft' ? 'bg-[var(--warning)] text-black font-semibold' : 'text-[var(--text-muted)]'
-                        }`}
-                      >
-                        ✍️ 叙事/副手
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setKpTab('check')}
-                        className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
-                          kpTab === 'check' ? 'bg-[var(--warning)] text-black font-semibold' : 'text-[var(--text-muted)]'
-                        }`}
-                      >
-                        🎯 点名检定
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setKpTab('handout')}
-                        className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
-                          kpTab === 'handout' ? 'bg-[var(--warning)] text-black font-semibold' : 'text-[var(--text-muted)]'
-                        }`}
-                      >
-                        🖼️ 发图片线索
-                      </button>
-                    </div>
-                  </div>
-
-              {kpTab === 'draft' && (
-                <>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <select
-                      value={gmTargetSeatId}
-                      onChange={(e) => setGmTargetSeatId(e.target.value)}
-                      className="rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px]"
-                    >
-                      <option value="">发布范围：全桌公开</option>
-                      {playerTargetSeats.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          仅私发给：{s.name}
-                        </option>
-                      ))}
-                    </select>
-                    {(gmDraft || gmText) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          clearGmDraft();
-                          setGmText('');
-                        }}
-                        className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] underline cursor-pointer"
-                      >
-                        清空
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex gap-1.5">
-                    <input
-                      type="text"
-                      value={gmHint}
-                      onChange={(e) => setGmHint(e.target.value)}
-                      placeholder="输入给 AI 副手的导演提示（可留空，如：描写走廊异响并提示做聆听检定）"
-                      className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--warning)]"
-                    />
-                    <button
-                      type="button"
-                      disabled={isDrafting}
-                      onClick={() =>
-                        void requestGmDraft(
-                          gmHint.trim() || '请根据当前局势与秘密设定起草一段守密人叙事草稿',
-                          true
-                        )
-                      }
-                      className="px-3 py-1.5 rounded-lg border border-[var(--warning)]/60 bg-[var(--warning)]/15 text-[var(--warning)] text-xs font-semibold hover:bg-[var(--warning)]/25 disabled:opacity-40 cursor-pointer shrink-0 inline-flex items-center gap-1"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>{isDrafting ? '起草中...' : 'AI 起草旁白'}</span>
-                    </button>
-                  </div>
-
-                  {gmDraft && gmDraft.suggestedChecks.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="text-[var(--text-muted)]">建议检定：</span>
-                      {gmDraft.suggestedChecks.map((chk, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() =>
-                            setGmText((prev) => (prev ? `${prev}\n（请进行 ${chk} 检定）` : `（请进行 ${chk} 检定）`))
-                          }
-                          className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] cursor-pointer"
-                        >
-                          + {chk}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="flex gap-2 items-end">
-                    <textarea
-                      rows={2}
-                      value={gmText}
-                      onChange={(e) => setGmText(e.target.value)}
-                      placeholder="在此亲自撰写或修改 AI 生成的 KP 叙事，点击右侧按钮同步给玩家..."
-                      className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--warning)] resize-none"
-                    />
-                    <button
-                      type="button"
-                      disabled={!gmText.trim() || isStreaming}
-                      onClick={async () => {
-                        const textToSend = gmText.trim();
-                        if (!textToSend) return;
-                        const ok = await publishGmNarration(textToSend, gmTargetSeatId || null);
-                        if (ok) setGmText('');
-                      }}
-                      className="h-9 px-3 rounded-lg bg-[var(--warning)] text-black font-semibold text-xs inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>发布 KP 叙事</span>
-                    </button>
-                  </div>
-                </>
-              )}
-
-              {kpTab === 'check' && (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!reqSkillName.trim() || isStreaming) return;
-                    const targetSeat = playerTargetSeats.find((s) => s.id === reqTargetSeatId);
-                    const ok = await requestCheck({
-                      targetSeatId: reqTargetSeatId || 'all',
-                      targetName: targetSeat?.name ?? '全桌调查员',
-                      actorId: targetSeat?.actorId ?? undefined,
-                      skillName: reqSkillName.trim(),
-                      difficulty: reqDifficulty,
-                      reason: reqReason.trim() || '主持人要求进行检定'
-                    });
-                    if (ok) setReqReason('');
-                  }}
-                  className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"
-                >
-                  <select
-                    value={reqTargetSeatId}
-                    onChange={(e) => setReqTargetSeatId(e.target.value)}
-                    className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1.5"
-                  >
-                    <option value="all">全桌玩家</option>
-                    {playerTargetSeats.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.claimedBy ? `${s.claimedBy} (${s.name})` : s.name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    placeholder="技能名（如 侦查 / 察觉）"
-                    value={reqSkillName}
-                    onChange={(e) => setReqSkillName(e.target.value)}
-                    className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1.5"
-                  />
-                  <select
-                    value={reqDifficulty}
-                    onChange={(e) => setReqDifficulty(e.target.value as 'regular' | 'hard' | 'extreme')}
-                    className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1.5"
-                  >
-                    <option value="regular">常规难度</option>
-                    <option value="hard">困难 (1/2 / DC15)</option>
-                    <option value="extreme">极难 (1/5 / DC20)</option>
-                  </select>
-                  <button
-                    type="submit"
-                    disabled={isStreaming || !reqSkillName.trim()}
-                    className="rounded-lg bg-[var(--warning)] text-black font-semibold px-3 py-1.5 inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-40"
-                  >
-                    <Target className="w-3.5 h-3.5" />
-                    发起点名检定
-                  </button>
-                  <input
-                    type="text"
-                    placeholder="事由说明（如：观察书架后方隐藏暗门，可选）"
-                    value={reqReason}
-                    onChange={(e) => setReqReason(e.target.value)}
-                    className="col-span-2 sm:col-span-4 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5"
-                  />
-                </form>
-              )}
-
-              {kpTab === 'handout' && (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!handoutTitle.trim() || isStreaming) return;
-                    const ok = await shareHandout({
-                      title: handoutTitle.trim(),
-                      caption: handoutCaption.trim(),
-                      imageDataUrl: handoutImageDataUrl ?? undefined,
-                      targetSeatId: handoutTargetSeatId || null
-                    });
-                    if (ok) {
-                      setHandoutTitle('');
-                      setHandoutCaption('');
-                      setHandoutImageDataUrl(null);
-                      setHandoutError(null);
-                    }
-                  }}
-                  className="space-y-2 text-xs"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input
-                      type="text"
-                      placeholder="线索 / 展示物标题"
-                      value={handoutTitle}
-                      onChange={(e) => setHandoutTitle(e.target.value)}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5"
-                    />
-                    <select
-                      value={handoutTargetSeatId}
-                      onChange={(e) => setHandoutTargetSeatId(e.target.value)}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1.5"
-                    >
-                      <option value="">全桌公开展示</option>
-                      {playerTargetSeats.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          仅展示给：{s.name}
-                        </option>
-                      ))}
-                    </select>
-                    <label className="rounded-lg border border-dashed border-[var(--border-strong)] hover:border-[var(--accent)] px-2.5 py-1.5 text-center cursor-pointer truncate">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          setHandoutError(null);
-                          if (f.size > 2_500_000) {
-                            setHandoutError('图片过大（请压缩至 2.5MB 以内）');
-                            return;
-                          }
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            const res = typeof reader.result === 'string' ? reader.result : '';
-                            if (res.length > 3_400_000) {
-                              setHandoutError('图片编码超出大小限制，请选择更小的图片');
-                              return;
-                            }
-                            setHandoutImageDataUrl(res);
-                          };
-                          reader.readAsDataURL(f);
-                        }}
-                      />
-                      {handoutImageDataUrl ? '已选图片（点击更换）' : '+ 上传图片/地图 (<2.5MB)'}
-                    </label>
-                  </div>
-                  {handoutError && <div className="text-[var(--danger)]">{handoutError}</div>}
-                  <div className="flex gap-2 items-end">
-                    <input
-                      type="text"
-                      placeholder="线索文字说明 / 档案摘录（可选）"
-                      value={handoutCaption}
-                      onChange={(e) => setHandoutCaption(e.target.value)}
-                      className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2.5 py-1.5"
-                    />
-                    <button
-                      type="submit"
-                      disabled={isStreaming || !handoutTitle.trim()}
-                      className="px-3 py-1.5 rounded-lg bg-[var(--warning)] text-black font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 shrink-0"
-                    >
-                      <ImageIcon className="w-3.5 h-3.5" />
-                      发送展示物
-                    </button>
-                  </div>
-                </form>
-              )}
-                </div>
-              )}
-            </div>
+            <Suspense fallback={null}><KpCopilotPanel /></Suspense>
           )}
 
           <PartyPollBar
@@ -2108,19 +1223,151 @@ export function TimelinePane({
           {beginnerMode && !whisperTargetSeatId && beginnerOptions.length > 0 && !isStreaming && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2 px-0.5">
-                <span className="text-[11px] font-semibold text-[var(--accent)] inline-flex items-center gap-1">
-                  <Sparkles className="w-3 h-3" />
-                  接下来你想做什么？（点卡片直接行动，或直接在下方自由输入）
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setChoicesExpanded((v) => !v)}
-                  className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
-                >
-                  {choicesExpanded ? '收起选项' : '展开建议'}
-                  {choicesExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
-                </button>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-[11px] font-semibold text-[var(--accent)] inline-flex items-center gap-1 shrink-0">
+                    <Sparkles className="w-3 h-3" />
+                    <span>{actionVariant % 2 === 1 ? '换个思路' : '建议行动'}</span>
+                    {actingActorId && <span className="hidden sm:inline truncate max-w-20">· {selected.name}</span>}
+                  </span>
+                  {compassTip && (
+                    <span
+                      className={`hidden sm:inline truncate text-[10px] ${
+                        compassTip.tone === 'warning'
+                          ? 'text-[var(--warning)] font-medium'
+                          : compassTip.tone === 'success'
+                            ? 'text-[var(--success)] font-medium'
+                            : 'text-[var(--text-muted)]'
+                      }`}
+                      title={compassTip.text}
+                    >
+                      · {compassTip.text}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {choicesExpanded && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playUiSoftTapSfx();
+                          setActionVariant((v) => (v + 1) % 2);
+                          setHelpPanel(null);
+                        }}
+                        className="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-[10px] text-[var(--text-muted)] inline-flex items-center gap-0.5 cursor-pointer"
+                        title="切换另一组创意扮演或道具思路"
+                      >
+                        <RefreshCw className="w-2.5 h-2.5" />
+                        <span>换一批</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHelpPanel(startersOpen ? null : 'starters');
+                        }}
+                        aria-label="台词起头"
+                        aria-pressed={startersOpen}
+                        className={`px-1.5 py-0.5 rounded border text-[10px] inline-flex items-center gap-0.5 cursor-pointer ${
+                          startersOpen
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                            : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text-main)]'
+                        }`}
+                        title="不会写行动台词？点一下自动帮你起头"
+                      >
+                        <Edit3 className="w-2.5 h-2.5" />
+                        <span className="hidden xs:inline sm:inline">台词起头</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHelpPanel(cheatSheetOpen ? null : 'cheat');
+                        }}
+                        aria-pressed={cheatSheetOpen}
+                        className={`px-1.5 py-0.5 rounded border text-[10px] inline-flex items-center gap-0.5 cursor-pointer ${
+                          cheatSheetOpen
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                            : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text-main)]'
+                        }`}
+                        title="10 秒看懂本局骰点、血量与推理规则"
+                      >
+                        <BookOpen className="w-2.5 h-2.5" />
+                        <span>规则小抄</span>
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setChoicesExpanded((v) => !v)}
+                    className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
+                  >
+                    {choicesExpanded ? '收起' : '展开建议'}
+                    {choicesExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
+                  </button>
+                </div>
               </div>
+
+              {/* Optional 10-Second Inline Beginner Cheat Sheet */}
+              {choicesExpanded && cheatSheetOpen && (
+                <div className="chronicle-beat-in rounded-xl border border-[var(--accent)]/45 bg-[var(--bg-elevated)] px-3 py-2 text-[11px] space-y-1.5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--accent)]">
+                      {isDnd ? 'D&D 5e · 10 秒新手规则小抄' : 'CoC 7e · 10 秒新手规则小抄'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setHelpPanel(null)}
+                      aria-label="关闭规则小抄"
+                      className="p-0.5 rounded hover:bg-[var(--bg-panel)] text-[var(--text-muted)] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10px] text-[var(--text-muted)] leading-relaxed">
+                    <div>
+                      <strong className="text-[var(--text-main)]">🎲 怎么算成功：</strong>
+                      {isDnd
+                        ? '掷 1d20 + 技能加值 ≥ 难度（一般 12）即成功，点数越高越好；骰出 20 大成功！'
+                        : '掷 1d100 ≤ 你的技能值即成功，点数越小越好；失败也能靠「烧幸运」救回来！'}
+                    </div>
+                    <div>
+                      <strong className="text-[var(--text-main)]">🧩 怎么推进剧情：</strong>
+                      搜出 2–3 条线索后打开左侧「线索推理板」拼真相（猜错绝不扣血）；黑暗时点照明卡片可驱暗 +1 势头。
+                    </div>
+                    <div>
+                      <strong className="text-[var(--text-main)]">💬 怎么自由扮演：</strong>
+                      不用背任何指令！用大白话直接说“我想做什么”，或者点卡片右上角的 ✏️ 先改成自己的话再发。
+                    </div>
+                    <div>
+                      <strong className="text-[var(--text-main)]">⚡ 快捷键：</strong>
+                      键盘 <kbd className="px-1 rounded border border-[var(--border)]">1</kbd>–<kbd className="px-1 rounded border border-[var(--border)]">4</kbd> 选卡 ·{' '}
+                      <kbd className="px-1 rounded border border-[var(--border)]">Z</kbd> 禅模式 · 点任意检定卡的「看懂这次判定」可随时复习。
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Optional Natural-Chinese Roleplay Sentence Starters */}
+              {choicesExpanded && startersOpen && roleplayStarters.length > 0 && (
+                <div className="chronicle-beat-in rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/85 px-2.5 py-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="text-[10px] text-[var(--text-muted)] shrink-0">点一下帮我起头：</span>
+                  {roleplayStarters.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => {
+                        playUiSoftTapSfx();
+                        setInput(chip.draft);
+                        notifyTyping(chip.draft);
+                        setHelpPanel(null);
+                        textareaRef.current?.focus();
+                      }}
+                      className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-[11px] text-[var(--text-main)] cursor-pointer transition-colors"
+                    >
+                      「{chip.label}」
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Optional Mechanic & Consequence Preview Popover when user clicks "?" on a card */}
               {choicesExpanded && selectedBeginnerOpt && (
@@ -2131,7 +1378,7 @@ export function TimelinePane({
                     </span>
                     <button
                       type="button"
-                      onClick={() => setSelectedBeginnerOptId(null)}
+                      onClick={() => setHelpPanel(null)}
                       aria-label="收起行动说明"
                       className="p-0.5 rounded hover:bg-[var(--bg-panel)] text-[var(--text-muted)] cursor-pointer shrink-0"
                     >
@@ -2153,8 +1400,8 @@ export function TimelinePane({
 
               {/* Disco Elysium / BG3 Style Interactive Story Choice Cards (2x2 Grid, zero horizontal clip) */}
               {choicesExpanded && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {beginnerOptions.map((opt) => {
+                <div className="grid grid-cols-2 gap-1.5">
+                  {beginnerOptions.map((opt, idx) => {
                     const ChoiceIcon =
                       opt.iconKind === 'search'
                         ? Search
@@ -2166,7 +1413,15 @@ export function TimelinePane({
                               ? Users
                               : opt.iconKind === 'heal'
                                 ? HeartPulse
-                                : Sparkles;
+                                : opt.iconKind === 'lamp'
+                                  ? Flame
+                                  : opt.iconKind === 'combat'
+                                    ? Swords
+                                    : opt.iconKind === 'deduce'
+                                      ? Puzzle
+                                      : opt.iconKind === 'travel'
+                                        ? Compass
+                                        : Sparkles;
                     const oddsTone =
                       opt.oddsPercent === null || opt.oddsPercent === undefined
                         ? 'border-[var(--info)]/40 bg-[var(--info)]/10 text-[var(--info)]'
@@ -2180,29 +1435,39 @@ export function TimelinePane({
                       <div
                         key={opt.id}
                         className={`choice-card-lift group relative rounded-xl border bg-[var(--bg-elevated)]/90 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/35 flex items-stretch overflow-hidden ${
-                          inspecting ? 'border-[var(--accent)]' : 'border-[var(--border)]'
+                          inspecting
+                            ? 'border-[var(--accent)]'
+                            : opt.highlightTag
+                              ? 'border-[var(--accent)]/45'
+                              : 'border-[var(--border)]'
                         }`}
                       >
                         <button
                           type="button"
+                          aria-label={`建议行动 ${idx + 1} · ${opt.riskLabel} · ${opt.oddsLabel}`}
+                          aria-description={`${opt.label} · ${opt.shortPitch}`}
                           disabled={isStreaming}
-                          onClick={() => {
-                            playUiSoftTapSfx();
-                            setSelectedBeginnerOptId(null);
-                            void sendTurn({ input: opt.actionText });
-                          }}
-                          className="flex-1 text-left px-2.5 py-2 min-w-0 space-y-1 cursor-pointer disabled:opacity-45"
+                          onClick={() => triggerBeginnerOption(opt)}
+                          className="flex-1 text-left px-2.5 py-1.5 min-w-0 space-y-0.5 cursor-pointer disabled:opacity-45"
                         >
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-main)] group-hover:text-[var(--accent)] truncate">
+                          <div className="flex flex-col items-start sm:flex-row sm:items-center justify-between gap-1">
+                            <span className="max-w-full inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-main)] group-hover:text-[var(--accent)] truncate">
+                              <kbd className="hidden lg:inline opacity-45 text-[10px]">{idx + 1}</kbd>
                               <ChoiceIcon className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                              <span className="truncate">{opt.label}</span>
+                              <span className="whitespace-normal line-clamp-2 sm:truncate sm:block">{opt.label}</span>
                             </span>
-                            <span className={`px-1.5 py-0.2 rounded-full border text-[10px] font-medium shrink-0 ${oddsTone}`}>
-                              {opt.oddsLabel}
+                            <span className="inline-flex items-center gap-1 shrink-0">
+                              {opt.highlightTag && (
+                                <span className="hidden md:inline px-1.5 py-0.2 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] text-[9px] font-semibold">
+                                  {opt.highlightTag}
+                                </span>
+                              )}
+                              <span className={`px-1.5 py-0.2 rounded-full border text-[10px] font-medium shrink-0 ${oddsTone}`}>
+                                {opt.oddsLabel}
+                              </span>
                             </span>
                           </div>
-                          <div className="text-[10px] text-[var(--text-muted)] line-clamp-1">
+                          <div className="hidden sm:line-clamp-1 text-[10px] text-[var(--text-muted)]">
                             {opt.skillBadge ? `${opt.skillBadge} · ` : ''}
                             {opt.shortPitch}
                           </div>
@@ -2222,7 +1487,8 @@ export function TimelinePane({
                           </button>
                           <button
                             type="button"
-                            onClick={() => setSelectedBeginnerOptId(inspecting ? null : opt.id)}
+                            onClick={() => setHelpPanel(inspecting ? null : opt.id)}
+                            aria-expanded={inspecting}
                             title="查看此选项的骰点机制与可能后果"
                             className={`flex-1 px-1.5 border-t border-[var(--border)]/60 hover:bg-[var(--bg-elevated)] cursor-pointer flex items-center justify-center ${
                               inspecting ? 'text-[var(--accent)] bg-[var(--accent-soft)]' : 'text-[var(--text-muted)] hover:text-[var(--accent)]'
@@ -2299,55 +1565,59 @@ export function TimelinePane({
               </div>
             </div>
           )}
-
-          <form onSubmit={handleSubmit} className="flex gap-2 items-end">
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={input}
-              onChange={(e) => {
-                setInput(e.target.value);
-                notifyTyping(e.target.value);
-              }}
-              onBlur={() => sendTyping(false)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void handleSubmit();
-                }
-              }}
-              placeholder={
-                whisperTargetSeatId
-                  ? '输入私聊密语（仅目标席位与 GM 可见，不触发 AI 公开旁白）...'
-                  : campaign.mode === 'human_gm'
-                    ? '用大白话描述你的行动，等待主持人裁决…'
-                    : beginnerMode
-                      ? '用大白话描述你想做什么（例：我蹲下仔细摸摸地上的痕迹），或点上方卡片直接行动…'
-                      : isDnd ? '描述行动，或输入 /rc 察觉…' : '描述行动，或输入 /rc 侦查…'
-              }
-              className="min-w-0 flex-1 min-h-[44px] max-h-36 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"
-            />
-            {isStreaming ? (
-              <button
-                type="button"
-                onClick={abortActiveStream}
-                className="h-11 px-4 rounded-xl bg-[var(--danger)] text-white font-semibold text-sm inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-              >
-                <Square className="w-4 h-4 fill-current" />
-                <span>停止</span>
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!input.trim()}
-                className="h-11 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
-              >
-                <Send className="w-4 h-4" />
-                <span>{whisperTargetSeatId ? '私聊' : '发送'}</span>
-              </button>
-            )}
-          </form>
         </div>
+        <form onSubmit={handleSubmit} className="relative w-full max-w-[780px] mx-auto mt-1.5 shrink-0 flex gap-2 items-end">
+          {keys.menu}
+          <textarea
+            ref={textareaRef}
+            aria-label="行动输入"
+            onFocus={keys.reset}
+            rows={1}
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value);
+              keys.reset();
+              notifyTyping(e.target.value);
+            }}
+            onBlur={() => sendTyping(false)}
+            onKeyDown={(e) => {
+              if (keys.handle(e)) return;
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void handleSubmit();
+              }
+            }}
+            placeholder={
+              whisperTargetSeatId
+                ? '输入私聊密语（仅目标席位与 GM 可见，不触发 AI 公开旁白）...'
+                : campaign.mode === 'human_gm'
+                  ? '用大白话描述你的行动，等待主持人裁决…'
+                  : beginnerMode
+                    ? '说说你想做什么，或点上方卡片…'
+                    : isDnd ? '描述行动，或输入 /rc 察觉…' : '描述行动，或输入 /rc 侦查…'
+            }
+            className="min-w-0 flex-1 min-h-[44px] max-h-36 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"
+          />
+          {isStreaming ? (
+            <button
+              type="button"
+              onClick={abortActiveStream}
+              className="touch-target-mobile h-11 px-4 rounded-xl bg-[var(--danger)] text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Square className="w-4 h-4 fill-current" />
+              <span>停止</span>
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              className="touch-target-mobile h-11 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
+            >
+              <Send className="w-4 h-4" />
+              <span>{whisperTargetSeatId ? '私聊' : '发送'}</span>
+            </button>
+          )}
+        </form>
       </div>
 
       {lightboxHandout && (

@@ -1,3 +1,4 @@
+import { projectDeductions, projectNpcForAudience } from './gameplay-depth.js';
 import type { RulesetPack } from './rulesets/interface.js';
 import type { AudienceScope, GameEvent, LoreEntry, WorldState } from './types.js';
 
@@ -65,6 +66,9 @@ export function filterLoreByAudience(
     if (ev.eventType === 'CLUE_REVEALED' && typeof ev.payload.clueId === 'string') {
       revealedClueIds.add(ev.payload.clueId);
     }
+    if (ev.eventType === 'DEDUCTION_SOLVED' && typeof ev.payload.unlockClueId === 'string' && ev.payload.unlockClueId) {
+      revealedClueIds.add(ev.payload.unlockClueId);
+    }
   }
 
   const visibleLore: LoreEntry[] = [];
@@ -116,8 +120,36 @@ export function projectWorldStateForAudience(
       : {}),
     ...(state.npcTracks
       ? {
-          npcTracks: state.npcTracks.map(({ gmAgenda: _omitted, ...pub }) => pub)
+          npcTracks: state.npcTracks.map((npc) => projectNpcForAudience(npc, false))
         }
-      : {})
+      : {}),
+    ...(state.deductions ? { deductions: projectDeductions(state, false) } : {}),
+    ...(state.recentDestinyIds ? { recentDestinyIds: [] } : {}),
+    ...(state.moduleDestinyEvents ? { moduleDestinyEvents: [] } : {}),
+    ...(state.openDestiny ? { openDestiny: projectOpenDestiny(state.openDestiny, false) } : {})
+  };
+}
+
+function projectOpenDestiny(open: WorldState['openDestiny'], isGm: boolean): WorldState['openDestiny'] {
+  if (!open) return open ?? null;
+  if (isGm || !open.hidden || open.revealed) return open;
+  return {
+    cardId: '',
+    title: '',
+    subtitle: '',
+    description: '',
+    effectHint: '',
+    kind: 'twist',
+    hidden: true,
+    revealed: false,
+    intervened: open.intervened,
+    atmosphereLine: open.atmosphereLine,
+    effectsApplied: false,
+    momentumDelta: 0,
+    luckDelta: 0,
+    hpDelta: 0,
+    bondDelta: 0,
+    actorId: null,
+    spawnEnemyTemplateId: null
   };
 }

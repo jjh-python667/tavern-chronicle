@@ -5,7 +5,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-type WorldTheme = 'tutorial' | 'campus' | 'train' | 'dnd_ruins' | 'dnd_academy' | 'manor';
+type WorldTheme = 'tutorial' | 'campus' | 'train' | 'lighthouse' | 'acorn_bell' | 'dnd_ruins' | 'dnd_academy' | 'manor';
 
 interface ThemeFlavor {
   ambient: string[];
@@ -206,12 +206,74 @@ const THEME_FLAVORS: Record<WorldTheme, ThemeFlavor> = {
     ],
     arrival: (loc) =>
       `厚重的橡木门缓缓推开，你们踏入了「${loc}」。烛火微颤，陈年木香与雨夜寒气交织扑面而来，寂静之中暗流涌动。`
+  },
+  lighthouse: {
+    ambient: [
+      '咸涩的浓雾裹着灰岬黑礁缓缓翻涌，浪潮拍在石堤上的闷响与海底每隔七拍传来的黄铜雾号声交替回荡。',
+      '塔身铸铁扶手凝满冰凉水珠，远方航道浮标在雾海深处若隐若现地摇着铜铃，潮水正一寸寸漫上低矮的木栈桥。'
+    ],
+    successCue: [
+      '防风灯的暖黄光晕恰好扫过潮湿石缝——你一眼识破了被海盐掩盖的关键刻痕与字迹，思路瞬间豁然开朗！',
+      '你在海风呼啸与雾号余韵之间捕捉到了最细微的机械异响与痕迹，所有零散的片段骤然连成了清晰的航线。'
+    ],
+    critCue:
+      '海雾仿佛在这一瞬为你让开了一条缝隙！你以老练航海家般的精准眼力一次看穿了灯塔机械、潮汐暗门与七拍雾号背后的全部关联！',
+    failCue: [
+      '浓重的海雾打湿了镜片与视线，咸风吹得油灯火苗剧烈摇曳，你一时没能辨清潮湿石壁上的细微痕迹。',
+      '一声低沉的七拍雾号恰好从礁石下方震上来，震得铁梯嗡嗡发抖，打断了你方才的专注观察。'
+    ],
+    fumbleCue:
+      '脚下沾满海藻的湿石板猛地一滑！你重重磕在铸铁栏杆上发出刺耳回响，下方潮汐洞里的回声仿佛立刻有了反应！',
+    sanCue:
+      '雾海深处那一声不属于人类灯塔的古老低鸣直穿耳膜，恍惚间你竟觉得漆黑浪峰之下正有无数青铜巨目缓缓睁开。',
+    combatHitCue:
+      '你迎着海风稳住重心果断出手，沉实一击在狭窄石阶上爆发巨响，直接将扑来的黑影逼退至礁石边缘！',
+    combatMissCue:
+      '湿滑的苔藓与翻卷浓雾搅乱了落点，对手借着浪花拍岸的掩护倏然缩回阴影之中。',
+    dialogueReply: [
+      '老船夫老陈把防风油灯往胸前紧了紧，嗓音沙哑：“灰岬这座塔守了半个世纪，海因茨老头绝不会平白无故断灯……你们先去底层值班室瞧瞧他的日志，别硬往黑礁下面闯！”',
+      '实习守塔员小周压低声音指向螺旋铁梯：“灯室里的菲涅耳大棱镜像是被什么铜块卡死了，下面海蚀洞每隔七拍就响一次，听得人心里直发毛……”'
+    ],
+    arrival: (loc) =>
+      `咸湿海风卷着冷雾迎面扑来，你踏入「${loc}」。石墙缝隙里渗出细密水珠，远近起伏的潮声与低沉雾号提醒着你们大潮正在逼近。`
+  },
+  acorn_bell: {
+    ambient: [
+      '晨雾裹着淡淡松果香和刚出炉的肉桂味拂过树根小巷，蘑菇路灯在微风里轻轻摇晃，远处水车磨坊传来咯吱咯吱的木轴声。',
+      '阳光透过百年老橡树的金黄树冠洒下斑驳光点，黄铜齿轮与柔软干草在微缩冒险者眼里宛如一座宏伟而温暖的奇幻城堡。'
+    ],
+    successCue: [
+      '你的小胡须敏锐地抖了抖，立刻锁定了那道带着肉桂面粉与银白绒羽的关键线索——真不愧是霜叶镇最机灵的小侠！',
+      '借着萤火提灯柔和的微光，你灵巧地看穿了机关与通道的窍门，连旁边的松果路标似乎都在替你们喝彩！'
+    ],
+    critCue:
+      '太漂亮了！你像一阵轻盈的秋风般完成了堪称完美的动作，不仅一眼看透所有机关细节，连半点灰尘都没沾上斗篷！',
+    failCue: [
+      '一阵调皮的穿堂秋风卷起半片落叶糊住了视线，你扑了个空，小爪子上沾了一层雪白的面粉。',
+      '巨大的黄铜齿轮恰好转过半格挡住了视线，这次尝试稍差一点火候，不过周围还有好几条巧妙的捷径可以绕过去。'
+    ],
+    fumbleCue:
+      '哎呀！你一脚踩在圆滚滚的松子壳上滑出了老远，叮铃咣啷碰响了一排小顶针，头顶阁楼的干草堆里似乎传来一声轻轻的翻身响动！',
+    sanCue:
+      '抬头望见月影下猫头鹰领主如巨塔般巍峨的羽翼轮廓，你忍不住缩了缩耳朵，但立刻握紧了手里的针剑与纽扣盾。',
+    combatHitCue:
+      '绣花针细剑划出一道灵巧银弧，稳稳点中对手破绽，帅气的一击瞬间为小队抢回了主动权！',
+    combatMissCue:
+      '对方敏捷地扑腾了一下翅膀或翻滚躲开，卷起一小团绒毛和面粉尘雾。',
+    dialogueReply: [
+      '面包师皮普急忙塞给你一小块热乎乎的肉桂脆饼：“多亏了你们！顺着面粉爪印进苔藓磨坊准没错，记得千万别硬惹阁楼里脾气倔的老铜甲虫匠人，夸夸他的齿轮准管用！”',
+      '老铜甲虫匠人扶了扶黄铜小目镜，哼了一声：“想无声抱走橡果钟？光凭蛮力可不行——先拿好我的蜂蜡消音诀窍，再走窗棂暗梯！”'
+    ],
+    arrival: (loc) =>
+      `你抓稳背包带，轻巧地跃入「${loc}」。松木、面粉与微光的暖香扑面而来，一场像绘本般精致的小小大冒险正展开在眼前！`
   }
 };
 
 function detectWorldTheme(sys: string, lastUser: string): WorldTheme {
   const corpus = `${sys}\n${lastUser}`;
   if (/星铜怀表|老钟表匠|陈伯|偷表贼|新手实训/.test(corpus)) return 'tutorial';
+  if (/雾灯守望塔|灰岬|菲涅耳|海蚀洞|海因茨|七拍雾号/.test(corpus)) return 'lighthouse';
+  if (/微光鼠堡|橡果钟|霜叶镇|榛果|猫头鹰领主|皮普/.test(corpus)) return 'acorn_bell';
   if (/子夜四〇四|旧理学实验楼|周屿|404|苏晴|校园/.test(corpus)) return 'campus';
   if (/雾港末班车|蒸汽列车|第七节车厢|列车长/.test(corpus)) return 'train';
   if (/星坠学院|秘法钟楼|奥术|星象/.test(corpus)) return 'dnd_academy';
@@ -369,6 +431,9 @@ export class MockLlmAdapter implements LlmAdapter {
     const seed = swipe + input.messages.length;
 
     const checkMatch = lastUser.match(/\[规则检定结果\]\s*([^\n]+)/);
+    const itemMatch = lastUser.match(/\[道具使用\]\s*([^\n]+)/);
+    const deductionHit = lastUser.match(/\[推理成立\]\s*([^\n]+)/);
+    const deductionMiss = lastUser.match(/\[推理未中\]\s*([^\n]+)/);
     const sanMatch = lastUser.match(/\[理智检定\]\s*([^\n]+)/);
     const cocCombatMatch = lastUser.match(/\[CoC 战斗对抗\]\s*([^\n]+)/);
     const dndAttackMatch = lastUser.match(/\[D&D 攻击\]\s*([^\n]+)/);
@@ -456,33 +521,80 @@ export class MockLlmAdapter implements LlmAdapter {
         : `突如其来的压迫超出了预料，你没能完全避开余波，身体微微一沉——必须赶紧调整姿态应对接下来的局面。`;
     } else if (sanMatch) {
       full = flavor.sanCue;
+    } else if (itemMatch) {
+      const body = itemMatch[1].trim();
+      full = body.includes('驱散昏暗')
+        ? `${body}\n\n明亮的光束瞬间划破了压抑的阴影，墙角与门缝的轮廓重新清晰起来，众人悬着的心也跟着稳了半分。`
+        : `${body}\n\n道具的效果已经落在账上，接下来怎么走，还是桌上的人说了算。`;
+    } else if (deductionHit) {
+      full = `${deductionHit[1].trim()}\n\n几条原本散开的线索忽然咬合。这一下是你们自己拼出来的，房间里的空气都跟着亮了一度。`;
+    } else if (deductionMiss) {
+      const body = deductionMiss[1].trim();
+      full = body.includes('正中要害')
+        ? '你盯着桌上的线索反复对照——其中已有关键的一块拼图对上了味儿，只是旁边还少一条真正严丝合缝的佐证。不妨留住最可疑的那条，换个角度再试（不会受罚）。'
+        : '这几条线索暂时还对不上。没有人因此受罚，把它们先别在推理板上，等下一条再试。';
     } else if (checkMatch) {
       const line = checkMatch[1];
       const succeeded = line.includes('结果=成功');
       const tier = line.match(/等级=([^,，\s]+)/)?.[1] ?? '';
       const skillName = line.match(/检定「([^」]+)」/)?.[1] ?? '行动';
-      if (tier === 'critical') {
-        full = flavor.critCue;
+      const hook = line.match(/钩子=([^|]+)/)?.[1]?.trim();
+      const drama = line.match(/戏剧=(.*?)(?=\s+(?:差额=|钩子=)|\s*$)/)?.[1]?.trim();
+      const npcShiftMatch = line.match(/\[NPC态度变化:([^\]]+)\]/);
+      const npcNote = npcShiftMatch
+        ? npcShiftMatch[1].includes('撬开隐秘情报')
+          ? `\n\n对方原本紧绷的防线终于松动——${npcShiftMatch[1].replace(',撬开隐秘情报', '')}，压低声音道出了一句藏了许久的隐秘实情（已在左侧「剧情」NPC 档案中解锁）。`
+          : `\n\n这番交锋明显改变了气氛（${npcShiftMatch[1]}）。`
+        : '';
+      const darknessNote =
+        line.includes('昏暗受阻') && !succeeded
+          ? '\n\n伸手不见五指的黑暗严重拖累了你的视线——如果背包里有手电、打火机或火把，先点亮它驱散昏暗会事半功倍。'
+          : '';
+      const tail =
+        drama?.includes('只差') || drama?.includes('险')
+          ? '差的就是这一线，桌上还有幸运、势头，或者换个角度。'
+          : tier === 'fumble' || drama?.includes('大失败') || drama?.includes('丑')
+            ? '别在原地硬撞。换条路，或者让同伴先拉你一把。'
+            : succeeded
+              ? '趁这一下还热，决定下一步怎么用。'
+              : '失败没有把路封死。换技能、绕开，或请同伴补上。';
+      const conciseMode = sys.includes('简洁快节奏');
+      if (hook) {
+        full = conciseMode
+          ? `${hook}${npcNote}${darknessNote}`
+          : `${hook}${drama ? `（${drama}）` : ''}${npcNote}${darknessNote}\n\n${tail}`;
+      } else if (tier === 'critical') {
+        full = `${flavor.critCue}${npcNote}`;
       } else if (tier === 'fumble') {
-        full = flavor.fumbleCue;
+        full = `${flavor.fumbleCue}${npcNote}${darknessNote}`;
       } else if (succeeded) {
         const base = flavor.successCue[seed % flavor.successCue.length];
         full =
-          swipe === 0
+          (swipe === 0
             ? base
-            : `凭着扎实的「${skillName}」功底，${base}`;
+            : `凭着扎实的「${skillName}」功底，${base}`) + npcNote;
       } else {
         const base = flavor.failCue[seed % flavor.failCue.length];
         full =
-          swipe === 0
+          (swipe === 0
             ? base
-            : `这一次「${skillName}」没能如愿奏效。${base}`;
+            : `这一次「${skillName}」没能如愿奏效。${base}`) + npcNote + darknessNote;
       }
     } else if (sceneMatch) {
       full = flavor.arrival(sceneMatch[1].trim());
     } else if (dialogueMatch) {
       const spoken = dialogueMatch[2].trim();
-      if (/商量|同伴|大家|队友|分工/.test(spoken)) {
+      const knownClues = sys.match(/已公开线索:\s*([^\n]+)/)?.[1]?.trim();
+      const isDarkNow = sys.includes('当前场景陷入昏暗');
+      if (isDarkNow && /黑|暗|灯|亮|手电|火把/.test(spoken)) {
+        full = `周围一片漆黑，只能勉强辨出墙面与门框的模糊轮廓。在「${location}」盲目摸索容易吃暗亏——不妨先从右侧背包点亮手电、打火机或火把。`;
+      } else if (/线索|推理|分析|总结|整理/.test(spoken)) {
+        full = knownClues
+          ? `你们在「${location}」低声把目前已掌握的线索摊开对照：${knownClues}。如果觉得其中两三条隐约指向同一件事，随时可以点开左侧「线索推理板」拼合验证。`
+          : `目前「${location}」桌面上还没有拿到实打实的物证——不妨先仔细搜查眼前最显眼的异常物件，或找在场的人套套话。`;
+      } else if (/受伤|治疗|急救|休息|药|状态/.test(spoken)) {
+        full = `众人稍微放慢了脚步检查各自的伤势与装备。在「${location}」贸然硬撑并不可取，需要包扎或稳住心神时，可以直接使用右侧角色卡里的急救道具或短暂休整。`;
+      } else if (/商量|同伴|大家|队友|分工/.test(spoken)) {
         full = `${flavor.ambient[seed % flavor.ambient.length]}\n\n众人围拢过来低声交换了眼色。简短的商议让原本紧绷的气氛安稳了不少——接下来由谁打头阵、先探查哪一处，全看你们的决定。`;
       } else {
         full = flavor.dialogueReply[seed % flavor.dialogueReply.length];
