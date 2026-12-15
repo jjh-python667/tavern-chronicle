@@ -10,6 +10,7 @@ import { TopBar } from './components/TopBar';
 import { useAppStore } from './store/useAppStore';
 import { hasSeenOnboarding } from './utils/onboardingState';
 
+const ArtGalleryModal = lazy(() => import('./components/ArtGalleryModal').then((m) => ({ default: m.ArtGalleryModal })));
 const CharacterSheetModal = lazy(() => import('./components/CharacterSheetModal').then((m) => ({ default: m.CharacterSheetModal })));
 const JoinRoomModal = lazy(() => import('./components/JoinRoomModal').then((m) => ({ default: m.JoinRoomModal })));
 const NewCampaignModal = lazy(() => import('./components/Modals').then((m) => ({ default: m.NewCampaignModal })));
@@ -32,7 +33,7 @@ export function App() {
     activeCutscene,
     dismissCutscene
   } = useAppStore();
-  const [modal, setModal] = useState<'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | null>(null);
+  const [modal, setModal] = useState<'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | null>(null);
   const [guideTab, setGuideTab] = useState<GuideTab>('quickstart');
   const [leftPinned, setLeftPinned] = useState(true);
   const [rightPinned, setRightPinned] = useState(true);
@@ -102,7 +103,7 @@ export function App() {
   };
 
   const openModalSafe = (
-    next: 'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | null
+    next: 'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | null
   ) => {
     if (next !== null) {
       setDrawer('none');
@@ -183,6 +184,7 @@ export function App() {
         onOpenRoom={() => openModalSafe('room')}
         onOpenRoster={() => openModalSafe('roster')}
         onOpenRecap={() => openModalSafe('recap')}
+        onOpenGallery={() => openModalSafe('gallery')}
         onOpenGuide={() => {
           setGuideTab('quickstart');
           openModalSafe('guide');
@@ -259,6 +261,13 @@ export function App() {
         {modal === 'modules' && <ModuleLibraryModal onClose={() => openModalSafe(null)} />}
         {modal === 'roster' && <RosterModal onClose={() => openModalSafe(null)} />}
         {modal === 'recap' && <SessionRecapModal onClose={() => openModalSafe(null)} />}
+        {modal === 'gallery' && (
+          <ArtGalleryModal
+            open={true}
+            isGuest={Boolean(seatSession)}
+            onClose={() => openModalSafe(null)}
+          />
+        )}
         {modal === 'room' && (
           <RoomModal
             onClose={() => openModalSafe(null)}
@@ -276,6 +285,7 @@ export function App() {
             onClose={() => openModalSafe(null)}
             onOpenJoin={() => openModalSafe('join')}
             onOpenModules={() => openModalSafe('modules')}
+            onOpenGallery={() => openModalSafe('gallery')}
             onOpenSettings={() => openModalSafe('settings')}
             onOpenManual={() => {
               setGuideTab('quickstart');

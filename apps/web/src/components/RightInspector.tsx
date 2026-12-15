@@ -1,6 +1,5 @@
-import { lazy, Suspense } from 'react';
-import { useState } from 'react';
-import { GEAR_CATALOG, createEnemyFromTemplate, gearEffectLabel, isMedicalEffect, listBestiaryByRuleset } from '@tavern/core/browser';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { GEAR_CATALOG, gearEffectLabel, isMedicalEffect } from '@tavern/core/browser';
 import {
   Activity,
   Archive,
@@ -25,11 +24,12 @@ import {
   Users,
   X
 } from 'lucide-react';
-import type { BestiaryTemplate, InvestigatorState } from '../types/api';
+import type { InvestigatorState } from '../types/api';
 import { AvatarBadge } from './AvatarBadge';
 import { QuickActions, type QuickAttackPreset } from './QuickActions';
 import { useAppStore } from '../store/useAppStore';
 import { DIFFICULTY_EXPLAINERS, MODIFIER_EXPLAINERS } from '../utils/beginnerGuide';
+import { resolvePortraitArtwork } from '../utils/artworkManifest';
 import { resolveItemAction } from '../utils/itemActions';
 
 const abilities = [
@@ -39,6 +39,7 @@ const abilities = [
 
 const CombatTrackerPanel = lazy(() => import('./CombatTrackerPanel'));
 const OracleSparkPanel = lazy(() => import('./OracleSparkPanel'));
+const BestiaryPanel = lazy(() => import('./BestiaryPanel'));
 
 export type RightInspectorTab = 'sheet' | 'dice' | 'branches';
 
@@ -98,8 +99,22 @@ export function RightInspector({
   const [itemTargets, setItemTargets] = useState<Record<string, string>>({});
   const [advancedSheetOpen, setAdvancedSheetOpen] = useState(false);
   const [roleNoteOpen, setRoleNoteOpen] = useState(false);
+  const [portraitZoomOpen, setPortraitZoomOpen] = useState(false);
   const [attackPreset, setAttackPreset] = useState<QuickAttackPreset | null>(null);
   const [oocDraft, setOocDraft] = useState('');
+
+  useEffect(() => {
+    if (!portraitZoomOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setPortraitZoomOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [portraitZoomOpen]);
 
   if (!campaignState) return null;
 
@@ -108,9 +123,6 @@ export function RightInspector({
   const allActors = Object.values(projectedState.investigators);
   const investigators = allActors.filter((i) => !i.isEnemy);
   const enemies = allActors.filter((i) => Boolean(i.isEnemy));
-  const builtinBestiary = listBestiaryByRuleset(campaign.rulesetPackId);
-  const importedBestiary = customBestiary.filter((t) => t.rulesetPackId === campaign.rulesetPackId);
-  const bestiary: BestiaryTemplate[] = [...importedBestiary, ...builtinBestiary];
   const momentum = Math.max(0, Math.min(3, projectedState.momentum ?? 0));
   const defaultInvId = seatSession?.seat.actorId ?? investigators[0]?.id ?? allActors[0]?.id ?? '';
   const inv =
@@ -148,31 +160,8 @@ export function RightInspector({
   const showBranchesTab = !beginnerMode || branches.length > 1 || viewMode === 'gm_debug';
   const effectiveTab: RightInspectorTab = !showBranchesTab && currentTab === 'branches' ? 'sheet' : currentTab;
 
-  const handleSpawnBestiary = async (tpl: BestiaryTemplate) => {
+  const handleSpawnEnemy = async (monster: InvestigatorState) => {
     if (isStreaming || seatSession) return;
-    const sameCount = enemies.filter((e) => e.id.includes(tpl.id)).length;
-    const uniqueId = `enemy_${tpl.id}_${Date.now().toString(36).slice(-4)}`;
-    const monster: InvestigatorState =
-      createEnemyFromTemplate(tpl.id, String(sameCount + 1), uniqueId) ?? {
-        id: uniqueId,
-        name: sameCount > 0 ? `${tpl.name} #${sameCount + 1}` : tpl.name,
-        occupation: `敌对单位 · ${tpl.threat}`,
-        hp: tpl.hp,
-        maxHp: tpl.hp,
-        san: 30,
-        maxSan: 30,
-        luck: 30,
-        mp: 6,
-        maxMp: 6,
-        ...(tpl.ac !== undefined ? { ac: tpl.ac } : {}),
-        isEnemy: true,
-        defaultAttack: { ...tpl.defaultAttack },
-        attributes: { ...tpl.attributes },
-        skills: { ...tpl.skills },
-        inventory: [],
-        conditions: [],
-        notes: tpl.summary
-      };
     const ok = await sendTurn({
       directCommand: {
         actionType: 'ADD_INVESTIGATOR',
@@ -526,7 +515,15 @@ export function RightInspector({
                 <div className="character-vitals rounded-xl border border-[var(--border)] p-2.5 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <AvatarBadge name={inv.name} avatarDataUrl={inv.avatarDataUrl} isEnemy={Boolean(inv.isEnemy)} size="md" />
+                      <button
+                        type="button"
+                        onClick={() => setPortraitZoomOpen(true)}
+                        className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-zoom-in shrink-0"
+                        title={`点击放大欣赏 ${inv.name} 角色立绘`}
+                        aria-label={`放大欣赏 ${inv.name} 角色立绘`}
+                      >
+                        <AvatarBadge name={inv.name} avatarDataUrl={inv.avatarDataUrl} isEnemy={Boolean(inv.isEnemy)} size="md" />
+                      </button>
                       <div className="min-w-0">
                         <div className="font-semibold text-sm truncate flex items-center gap-1.5">
                           <span className="truncate">{inv.name}</span>
@@ -1030,38 +1027,15 @@ export function RightInspector({
                     )}
 
                     {showBestiary && !seatSession && (
-                      <div className="space-y-1.5 pt-1.5 border-t border-[var(--border)]">
-                        <div className="text-[10px] text-[var(--text-muted)]">
-                          点选一键生成真实敌人入场（攻击将自动扣除敌方血量）：
-                        </div>
-                        {bestiary.map((tpl) => (
-                          <div
-                            key={tpl.id}
-                            className="rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] p-2 flex items-center justify-between gap-2"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-semibold text-[11px] flex items-center gap-1.5">
-                                <span>{tpl.name}</span>
-                                <span className="px-1 py-0.2 rounded bg-[var(--danger)]/15 text-[var(--danger)] text-[9px]">
-                                  {tpl.threat}
-                                </span>
-                                <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                                  HP {tpl.hp}{tpl.ac ? ` · AC ${tpl.ac}` : ''}
-                                </span>
-                              </div>
-                              <div className="text-[10px] text-[var(--text-muted)] truncate">{tpl.summary}</div>
-                            </div>
-                            <button
-                              type="button"
-                              disabled={isStreaming}
-                              onClick={() => void handleSpawnBestiary(tpl)}
-                              className="px-2 py-1 rounded bg-[var(--danger)] text-white text-[10px] font-semibold cursor-pointer disabled:opacity-40 shrink-0"
-                            >
-                              + 刷怪
-                            </button>
-                          </div>
-                        ))}
-                      </div>
+                      <Suspense fallback={<div className="pt-1.5 text-[10px] text-[var(--text-muted)]">加载怪物图鉴中…</div>}>
+                        <BestiaryPanel
+                          rulesetPackId={campaign.rulesetPackId}
+                          customBestiary={customBestiary}
+                          enemies={enemies}
+                          isStreaming={isStreaming}
+                          onSpawnEnemy={handleSpawnEnemy}
+                        />
+                      </Suspense>
                     )}
                   </div>
                 )}
@@ -1404,6 +1378,60 @@ export function RightInspector({
           </div>
         )}
       </div>
+
+      {portraitZoomOpen && inv && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${inv.name} 角色立绘`}
+          onClick={() => setPortraitZoomOpen(false)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chronicle-beat-in max-w-sm w-full rounded-2xl border border-white/15 bg-[var(--bg-panel)] shadow-2xl overflow-hidden"
+          >
+            <div className="relative aspect-square w-full bg-[var(--bg-app)] flex items-center justify-center overflow-hidden">
+              {inv.avatarDataUrl && inv.avatarDataUrl.startsWith('data:image/') ? (
+                <img src={inv.avatarDataUrl} alt={inv.name} className="w-full h-full object-cover" />
+              ) : (() => {
+                const art = !inv.isEnemy ? resolvePortraitArtwork(inv.name) : null;
+                if (art) {
+                  return (
+                    <picture className="w-full h-full block">
+                      <source srcSet={art.webp} type="image/webp" />
+                      <img src={art.src} alt={art.alt} className="w-full h-full object-cover" />
+                    </picture>
+                  );
+                }
+                return <AvatarBadge name={inv.name} isEnemy={Boolean(inv.isEnemy)} size="lg" />;
+              })()}
+              <button
+                type="button"
+                onClick={() => setPortraitZoomOpen(false)}
+                aria-label="关闭立绘预览"
+                className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-black/60 hover:bg-black/85 text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-3.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-chronicle text-base font-bold text-[var(--text-main)]">{inv.name}</div>
+                <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[10px] font-medium">
+                  {inv.occupation}
+                </span>
+              </div>
+              {inv.notes && (
+                <p className="text-xs text-[var(--text-muted)] leading-relaxed">{inv.notes}</p>
+              )}
+              <div className="text-[10px] text-[var(--text-muted)]/80 pt-1">
+                按 ESC 或点击背景关闭
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

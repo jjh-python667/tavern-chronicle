@@ -81,9 +81,9 @@ export function AvatarBadge({
   return (
     <span
       aria-hidden="true"
-      className={`${dims} rounded-full inline-flex items-center justify-center font-bold shrink-0 select-none shadow-xs`}
+      className={`${dims} rounded-full inline-flex items-center justify-center font-bold shrink-0 select-none shadow-xs ring-1 ring-inset ring-white/15`}
       style={{
-        backgroundColor: bg,
+        background: `radial-gradient(circle at 32% 28%, ${border}, ${bg} 78%)`,
         color: fg,
         border: `1.5px solid ${border}`
       }}

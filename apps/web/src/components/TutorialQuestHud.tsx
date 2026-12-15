@@ -399,7 +399,7 @@ export function TutorialQuestHud({
                 🎓 恭喜通关！你已追回星铜怀表并完成全套新手实训
               </div>
               <p className="text-[var(--text-muted)] leading-relaxed">
-                你已经亲手体验了自然语言行动、1d100 技能检定、地图场景探索与真实战斗对抗。现在可以查看你的结团高光称号，或打开模组库挑选 7 套完整世界观（支持 4 种游玩模式与好友联机）！
+                你已经亲手体验了自然语言行动、1d100 技能检定、地图场景探索与真实战斗对抗。现在可以查看你的结团高光称号，或打开模组库挑选 9 套完整世界观（支持 4 种游玩模式与好友联机）！
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 {onOpenRecap && (

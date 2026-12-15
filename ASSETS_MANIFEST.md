@@ -67,3 +67,21 @@
 | `portrait_tess` | `assets/artwork/portraits/tess.{webp,jpg}` | 384×384 | 61.6 / 64.7 KiB | 《微光鼠堡》苔丝·灯芯 | 萤火玻璃瓶灯与尖顶花瓣帽鼠族秘术师水彩半身肖像 |
 
 > Batch 3 补齐后，全部 **8 套官方模组** 实现 **100% 独立欢迎海报 + 100% 独立局内主场景横幅**（零复用），并配套局内 **「赏画」** 全屏高清无遮挡灯箱（支持 Escape 关闭）与联机入座大厅真手绘底图。
+
+---
+
+## Batch 4 — v2.0 扩充交付素材（2 张新海报 + 2 张新场景 + 5 张新英雄立绘 · 总计 34 幅 / 68 文件满覆 10/10 模组）
+
+| 资源 ID | 文件路径（相对 `apps/web/public/`） | 分辨率 | 体积（WebP / JPEG） | 对应场景 / 角色 | 视觉构图摘要 |
+|---|---|---:|---:|---|---|
+| `poster_celadon` | `assets/artwork/poster-celadon-pawnshop.{webp,jpg}` | 1200×675 | 126.0 / 136.1 KiB | 欢迎大厅海报 · 《青瓷雨夜》 | 1933 江南雨夜石拱桥水巷、空乌篷船、湿润青石阶与红灯笼掩映的百年当铺巷口 |
+| `scene_celadon` | `assets/artwork/scene-celadon-pawnshop.{webp,jpg}` | 1200×675 | 136.0 / 153.0 KiB | 局内主场景横幅 · 《青瓷雨夜》 | 永安当铺紫檀高柜、青瓷瓶架、暖灯黄铜算盘、雨打天井与地库微光樟木箱 |
+| `poster_sky_ark` | `assets/artwork/poster-sky-ark.{webp,jpg}` | 1200×675 | 132.8 / 140.6 KiB | 欢迎大厅海报 · 《云海方舟》 | 晚霞云海航行的黄铜螺旋桨魔导飞艇「信风号」与远方苔藓风车浮空古城 |
+| `scene_sky_ark` | `assets/artwork/scene-sky-ark.{webp,jpg}` | 1200×675 | 181.3 / 183.0 KiB | 局内主场景横幅 · 《云海方舟》 | 浮空城露天汉白玉日晷天文台、三层镀金黄铜星盘、折射夕阳水晶棱镜与云海风车 |
+| `portrait_xuhang` | `assets/artwork/portraits/xuhang.{webp,jpg}` | 384×384 | 31.6 / 30.5 KiB | 《雾灯守望塔》许航 | 1928 防雨油布工装外套与黄铜扳手海事轮机修配师半身立绘（灯塔 3/3 全员立绘） |
+| `portrait_like` | `assets/artwork/portraits/like.{webp,jpg}` | 384×384 | 37.2 / 33.0 KiB | 《微光鼠堡》栗壳·橡盾 | 倾斜黄铜顶针头盔、核桃壳圆盾与发条扳手锤鼠族骑士立绘（鼠堡 3/3 全员立绘） |
+| `portrait_guchangfeng` | `assets/artwork/portraits/guchangfeng.{webp,jpg}` | 384×384 | 37.9 / 33.8 KiB | 《青瓷雨夜》顾长风 | 1933 人字呢大衣、立领长衫与相机皮带民国报社民俗记者半身立绘 |
+| `portrait_xuanlan` | `assets/artwork/portraits/xuanlan.{webp,jpg}` | 384×384 | 27.5 / 26.6 KiB | 《青瓷雨夜》许安澜 | 1933 藏青风衣、盘扣素衫与黄铜巡捕哨见习女法医半身立绘 |
+| `portrait_liuli` | `assets/artwork/portraits/liuli.{webp,jpg}` | 384×384 | 28.3 / 28.5 KiB | 《云海方舟》琉璃·星械 | 黄铜放大目镜、齿轮皮围裙与星晶胸针魔导发条机关师半身立绘 |
+
+> 截至 Batch 4，图库累计 **34 幅原创复古铜版水彩原画（68 个 WebP + JPEG 文件）**：**10/10 官方剧本 100% 独立欢迎海报 + 100% 独立主场景横幅**，叠加 **14 幅角色水彩立绘**，并全新接入独立懒加载 **「插画与立绘图鉴」**（支持分类筛选、`←`/`→` 键盘翻页、全屏赏析与一键开团）及右侧角色卡 **点击立绘放大赏析**。

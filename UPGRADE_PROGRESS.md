@@ -236,3 +236,9 @@ cf d1 insights recommendations
 - 引擎缺陷根治：修复 `scenario-state.ts` 带分支抉择的停电命运卡（如 `coc_lh_blackout`）在公开发牌/揭晓时未立即触发 `sceneDarkness` 的问题（保留 `gm_only` 防剧透与逆转回滚）；修复 `orchestrator.ts` / `projection.ts` / `context.ts` 遗漏 `DEDUCTION_SOLVED.unlockClueId` 导致玩家视图丢失推理解锁线索与阻塞连锁推理的缺陷；补充 `v18-open-modules.integration.test.ts` 双新模组端到端 + 战争迷雾 + 连锁推理 + 归档一致测试。
 - 前端臻美打磨：修复 `useAppStore.ts` 命运卡分镜死分支与理智震颤 `san_glitch` 优先级，补齐推理/道具音效；全量纯中文化所有过场眉标与模组数量文案；升级 `JoinRoomModal.tsx` 为全幅手绘海报底图；强化 `ExplorationMap.tsx`（`已探 X/Y`、在场 NPC 计数角标、双击相邻地点直达、实机验收后优化 SVG 节点字重）并精修 `RightInspector.tsx` 道具栏对齐基线。
 - 文档同步与全检：更新 `README.md`、`ASSETS_MANIFEST.md`（Batch 3 全量实测体积表）与 `EVALUATION_REPORT_V19.md`；串行验收 `pnpm typecheck` 0 报错、`pnpm test` **149/149 通过**、`pnpm build` 主包 **349.63 kB**（0 告警）、500 局模拟 0 崩溃/0 软锁/0 泄密/骰面贴合率 82.45%、4 套 Edge Playwright + 实机浏览器目视验收全绿，并重编独立 Windows 桌面端与刷新桌面快捷方式。
+
+### v2.0 大型内容扩充、Batch 4 插画与前端升级（`feat/v2.0-grand-expansion-and-art`，2026-12-15）
+- 游戏内容全面扩充：新增 2 套高人气官方剧本——《青瓷雨夜：古镇当铺的第七口箱》（CoC 7e 1933 民国江南民俗悬疑）与《云海方舟：风蚀浮空城遗迹》（D&D 5e 蒸汽魔导飞艇空岛，官方剧本扩至 **10 套**）；新增 7 种特色可用道具（共 22 种）、4 套新怪物遭遇（共 12 套）、2 类新神谕灵感表（`民俗异象` 与 `奇观小物`，共 6 类）及 4 张通用分支命运卡；补充 `v20-expansion.test.ts` 与 `v20-expansion.integration.test.ts` 全链路单测与集成测试。
+- Batch 4 博物馆级插画：新增 9 幅原创铜版水彩画作（18 个 WebP+JPEG 文件，涵盖 2 套新剧本独立海报与场景横幅，以及许航、栗壳·橡盾、顾长风、许安澜、琉璃·星械 5 幅立绘），全馆藏增至 **34 幅原画 / 68 文件**，实现 10/10 官方剧本独立海报与独立场景 100% 满覆。
+- 前端优化与分包治理：上线懒加载「插画与立绘图鉴」（`ArtGalleryModal.tsx`，34 幅画作分类浏览、`←`/`→` 灯箱翻页与一键开团）；升级启程大厅紧凑排版 + 更多官方世界直达条；模组库新增规则筛选胶囊与实时搜索；右侧角色卡支持点击头像放大赏析高清立绘；懒加载抽离 `BestiaryPanel.tsx` 将主包稳控于 **352.28 kB**（0 告警）。
+- 串行验收：`pnpm typecheck` 0 报错；`pnpm test` **153/153 通过**；500 局 10 模组模拟 0 崩溃 / 0 软锁 / 0 泄密 / 骰面贴合率 **82.49%** / 643 条去重叙事；5 套 Edge Playwright（含新增 `check-v20-ui.mjs`）+ 实机浏览器目视复检全绿；重编独立 Windows 桌面端并刷新桌面快捷方式。

@@ -10,6 +10,7 @@ import {
   Edit3,
   GraduationCap,
   HelpCircle,
+  Image as ImageIcon,
   LogOut,
   Moon,
   MoreHorizontal,
@@ -35,6 +36,7 @@ interface TopBarProps {
   onOpenRoom: () => void;
   onOpenRoster: () => void;
   onOpenRecap: () => void;
+  onOpenGallery?: () => void;
   onOpenGuide: () => void;
 }
 
@@ -46,6 +48,7 @@ export function TopBar({
   onOpenRoom,
   onOpenRoster,
   onOpenRecap,
+  onOpenGallery,
   onOpenGuide
 }: TopBarProps) {
   const {
@@ -605,6 +608,19 @@ export function TopBar({
                     <GraduationCap className="w-3.5 h-3.5 text-[var(--accent)]" />
                     2 分钟交互式新手实训
                   </button>
+                  {onOpenGallery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        onOpenGallery();
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
+                      插画与立绘图鉴 (34)
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
