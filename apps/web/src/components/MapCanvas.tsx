@@ -328,21 +328,23 @@ export function MapCanvas({
 
   function down(e: PointerEvent<SVGSVGElement>) {
     if (e.button !== 0 && e.button !== 1) return;
-    if ((e.target as Element).closest('[data-door],[data-hotspot]')) {
-      return;
-    }
+    const marker = !readOnly && (e.target as Element).closest('[data-door],[data-hotspot]');
+    if (marker && e.pointerType !== 'touch') return;
     const el = e.currentTarget;
     el.focus({ preventScroll: true });
     const pos = screen(e);
     const tokenId = (e.target as Element).closest('[data-token]')?.getAttribute('data-token');
-    el.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, pos);
     if (pointers.current.size > 1) {
+      // A second contact turns a pending marker tap into a canvas gesture.
+      for (const id of pointers.current.keys()) el.setPointerCapture(id);
       const [a, b] = pointers.current.values();
       pinch.current = { center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, span: distance(a, b), camera };
       setGesture(undefined);
       return;
     }
+    if (marker) return;
+    el.setPointerCapture(e.pointerId);
     const start = toWorld(pos);
     const effectiveMode: Tool = readOnly
       ? 'move'
@@ -653,7 +655,6 @@ export function MapCanvas({
                   data-door={d.id}
                   data-door-open={d.open ? '1' : '0'}
                   style={{ cursor: interactive ? 'pointer' : undefined }}
-                  onPointerDown={interactive ? (e) => e.stopPropagation() : undefined}
                   onClick={interactive ? (e) => { e.stopPropagation(); handleDoorInteract(d); } : undefined}
                 >
                   <title>
@@ -757,7 +758,6 @@ export function MapCanvas({
                     data-hotspot={hs.id}
                     transform={`translate(${hs.x} ${hs.y})`}
                     style={{ cursor: 'pointer' }}
-                    onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
                       playUiSoftTapSfx();

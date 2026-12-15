@@ -17,7 +17,7 @@ try {
   const failedHttp = [];
 
   // ================= 1. Desktop (1280x800): Gallery(36), Orpheus Scene & Hotspots, Exploration Bridge & 12 Battlemaps =================
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
   const page = await ctx.newPage();
   page.setDefaultTimeout(12000);
   page.on('pageerror', (e) => errors.push(`desktop pageerror: ${e.message}`));
@@ -167,6 +167,28 @@ try {
   // Toggle closed bulkhead door directly on SVG canvas -> turns dynamic vision raycast live
   const targetDoor = page.locator('svg[aria-label="战术画布"] g[data-door="orp_d_salon_inf"]');
   assert.equal(await targetDoor.getAttribute('data-door-open'), '0');
+  // A touch starting on an interactive marker must still participate in a pinch.
+  const touch = await ctx.newCDPSession(page);
+  const mapImage = page.locator('svg[aria-label="战术画布"] image').first();
+  for (const marker of [targetDoor, page.locator('[data-hotspot="orp_hs_breaker"]')]) {
+    const box = await marker.boundingBox();
+    const anchor = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 };
+    const dir = anchor.x < 640 ? 1 : -1;
+    const before = (await mapImage.boundingBox()).width;
+    const gesture = (type, dx) => touch.send('Input.dispatchTouchEvent', {
+      type, touchPoints: dx ? [anchor, { ...anchor, x: anchor.x + dir * dx, id: 2 }] : []
+    });
+    await gesture('touchStart', 65);
+    await gesture('touchMove', 110);
+    await gesture('touchEnd', 0);
+    await page.waitForTimeout(150);
+    const after = (await mapImage.boundingBox()).width;
+    assert(after > before * 1.2, 'pinch on ' + await marker.getAttribute('data-door') + ': ' + before + ' -> ' + after);
+    assert.equal(await targetDoor.getAttribute('data-door-open'), '0');
+    assert.equal(await page.getByRole('dialog', { name: /探索点：/ }).count(), 0);
+    await page.locator('button[title="适应窗口"]').click();
+  }
+  await touch.detach();
   const doorTurn = page.waitForResponse((r) => r.url().endsWith('/turns') && r.request().method() === 'POST');
   await targetDoor.click();
   assert.equal((await doorTurn).status(), 200);
