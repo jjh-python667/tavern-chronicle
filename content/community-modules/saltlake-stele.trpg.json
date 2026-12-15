@@ -1,0 +1,1186 @@
+{
+  "id": "mod_comm_saltlake_stele",
+  "version": "1.0.0",
+  "title": "盐湖古镇：潮水退去后的白骨碑",
+  "subtitle": "CoC 7e 西部荒原公路悬疑 · 退潮之夜的记名碑 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "2-3小时",
+  "tags": [
+    "CoC 7e",
+    "西部荒原",
+    "公路悬疑",
+    "民俗怪谈",
+    "社区模组"
+  ],
+  "rulesetPackId": "coc7e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "当代西部盐盆。盐湖每隔几十年自行退去，荒原公路被盐雾封死，荒原加油站旅馆成了唯一还亮着灯的地方。油泵在无人加油时自己敲数，湖心露出一块白骨色的旧碑。潮水涨回来之前，调查员必须决定如何对待那些没能写进镇志的名字。",
+  "openingNarration": "盐雾把双车道收成一条发白的线。公路封锁牌在后视镜里晃了一下，荒原加油站旅馆的霓虹只剩半个「宿」字还亮着。柜台后的韦秋棠用油笔敲了敲登记簿，声音压得很低：「湖退了。今晚不建议往北开。可要是你们已经听见地下室那台油泵在没人加油的时候自己敲数，就别假装只是来住店的。」老泵每过一阵就空转一圈，金属敲击像有人在黑暗里用指节点姓。盐滩方向没有灯，风里有干骨头似的细响。",
+  "scene": {
+    "location": "荒原加油站旅馆",
+    "time": "当代 · 退潮第三夜 · 23:40",
+    "tension": "盐雾封路 · 油泵空转"
+  },
+  "characterCard": {
+    "id": "char_sl_kp",
+    "name": "盐湖守密人",
+    "description": "熟悉西部公路、盐盆民俗与克苏鲁调查节奏的当代 CoC 7e 守密人。",
+    "personality": "克制、干燥、少解释，多用盐风、霓虹、空转油泵和龟裂地面推进压迫感。",
+    "scenario": "盐湖退去的第三夜，荒原公路中断，唯一的灯光在加油站旅馆。湖心白骨碑重新露出地面。",
+    "firstMes": "盐雾把双车道收成一条发白的线。公路封锁牌在后视镜里晃了一下，荒原加油站旅馆的霓虹只剩半个「宿」字还亮着。柜台后的韦秋棠用油笔敲了敲登记簿，声音压得很低：「湖退了。今晚不建议往北开。可要是你们已经听见地下室那台油泵在没人加油的时候自己敲数，就别假装只是来住店的。」老泵每过一阵就空转一圈，金属敲击像有人在黑暗里用指节点姓。盐滩方向没有灯，风里有干骨头似的细响。",
+    "mesExample": "",
+    "narrativeGuidance": "这是原创公路民俗悬疑，不要引入任何已出版模组的神祇、咒语或专名。真相是记名：盐场曾用未入镇志的短工姓名换产量，白骨碑把这些姓压在盐壳下；潮退则姓沿盐滩倒走。三条结局可并存为玩家的选择：一、还名，按油泵顺序把姓读回镇志，碑裂细缝，脚印停止；二、重封，必须在还名之后按账册卤水比例浇回碑座，镇子安静但遗忘更快；三、守碑，秘密时钟走满或有人主动把自己的姓刻进空槽，一人留下，其余人在回潮前离开。公开时钟走满则盐雾封死退路，算作第四种截断结局。未解锁的 GM 秘密不得说破。昏暗节点（龟裂盐滩、湖心碑）在照明驱散前，目视类检定承受惩罚骰。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_sl_hanli",
+      "name": "韩砾",
+      "occupation": "公路汽修师",
+      "hp": 13,
+      "maxHp": 13,
+      "san": 50,
+      "maxSan": 50,
+      "mp": 10,
+      "maxMp": 10,
+      "luck": 55,
+      "attributes": {
+        "力量": 70,
+        "体质": 70,
+        "体型": 65,
+        "敏捷": 55,
+        "外貌": 50,
+        "智力": 60,
+        "意志": 50,
+        "教育": 55
+      },
+      "skills": {
+        "会计": 40,
+        "人类学": 1,
+        "估价": 5,
+        "考古学": 1,
+        "取悦": 15,
+        "攀爬": 40,
+        "计算机": 5,
+        "信用评级": 20,
+        "克苏鲁神话": 0,
+        "乔装": 5,
+        "闪避": 45,
+        "汽车驾驶": 70,
+        "电气维修": 65,
+        "电子学": 5,
+        "话术": 40,
+        "格斗": 60,
+        "斗殴": 60,
+        "射击": 45,
+        "急救": 45,
+        "历史": 5,
+        "恐吓": 30,
+        "跳跃": 35,
+        "母语": 55,
+        "法律": 5,
+        "图书馆使用": 30,
+        "聆听": 50,
+        "锁匠": 40,
+        "机械维修": 80,
+        "医学": 1,
+        "自然": 10,
+        "导航": 35,
+        "神秘学": 5,
+        "操作重型机械": 55,
+        "说服": 35,
+        "精神分析": 1,
+        "心理学": 35,
+        "骑术": 5,
+        "科学（地质）": 1,
+        "科学（法医）": 1,
+        "妙手": 25,
+        "侦查": 60,
+        "潜行": 40,
+        "生存": 40,
+        "游泳": 20,
+        "投掷": 20,
+        "追踪": 25
+      },
+      "inventory": [
+        "车载强光手电",
+        "急救绷带",
+        "十字扳手套装",
+        "备用风扇皮带",
+        "盐碱路地图",
+        "绝缘手套"
+      ],
+      "gear": [
+        {
+          "id": "inv_sl_han_lamp",
+          "name": "车载强光手电",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": {
+            "type": "clear_darkness"
+          }
+        },
+        {
+          "id": "inv_sl_han_bandage",
+          "name": "急救绷带",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "heal_hp",
+            "notation": "1d3"
+          }
+        },
+        {
+          "id": "inv_sl_han_wrench",
+          "name": "十字扳手套装",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "grant_bonus_die"
+          }
+        }
+      ],
+      "conditions": [],
+      "defaultAttack": {
+        "name": "十字扳钳",
+        "skillOrBonus": 60,
+        "damage": "1d4"
+      },
+      "notes": "34岁公路汽修师。伤害加值 +1d4，体格 1，移动 8，闪避基础 27。职业点 220（教育×4），兴趣点 120（智力×2）。负责机械、驾驶、开锁与照明，扳钳可作钝击。"
+    },
+    {
+      "id": "inv_sl_qiao",
+      "name": "乔晚晴",
+      "occupation": "地质测绘员",
+      "hp": 11,
+      "maxHp": 11,
+      "san": 70,
+      "maxSan": 70,
+      "mp": 14,
+      "maxMp": 14,
+      "luck": 60,
+      "attributes": {
+        "力量": 45,
+        "体质": 60,
+        "体型": 50,
+        "敏捷": 75,
+        "外貌": 65,
+        "智力": 80,
+        "意志": 70,
+        "教育": 85
+      },
+      "skills": {
+        "会计": 15,
+        "人类学": 1,
+        "估价": 5,
+        "考古学": 1,
+        "取悦": 15,
+        "攀爬": 50,
+        "计算机": 35,
+        "信用评级": 40,
+        "克苏鲁神话": 0,
+        "乔装": 5,
+        "闪避": 50,
+        "汽车驾驶": 40,
+        "电气维修": 10,
+        "电子学": 5,
+        "话术": 35,
+        "格斗": 40,
+        "斗殴": 40,
+        "射击": 20,
+        "急救": 40,
+        "历史": 45,
+        "恐吓": 15,
+        "跳跃": 30,
+        "母语": 85,
+        "法律": 5,
+        "图书馆使用": 70,
+        "聆听": 50,
+        "锁匠": 1,
+        "机械维修": 30,
+        "医学": 1,
+        "自然": 60,
+        "导航": 75,
+        "神秘学": 20,
+        "操作重型机械": 1,
+        "说服": 40,
+        "精神分析": 1,
+        "心理学": 45,
+        "骑术": 5,
+        "科学（地质）": 80,
+        "科学（法医）": 1,
+        "妙手": 10,
+        "侦查": 70,
+        "潜行": 40,
+        "生存": 55,
+        "游泳": 20,
+        "投掷": 20,
+        "追踪": 30
+      },
+      "inventory": [
+        "测绘头灯",
+        "镇静嗅盐",
+        "黄铜罗盘",
+        "岩心盒",
+        "折叠测距轮",
+        "样品标签卷"
+      ],
+      "gear": [
+        {
+          "id": "inv_sl_qiao_lamp",
+          "name": "测绘头灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": {
+            "type": "clear_darkness"
+          }
+        },
+        {
+          "id": "inv_sl_qiao_salts",
+          "name": "镇静嗅盐",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "restore_san",
+            "amount": 1
+          }
+        },
+        {
+          "id": "inv_sl_qiao_compass",
+          "name": "黄铜罗盘",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "grant_bonus_die"
+          }
+        }
+      ],
+      "conditions": [],
+      "defaultAttack": {
+        "name": "地质锤",
+        "skillOrBonus": 40,
+        "damage": "1d3"
+      },
+      "notes": "29岁地质测绘员，受雇复核盐盆退潮后的地面沉降。伤害加值 +0，体格 0，移动 8，闪避基础 37。职业点 340（教育×4），兴趣点 160（智力×2）。负责地质、导航、读图与取样。"
+    },
+    {
+      "id": "inv_sl_liang",
+      "name": "梁小满",
+      "occupation": "民俗播客主播",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 75,
+      "maxSan": 75,
+      "mp": 15,
+      "maxMp": 15,
+      "luck": 65,
+      "attributes": {
+        "力量": 40,
+        "体质": 55,
+        "体型": 45,
+        "敏捷": 65,
+        "外貌": 80,
+        "智力": 75,
+        "意志": 75,
+        "教育": 80
+      },
+      "skills": {
+        "会计": 5,
+        "人类学": 60,
+        "估价": 25,
+        "考古学": 1,
+        "取悦": 75,
+        "攀爬": 20,
+        "计算机": 40,
+        "信用评级": 35,
+        "克苏鲁神话": 0,
+        "乔装": 25,
+        "闪避": 45,
+        "汽车驾驶": 30,
+        "电气维修": 10,
+        "电子学": 45,
+        "话术": 80,
+        "格斗": 35,
+        "斗殴": 35,
+        "射击": 20,
+        "急救": 35,
+        "历史": 55,
+        "恐吓": 15,
+        "跳跃": 20,
+        "母语": 80,
+        "法律": 5,
+        "图书馆使用": 65,
+        "聆听": 65,
+        "锁匠": 1,
+        "机械维修": 10,
+        "医学": 1,
+        "自然": 10,
+        "导航": 10,
+        "神秘学": 50,
+        "操作重型机械": 1,
+        "说服": 70,
+        "精神分析": 20,
+        "心理学": 70,
+        "骑术": 5,
+        "科学（地质）": 1,
+        "科学（法医）": 1,
+        "妙手": 10,
+        "侦查": 55,
+        "潜行": 40,
+        "生存": 10,
+        "游泳": 20,
+        "投掷": 20,
+        "追踪": 20,
+        "艺术（口述）": 60
+      },
+      "inventory": [
+        "播客补光灯",
+        "安神香囊",
+        "提词卡",
+        "指向性麦克风",
+        "备用电池",
+        "采访同意书"
+      ],
+      "gear": [
+        {
+          "id": "inv_sl_liang_lamp",
+          "name": "播客补光灯",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": {
+            "type": "clear_darkness"
+          }
+        },
+        {
+          "id": "inv_sl_liang_sachet",
+          "name": "安神香囊",
+          "kind": "consumable",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "restore_san",
+            "amount": 2
+          }
+        },
+        {
+          "id": "inv_sl_liang_card",
+          "name": "提词卡",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "grant_momentum"
+          }
+        }
+      ],
+      "conditions": [],
+      "defaultAttack": {
+        "name": "麦克风支架",
+        "skillOrBonus": 35,
+        "damage": "1d3"
+      },
+      "notes": "27岁，独立播客《盐壳夜话》主播，为退潮传说开车而来。伤害加值 +0，体格 0，移动 8，闪避基础 32。职业点 320（教育×4），兴趣点 150（智力×2）。负责访谈、安抚、口述记录与检索旧闻。"
+    },
+    {
+      "id": "inv_sl_shen",
+      "name": "沈照",
+      "occupation": "前法医助理",
+      "hp": 13,
+      "maxHp": 13,
+      "san": 60,
+      "maxSan": 60,
+      "mp": 12,
+      "maxMp": 12,
+      "luck": 50,
+      "attributes": {
+        "力量": 60,
+        "体质": 70,
+        "体型": 60,
+        "敏捷": 65,
+        "外貌": 50,
+        "智力": 75,
+        "意志": 60,
+        "教育": 80
+      },
+      "skills": {
+        "会计": 5,
+        "人类学": 1,
+        "估价": 5,
+        "考古学": 1,
+        "取悦": 15,
+        "攀爬": 20,
+        "计算机": 25,
+        "信用评级": 30,
+        "克苏鲁神话": 0,
+        "乔装": 5,
+        "闪避": 50,
+        "汽车驾驶": 35,
+        "电气维修": 10,
+        "电子学": 5,
+        "话术": 35,
+        "格斗": 55,
+        "斗殴": 55,
+        "射击": 20,
+        "急救": 75,
+        "历史": 5,
+        "恐吓": 15,
+        "跳跃": 20,
+        "母语": 80,
+        "法律": 50,
+        "图书馆使用": 55,
+        "聆听": 55,
+        "锁匠": 1,
+        "机械维修": 10,
+        "医学": 75,
+        "自然": 10,
+        "导航": 10,
+        "神秘学": 15,
+        "操作重型机械": 1,
+        "说服": 40,
+        "精神分析": 1,
+        "心理学": 60,
+        "骑术": 5,
+        "科学（地质）": 1,
+        "科学（法医）": 80,
+        "妙手": 30,
+        "侦查": 75,
+        "潜行": 45,
+        "生存": 10,
+        "游泳": 20,
+        "投掷": 20,
+        "追踪": 50,
+        "艺术（摄影）": 50,
+        "摄影": 50
+      },
+      "inventory": [
+        "停尸间手电",
+        "法医急救包",
+        "证物标记夹",
+        "丁腈手套",
+        "比例尺",
+        "防水记录板"
+      ],
+      "gear": [
+        {
+          "id": "inv_sl_shen_lamp",
+          "name": "停尸间手电",
+          "kind": "tool",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": {
+            "type": "clear_darkness"
+          }
+        },
+        {
+          "id": "inv_sl_shen_kit",
+          "name": "法医急救包",
+          "kind": "consumable",
+          "uses": 3,
+          "maxUses": 3,
+          "effect": {
+            "type": "heal_hp",
+            "notation": "1d3"
+          }
+        },
+        {
+          "id": "inv_sl_shen_clip",
+          "name": "证物标记夹",
+          "kind": "tool",
+          "uses": 2,
+          "maxUses": 2,
+          "effect": {
+            "type": "grant_bonus_die"
+          }
+        }
+      ],
+      "conditions": [],
+      "defaultAttack": {
+        "name": "防身短棍",
+        "skillOrBonus": 55,
+        "damage": "1d4"
+      },
+      "notes": "36岁，三个月前离开县停尸间。伤害加值 +0，体格 0，移动 9，闪避基础 32。职业点 320（教育×4），兴趣点 150（智力×2）。负责痕迹、急救、尸检观察与证据固定。克苏鲁神话开场为 0。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "ai_sl_wei",
+      "name": "韦秋棠",
+      "roleHint": "荒原加油站旅馆老板娘。知道封路时间，不主动谈湖心，问到油泵会看客人的鞋底。"
+    },
+    {
+      "id": "ai_sl_huo",
+      "name": "霍守山",
+      "roleHint": "住在废弃盐场办公楼的退休测绘员。谈风向很爽快，谈湖心就改口。"
+    },
+    {
+      "id": "ai_sl_mi",
+      "name": "米晚宁",
+      "roleHint": "镇志档案馆夜班管理员。说话轻，整理卡片时会把同一张多摸一遍。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_sl_station",
+      "name": "荒原加油站旅馆",
+      "aliases": [
+        "旅馆",
+        "加油站",
+        "盐湖站",
+        "柜台",
+        "地下室"
+      ],
+      "connectedTo": [
+        "loc_sl_office"
+      ],
+      "publicDescription": "州际公路尽头的低矮平房旅馆，霓虹只亮半边。柜台后是通宵灯，登记簿压着油笔；通往地下室的铁门缝里，老油泵一下一下空转。窗外盐雾贴着玻璃往下淌。",
+      "tensionHint": "霓虹残亮 · 油泵空转",
+      "gmNotes": "开场地点。韦秋棠在柜台。成功的侦查、机械维修或聆听可发现油泵计数（clue_sl_pump），并由此得知镇志档案馆的砖楼还在。失败不封死：可改问韦秋棠、听地下室，或先去办公楼。不要在此处说出地契交易。"
+    },
+    {
+      "id": "loc_sl_office",
+      "name": "废弃盐场办公楼",
+      "aliases": [
+        "盐场",
+        "办公楼",
+        "财务室",
+        "值班间"
+      ],
+      "connectedTo": [
+        "loc_sl_station",
+        "loc_sl_archive"
+      ],
+      "publicDescription": "公路北侧一栋窗玻璃发白的两层砖楼，盐场的铁字招牌掉了一角。一楼财务室的柜门锈死，二楼值班间还亮着一盏工地灯，摊着不敢完全展开的旧图。",
+      "tensionHint": "工地灯 · 锈柜",
+      "gmNotes": "霍守山在二楼。财务室铁柜可用机械维修或图书馆使用取得停工账册（clue_sl_ledger），前置是油泵计数。他的真图在通风槽里，只在态度变为友善或可信后用 secretHint 交给玩家。"
+    },
+    {
+      "id": "loc_sl_archive",
+      "name": "镇志档案馆",
+      "aliases": [
+        "档案馆",
+        "镇志",
+        "砖楼",
+        "卡片柜"
+      ],
+      "connectedTo": [
+        "loc_sl_office",
+        "loc_sl_flats"
+      ],
+      "lockedByClueId": "clue_sl_pump",
+      "publicDescription": "镇区里唯一还锁着的红砖小楼，门楣刻着「盐湖镇志」。夜班只开一盏绿灯。目录柜上的卡片按潮汐年份排开，空气里是干纸和碘盐的味道。",
+      "tensionHint": "绿灯值班 · 纸割",
+      "gmNotes": "锁定节点，需 clue_sl_pump。米晚宁值夜。图书馆使用、历史或心理学可发现潮汐卷撕口（clue_sl_gazette），前置是账册。缺页不在架上，在她的卡片柜里；态度打开后再给 secretHint。"
+    },
+    {
+      "id": "loc_sl_flats",
+      "name": "龟裂盐滩",
+      "aliases": [
+        "盐滩",
+        "湖滩",
+        "龟裂地",
+        "昏暗盐滩"
+      ],
+      "connectedTo": [
+        "loc_sl_archive",
+        "loc_sl_stele"
+      ],
+      "lockedByClueId": "clue_sl_gazette",
+      "publicDescription": "昏暗节点。退潮后的湖底结成一片白壳，手电光打上去会被盐晶散射，十步外就只剩一团发毛的白。地面裂成龟甲，裂隙里有一串还没被风填平的脚印。",
+      "tensionHint": "昏暗节点 · 盐壳吞光",
+      "gmNotes": "昏暗且锁定，需 clue_sl_gazette。未用照明道具驱散前，侦查、追踪等目视检定承受惩罚骰。成功发现倒走脚印（clue_sl_tracks），SAN 损失成功 0 / 失败 1d3。脚印指向湖心，从而揭示古碑祭坛。"
+    },
+    {
+      "id": "loc_sl_stele",
+      "name": "湖心白骨古碑祭坛",
+      "aliases": [
+        "白骨碑",
+        "湖心",
+        "祭坛",
+        "古碑"
+      ],
+      "connectedTo": [
+        "loc_sl_flats"
+      ],
+      "lockedByClueId": "clue_sl_tracks",
+      "publicDescription": "昏暗节点，也是锁着的终点。湖心一块低矮的白骨色石碑立在一圈晒裂的石座上，没有月亮，碑影却比人长。朝北的一面有浅刻槽，槽里积着干盐，风过时像低声换气。",
+      "tensionHint": "昏暗节点 · 碑影无月",
+      "gmNotes": "昏暗且锁定，需 clue_sl_tracks。阅读碑阴（clue_sl_inscription）SAN 成功 0 / 失败 1d4。结局：还名（clue_sl_end_names，困难，话术/心理学/说服）使碑裂细缝、脚印停止；重封（clue_sl_end_seal）必须发生在还名之后，否则卤水挂不住，并推进秘密时钟。未还名不可强行浇封。秘密时钟走满或有人自刻其姓，则进入守碑结局。公开回潮时钟走满时，盐雾封死盐滩退路。"
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_sl_pump",
+      "title": "夜班油泵的姓氏计数",
+      "summary": "没有车辆进站时，地下室老油泵仍会空转；计数轮每九圈用金属敲击敲出一个姓，与柜台行车日志页边的铅笔顺序相同。",
+      "triggerCondition": "在荒原加油站旅馆检查地下室油泵、计数轮，或对照柜台行车日志页边",
+      "check": {
+        "keywords": [
+          "油泵",
+          "计数",
+          "行车日志",
+          "姓氏",
+          "地下室"
+        ],
+        "skills": [
+          "侦查",
+          "机械维修",
+          "聆听"
+        ],
+        "difficulty": "regular",
+        "locationId": "loc_sl_station",
+        "revealsLocationId": "loc_sl_archive"
+      }
+    },
+    {
+      "id": "clue_sl_ledger",
+      "title": "盐场停工账册的红铅笔",
+      "summary": "废弃盐场财务室铁柜里的停工账册，末页用红铅笔标出一批没有身份证号的短工，页眉只写着「潮退前勿抄入镇志」。",
+      "triggerCondition": "在废弃盐场办公楼打开财务室铁柜或请霍守山允许查阅停工账册",
+      "check": {
+        "keywords": [
+          "账册",
+          "红铅笔",
+          "短工",
+          "铁柜",
+          "停工"
+        ],
+        "skills": [
+          "图书馆使用",
+          "侦查",
+          "会计"
+        ],
+        "difficulty": "regular",
+        "locationId": "loc_sl_office",
+        "requires": "clue_sl_pump"
+      }
+    },
+    {
+      "id": "clue_sl_gazette",
+      "title": "镇志潮汐卷的撕口",
+      "summary": "镇志潮汐卷目录仍印着「湖心白骨碑名录」，正文却缺了整整一页，撕口是新的，纸纤维朝向卡片柜。",
+      "triggerCondition": "在镇志档案馆查阅潮汐卷目录，或观察米晚宁反复摩挲的那叠卡片",
+      "check": {
+        "keywords": [
+          "镇志",
+          "潮汐卷",
+          "撕口",
+          "名录",
+          "卡片柜"
+        ],
+        "skills": [
+          "图书馆使用",
+          "历史",
+          "心理学"
+        ],
+        "difficulty": "regular",
+        "locationId": "loc_sl_archive",
+        "requires": "clue_sl_ledger",
+        "revealsLocationId": "loc_sl_flats"
+      }
+    },
+    {
+      "id": "clue_sl_tracks",
+      "title": "脚后跟朝向湖心的脚印",
+      "summary": "龟裂盐滩上有一串脚后跟朝向湖心的脚印，步距一致，盐壳边缘还没被风填平，像有人在倒着走。",
+      "triggerCondition": "在龟裂盐滩沿裂隙寻找脚印、测量步距，或判断行走方向",
+      "check": {
+        "keywords": [
+          "脚印",
+          "盐滩",
+          "倒走",
+          "盐壳",
+          "步距"
+        ],
+        "skills": [
+          "侦查",
+          "追踪",
+          "科学（法医）"
+        ],
+        "difficulty": "regular",
+        "locationId": "loc_sl_flats",
+        "requires": "clue_sl_gazette",
+        "revealsLocationId": "loc_sl_stele",
+        "clockDelta": {
+          "clockId": "clk_sl_tide",
+          "delta": 1
+        },
+        "sanFailureLoss": "1d3"
+      }
+    },
+    {
+      "id": "clue_sl_inscription",
+      "title": "白骨碑阴的记名刻槽",
+      "summary": "湖心白骨碑朝北的碑阴刻着一行浅字：「名不入册，潮退则行；名归镇志，盐壳自裂。」刻槽里积着干盐，不像天然风化。",
+      "triggerCondition": "在湖心白骨古碑祭坛清理碑阴干盐并读出刻槽",
+      "check": {
+        "keywords": [
+          "碑阴",
+          "刻槽",
+          "名不入册",
+          "干盐",
+          "白骨碑"
+        ],
+        "skills": [
+          "图书馆使用",
+          "神秘学",
+          "聆听"
+        ],
+        "difficulty": "regular",
+        "locationId": "loc_sl_stele",
+        "requiresAll": [
+          "clue_sl_tracks",
+          "clue_sl_gazette"
+        ],
+        "clockDelta": {
+          "clockId": "clk_sl_names",
+          "delta": 1
+        },
+        "sanFailureLoss": "1d4"
+      }
+    },
+    {
+      "id": "clue_sl_end_names",
+      "title": "结局 · 把名字还回镇志",
+      "summary": "若按油泵计数的顺序把缺页上的姓抄回镇志并当众读出，碑身会裂开一条只容盐风通过的细缝，倒走的脚印停在碑影之外。",
+      "triggerCondition": "掌握碑阴刻槽与油泵顺序后，在湖心白骨古碑祭坛把姓读回镇志",
+      "check": {
+        "verbs": [
+          "读",
+          "抄",
+          "归还",
+          "念"
+        ],
+        "keywords": [
+          "还名",
+          "读出",
+          "镇志",
+          "细缝",
+          "结局"
+        ],
+        "skills": [
+          "话术",
+          "心理学",
+          "说服"
+        ],
+        "difficulty": "hard",
+        "locationId": "loc_sl_stele",
+        "requiresAll": [
+          "clue_sl_inscription",
+          "clue_sl_pump"
+        ],
+        "clockDelta": {
+          "clockId": "clk_sl_tide",
+          "delta": -1
+        }
+      }
+    },
+    {
+      "id": "clue_sl_end_seal",
+      "title": "结局 · 盐壳重封白骨碑",
+      "summary": "若在名字已被读出之后，按停工账册夹层记下的卤水比例把卤水浇回碑座，盐壳会在天亮前重新封住刻槽；镇子安静下来，名录却仍然缺页。",
+      "triggerCondition": "还名已经成立后，在湖心白骨古碑祭坛按账册比例浇回卤水",
+      "check": {
+        "verbs": [
+          "浇",
+          "封",
+          "重封",
+          "覆盖"
+        ],
+        "keywords": [
+          "重封",
+          "卤水",
+          "碑座",
+          "盐壳",
+          "结局"
+        ],
+        "skills": [
+          "科学（地质）",
+          "机械维修",
+          "导航"
+        ],
+        "difficulty": "hard",
+        "locationId": "loc_sl_stele",
+        "requiresAll": [
+          "clue_sl_end_names",
+          "clue_sl_ledger"
+        ],
+        "clockDelta": {
+          "clockId": "clk_sl_names",
+          "delta": 1
+        }
+      }
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_sl_tide",
+      "title": "盐壳回潮",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "截断结局：卤水在天亮前涌回盐滩，湖心碑再度沉没，还没离开龟裂地的人被盐雾封在退路上。已完成的还名或重封仍然算数，未完成的调查到此中断。"
+    },
+    {
+      "id": "clk_sl_names",
+      "title": "白骨碑低语（仅守密人）",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "守碑结局：未安放的姓走到旅馆门口。若有调查员把自己的姓刻进空槽，此人留下成为新的记名者（SAN 成功 1 / 失败 1d6），其余人必须在回潮前离开。无人留下则低语溢进柜台，全员再做一次 SAN 1/1d4。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_sl_wei",
+      "name": "韦秋棠",
+      "attitude": "wary",
+      "locationId": "loc_sl_station",
+      "publicSummary": "守着荒原加油站旅馆的中年女人，围裙上别着油笔，看人先看鞋底沾了多少盐。",
+      "gmAgenda": "韦秋棠用旅馆地契换过一次沉默，把短工的姓刻进了油泵计数轮的内圈。",
+      "personality": "笑的时候先看你的手，句子停在油价和天气，绝不主动提退潮。",
+      "favoredSkills": [
+        "话术",
+        "心理学"
+      ],
+      "memories": [
+        "今晚的盐雾比前两夜更贴地。",
+        "油泵空转时她会把收音机调响。"
+      ],
+      "secretHint": "过期行车日志夹层那张薄纸只写姓，纸角有一滴干了的机油。"
+    },
+    {
+      "id": "npc_sl_huo",
+      "name": "霍守山",
+      "attitude": "neutral",
+      "locationId": "loc_sl_office",
+      "publicSummary": "退休的盐场测绘员，住在废弃办公楼值班间，膝盖上总摊着一卷不敢完全展开的旧图。",
+      "gmAgenda": "霍守山把湖心标成空心圆的真等高线藏了二十年，他怕退潮的人顺着线走回去。",
+      "personality": "说话先敲桌面两下，谈到湖心就改口说风大。",
+      "favoredSkills": [
+        "科学（地质）",
+        "图书馆使用"
+      ],
+      "memories": [
+        "他肯谈风向，不肯把旧图摊开给陌生人。"
+      ],
+      "secretHint": "通风槽第三截铁皮后的旧图，湖心是一个没有高程数字的空心圆。"
+    },
+    {
+      "id": "npc_sl_mi",
+      "name": "米晚宁",
+      "attitude": "wary",
+      "locationId": "loc_sl_archive",
+      "publicSummary": "镇志档案馆的夜班管理员，指尖有纸割的细口，对退潮的传说听得比谁都全，却很少把句子说完。",
+      "gmAgenda": "米晚宁把被下令抽走的潮汐卷页垫在卡片柜双层隔板下，还没决定交给谁。",
+      "personality": "声音很轻，整理卡片时会把同一张多摸一遍。",
+      "favoredSkills": [
+        "心理学",
+        "说服"
+      ],
+      "memories": [
+        "她今晚把目录卡「潮」字那一格多摸了一遍。"
+      ],
+      "secretHint": "卡片柜「潮」字抽屉的隔板能揭开，缺页正面朝下垫在里面。"
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "盐湖站与退潮公路",
+      "keys": [
+        "盐湖",
+        "退潮",
+        "公路",
+        "白骨碑",
+        "盐湖站"
+      ],
+      "content": "盐湖古镇坐落在州际公路以西的封闭盐盆里，对外只剩一个名字：盐湖站。镇区多数房屋已空，荒原加油站旅馆仍亮着半边霓虹。当地人说，盐湖每隔几十年会自己退去，露出湖心一块白骨色的旧碑。退潮的夜里，公路会被盐雾封上。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 100,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "荒原旅馆可公开的规矩",
+      "keys": [
+        "旅馆",
+        "油泵",
+        "封路",
+        "客房"
+      ],
+      "content": "旅馆有六间客房、一台偶尔空转的老油泵和一间通宵开着的柜台。废弃盐场的办公楼在公路北侧，镇志档案馆锁在镇区砖楼里。再往湖走是龟裂盐滩。韦秋棠只提醒客人不要在盐雾里往北开，不解释原因。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 90,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】油泵计数轮的内圈",
+      "keys": [
+        "油泵",
+        "计数轮",
+        "姓氏",
+        "地契"
+      ],
+      "content": "计数轮内圈是韦秋棠年轻时补刻的。每九圈敲出一个未入镇志的姓。她用这件事换了旅馆地契。玩家只应看到空转和页边铅笔，地契交易留到她态度打开之后。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sl_pump",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】停工账册为何不抄名",
+      "keys": [
+        "账册",
+        "红铅笔",
+        "短工",
+        "镇志"
+      ],
+      "content": "红铅笔短工没有身份证号，是盐场用来顶产量的未登记人手。页眉「潮退前勿抄入镇志」是行政命令，不是诅咒说明。把这一页和油泵姓氏对上，才会看见同一份名单。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sl_ledger",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】潮汐卷缺页的去向",
+      "keys": [
+        "镇志",
+        "撕口",
+        "卡片柜",
+        "名录"
+      ],
+      "content": "「湖心白骨碑名录」那一页被下令抽走，米晚宁没有销毁，而是垫在卡片柜双层隔板下。撕口朝向卡片柜是她留下的犹豫，不是第三者闯入。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sl_gazette",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】倒走脚印不是活人",
+      "keys": [
+        "脚印",
+        "倒走",
+        "盐滩",
+        "姓"
+      ],
+      "content": "脚印没有尘土的前进缘，只有盐壳被从湖心方向掀开的边。那是没被镇志承认的姓在退潮后沿旧路返回，不是当前有凶手在湖上行走。不要安排可追逐的实体敌人。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sl_tracks",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】碑阴刻槽的记名规则",
+      "keys": [
+        "碑阴",
+        "刻槽",
+        "名不入册",
+        "盐壳"
+      ],
+      "content": "刻字是盐场石工留下的操作口诀，不是召唤文。名不入册则潮退即行；名归镇志则盐壳自裂。未按油泵顺序念姓，刻槽没有反应。阅读本身造成 SAN 压力，因为调查员会认出其中有自己听过的姓。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sl_inscription",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】还名结局",
+      "keys": [
+        "还名",
+        "细缝",
+        "镇志",
+        "结局"
+      ],
+      "content": "还名结局：按油泵顺序把缺页上的姓抄回镇志并当众读出。碑身裂开一条只容盐风通过的细缝，倒走脚印停在碑影外，镇子重新记得这些短工。调查可在此收束，不必再浇卤水。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sl_end_names",
+      "priority": 165,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】重封结局与守碑",
+      "keys": [
+        "重封",
+        "卤水",
+        "守碑",
+        "结局"
+      ],
+      "content": "重封结局只能接在还名之后：按账册夹层的卤水比例浇回碑座，刻槽在天亮前被盐壳封住，镇子立刻安静，遗忘也更快，缺页不会自己长回。未还名就浇，盐壳挂不住。若秘密时钟走满或有人把自己的姓刻进空槽，改为守碑结局：一人留下，其余人在回潮前离开。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_sl_end_seal",
+      "priority": 170,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "coc_sl_salt_dark",
+      "ruleset": "coc7e-subset",
+      "kind": "hazard",
+      "title": "盐尘卷灭廊下的灯",
+      "subtitle": "盐湖古镇 · 昏暗节点",
+      "description": "一阵贴地的盐尘从龟裂的方向灌进旅馆廊下，霓虹、柜台灯和所有手电同时灭掉。白壳似的黑暗贴到脸上，十步外的门框只剩一声油泵空转。",
+      "effectHint": "场景陷入昏暗。点亮车载手电、测绘头灯、补光灯或停尸间手电可驱暗；亦可摸黑分辨方向。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "sl_listen_pump",
+          "label": "侧耳分辨油泵空转的节奏",
+          "skill": "聆听",
+          "odds": "聆听 ≤ 技能",
+          "cost": "在黑暗里多站一刻",
+          "payoff": "听清敲击是在数姓，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "sl_guard_counter",
+          "label": "摸向柜台护住同伴",
+          "skill": "侦查",
+          "odds": "侦查 ≤ 技能",
+          "cost": "暂停迈步",
+          "payoff": "摸到门框方位，幸运 +2",
+          "successLuck": 2,
+          "failureLuck": -1
+        },
+        {
+          "id": "sl_wall_sneak",
+          "label": "贴墙绕向地下室铁门",
+          "skill": "潜行",
+          "odds": "潜行 ≤ 技能",
+          "cost": "盐尘进眼睛",
+          "payoff": "抢先摸到铁门把手，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        }
+      ]
+    },
+    {
+      "id": "coc_sl_frost_name",
+      "ruleset": "coc7e-subset",
+      "kind": "twist",
+      "title": "窗玻璃上析出的一个姓",
+      "subtitle": "盐湖古镇 · 分支",
+      "description": "柜台热水杯的蒸汽在窗玻璃上散开，盐霜自己析出一个谁都没写下的姓。字迹完整，写完又开始往下淌，像要回到窗缝外面的盐雾里。",
+      "effectHint": "可以问人、对日志，或判断盐霜是从外面渗入还是从玻璃里面长出。三条路都只推进调查，不直接揭开碑阴。",
+      "choices": [
+        {
+          "id": "sl_ask_wei",
+          "label": "问韦秋棠她认不认这个姓",
+          "skill": "心理学",
+          "odds": "心理学 ≤ 技能",
+          "cost": "把问题问出口",
+          "payoff": "看穿她的停顿，羁绊 +1",
+          "successBond": 1,
+          "failureLuck": -1
+        },
+        {
+          "id": "sl_match_log",
+          "label": "把这个姓和行车日志页边对照",
+          "skill": "图书馆使用",
+          "odds": "图书馆使用 ≤ 技能",
+          "cost": "借走柜台的本子",
+          "payoff": "对上同一串铅笔姓氏，势头 +1",
+          "successMomentum": 1,
+          "failureLuck": -1
+        },
+        {
+          "id": "sl_trace_frost",
+          "label": "看盐霜从哪一侧长出来",
+          "skill": "侦查",
+          "odds": "侦查 ≤ 技能",
+          "cost": "把脸贴近冷玻璃",
+          "payoff": "确认它来自湖的方向，幸运 +2",
+          "successLuck": 2,
+          "failureHp": -1
+        }
+      ]
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_sl_count",
+      "title": "油泵计数和停工账册是不是同一批人",
+      "requiredClueIds": [
+        "clue_sl_pump",
+        "clue_sl_ledger"
+      ],
+      "hint": "对照旅馆地下室的油泵计数和盐场停工账册末页。",
+      "summary": "油泵每九圈敲出的姓，与停工账册红铅笔短工是同一份未入册名单。",
+      "unlockClueId": "clue_sl_gazette",
+      "unlockClueTitle": "潮汐卷撕口指向卡片柜",
+      "unlockClueSummary": "镇志缺的那一页不是丢了，撕口朝向档案馆的卡片柜。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_sl_walk",
+      "title": "缺页上的姓和倒走脚印是不是同一条路",
+      "requiredClueIds": [
+        "clue_sl_gazette",
+        "clue_sl_tracks"
+      ],
+      "hint": "把镇志潮汐卷的撕口和盐滩上脚后跟朝向湖心的脚印连起来。",
+      "summary": "缺页上的姓氏顺序与盐滩倒走脚印的方向一致，下一站是湖心白骨碑。",
+      "unlockClueId": "clue_sl_inscription",
+      "unlockClueTitle": "碑阴刻槽要被按顺序念到",
+      "unlockClueSummary": "白骨碑朝北的刻槽会回应按顺序念出的姓，而不是回应敲打。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": {
+        "clockId": "clk_sl_tide",
+        "delta": 1
+      }
+    },
+    {
+      "id": "ded_sl_return",
+      "title": "把未念完的姓读回镇志能不能让碑裂开",
+      "requiredClueIds": [
+        "clue_sl_inscription",
+        "clue_sl_pump"
+      ],
+      "hint": "结合碑阴刻字和油泵里没敲完的姓氏顺序。",
+      "summary": "按油泵的顺序把姓读回镇志，碑身会裂开细缝，倒走因此停下。",
+      "unlockClueId": "clue_sl_end_names",
+      "unlockClueTitle": "还名之后脚印停在光外",
+      "unlockClueSummary": "细缝只容盐风通过，脚印停在碑影外，镇子重新记得这些短工。",
+      "momentumReward": 1,
+      "bondReward": 1
+    },
+    {
+      "id": "ded_sl_seal",
+      "title": "读完名字之后卤水能不能把碑重新封上",
+      "requiredClueIds": [
+        "clue_sl_end_names",
+        "clue_sl_ledger"
+      ],
+      "hint": "在还名成立之后，再看停工账册夹层留下的卤水记录。",
+      "summary": "账册夹层的卤水比例能在还名之后重封碑座，安静会回来，缺页却不会自己长回去。",
+      "unlockClueId": "clue_sl_end_seal",
+      "unlockClueTitle": "重封只维持到下一次退潮",
+      "unlockClueSummary": "盐壳会在天亮前封住刻槽，下一次湖退时同一批姓仍会走路。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": {
+        "clockId": "clk_sl_names",
+        "delta": 1
+      }
+    }
+  ]
+}
