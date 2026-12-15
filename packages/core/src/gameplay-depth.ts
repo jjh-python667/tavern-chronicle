@@ -163,7 +163,7 @@ export function validateGameplay(state: WorldState, command: Command, seat: Seat
     if (!inv || inv.isEnemy) return { ok: false, error: '找不到持有这件道具的角色' };
     const held = findGear(inv, parsed.data.itemId, parsed.data.itemName);
     const name = parsed.data.itemName ?? held?.item.name ?? '';
-    const catalog = GEAR_CATALOG[name] ?? (held ? null : GEAR_CATALOG[parsed.data.itemId ?? '']);
+    const catalog = Object.hasOwn(GEAR_CATALOG, name) ? GEAR_CATALOG[name] : undefined;
     if (!held && !catalog) return { ok: false, error: '背包里没有这件道具' };
     if (!held && name && !inv.inventory.includes(name)) return { ok: false, error: '背包里没有这件道具' };
     const uses = held ? held.item.uses : catalog?.uses ?? 0;
@@ -191,6 +191,7 @@ export function validateGameplay(state: WorldState, command: Command, seat: Seat
       const clue = state.discoveredClues.find((row) => row.id === clueId);
       const visible = clue && (seat.role === 'gm' || !clue.visibleSeatId || clue.visibleSeatId === seat.id);
       if (!visible) return { ok: false, error: '包含尚未发现的线索' };
+      if (clue.visibleSeatId) return { ok: false, error: '请先让主持人公开线索，再提交公开推理' };
     }
     const matched = matchDeduction(state, parsed.data.clueIds);
     if (matched && (state.solvedDeductionIds ?? []).includes(matched.id)) {
@@ -303,6 +304,20 @@ function describeItemUse(actor: string, item: string, target: string, effect: st
   return `${actor}点亮「${item}」，驱开了周围的黑暗。`;
 }
 
+/** Public deductions replace the seat copy with public text, never merge private fields. */
+export function revealDeductionClue(state: WorldState, p: Record<string, unknown>): void {
+  const id = String(p.unlockClueId ?? '');
+  if (!id) return;
+  const index = state.discoveredClues.findIndex(c => c.id === id);
+  const unlocked = {
+    id,
+    title: String(p.unlockClueTitle || '被推理揭开的线索'),
+    summary: String(p.unlockClueSummary || p.summary || '')
+  };
+  if (index < 0) state.discoveredClues.push(unlocked);
+  else if (state.discoveredClues[index].visibleSeatId) state.discoveredClues[index] = { ...unlocked, visibleSeatId: null };
+}
+
 export function applyGameplayEvent(state: WorldState, event: Pick<{ eventType: string; payload: Record<string, unknown> }, 'eventType' | 'payload'>): WorldState {
   const next = structuredClone(state);
   const p = event.payload;
@@ -356,14 +371,7 @@ export function applyGameplayEvent(state: WorldState, event: Pick<{ eventType: s
       solved.add(id);
       next.solvedDeductionIds = [...solved];
       next.momentum = Math.min(3, (next.momentum ?? 0) + Number(p.momentumReward ?? 1));
-      const unlockId = String(p.unlockClueId ?? '');
-      if (unlockId && !next.discoveredClues.some((clue) => clue.id === unlockId)) {
-        next.discoveredClues.push({
-          id: unlockId,
-          title: String(p.unlockClueTitle || '被推理揭开的线索'),
-          summary: String(p.unlockClueSummary || p.summary || '')
-        });
-      }
+      revealDeductionClue(next, p);
       const clockId = String(p.clockId ?? '');
       const delta = Number(p.clockDelta ?? 0);
       if (clockId && delta > 0 && next.clocks) {

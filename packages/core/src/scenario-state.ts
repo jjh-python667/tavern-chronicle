@@ -112,10 +112,8 @@ export function validateScenario(state: WorldState, command: Command, seat: Seat
 
   if (command.actionType === 'RESOLVE_DESTINY_CHOICE' || command.actionType === 'INTERVENE_DESTINY') {
     const open = state.openDestiny;
-    if (!open || open.revealed === false && open.hidden && seat.role !== 'gm' && command.actionType === 'RESOLVE_DESTINY_CHOICE') {
-      return { ok: false, error: open?.hidden ? '这张命运牌仍只有主持人看得见' : '当前没有待决的命运抉择' };
-    }
     if (!open) return { ok: false, error: '当前没有待决的命运抉择' };
+    if (open.hidden && !open.revealed) return { ok: false, error: '请先由主持人揭晓暗命运' };
     if (command.actionType === 'RESOLVE_DESTINY_CHOICE') {
       const parsed = ResolveDestinyChoicePayloadSchema.safeParse(command.payload);
       if (!parsed.success) return { ok: false, error: parsed.error.message };
@@ -131,9 +129,6 @@ export function validateScenario(state: WorldState, command: Command, seat: Seat
     if (open.intervened) return { ok: false, error: '这张命运牌已经改写过一次' };
     const parsed = InterveneDestinyPayloadSchema.safeParse(command.payload);
     if (!parsed.success) return { ok: false, error: parsed.error.message };
-    if (seat.role === 'player' && open.hidden && !open.revealed) {
-      return { ok: false, error: '你还看不见这张命运牌，不能改写' };
-    }
     if (parsed.data.payWith === 'luck') {
       if (state.rulesetPackId === 'dnd5e-subset') return { ok: false, error: '只有 CoC 调查能用 5 点幸运改写命运' };
       const actorId = parsed.data.actorId ?? seat.actorId ?? open.actorId ?? '';
@@ -296,7 +291,8 @@ export function adjudicateScenario(state: WorldState, command: Command, rng?: Di
           momentumDelta: costMomentum + (open.effectsApplied ? -(open.momentumDelta ?? 0) : 0),
           luckDelta: costLuck + (open.effectsApplied ? -(open.luckDelta ?? 0) : 0),
           hpDelta: open.effectsApplied ? -(open.hpDelta ?? 0) : 0,
-          ...(open.triggersDarkness && (!open.hidden || open.revealed) ? { revertDarkness: true } : {}),
+          ...(open.triggersDarkness && state.sceneDarkness && !state.illuminated
+            ? { revertDarkness: true, priorLighting: open.priorLighting } : {}),
           applyNow: true,
           clearOpenDestiny: true
         }
@@ -341,7 +337,12 @@ export function adjudicateScenario(state: WorldState, command: Command, rng?: Di
           hpDelta: hasChoices ? 0 : open.hpDelta,
           ...(open.triggersDarkness ? { triggersDarkness: true } : {}),
           applyNow: !hasChoices && !open.effectsApplied,
-          openDestiny: { ...open, hidden: false, revealed: true, effectsApplied: !hasChoices || open.effectsApplied },
+          openDestiny: {
+            ...open, hidden: false, revealed: true, effectsApplied: !hasChoices || open.effectsApplied,
+            ...(open.triggersDarkness ? {
+              priorLighting: { sceneDarkness: !!state.sceneDarkness, illuminated: !!state.illuminated }
+            } : {})
+          },
           clearOpenDestiny: false
         }
       }
@@ -424,7 +425,9 @@ export function applyScenarioEvent(state: WorldState, event: Pick<GameEvent, 'ev
       next.illuminated = false;
     }
     if (event.eventType === 'DESTINY_INTERVENED' && p.revertDarkness === true) {
-      next.sceneDarkness = false;
+      const prior = p.priorLighting as OpenDestiny['priorLighting'];
+      next.sceneDarkness = prior?.sceneDarkness === true;
+      if (prior) next.illuminated = prior.illuminated === true;
     }
     if (p.deferred === true || p.applyNow === false) return next;
     const mDelta = Number(p.momentumDelta ?? 0);

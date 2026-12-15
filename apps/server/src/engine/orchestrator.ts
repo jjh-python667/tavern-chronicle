@@ -298,6 +298,7 @@ export class TurnOrchestrator {
       input?: string;
       callerSeatId?: string;
       isGmAuthorized?: boolean;
+      actingActorId?: string;
       beginnerMode?: boolean;
       signal?: AbortSignal;
       directCommand?: {
@@ -334,16 +335,22 @@ export class TurnOrchestrator {
     const loreEntries = this.repo.getLoreEntries(campaign.id);
 
     const { ancestry, state, allEvents } = this.repo.reconstructStateAtRevision(campaign, branch.headRevisionId);
+    // Only an authenticated host may speak or roll for a different investigator.
+    const selected = params.isGmAuthorized && !params.directCommand && params.actingActorId
+      ? state.investigators[params.actingActorId] : undefined;
+    if (params.isGmAuthorized && !params.directCommand && params.actingActorId && (!selected?.id || selected.isEnemy)) {
+      throw new ValidationFailedError('请选择可操作的队伍角色');
+    }
     const defaultActorId =
-      actingSeat.actorId ?? (callerIsPlayerSeat ? actingSeat.id : Object.keys(state.investigators)[0] ?? actingSeat.id);
-    const actingActorName = actingSeat.claimedBy || actingSeat.name;
+      selected?.id ?? actingSeat.actorId ?? (callerIsPlayerSeat ? actingSeat.id : Object.keys(state.investigators)[0] ?? actingSeat.id);
+    const actingActorName = selected?.name || actingSeat.claimedBy || actingSeat.name;
     const totalCampaignRevs = this.repo.getAllCampaignRevisionsCount(campaign.id);
     const excludedCrossBranchCount = Math.max(0, totalCampaignRevs - ancestry.length);
 
     let effects: Consequence[] = [];
     let actionType: ActionType;
     let payload: Record<string, unknown>;
-    let seatId = actingSeat.id;
+    let seatId = selected ? gmSeat.id : actingSeat.id;
     let usedPath: 'ai_gm_two_phase' | 'fast_direct' = 'fast_direct';
 
     // Single-flight guard across intent proposal + atomic SQLite commit for identical action_id/commandId
@@ -1318,7 +1325,7 @@ export class TurnOrchestrator {
       if (ev.eventType === 'DEDUCTION_SOLVED' && typeof ev.payload.unlockClueId === 'string' && ev.payload.unlockClueId) {
         const cid = ev.payload.unlockClueId;
         revealedIds.add(cid);
-        if (!visibleClueMap.has(cid)) {
+        if (!visibleClueMap.has(cid) || visibleClueMap.get(cid)?.visibleSeatId) {
           visibleClueMap.set(cid, {
             id: cid,
             title: String(ev.payload.unlockClueTitle || '被推理揭开的线索'),
@@ -1481,6 +1488,9 @@ export class TurnOrchestrator {
             lines.push(`> 🎲 ${String(p.label ?? '投骰')}：${String(p.notation)} = ${String(p.total)}`);
           } else if (ev.eventType === 'CLUE_REVEALED') {
             lines.push(`> 🔑 **线索**：${String(p.title)} —— ${String(p.summary)}`);
+          } else if (ev.eventType === 'DEDUCTION_SOLVED') {
+            lines.push('> **推理成立**：' + p.title + ' —— ' + p.summary);
+            if (p.unlockClueId) lines.push('> **线索**：' + (p.unlockClueTitle || '被推理揭开的线索') + ' —— ' + (p.unlockClueSummary || p.summary));
           } else if (ev.eventType === 'PRIVATE_MESSAGE_SENT') {
             lines.push(`> 🔒 **私聊** ${String(p.senderName)} → ${String(p.targetName)}：${String(p.text)}`);
           } else if (ev.eventType === 'GM_NARRATION_PUBLISHED') {
@@ -1515,7 +1525,7 @@ export class TurnOrchestrator {
             lines.push(`> ⛺ **休整**：${String(p.actorName)} 完成${p.kind === 'long' ? '长休' : '短休'} (+${String(p.hpRestored ?? 0)} HP)`);
           } else if (ev.eventType === 'SKILLS_GROWN') {
             lines.push(`> 📈 **幕间成长**：${String(p.actorName)} 完成技能成长`);
-          } else if (ev.eventType === 'DESTINY_CARD_DRAWN') {
+          } else if (ev.eventType === 'DESTINY_CARD_DRAWN' || ev.eventType === 'DESTINY_REVEALED') {
             lines.push(`> 🃏 **命运事件卡**：【${String(p.title)}】${String(p.summary ?? '')}`);
           } else if (ev.eventType === 'MOMENTUM_SPENT') {
             lines.push(`> 🔥 **燃放势头**：${String(p.actorName)} 消耗 1 点团队势头（${String(p.purpose ?? '强化检定')}）`);
@@ -1571,6 +1581,10 @@ export class TurnOrchestrator {
           if (ev.eventType === 'CLUE_REVEALED') {
             return `<div class="badge clue">🔑 <b>线索：${escapeHtml(String(p.title))}</b> — ${escapeHtml(String(p.summary))}</div>`;
           }
+          if (ev.eventType === 'DEDUCTION_SOLVED') {
+            const clue = p.unlockClueId ? ' · 线索：' + (p.unlockClueTitle || '被推理揭开的线索') + ' —— ' + (p.unlockClueSummary || p.summary) : '';
+            return '<div class="badge clue">推理成立：' + escapeHtml(String(p.title) + ' —— ' + p.summary + clue) + '</div>';
+          }
           if (ev.eventType === 'PRIVATE_MESSAGE_SENT') {
             return `<div class="badge secret">🔒 私聊 ${escapeHtml(String(p.senderName))} → ${escapeHtml(String(p.targetName))}：${escapeHtml(String(p.text))}</div>`;
           }
@@ -1583,7 +1597,7 @@ export class TurnOrchestrator {
           if (ev.eventType === 'GM_SECRET_RECORDED') {
             return `<div class="badge warn">👁️ GM 秘密：${escapeHtml(String(p.title ?? ''))} ${escapeHtml(String(p.content ?? ''))}</div>`;
           }
-          if (ev.eventType === 'DESTINY_CARD_DRAWN') {
+          if (ev.eventType === 'DESTINY_CARD_DRAWN' || ev.eventType === 'DESTINY_REVEALED') {
             return `<div class="badge warn">🃏 <b>命运事件卡 · ${escapeHtml(String(p.title ?? ''))}</b> — ${escapeHtml(String(p.summary ?? ''))}</div>`;
           }
           if (ev.eventType === 'MOMENTUM_SPENT') {

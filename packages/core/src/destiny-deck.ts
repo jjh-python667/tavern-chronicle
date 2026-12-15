@@ -54,6 +54,7 @@ export interface OpenDestiny {
   hpDelta: number;
   bondDelta: number;
   triggersDarkness?: boolean;
+  priorLighting?: { sceneDarkness: boolean; illuminated: boolean };
   actorId: string | null;
   spawnEnemyTemplateId: string | null;
 }
@@ -621,6 +622,9 @@ export function buildDestinyDraw(state: WorldState, rng: DiceSource, options?: {
   const hidden = options?.visibility === 'gm_only';
   const hasChoices = Boolean(card.choices && card.choices.length >= 2);
   const open = openFromCard(card, actorId, hidden, atmosphereLine, Boolean(options?.intervened));
+  if (card.triggersDarkness && !hidden && hasChoices) {
+    open.priorLighting = { sceneDarkness: !!state.sceneDarkness, illuminated: !!state.illuminated };
+  }
   const applyNow = !hidden && !hasChoices;
   const payload = cardPayload(card, actorId, actorName, {
     applyNow,

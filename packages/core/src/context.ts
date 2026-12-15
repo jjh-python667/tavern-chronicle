@@ -65,6 +65,9 @@ export function rollingDigest(events: EventDraft[]): string {
       case 'CLUE_REVEALED':
         beat = '发现线索「' + p.title + '」';
         break;
+      case 'DEDUCTION_SOLVED':
+        beat = '推理成立「' + p.title + '」' + (p.unlockClueTitle ? '，发现线索「' + p.unlockClueTitle + '」' : '');
+        break;
       case 'FACT_ESTABLISHED':
         beat = '确认正史 ' + p.fact;
         break;

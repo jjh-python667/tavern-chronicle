@@ -15,6 +15,7 @@ import {
   getRulesetPack,
   moduleDetails,
   projectWorldStateForAudience,
+  revealDeductionClue,
   rollingDigest,
   replayState,
   validateModulePack
@@ -616,6 +617,15 @@ export class Repository {
       baseState = JSON.parse(String(bestSnap.state_json)) as WorldState;
       const suffixRevIds = new Set(ancestry.filter((r) => r.seqNo > snapSeq).map((r) => r.id));
       suffixEvents = allEvents.filter((e) => suffixRevIds.has(e.revisionId));
+      // v1.9–2.0 snapshots could retain a seat-only copy after a public deduction.
+      if (baseState.discoveredClues.some(c => c.visibleSeatId)) {
+        for (const ev of allEvents) {
+          if (ev.eventType === 'DEDUCTION_SOLVED' && ev.visibility === 'public' && !suffixRevIds.has(ev.revisionId)
+              && baseState.discoveredClues.some(c => c.visibleSeatId && c.id === ev.payload.unlockClueId)) {
+            revealDeductionClue(baseState, ev.payload);
+          }
+        }
+      }
     } else {
       baseState = ruleset.createInitialState();
       suffixEvents = allEvents;

@@ -870,6 +870,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       action_id: z.string().min(1).max(128).optional(),
       actionId: z.string().min(1).max(128).optional(),
       input: z.string().optional(),
+      actingActorId: z.string().min(1).optional(),
       beginnerMode: z.boolean().optional(),
       directCommand: z
         .object({
@@ -948,6 +949,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
           commandId: effectiveCommandId,
           actionIdUsed: Boolean(resolvedActionId),
           input: body.input,
+          actingActorId: body.actingActorId,
           beginnerMode: body.beginnerMode,
           directCommand: body.directCommand
         },
