@@ -1,0 +1,530 @@
+{
+  "id": "mod_comm_kowloon_1989",
+  "version": "1.0.0",
+  "title": "霓虹暗巷：1989 九龙城寨录音机",
+  "subtitle": "CoC 7e 港风复古微恐 · 清拆前夜的倒放童声 · 1-4人",
+  "recommendedPlayers": "1-4人",
+  "estimatedDuration": "90-150分钟",
+  "tags": ["CoC 7e", "港风", "一九八九", "城寨", "微恐"],
+  "rulesetPackId": "coc7e-subset",
+  "defaultMode": "ai_gm",
+  "synopsis": "一九八九年雨夜，九龙城寨西门的收音机自己开始倒放。茶渍收据、井壁倒字和夜诊名单指向天台那卷还在转的母带。播出，名字会留到早上；消磁，巷子会安静，也会忘掉。",
+  "openingNarration": "雨把西门那排霓虹泡软了。红管写着「城」，绿管写着「寨」，两道光在积水里拖成摇晃的长影，一闪一闪，像有人用指甲刮过一卷受潮的卡带。铁皮档的收音机没人碰，却自己倒着转，童声从磁头里挤出来，每个字都反着，听不清，可耳膜会跟着发痒。煤炉上的鸳鸯还在冒热气。玻璃柜台下压着一叠茶渍收据，档主陈七数到一半就停住，把最底下那张往回按了按。大井街更暗，井栏上的粉笔字被雨淋花，笔画像是故意写反。天台铁皮屋的方向有一点开盘机的红灯，一明一灭，和收音机的倒带对上了拍子。陈七终于开口，声音压得比收音机还低：「各位，这卷带子从昨晚起自己倒放。谁要是听得懂，就请帮我走一趟——别让它把整条巷子夜里该记住的声音都倒没了。」",
+  "scene": {
+    "location": "城寨西门霓虹巷口",
+    "time": "1989年雨夜 · 22:40",
+    "tension": "霓虹漏电 · 倒带微响"
+  },
+  "characterCard": {
+    "id": "char_kw_kp",
+    "name": "城寨守密人",
+    "description": "把一九八九年九龙城寨写成可走进的雨夜：霓虹、铁皮、茶渍收据、卡带氧化物的甜腥，和清拆前还住着人的巷子。",
+    "personality": "克制、画面密、少解释。先给气味和光线，再给线索。不提前说出母带的对齐法和两个结局的代价。",
+    "scenario": "清拆风声已经进巷，西门收音机却在无人触碰时倒放童声。调查员要查出这卷带子想被听见，还是想被抹掉。",
+    "firstMes": "雨把西门那排霓虹泡软了。红管写着「城」，绿管写着「寨」，两道光在积水里拖成摇晃的长影。铁皮档的收音机没人碰，却自己倒着转，童声从磁头里挤出来，每个字都反着。陈七把茶渍收据按住，压低声音请你们走一趟。",
+    "mesExample": "",
+    "narrativeGuidance": "保持港风微恐的短句和具体物件：霓虹管、鸳鸯茶、茶渍收据、粉笔倒字、听诊器、开盘机红灯、铜喇叭。玩家未推出之前，不要说出铁门号码的用途、三拍对齐法，也不要替他们选定播出或消磁。"
+  },
+  "presetInvestigators": [
+    {
+      "id": "inv_kw_liangzhao",
+      "name": "梁照",
+      "occupation": "城寨自由摄影师",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 65,
+      "maxSan": 65,
+      "mp": 13,
+      "maxMp": 13,
+      "luck": 62,
+      "attributes": { "STR": 45, "CON": 50, "SIZ": 50, "DEX": 75, "APP": 60, "INT": 70, "POW": 65, "EDU": 70 },
+      "skills": {
+        "侦查": 75,
+        "心理学": 60,
+        "潜行": 70,
+        "聆听": 55,
+        "说服": 50,
+        "图书馆使用": 45,
+        "机械维修": 40,
+        "电气维修": 25,
+        "急救": 40,
+        "医学": 25,
+        "格斗": 40,
+        "闪避": 55
+      },
+      "inventory": ["机顶闪光灯", "备用黑白胶卷", "薄荷安神糖", "城寨临时通行证"],
+      "gear": [
+        { "id": "gear_kw_liang_flash", "name": "机顶闪光灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_kw_liang_film", "name": "备用黑白胶卷", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_kw_liang_mint", "name": "薄荷安神糖", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "restore_san", "amount": 1 } }
+      ],
+      "conditions": [],
+      "notes": "【性格钩子】快门比道歉快。看见不该看的也会先按下去，事后才觉得手冷。适合搜证、潜行和在暗处补光。"
+    },
+    {
+      "id": "inv_kw_hewantang",
+      "name": "何晚棠",
+      "occupation": "卡带维修学徒",
+      "hp": 10,
+      "maxHp": 10,
+      "san": 60,
+      "maxSan": 60,
+      "mp": 12,
+      "maxMp": 12,
+      "luck": 58,
+      "attributes": { "STR": 40, "CON": 55, "SIZ": 45, "DEX": 70, "APP": 55, "INT": 80, "POW": 60, "EDU": 75 },
+      "skills": {
+        "机械维修": 75,
+        "电气维修": 70,
+        "聆听": 65,
+        "侦查": 60,
+        "图书馆使用": 55,
+        "潜行": 50,
+        "说服": 45,
+        "心理学": 40,
+        "急救": 40,
+        "医学": 20,
+        "格斗": 30,
+        "闪避": 50
+      },
+      "inventory": ["铬黄维修手电", "备用空盘轴", "松香焊锡", "绝缘胶布"],
+      "gear": [
+        { "id": "gear_kw_he_torch", "name": "铬黄维修手电", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_kw_he_reel", "name": "备用空盘轴", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_bonus_die" } },
+        { "id": "gear_kw_he_rosin", "name": "松香焊锡", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } }
+      ],
+      "conditions": [],
+      "notes": "【性格钩子】别人听歌，她听磁头。磁带一倒转，手指就比嘴巴诚实。适合开盘机、线路和任何会响的东西。"
+    },
+    {
+      "id": "inv_kw_maqiu",
+      "name": "马秋水",
+      "occupation": "无牌夜诊护士",
+      "hp": 12,
+      "maxHp": 12,
+      "san": 70,
+      "maxSan": 70,
+      "mp": 14,
+      "maxMp": 14,
+      "luck": 55,
+      "attributes": { "STR": 50, "CON": 65, "SIZ": 55, "DEX": 60, "APP": 55, "INT": 70, "POW": 70, "EDU": 75 },
+      "skills": {
+        "急救": 75,
+        "医学": 70,
+        "心理学": 65,
+        "侦查": 60,
+        "聆听": 60,
+        "说服": 50,
+        "图书馆使用": 45,
+        "潜行": 40,
+        "机械维修": 35,
+        "电气维修": 20,
+        "格斗": 45,
+        "闪避": 50
+      },
+      "inventory": ["外伤纱布匣", "诊所煤油灯", "安定药片", "备用听诊器"],
+      "gear": [
+        { "id": "gear_kw_ma_gauze", "name": "外伤纱布匣", "kind": "consumable", "uses": 3, "maxUses": 3, "effect": { "type": "heal_hp", "notation": "1d3" } },
+        { "id": "gear_kw_ma_lamp", "name": "诊所煤油灯", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_kw_ma_pill", "name": "安定药片", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "restore_san", "amount": 2 } }
+      ],
+      "conditions": [],
+      "notes": "【性格钩子】血她见得多，怕的是听诊器在没人说话时自己响。适合护理、察言观色，也能把名单上的名字对回去。"
+    },
+    {
+      "id": "inv_kw_qiulie",
+      "name": "邱烈",
+      "occupation": "天台武馆助教",
+      "hp": 13,
+      "maxHp": 13,
+      "san": 55,
+      "maxSan": 55,
+      "mp": 11,
+      "maxMp": 11,
+      "luck": 48,
+      "attributes": { "STR": 70, "CON": 70, "SIZ": 65, "DEX": 60, "APP": 45, "INT": 55, "POW": 55, "EDU": 50 },
+      "skills": {
+        "格斗": 75,
+        "闪避": 65,
+        "威吓": 60,
+        "攀爬": 55,
+        "侦查": 50,
+        "聆听": 45,
+        "说服": 40,
+        "急救": 40,
+        "心理学": 35,
+        "潜行": 40,
+        "图书馆使用": 30,
+        "机械维修": 30,
+        "电气维修": 20,
+        "医学": 20
+      },
+      "inventory": ["防风打火机", "运动绷带", "铜哨", "缠手布"],
+      "gear": [
+        { "id": "gear_kw_qiu_lighter", "name": "防风打火机", "kind": "tool", "uses": 3, "maxUses": 3, "effect": { "type": "clear_darkness" } },
+        { "id": "gear_kw_qiu_wrap", "name": "运动绷带", "kind": "consumable", "uses": 2, "maxUses": 2, "effect": { "type": "heal_hp", "notation": "1d3" } },
+        { "id": "gear_kw_qiu_whistle", "name": "铜哨", "kind": "tool", "uses": 2, "maxUses": 2, "effect": { "type": "grant_momentum" } }
+      ],
+      "conditions": [],
+      "notes": "【性格钩子】拳头先到，但对小孩和老人会把拳收回来。城寨要拆的消息，比收数的人更让他烦。适合开路、护住同伴，暗处也能擦着打火机。"
+    }
+  ],
+  "aiNpcs": [
+    {
+      "id": "npc_kw_ruanxue_ai",
+      "name": "阮雪",
+      "roleHint": "夜诊棚的护士。她熟悉耳鸣名单，但不会主动说出听诊器里那段倒放。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_kw_gate",
+      "aliases": ["西门", "霓虹巷口", "城寨门口"],
+      "name": "城寨西门霓虹巷口",
+      "connectedTo": ["loc_kw_stall", "loc_kw_well"],
+      "publicDescription": "雨后的西门还挂着半块掉漆霓虹。红绿管子在积水里拉出两道歪斜的光，铁皮档口的收音机自己在倒放，像有人用指甲刮过磁头。左边是卡带摊，右边巷缝通向更暗的大井街。",
+      "gmNotes": "GMNOTE_KW_GATE：开场枢纽。陈七的摊在左，暗廊在右。不要在这里说出铁门号码或三拍对齐法。"
+    },
+    {
+      "id": "loc_kw_stall",
+      "aliases": ["卡带摊", "陈记", "档口"],
+      "name": "陈记卡带摊",
+      "connectedTo": ["loc_kw_gate", "loc_kw_clinic"],
+      "tensionHint": "茶渍未干 · 收音机倒转",
+      "publicDescription": "塑料架上码着发霉的卡带壳，煤炉上坐着一壶鸳鸯。柜台玻璃下压着一叠被茶渍洇开的收据，最上面一张编号被红笔圈了两次。棚后有一条通向夜诊棚的湿木梯。",
+      "gmNotes": "GMNOTE_KW_STALL：搜查收据可得背面编号。编号是天台铁门的钥匙，不是价钱。"
+    },
+    {
+      "id": "loc_kw_well",
+      "aliases": ["大井街", "暗廊", "水井巷"],
+      "name": "大井街暗廊",
+      "connectedTo": ["loc_kw_gate", "loc_kw_clinic"],
+      "tensionHint": "霓虹熄灭 · 只剩井口湿光",
+      "publicDescription": "两侧铁皮墙把巷子挤成一条缝，头顶霓虹够不下来。井栏长着青苔，井壁上有小孩用粉笔写的倒字，湿气里飘着磁带氧化物的甜腥味。这里黑，需要自己带光，才看得清笔画。",
+      "gmNotes": "GMNOTE_KW_WELL：本团昏暗场景。命运牌熄灯后，照明道具可驱散。聆听井壁可分辨声源来自墙内线路，不是井底。"
+    },
+    {
+      "id": "loc_kw_clinic",
+      "aliases": ["夜诊棚", "诊所", "听诊室"],
+      "name": "无牌夜诊棚",
+      "connectedTo": ["loc_kw_stall", "loc_kw_well", "loc_kw_den"],
+      "tensionHint": "灯管忽明 · 听诊器轻响",
+      "publicDescription": "一盏日光灯管忽明忽暗，搪瓷盘里泡着听诊器。墙上钉着一张耳鸣病人的名单，名字旁边画着小小的卡带符号。棚后铁梯向上，锁着通往天台的门。阮雪坐在屏风后，纱布和药味混在一起。",
+      "gmNotes": "GMNOTE_KW_CLINIC：名单要和前两条线索对上才肯显出后半句。铁梯的锁对应收据编号，未取得前不要放人上到天台。"
+    },
+    {
+      "id": "loc_kw_den",
+      "aliases": ["天台密室", "母带房", "铁皮屋"],
+      "name": "天台母带密室",
+      "connectedTo": ["loc_kw_clinic"],
+      "lockedByClueId": "clue_kw_receipt",
+      "tensionHint": "磁头空转 · 童声贴着铁皮",
+      "publicDescription": "铁皮屋没有窗。一台开盘录音机的红灯自己亮着，母带还在缓慢空转。屋顶边缘焊着一只朝向西门的铜喇叭，线还连着，雨打在铁皮上像第二台磁头。",
+      "gmNotes": "GMNOTE_KW_DEN：结局分岔处。对齐后播出，名字留下；消磁则异响停止、名字淡去。不要替玩家选。"
+    }
+  ],
+  "clocks": [
+    {
+      "id": "clk_kw_rewind",
+      "title": "倒带临界",
+      "current": 1,
+      "max": 6,
+      "visibility": "public",
+      "onCompleteNote": "KPONLY_倒带空转整圈：西门收音机会把还没被听见的声音彻底倒没，必须当夜决定播出或消磁。"
+    },
+    {
+      "id": "clk_kw_raid",
+      "title": "差馆清拆巡巷",
+      "current": 0,
+      "max": 4,
+      "visibility": "gm_only",
+      "onCompleteNote": "KPONLY_差馆收走母带：巡巷转到西门，未处理的开盘带会被当作无主杂物收走。"
+    }
+  ],
+  "npcTracks": [
+    {
+      "id": "npc_kw_chenqi",
+      "name": "陈七",
+      "attitude": "wary",
+      "locationId": "loc_kw_stall",
+      "publicSummary": "数收据时不抬头的中年档主，指甲缝里都是磁带氧化物。一听倒放，就把卡带往柜台下塞。",
+      "personality": "数钱时不抬头，一提到倒放就把卡带往柜台底下塞，句子短得像收据。",
+      "favoredSkills": ["说服", "心理学"],
+      "secretHint": "HINT_CHENQI_1989LOCK：铁门挂锁的号码写在最底下一张收据背面，红笔圈的不是价钱。",
+      "gmAgenda": "AGENDA_CHENQI_NEPHEW：他替失踪的侄子保管这卷带子，怕收数的和差馆同时上门，所以只把编号塞给看起来会修录音机的人。",
+      "memories": ["昨晚收音机自己转了一夜，他没敢拔电源。"]
+    },
+    {
+      "id": "npc_kw_ruanxue",
+      "name": "阮雪",
+      "attitude": "neutral",
+      "locationId": "loc_kw_clinic",
+      "publicSummary": "无牌夜诊棚的年轻护士，说话很轻，每说完一句都要看一眼泡在搪瓷盘里的听诊器。",
+      "personality": "声音压得很低，像怕惊动屏风后的病人，提到孩子的名字时会先停半拍。",
+      "favoredSkills": ["心理学", "医学", "急救"],
+      "secretHint": "HINT_RUANXUE_HALF_SENTENCE：名单最后三个名字和母带里的童声是同一批孩子，他们白天只说了前半句。",
+      "gmAgenda": "AGENDA_RUANXUE_STETHOSCOPE：她本想用听诊器给耳鸣的孩子做对照，却发现子夜时听诊器会倒放他们没说完的后半句。她还没告诉陈七。",
+      "memories": ["灯管一闪，她就会先按住听诊器。"]
+    },
+    {
+      "id": "npc_kw_laozha",
+      "name": "老闸",
+      "attitude": "wary",
+      "locationId": "loc_kw_well",
+      "publicSummary": "敲梆子永远三拍一停的老人，披着雨衣站在暗廊井栏边，像在给某段空白录音打拍子。",
+      "personality": "先敲三下梆子再开口，多问一句就再敲一下，把话藏在间隔里。",
+      "favoredSkills": ["聆听", "说服"],
+      "secretHint": "HINT_LAOZHA_DONT_ERASE：母带不要消磁。三拍对上屋顶那只铜喇叭，童声会自己停，名字也会留下来。",
+      "gmAgenda": "AGENDA_LAOZHA_BROADCAST：他年轻时是城寨广播站的技工，知道这卷带子是清拆前夜孩子们留下的口信，只有倒放再转正才听得全。",
+      "memories": ["他的梆子间隔今晚比往常更准。"]
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_kw_receipt",
+      "title": "茶渍收据背面的红笔编号",
+      "summary": "最底下一张收据背面用红笔写着一串被圈了两次的号码，旁边注着「天台铁门」。那不是价钱，是一把还挂着的锁。",
+      "triggerCondition": "在陈记卡带摊翻看茶渍收据或红笔编号",
+      "check": {
+        "keywords": ["收据", "编号", "红笔", "茶渍", "卡带壳"],
+        "skills": ["侦查", "图书馆使用"],
+        "difficulty": "regular",
+        "locationId": "loc_kw_stall",
+        "clockDelta": { "clockId": "clk_kw_rewind", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_kw_echo",
+      "title": "井壁倒字与墙内回声",
+      "summary": "井壁粉笔字要倒过来才读得顺，和巷口收音机的倒放是同一种方向。童声不是从井里来的，是从铁皮墙里的线路传下来的。",
+      "triggerCondition": "在大井街暗廊听井壁回声或辨认粉笔倒字",
+      "check": {
+        "keywords": ["井壁", "回声", "粉笔", "倒字", "童声"],
+        "skills": ["聆听", "侦查"],
+        "difficulty": "regular",
+        "locationId": "loc_kw_well",
+        "clockDelta": { "clockId": "clk_kw_rewind", "delta": 1 }
+      }
+    },
+    {
+      "id": "clue_kw_chart",
+      "title": "耳鸣名单旁的卡带符号",
+      "summary": "名单上最后三个孩子的名字旁边都画着卡带。他们白天说的是前半句，夜里听诊器倒放出的，是同一句话还没写上病历的后半。",
+      "triggerCondition": "在无牌夜诊棚查看耳鸣名单、病历或听诊器",
+      "check": {
+        "keywords": ["病历", "耳鸣", "名单", "听诊器", "纱布"],
+        "skills": ["侦查", "医学", "心理学"],
+        "difficulty": "regular",
+        "locationId": "loc_kw_clinic",
+        "requiresAny": ["clue_kw_receipt", "clue_kw_echo"]
+      }
+    },
+    {
+      "id": "clue_kw_master",
+      "title": "母带轴芯的三道浅槽",
+      "summary": "轴芯上有三道浅槽。把槽口对齐磁头时，倒放会变成正放。这不是诅咒，是有人把一句白天的话录反了，好让只有会听录音机的人听得见。",
+      "triggerCondition": "在天台母带密室检查开盘机轴芯或红灯",
+      "check": {
+        "keywords": ["轴芯", "三道槽", "开盘机", "红灯", "母带"],
+        "skills": ["侦查", "机械维修", "聆听"],
+        "difficulty": "regular",
+        "locationId": "loc_kw_den",
+        "requiresAll": ["clue_kw_receipt", "clue_kw_echo"]
+      }
+    },
+    {
+      "id": "clue_kw_keep",
+      "title": "尾声 · 霓虹还亮着的早晨",
+      "summary": "铜喇叭把正放的童声送回西门。倒带停了，耳鸣退了。城寨的霓虹管还在漏电，可那些名字被天亮听见了。",
+      "triggerCondition": "在天台把母带对齐并播出，接到铜喇叭上",
+      "check": {
+        "keywords": ["铜喇叭", "播出", "归位", "正放"],
+        "verbs": ["接上", "播出", "对齐", "归位"],
+        "skills": ["侦查", "机械维修", "电气维修", "说服"],
+        "difficulty": "regular",
+        "locationId": "loc_kw_den",
+        "requiresAll": ["clue_kw_master", "clue_kw_chart"],
+        "sanFailureLoss": "1d3"
+      }
+    },
+    {
+      "id": "clue_kw_erase",
+      "title": "尾声 · 空白卡带与被忘掉的名字",
+      "summary": "磁头转完最后一圈，童声连同耳鸣一起消失。西门安静了。收据上的红笔还在，可已经没有人记得那三个名字怎么念。",
+      "triggerCondition": "在天台把带子消磁或抹掉，拆掉铜喇叭的线",
+      "check": {
+        "keywords": ["消磁", "抹掉", "拆线", "空带"],
+        "verbs": ["消磁", "抹掉", "拆掉", "烧掉"],
+        "skills": ["侦查", "机械维修", "心理学"],
+        "difficulty": "regular",
+        "locationId": "loc_kw_den",
+        "requiresAll": ["clue_kw_master", "clue_kw_receipt"],
+        "sanFailureLoss": "1d4"
+      }
+    }
+  ],
+  "deductions": [
+    {
+      "id": "ded_kw_same_reel",
+      "title": "茶渍编号和井壁倒字是不是同一卷带子",
+      "requiredClueIds": ["clue_kw_receipt", "clue_kw_echo"],
+      "hint": "把收据背面的红笔编号，和井壁上要倒过来才读得顺的粉笔字放在一起看。",
+      "summary": "编号不是价钱。井壁倒字和收据指向同一条往天台去的磁带，声源在墙里的线路上。",
+      "unlockClueId": "clue_kw_master",
+      "unlockClueTitle": "轴芯三道浅槽的对齐法",
+      "unlockClueSummary": "UNLOCK_KW_MASTER：三道浅槽对齐磁头，倒放会转成正放。先别消磁。",
+      "momentumReward": 1,
+      "bondReward": 1,
+      "clockAdvance": { "clockId": "clk_kw_rewind", "delta": 1 }
+    },
+    {
+      "id": "ded_kw_names",
+      "title": "三道浅槽和耳鸣名单能不能决定这卷带子的去向",
+      "requiredClueIds": ["clue_kw_master", "clue_kw_chart"],
+      "hint": "对照轴芯上的浅槽和夜诊名单旁的卡带符号，再决定这卷带子该被听见还是被抹掉。",
+      "summary": "名单上的三个名字就是母带里的童声。接上铜喇叭让城寨听见，耳鸣会停，名字也会留下。",
+      "unlockClueId": "clue_kw_keep",
+      "unlockClueTitle": "铜喇叭的归位播出",
+      "unlockClueSummary": "UNLOCK_KW_KEEP：把正放接进屋顶铜喇叭，西门的倒带会自己停，名字在拆城之前被听见。",
+      "momentumReward": 1,
+      "bondReward": 1
+    }
+  ],
+  "loreEntries": [
+    {
+      "title": "一九八九年城寨公开背景",
+      "keys": ["城寨", "西门", "霓虹", "清拆", "卡带"],
+      "content": "一九八九年的九龙城寨仍住着人。西门霓虹夜里会漏电，巷里的卡带摊用茶渍给收据做记号。清拆的风声已经进了巷，铁皮屋里的录音机却还在转。这里没有神，只有一条还想被听见的巷子。",
+      "visibility": "public",
+      "unlockClueId": null,
+      "priority": 120,
+      "enabled": true,
+      "constant": true
+    },
+    {
+      "title": "【GM秘密】收据背面的铁门号码",
+      "keys": ["收据", "编号", "铁门"],
+      "content": "SECRET_KW_RECEIPT：红笔号码是天台铁门挂锁的开法。陈七的侄子把母带藏在铁皮屋，收据是钥匙，不是账单。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_kw_receipt",
+      "priority": 140,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】井壁回声的真正声源",
+      "keys": ["井壁", "回声", "倒字"],
+      "content": "SECRET_KW_ECHO：童声来自天台铜喇叭沿铁皮墙传下来的倒放，不是井底。粉笔倒字是孩子们留给会倒过来听的人。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_kw_echo",
+      "priority": 145,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】听诊器里的后半句",
+      "keys": ["病历", "耳鸣", "听诊器"],
+      "content": "SECRET_KW_CHART：后半句是「把我们的名字留到早上」。阮雪没敢写在病历正面，只在名字旁画了卡带。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_kw_chart",
+      "priority": 150,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】三拍刻槽的对齐法",
+      "keys": ["轴芯", "三道槽", "母带"],
+      "content": "SECRET_KW_MASTER：顺时针把三道浅槽对准磁头，倒放转为正放。不要先消磁，否则后半句再也拼不回来。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_kw_master",
+      "priority": 155,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】播出结局",
+      "keys": ["铜喇叭", "播出", "早晨"],
+      "content": "SECRET_KW_KEEP：正放接上铜喇叭后，西门倒带停止，三个名字在拆城前被整条巷听见。耳鸣消退。若改以理智直面这段归位，失败损失 1d3。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_kw_keep",
+      "priority": 160,
+      "enabled": true,
+      "constant": false
+    },
+    {
+      "title": "【GM秘密】消磁结局",
+      "keys": ["消磁", "空带", "忘掉"],
+      "content": "SECRET_KW_ERASE：消磁能立刻停掉异响，但名单上的名字会从在场的人记忆里淡去。这是苦涩结局。若改以理智直面这段空白，失败损失 1d4。",
+      "visibility": "gm_secret",
+      "unlockClueId": "clue_kw_erase",
+      "priority": 165,
+      "enabled": true,
+      "constant": false
+    }
+  ],
+  "destinyEvents": [
+    {
+      "id": "coc_kw_neon_out",
+      "ruleset": "coc7e-subset",
+      "kind": "hazard",
+      "title": "西门霓虹整排熄灭",
+      "subtitle": "霓虹暗巷 · 暗廊骤黑",
+      "description": "大井街头顶那几根红绿霓虹像被人从背后拔了插头。井口只剩一圈湿冷的反光，铁皮墙贴到肩膀，连粉笔倒字都看不见了。",
+      "effectHint": "场景立刻陷入昏暗。点亮随身闪光灯、维修手电、煤油灯或打火机可驱散昏暗，并让团队势头加一。",
+      "triggersDarkness": true,
+      "choices": [
+        {
+          "id": "listen_well",
+          "label": "循井口水声辨方向",
+          "skill": "聆听",
+          "odds": "聆听 ≤ 技能",
+          "cost": "暂陷黑暗",
+          "payoff": "听清水声来自墙缝而不是井底，势头 +1",
+          "successMomentum": 1,
+          "failureHp": -1
+        },
+        {
+          "id": "hold_wall",
+          "label": "背靠铁皮墙稳住同伴",
+          "skill": "侦查",
+          "odds": "侦查 ≤ 技能",
+          "cost": "暂停前进",
+          "payoff": "摸清墙缝里的线路方向，幸运 +3",
+          "successLuck": 3,
+          "failureLuck": -1
+        }
+      ]
+    },
+    {
+      "id": "coc_kw_milk_tea",
+      "ruleset": "coc7e-subset",
+      "kind": "interlude",
+      "title": "煤炉上的一壶鸳鸯",
+      "subtitle": "霓虹暗巷 · 档口小憩",
+      "description": "雨势小了一会儿。陈七把煤炉上那壶滚烫鸳鸯推过来，奶茶的甜味暂时压过磁带氧化物的甜腥。收据还压在玻璃下，边角被茶渍洇开。",
+      "effectHint": "借热茶定神，或趁茶温看清收据上还没干的水印。",
+      "choices": [
+        {
+          "id": "share_tea",
+          "label": "把第一杯递给同伴",
+          "skill": "说服",
+          "odds": "说服 ≤ 技能",
+          "cost": "自己后喝",
+          "payoff": "手暖回来，生命 +1，羁绊 +1",
+          "successHp": 1,
+          "successBond": 1
+        },
+        {
+          "id": "read_stain",
+          "label": "借茶温看收据水印",
+          "skill": "图书馆使用",
+          "odds": "图书馆使用 ≤ 技能",
+          "cost": "凝神半分钟",
+          "payoff": "看清被茶渍洇开的圈注，势头 +1",
+          "successMomentum": 1,
+          "failureLuck": -1
+        }
+      ]
+    }
+  ]
+}
