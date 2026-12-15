@@ -1,8 +1,8 @@
 import {
   MAP_ACTIONS, MoveMapTokenPayloadSchema, RemoveMapTokenPayloadSchema, SetTacticalMapPayloadSchema,
-  UpdateMapFogPayloadSchema, UpsertMapTokenPayloadSchema
+  ToggleMapDoorPayloadSchema, UpdateMapFogPayloadSchema, UpsertMapTokenPayloadSchema
 } from './schemas.js';
-import type { Command, EventDraft, GameEvent, MapAction, MapPoint, Seat, TacticalMapState, WorldState } from './types.js';
+import type { Command, EventDraft, GameEvent, MapAction, MapDoor, MapPoint, Seat, TacticalMapState, WorldState } from './types.js';
 import type { ValidationResult } from './rulesets/interface.js';
 
 const payloads = {
@@ -10,15 +10,53 @@ const payloads = {
   UPSERT_MAP_TOKEN: UpsertMapTokenPayloadSchema,
   MOVE_MAP_TOKEN: MoveMapTokenPayloadSchema,
   REMOVE_MAP_TOKEN: RemoveMapTokenPayloadSchema,
-  UPDATE_MAP_FOG: UpdateMapFogPayloadSchema
+  UPDATE_MAP_FOG: UpdateMapFogPayloadSchema,
+  TOGGLE_MAP_DOOR: ToggleMapDoorPayloadSchema
 };
 const events = {
   SET_TACTICAL_MAP: 'TACTICAL_MAP_SET',
   UPSERT_MAP_TOKEN: 'MAP_TOKEN_UPSERTED',
   MOVE_MAP_TOKEN: 'MAP_TOKEN_MOVED',
   REMOVE_MAP_TOKEN: 'MAP_TOKEN_REMOVED',
-  UPDATE_MAP_FOG: 'MAP_FOG_UPDATED'
+  UPDATE_MAP_FOG: 'MAP_FOG_UPDATED',
+  TOGGLE_MAP_DOOR: 'MAP_DOOR_TOGGLED'
 } satisfies Record<MapAction, string>;
+
+function resolveNextDoorState(
+  door: MapDoor,
+  patch: ReturnType<typeof ToggleMapDoorPayloadSchema.parse>
+): { valid: true; door: MapDoor } | { valid: false; error: string } {
+  if (patch.open === true && patch.locked === true) {
+    return { valid: false, error: '门扇不能同时处于开启且上锁状态' };
+  }
+  const nextSecret = patch.secret ?? door.secret;
+  let nextLocked = patch.locked ?? door.locked;
+  let nextOpen: boolean;
+  if (patch.open !== undefined) {
+    nextOpen = patch.open;
+    if (nextOpen && nextLocked && patch.locked === undefined) {
+      nextLocked = false;
+    }
+  } else if (patch.locked === true) {
+    nextOpen = false;
+  } else if (patch.locked === false || patch.secret !== undefined) {
+    nextOpen = door.open;
+  } else {
+    nextOpen = !door.open;
+    if (nextOpen && nextLocked) {
+      nextLocked = false;
+    }
+  }
+  return {
+    valid: true,
+    door: {
+      ...door,
+      open: nextOpen,
+      ...(nextLocked !== undefined ? { locked: nextLocked } : {}),
+      ...(nextSecret !== undefined ? { secret: nextSecret } : {})
+    }
+  };
+}
 
 export function isMapAction(action: string): action is MapAction {
   return MAP_ACTIONS.some(a => a === action);
@@ -32,7 +70,7 @@ export function validateMap(state: WorldState, command: Command, seat: Seat): Va
   const action = command.actionType;
   const denied = { ok: false, error: '无权操作该地图或棋子' } as const;
   if (!isMapAction(action) || seat.id !== command.seatId || seat.campaignId !== command.campaignId) return denied;
-  if (seat.role !== 'gm' && action !== 'MOVE_MAP_TOKEN') return denied;
+  if (seat.role !== 'gm' && action !== 'MOVE_MAP_TOKEN' && action !== 'TOGGLE_MAP_DOOR') return denied;
   const parsed = payloads[action].safeParse(command.payload);
   if (!parsed.success) return { ok: false, error: '无效的地图参数' };
   const p = parsed.data;
@@ -45,6 +83,21 @@ export function validateMap(state: WorldState, command: Command, seat: Seat): Va
         return { ok: false, error: '墙体坐标越界或标识重复' };
       }
     }
+    if (board.doors) {
+      const doorIds = new Set(board.doors.map(d => d.id));
+      if (
+        doorIds.size !== board.doors.length ||
+        !board.doors.every(
+          d =>
+            inBoard({ x: d.x1, y: d.y1 }) &&
+            inBoard({ x: d.x2, y: d.y2 }) &&
+            (d.x1 !== d.x2 || d.y1 !== d.y2) &&
+            !(d.open && d.locked)
+        )
+      ) {
+        return { ok: false, error: '门扇坐标越界、长度无效、标识重复或状态冲突' };
+      }
+    }
     if (board.lights) {
       const lightIds = new Set(board.lights.map(l => l.id));
       if (lightIds.size !== board.lights.length || !board.lights.every(l => inBoard(l))) {
@@ -52,6 +105,23 @@ export function validateMap(state: WorldState, command: Command, seat: Seat): Va
       }
     }
     return { ok: true };
+  }
+  if (action === 'TOGGLE_MAP_DOOR') {
+    const pDoor = p as ReturnType<typeof ToggleMapDoorPayloadSchema.parse>;
+    if (seat.role !== 'gm' && seat.role !== 'player') return denied;
+    if (seat.role !== 'gm' && (pDoor.locked !== undefined || pDoor.secret !== undefined)) {
+      return { ok: false, error: '仅 GM / 房主可修改门锁或暗门属性' };
+    }
+    const map = state.tacticalMap;
+    if (!map) return { ok: false, error: '请先创建战术地图' };
+    const door = map.doors?.find(d => d.id === pDoor.id);
+    if (!door) return { ok: false, error: '找不到对应战术门扇' };
+    if (seat.role !== 'gm') {
+      if (door.secret && !door.open) return { ok: false, error: '仅 GM / 房主可操作隐藏暗门' };
+      if (door.locked) return { ok: false, error: '仅 GM / 房主可操作上锁门扇' };
+    }
+    const resolved = resolveNextDoorState(door, pDoor);
+    return resolved.valid ? { ok: true } : { ok: false, error: resolved.error };
   }
   const map = state.tacticalMap;
   if (!map) return { ok: false, error: '请先创建战术地图' };
@@ -109,6 +179,7 @@ export function applyMapEvent(state: WorldState, event: Pick<GameEvent, 'eventTy
     return { ...state, tacticalMap: {
       ...board,
       ...(keep && board.walls === undefined && previous.walls ? { walls: previous.walls } : {}),
+      ...(keep && board.doors === undefined && previous.doors ? { doors: previous.doors } : {}),
       ...(keep && board.lights === undefined && previous.lights ? { lights: previous.lights } : {}),
       ...(keep && board.dynamicVision === undefined && previous.dynamicVision !== undefined
         ? { dynamicVision: previous.dynamicVision }
@@ -144,6 +215,15 @@ export function applyMapEvent(state: WorldState, event: Pick<GameEvent, 'eventTy
     case events.UPDATE_MAP_FOG:
       map.fog = UpdateMapFogPayloadSchema.parse(p);
       break;
+    case events.TOGGLE_MAP_DOOR: {
+      const data = ToggleMapDoorPayloadSchema.parse(p);
+      map.doors = (map.doors ?? []).map((door) => {
+        if (door.id !== data.id) return door;
+        const resolved = resolveNextDoorState(door, data);
+        return resolved.valid ? resolved.door : door;
+      });
+      break;
+    }
   }
   return { ...state, tacticalMap: map };
 }

@@ -42,6 +42,7 @@ const THEME_META: Record<SceneArtTheme, { title: string; subtitle: string; modul
 function listArtGalleryEntries(): ArtGalleryEntry[] {
   const entries: ArtGalleryEntry[] = [];
   const themeOrder: SceneArtTheme[] = [
+    'orpheus',
     'celadon_town',
     'sky_ark',
     'acorn_bell',
@@ -219,7 +220,7 @@ export function ArtGalleryModal({
                 </span>
               </h2>
               <p className="text-[11px] text-[var(--text-muted)] truncate">
-                10 套官方剧本满覆独立海报与场景，叠加 14 幅角色水彩立绘；点击任意画作全屏赏析（支持 ← / → 翻页）
+                11 套官方剧本满覆独立海报与场景，叠加 14 幅角色水彩立绘；点击任意画作全屏赏析（支持 ← / → 翻页）
               </p>
             </div>
           </div>

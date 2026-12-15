@@ -296,12 +296,31 @@ export function WelcomeHallModal({
               }}
               className="group w-full text-left rounded-2xl border border-sky-500/45 bg-gradient-to-r from-sky-500/12 via-[var(--bg-elevated)] to-[var(--bg-elevated)] hover:border-sky-400 px-3 py-2 flex items-center gap-3 cursor-pointer transition-colors disabled:opacity-60"
             >
-              <div className="hidden sm:block relative w-20 sm:w-28 h-12 sm:h-14 rounded-xl overflow-hidden border border-sky-400/35 shrink-0">
-                <ArtworkBackdrop
-                  asset={resolvePosterArtwork('orpheus')}
-                  fallbackTheme="orpheus"
-                  alt="《零秒乘客：俄耳甫斯号》"
-                />
+              <div className="hidden sm:block relative w-20 sm:w-28 h-12 sm:h-14 rounded-xl overflow-hidden border border-sky-400/35 shrink-0 bg-slate-950">
+                {(() => {
+                  const orpheusPoster = resolvePosterArtwork('orpheus');
+                  return orpheusPoster ? (
+                    <img
+                      src={orpheusPoster.webp ?? orpheusPoster.src}
+                      alt={orpheusPoster.alt}
+                      className="w-full h-full object-cover"
+                      loading="eager"
+                      decoding="async"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (img.dataset.fallbackApplied === '1') return;
+                        img.dataset.fallbackApplied = '1';
+                        img.src = orpheusPoster.src;
+                      }}
+                    />
+                  ) : (
+                    <ArtworkBackdrop
+                      asset={null}
+                      fallbackTheme="orpheus"
+                      alt="《零秒乘客：俄耳甫斯号》"
+                    />
+                  );
+                })()}
                 <span className="absolute bottom-1 right-1 px-1.5 py-0.2 rounded bg-black/75 text-sky-200 text-[9px] font-mono">
                   CoC 7e
                 </span>
@@ -480,7 +499,7 @@ export function WelcomeHallModal({
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-main)] cursor-pointer"
                   >
                     <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
-                    <span>插画图鉴 (34)</span>
+                    <span>插画图鉴 (36)</span>
                   </button>
                 )}
                 <button

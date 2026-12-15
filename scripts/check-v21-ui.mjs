@@ -198,25 +198,17 @@ try {
       const picker = page.locator('.campaign-picker select');
       await picker.selectOption(camp.id);
       await page.waitForFunction(name => document.querySelector('.campaign-picker select')?.title === name, camp.name);
-      if (camp.name.includes('俄耳甫斯')) {
-        await page.waitForFunction(() => {
-          const svg = document.querySelector('main svg[data-scene-theme="orpheus"]');
-          const canvas = document.querySelector('main canvas');
-          return Boolean(svg && canvas?.width && canvas.height);
-        });
-      } else {
-        await page.waitForFunction(() => {
-          const img = document.querySelector('main img[src*="scene-"]');
-          const canvas = document.querySelector('main canvas');
-          return img?.complete && img.naturalWidth && canvas?.width && canvas.height && document.querySelector('main svg image');
-        });
-        const hero = page.locator('main img[src*="scene-"]').first();
-        scenes.add(await hero.getAttribute('src'));
-      }
+      await page.waitForFunction(() => {
+        const img = document.querySelector('main img[src*="scene-"]');
+        const canvas = document.querySelector('main canvas');
+        return img?.complete && img.naturalWidth && canvas?.width && canvas.height && document.querySelector('main svg image');
+      });
+      const hero = page.locator('main img[src*="scene-"]').first();
+      scenes.add(await hero.getAttribute('src'));
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), theme + camp.name);
     }
     console.log(theme, 'distinct scenes', scenes.size);
-    check(scenes.size === 10, theme + ' scene coverage');
+    check(scenes.size === 11, theme + ' scene coverage');
   }
   // An isolated fixture gives the deduction reward a location gate without changing the official scenario.
   const fixture = structuredClone(BUILTIN_MODULE_PACKS.find(m => m.id === 'mod_celadon_pawnshop'));

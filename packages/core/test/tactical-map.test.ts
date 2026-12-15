@@ -161,4 +161,104 @@ describe.each(['coc7e-subset', 'dnd5e-subset', 'freeform-tavern'])('%s tactical 
     // Public projection still strips hidden tokens
     expect(projectWorldStateForAudience(state, 'public_narrator').tacticalMap?.tokens.map(t => t.id)).toEqual(['pc1', 'pc2']);
   });
+
+  it('validates interactive doors, toggles open/locked/secret state, and projects secret doors as walls', () => {
+    const initial = pack.createInitialState({ round: 2 });
+    const events: EventDraft[] = [];
+    let state = initial;
+    const apply = (action: MapAction, payload: Command['payload'], seat = gm) => {
+      const cmd = command(action, payload, seat);
+      expect(pack.validate(state, cmd, seat)).toEqual({ ok: true });
+      const drafts = pack.adjudicate(state, cmd, new FixedDiceSource());
+      events.push(...drafts);
+      state = replayState(pack, state, drafts);
+    };
+
+    const doors = [
+      { id: 'd_pub', x1: 200, y1: 100, x2: 200, y2: 180, open: false, label: '公共门' },
+      { id: 'd_lock', x1: 400, y1: 100, x2: 400, y2: 180, open: false, locked: true, label: '锁门' },
+      { id: 'd_sec', x1: 600, y1: 100, x2: 600, y2: 180, open: false, secret: true, label: 'SECRET_DOOR_LABEL' }
+    ];
+    const walls = [{ id: 'sec_wall_0', points: [{ x: 10, y: 10 }, { x: 80, y: 10 }] }];
+
+    // Reject malformed doors (out-of-bounds, zero-length, duplicate ID, open+locked conflict)
+    for (const badDoors of [
+      [{ id: 'bad_oob', x1: 2000, y1: 10, x2: 2000, y2: 80, open: false }],
+      [{ id: 'bad_zero', x1: 100, y1: 100, x2: 100, y2: 100, open: false }],
+      [doors[0], { ...doors[1], id: doors[0].id }],
+      [{ id: 'bad_state', x1: 10, y1: 10, x2: 10, y2: 80, open: true, locked: true }]
+    ]) {
+      expect(pack.validate(state, command('SET_TACTICAL_MAP', {
+        assetId: null, width: 1280, height: 800, grid: { size: 64 }, doors: badDoors
+      }), gm).ok).toBe(false);
+    }
+
+    apply('SET_TACTICAL_MAP', {
+      assetId: null,
+      presetId: 'map_orpheus_liner',
+      width: 1280,
+      height: 800,
+      grid: { size: 64 },
+      walls,
+      doors,
+      dynamicVision: true
+    });
+
+    // Grid-only update preserves existing doors
+    apply('SET_TACTICAL_MAP', {
+      assetId: null,
+      presetId: 'map_orpheus_liner',
+      width: 1280,
+      height: 800,
+      grid: { size: 48 }
+    });
+    expect(state.tacticalMap?.doors?.map(d => d.id)).toEqual(['d_pub', 'd_lock', 'd_sec']);
+
+    // Non-GM player opens and closes unlocked public door
+    apply('TOGGLE_MAP_DOOR', { id: 'd_pub' }, player);
+    expect(state.tacticalMap?.doors?.find(d => d.id === 'd_pub')?.open).toBe(true);
+    apply('TOGGLE_MAP_DOOR', { id: 'd_pub', open: false }, player);
+    expect(state.tacticalMap?.doors?.find(d => d.id === 'd_pub')?.open).toBe(false);
+
+    // Non-GM player rejected on locked door, secret door, or lock/secret mutation (errors start with '仅 ' -> 403)
+    for (const deniedPayload of [
+      { id: 'd_lock', open: true },
+      { id: 'd_sec', open: true },
+      { id: 'd_lock', locked: false },
+      { id: 'd_sec', secret: false }
+    ]) {
+      const res = pack.validate(state, command('TOGGLE_MAP_DOOR', deniedPayload, player), player);
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.error.startsWith('仅 ')).toBe(true);
+    }
+    const npcSeat: Seat = { ...player, id: 'npc_seat', role: 'ai_npc' };
+    expect(pack.validate(state, command('TOGGLE_MAP_DOOR', { id: 'd_pub' }, npcSeat), npcSeat).ok).toBe(false);
+
+    // Projection strips closed secret door and replaces it with non-colliding anonymous sec_wall_* occluder
+    for (const audience of ['player', 'public_narrator'] as const) {
+      const projected = projectWorldStateForAudience(state, audience).tacticalMap!;
+      expect(projected.doors?.map(d => d.id)).toEqual(['d_pub', 'd_lock']);
+      expect(JSON.stringify(projected)).not.toContain('SECRET_DOOR_LABEL');
+      expect(JSON.stringify(projected)).not.toContain('d_sec');
+      const secWall = projected.walls?.find(w => w.id === 'sec_wall_1');
+      expect(secWall?.points).toEqual([{ x: 600, y: 100 }, { x: 600, y: 180 }]);
+    }
+
+    // GM simultaneous open+locked rejected, while lock auto-closes open door and unlock+reveal keeps open intact
+    expect(pack.validate(state, command('TOGGLE_MAP_DOOR', { id: 'd_pub', open: true, locked: true }), gm).ok).toBe(false);
+    apply('TOGGLE_MAP_DOOR', { id: 'd_pub', open: true });
+    apply('TOGGLE_MAP_DOOR', { id: 'd_pub', locked: true });
+    expect(state.tacticalMap?.doors?.find(d => d.id === 'd_pub')?.open).toBe(false);
+    expect(state.tacticalMap?.doors?.find(d => d.id === 'd_pub')?.locked).toBe(true);
+
+    apply('TOGGLE_MAP_DOOR', { id: 'd_sec', locked: false, secret: false });
+    expect(state.tacticalMap?.doors?.find(d => d.id === 'd_sec')?.open).toBe(false);
+    expect(state.tacticalMap?.doors?.find(d => d.id === 'd_sec')?.secret).toBe(false);
+    const revealedProj = projectWorldStateForAudience(state, 'player').tacticalMap!;
+    expect(revealedProj.doors?.some(d => d.id === 'd_sec')).toBe(true);
+    expect(revealedProj.walls?.some(w => w.id === 'sec_wall_1')).toBe(false);
+
+    // Full deterministic replay parity
+    expect(replayState(pack, initial, events)).toEqual(state);
+  });
 });

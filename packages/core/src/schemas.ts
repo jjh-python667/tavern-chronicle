@@ -5,7 +5,7 @@ export const CampaignPlayStyleSchema = z.enum(['story', 'classic', 'roguelike', 
 export const DeductionDifficultySchema = z.enum(['story_immersion', 'classic_mystery', 'abyss_hardcore']);
 export const CheckDifficultySchema = z.enum(['regular', 'hard', 'extreme']);
 export const MAP_ACTIONS = [
-  'SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN', 'MOVE_MAP_TOKEN', 'REMOVE_MAP_TOKEN', 'UPDATE_MAP_FOG'
+  'SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN', 'MOVE_MAP_TOKEN', 'REMOVE_MAP_TOKEN', 'UPDATE_MAP_FOG', 'TOGGLE_MAP_DOOR'
 ] as const;
 
 const mapId = z.string().regex(/^[A-Za-z0-9_-]{1,96}$/);
@@ -47,6 +47,23 @@ export const MapLightSchema = point.extend({
   color: mapColor.optional(),
   intensity: z.number().min(0.1).max(2).optional()
 });
+export const MapDoorSchema = z.object({
+  id: mapId,
+  x1: pixel,
+  y1: pixel,
+  x2: pixel,
+  y2: pixel,
+  open: z.boolean(),
+  locked: z.boolean().optional(),
+  secret: z.boolean().optional(),
+  label: z.string().trim().min(1).max(64).optional()
+}).strict();
+export const ToggleMapDoorPayloadSchema = z.object({
+  id: mapId,
+  open: z.boolean().optional(),
+  locked: z.boolean().optional(),
+  secret: z.boolean().optional()
+}).strict();
 export const MapPresetIdSchema = z.string().regex(/^[a-z0-9_-]{1,64}$/);
 export const UpdateMapFogPayloadSchema = z.object({
   enabled: z.boolean(),
@@ -59,6 +76,7 @@ export const SetTacticalMapPayloadSchema = z.object({
   height: pixel.int().positive(),
   grid: MapGridSchema,
   walls: z.array(MapWallSchema).max(512).optional(),
+  doors: z.array(MapDoorSchema).max(128).optional(),
   lights: z.array(MapLightSchema).max(128).optional(),
   dynamicVision: z.boolean().optional(),
   reset: z.boolean().optional()

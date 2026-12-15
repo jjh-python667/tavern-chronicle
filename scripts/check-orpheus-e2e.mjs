@@ -95,7 +95,8 @@ async function voyage(width, height) {
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => {
       const canvas = document.querySelector('main [data-atmosphere-preset="orpheus_abyss"] canvas');
-      return document.querySelector('main svg[data-scene-theme="orpheus"]') && canvas?.width && canvas.height;
+      const img = document.querySelector('main img[src*="scene-orpheus"]');
+      return Boolean(img?.complete && img.naturalWidth > 0 && canvas?.width && canvas.height);
     });
     await open();
     await button(/请搭档送回.*焊枪/).click();

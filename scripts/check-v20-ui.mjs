@@ -44,11 +44,11 @@ try {
     'Expected Celadon Pawnshop poster in Welcome Hall'
   );
 
-  // 2. Open Art Gallery from Welcome Hall -> verify 34 artworks, category filters & lightbox ArrowRight + Escape
+  // 2. Open Art Gallery from Welcome Hall -> verify 36 artworks, category filters & lightbox ArrowRight + Escape
   await page.getByRole('button', { name: /插画图鉴/ }).click();
   await page.getByRole('dialog', { name: '插画与立绘图鉴' }).waitFor({ timeout: 8000 });
   const allTabText = await page.getByRole('button', { name: /全部典藏/ }).innerText();
-  assert(allTabText.includes('34'), `Expected 34 artworks in Art Gallery, got: ${allTabText}`);
+  assert(allTabText.includes('36'), `Expected 36 artworks in Art Gallery, got: ${allTabText}`);
 
   // Switch to Portraits tab (14 portraits) and confirm images load
   await page.getByRole('button', { name: /角色立绘 \(14\)/ }).click();
@@ -67,7 +67,7 @@ try {
   assert(await page.getByRole('dialog', { name: '插画与立绘图鉴' }).isVisible(), 'Expected Escape to close lightbox first');
 
   // Switch to Posters tab and launch Celadon Pawnshop directly from Art Gallery!
-  await page.getByRole('button', { name: /剧本海报 \(10\)/ }).click();
+  await page.getByRole('button', { name: /剧本海报 \(11\)/ }).click();
   await page.locator('[aria-label="插画与立绘图鉴"] button[title*="青瓷雨夜"]').first().click();
   await page.getByRole('dialog', { name: '插画与立绘图鉴' }).waitFor({ state: 'hidden', timeout: 10000 });
 
@@ -147,7 +147,7 @@ try {
 
   console.log(JSON.stringify({
     v20UiCheck: 'PASSED',
-    artGalleryTotal: 34,
+    artGalleryTotal: 36,
     artGalleryPortraitsLoaded: 14,
     artGalleryLightboxNavAndEsc: true,
     celadonPawnshopSceneAndPortraitZoom: true,

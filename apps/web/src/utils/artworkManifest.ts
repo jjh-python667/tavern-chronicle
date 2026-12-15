@@ -31,7 +31,7 @@ export interface StaticPortraitAsset {
 export const APP_ICON_URL = assetUrl('app-icon-192.png');
 
 /**
- * Centralized static visual artwork manifest (Batch 1–4: 34 artworks / 68 WebP+JPEG files across all 10 official modules).
+ * Centralized static visual artwork manifest (Batch 1–5: 36 artworks / 72 WebP+JPEG files across all 11 official modules).
  * Entries not present here seamlessly fall back to procedural <SceneIllustration /> SVGs
  * without emitting broken image requests.
  */
@@ -144,6 +144,17 @@ export const POSTER_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtwor
     alt: '晚霞云海之上航行的黄铜螺旋桨魔导飞艇「信风号」与浮空风车古城',
     objectPosition: 'center 45%',
     fallbackTheme: 'sky_ark',
+    batch: 4
+  },
+  orpheus: {
+    id: 'poster_orpheus',
+    webp: assetUrl('assets/artwork/poster-orpheus.webp'),
+    src: assetUrl('assets/artwork/poster-orpheus.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '1999年12月31日凝固在南太平洋闰秒极夜中的「俄耳甫斯号」科考邮轮与声呐齿轮环',
+    objectPosition: 'center 44%',
+    fallbackTheme: 'orpheus',
     batch: 4
   }
 };
@@ -258,6 +269,17 @@ export const SCENE_ARTWORK_MANIFEST: Partial<Record<SceneArtTheme, StaticArtwork
     objectPosition: 'center 46%',
     fallbackTheme: 'sky_ark',
     batch: 4
+  },
+  orpheus: {
+    id: 'scene_orpheus',
+    webp: assetUrl('assets/artwork/scene-orpheus.webp'),
+    src: assetUrl('assets/artwork/scene-orpheus.jpg'),
+    width: 1200,
+    height: 675,
+    alt: '「俄耳甫斯号」头等舱沙龙大厅、停止在23:59:60的黄铜航海精密时计与气动传输管墙',
+    objectPosition: 'center 46%',
+    fallbackTheme: 'orpheus',
+    batch: 4
   }
 };
 
@@ -349,20 +371,11 @@ export const PORTRAIT_ARTWORK_MANIFEST: Record<string, StaticPortraitAsset> = {
 };
 
 /**
- * Reserved static artwork paths for SVG-backed expansion modules (e.g. Orpheus Zero-Second).
- * Kept intentionally separate from POSTER_ARTWORK_MANIFEST / SCENE_ARTWORK_MANIFEST until raster
- * assets are dropped into public/assets/artwork/, ensuring zero 404 requests while SVG fallbacks render.
+ * Reserved static artwork slots (all 11 official modules now carry live WebP+JPEG assets above).
  */
 export const RESERVED_STATIC_ARTWORK_PATHS: Partial<
   Record<SceneArtTheme, { posterWebp: string; posterSrc: string; sceneWebp: string; sceneSrc: string }>
-> = {
-  orpheus: {
-    posterWebp: assetUrl('assets/artwork/poster-orpheus.webp'),
-    posterSrc: assetUrl('assets/artwork/poster-orpheus.jpg'),
-    sceneWebp: assetUrl('assets/artwork/scene-orpheus.webp'),
-    sceneSrc: assetUrl('assets/artwork/scene-orpheus.jpg')
-  }
-};
+> = {};
 
 export function resolvePosterArtwork(theme: SceneArtTheme): StaticArtworkAsset | null {
   return POSTER_ARTWORK_MANIFEST[theme] ?? null;

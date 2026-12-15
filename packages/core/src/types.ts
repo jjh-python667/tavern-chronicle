@@ -61,6 +61,7 @@ export type TacticalMapState = import('zod').infer<typeof import('./schemas.js')
 export type MapToken = TacticalMapState['tokens'][number];
 export type FogShape = TacticalMapState['fog']['shapes'][number];
 export type MapWall = NonNullable<TacticalMapState['walls']>[number];
+export type MapDoor = NonNullable<TacticalMapState['doors']>[number];
 export type MapLight = NonNullable<TacticalMapState['lights']>[number];
 export type MapPoint = FogShape['points'][number];
 

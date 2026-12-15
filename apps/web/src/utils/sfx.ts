@@ -283,6 +283,22 @@ export function playOmenTick(): void {
   playTone(196, 164.81, 0.16, 'sine', 0.028, 0, 0.02);
 }
 
+export function playDoorSfx(kind: 'open' | 'close' | 'locked'): void {
+  if (getActiveSfxScale() <= 0.001) return;
+  if (kind === 'open') {
+    playWoodClick(0, 420, 0.045);
+    playTone(210, 310, 0.14, 'triangle', 0.024, 0.02, 0.015);
+    return;
+  }
+  if (kind === 'close') {
+    playWoodClick(0, 260, 0.055);
+    playTone(170, 95, 0.13, 'triangle', 0.03, 0.01, 0.01);
+    return;
+  }
+  playWoodClick(0, 680, 0.04);
+  playWoodClick(0.065, 640, 0.036);
+}
+
 export function playDestinyCardSfx(): void {
   if (getActiveSfxScale() <= 0.001) return;
   playTone(392, 392, 0.16, 'triangle', 0.04, 0, 0.016);

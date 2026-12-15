@@ -90,6 +90,11 @@ describe('v2.2 ArcaneMap-inspired tabletop integration: public display, tactical
               height: 800,
               grid: { enabled: true, size: 64, unitLabel: '米', unitScale: 1.5, offsetX: 0, offsetY: 0 },
               walls: [{ id: 'w1', points: [{ x: 320, y: 120 }, { x: 320, y: 680 }] }],
+              doors: [
+                { id: 'd_pub', x1: 320, y1: 220, x2: 320, y2: 300, open: false, label: '前厅屏风门' },
+                { id: 'd_lock', x1: 320, y1: 420, x2: 320, y2: 500, open: false, locked: true, label: '铜锁库门' },
+                { id: 'd_sec', x1: 320, y1: 560, x2: 320, y2: 640, open: false, secret: true, label: 'SECRET_VAULT_DOOR' }
+              ],
               lights: [{ id: 'l1', x: 180, y: 400, range: 280, color: '#fbbf24', intensity: 1.1 }],
               dynamicVision: true,
               reset: true
@@ -187,9 +192,13 @@ describe('v2.2 ArcaneMap-inspired tabletop integration: public display, tactical
       expect(dsBody).not.toContain('DISPLAY_MUST_NOT_SEE_GM_SECRET');
       expect(dsBody).not.toContain('DISPLAY_MUST_NOT_SEE_HIDDEN_ROLL');
       expect(dsBody).not.toContain('HIDE_SHADOW_FIEND');
+      expect(dsBody).not.toContain('SECRET_VAULT_DOOR');
       expect(dsBody).not.toContain('SECRET_CP_');
       expect(dsBody).not.toContain('clk_cp_seven_boxes');
       expect(dsBody).toContain('map_celadon_pawnshop');
+      const displayMap = displayStateRes.json().projectedState.tacticalMap;
+      expect(displayMap.doors.map((d: { id: string }) => d.id)).toEqual(['d_pub', 'd_lock']);
+      expect(displayMap.walls.some((w: { id: string }) => w.id === 'sec_wall_0')).toBe(true);
 
       // Remote mutating route cannot abuse x-display-code
       const displayMutateRes = await app.inject({
@@ -266,7 +275,43 @@ describe('v2.2 ArcaneMap-inspired tabletop integration: public display, tactical
       await new Promise((r) => setTimeout(r, 80));
       expect(JSON.stringify(playerWs.messages)).not.toContain('DISPLAY_CANNOT_CHAT');
 
-      // Archive export/import preserves walls, lights, presetId, dynamicVision and batch moves
+      // Player toggles unlocked public door (200), but gets 403 on locked/secret doors or lock/secret edits
+      const playerOpenRes = await app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${campaignId}/turns`,
+        headers: { 'x-seat-token': seatToken },
+        payload: {
+          branchId,
+          expectedRevisionId: repo.getBranch(branchId)!.headRevisionId,
+          directCommand: {
+            actionType: 'TOGGLE_MAP_DOOR',
+            seatRole: 'player',
+            payload: { id: 'd_pub', open: true }
+          }
+        }
+      });
+      expect(playerOpenRes.statusCode).toBe(200);
+      expect(playerOpenRes.body).toContain('"d_pub"');
+
+      for (const badDoorPayload of [{ id: 'd_lock', open: true }, { id: 'd_sec', open: true }, { id: 'd_lock', locked: false }]) {
+        const denyRes = await app.inject({
+          method: 'POST',
+          url: `/api/campaigns/${campaignId}/turns`,
+          headers: { 'x-seat-token': seatToken },
+          payload: {
+            branchId,
+            expectedRevisionId: repo.getBranch(branchId)!.headRevisionId,
+            directCommand: {
+              actionType: 'TOGGLE_MAP_DOOR',
+              seatRole: 'player',
+              payload: badDoorPayload
+            }
+          }
+        });
+        expect(denyRes.statusCode).toBe(403);
+      }
+
+      // Archive export/import preserves walls, doors, lights, presetId, dynamicVision and batch moves
       const exported = exportCampaignArchive(repo, campaignId);
       const restored = importCampaignArchive(repo, exported.bytes, 'RESTORED-V22');
       const restoredState = repo.reconstructStateAtRevision(
@@ -275,6 +320,7 @@ describe('v2.2 ArcaneMap-inspired tabletop integration: public display, tactical
       ).state;
       expect(restoredState.tacticalMap?.presetId).toBe('map_celadon_pawnshop');
       expect(restoredState.tacticalMap?.walls).toHaveLength(1);
+      expect(restoredState.tacticalMap?.doors?.find((d) => d.id === 'd_pub')?.open).toBe(true);
       expect(restoredState.tacticalMap?.lights).toHaveLength(1);
       expect(restoredState.tacticalMap?.dynamicVision).toBe(true);
       expect(restoredState.tacticalMap?.tokens.find((t) => t.id === 'pc_1')?.x).toBe(288);

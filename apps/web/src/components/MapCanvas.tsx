@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
-import type { MapPoint, MapToken, TacticalMapState, WorldState } from '@tavern/core';
-import { Minus, Plus, Scan } from 'lucide-react';
+import type { MapDoor, MapPoint, MapToken, MapWall, TacticalMapState, WorldState } from '@tavern/core';
+import { Minus, Plus, Scan, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { buildAuthHeaders, getApiBaseUrl } from '../api/client';
-import { resolveBattlemapPreset } from '../utils/battlemapPresets';
+import { type BattlemapHotspot, resolveBattlemapPreset } from '../utils/battlemapPresets';
+import { playDoorSfx, playUiSoftTapSfx } from '../utils/sfx';
 import { computeVisibilityPolygon } from '../utils/visionRaycast';
 
 export type Tool = 'move' | 'select' | 'measure' | 'ping' | 'cover' | 'reveal' | 'wall' | 'light';
@@ -103,6 +104,11 @@ export function MapCanvas({
   addFog,
   onAddWall,
   onToggleLight,
+  onToggleDoor,
+  hotspots,
+  showHotspots = false,
+  onInvestigateHotspot,
+  onFillHotspotDraft,
   readOnly = false,
   displayCode,
   externalPing
@@ -123,6 +129,11 @@ export function MapCanvas({
   addFog: (mode: 'cover' | 'reveal', points: MapPoint[]) => void;
   onAddWall?: (points: MapPoint[]) => void;
   onToggleLight?: (pt: MapPoint) => void;
+  onToggleDoor?: (doorId: string, patch?: { open?: boolean; locked?: boolean; secret?: boolean }) => void;
+  hotspots?: BattlemapHotspot[];
+  showHotspots?: boolean;
+  onInvestigateHotspot?: (action: string) => void;
+  onFillHotspotDraft?: (draft: string) => void;
   readOnly?: boolean;
   displayCode?: string;
   externalPing?: ExternalMapPing | null;
@@ -130,6 +141,7 @@ export function MapCanvas({
   const svg = useRef<SVGSVGElement>(null);
   const uid = useId();
   const { assetId, presetId, width, height, grid, fog, walls = [], lights = [], dynamicVision } = board;
+  const doors: MapDoor[] = board.doors ?? [];
   const preset = useMemo(() => resolveBattlemapPreset(presetId), [presetId]);
   const [image, setImage] = useState('');
   const [presetFallback, setPresetFallback] = useState(false);
@@ -137,11 +149,22 @@ export function MapCanvas({
   const [gesture, setGesture] = useState<Gesture>();
   const [measure, setMeasure] = useState<MapPoint[]>([]);
   const [vertices, setVertices] = useState<MapPoint[]>([]);
+  const [activeHotspotId, setActiveHotspotId] = useState<string | null>(null);
+  const [activeDoorNotice, setActiveDoorNotice] = useState<string | null>(null);
   const pointers = useRef(new Map<number, MapPoint>());
   const pinch = useRef<{ center: MapPoint; span: number; camera: Camera } | null>(null);
   const { mapCommand, pingMap, mapPing, isStreaming, mapBusy } = useAppStore();
   const [pulse, setPulse] = useState<ExternalMapPing | null>(null);
   const effectivePing = externalPing !== undefined ? externalPing : mapPing;
+
+  const visibleHotspots = useMemo(
+    () => (showHotspots && !readOnly ? (hotspots ?? []).filter((h) => gm || !h.secret) : []),
+    [hotspots, showHotspots, readOnly, gm]
+  );
+  const activeHotspot = useMemo(
+    () => visibleHotspots.find((h) => h.id === activeHotspotId) ?? null,
+    [visibleHotspots, activeHotspotId]
+  );
 
   const editable = gm && !readOnly && !mapBusy && !isStreaming;
   const movable = (t: MapToken) =>
@@ -252,6 +275,26 @@ export function MapCanvas({
     setVertices([]);
   }, [tool, polygon]);
 
+  useEffect(() => {
+    setActiveHotspotId(null);
+    setActiveDoorNotice(null);
+  }, [presetId, assetId]);
+
+  const effectiveOccluderWalls = useMemo<MapWall[]>(() => {
+    const closedDoors = doors.filter((d) => !d.open);
+    if (!closedDoors.length) return walls;
+    return [
+      ...walls,
+      ...closedDoors.map((d) => ({
+        id: `__door_${d.id}`,
+        points: [
+          { x: d.x1, y: d.y1 },
+          { x: d.x2, y: d.y2 }
+        ]
+      }))
+    ];
+  }, [walls, doors]);
+
   // Precompute 2D raycast visibility polygons for PC tokens and static light sources
   const visionData = useMemo(() => {
     if (!dynamicVision) return null;
@@ -259,18 +302,35 @@ export function MapCanvas({
     const pcPolys: MapPoint[][] = [];
     for (const t of board.tokens) {
       if (t.kind === 'pc' && !t.hidden) {
-        pcPolys.push(computeVisibilityPolygon({ x: t.x, y: t.y }, visionRange, walls, width, height));
+        pcPolys.push(computeVisibilityPolygon({ x: t.x, y: t.y }, visionRange, effectiveOccluderWalls, width, height));
       }
     }
     const lightPolys = lights.map((lt) => ({
       light: lt,
-      poly: computeVisibilityPolygon({ x: lt.x, y: lt.y }, lt.range, walls, width, height)
+      poly: computeVisibilityPolygon({ x: lt.x, y: lt.y }, lt.range, effectiveOccluderWalls, width, height)
     }));
     return { pcPolys, lightPolys };
-  }, [dynamicVision, board.tokens, walls, lights, grid.size, width, height]);
+  }, [dynamicVision, board.tokens, effectiveOccluderWalls, lights, grid.size, width, height]);
+
+  function handleDoorInteract(door: MapDoor) {
+    if (readOnly || mapBusy || isStreaming || !onToggleDoor) return;
+    setActiveHotspotId(null);
+    if (!gm && door.locked) {
+      playDoorSfx('locked');
+      setActiveDoorNotice(`「${door.label ?? '门扇'}」已上锁，需先寻找钥匙/撬锁或由房主解锁`);
+      return;
+    }
+    setActiveDoorNotice(null);
+    const nextOpen = !door.open;
+    playDoorSfx(nextOpen ? 'open' : 'close');
+    onToggleDoor(door.id, { open: nextOpen });
+  }
 
   function down(e: PointerEvent<SVGSVGElement>) {
     if (e.button !== 0 && e.button !== 1) return;
+    if ((e.target as Element).closest('[data-door],[data-hotspot]')) {
+      return;
+    }
     const el = e.currentTarget;
     el.focus({ preventScroll: true });
     const pos = screen(e);
@@ -476,6 +536,8 @@ export function MapCanvas({
             setVertices([]);
             setMeasure([]);
             setGesture(undefined);
+            setActiveHotspotId(null);
+            setActiveDoorNotice(null);
           }
         }}
       >
@@ -562,6 +624,175 @@ export function MapCanvas({
           ))}
 
           {grid.enabled && grid.size * s >= 4 && <rect {...rect} fill={url('grid')} />}
+
+          {/* Interactive doors (closed doors block dynamic raycast vision above; secret closed doors only show to GM) */}
+          {doors
+            .filter((d) => gm || !d.secret || d.open)
+            .map((d) => {
+              const mx = (d.x1 + d.x2) / 2;
+              const my = (d.y1 + d.y2) / 2;
+              const dx = d.x2 - d.x1;
+              const dy = d.y2 - d.y1;
+              const len = Math.max(1, Math.hypot(dx, dy));
+              // Swung-open leaf angle (~75 deg around hinge d.x1, d.y1)
+              const cosA = Math.cos(1.28);
+              const sinA = Math.sin(1.28);
+              const sx = d.x1 + dx * cosA - dy * sinA;
+              const sy = d.y1 + dx * sinA + dy * cosA;
+              const stroke = d.locked
+                ? '#f43f5e'
+                : d.secret && !d.open
+                  ? '#c084fc'
+                  : d.open
+                    ? '#34d399'
+                    : '#f59e0b';
+              const interactive = !readOnly && Boolean(onToggleDoor);
+              return (
+                <g
+                  key={d.id}
+                  data-door={d.id}
+                  data-door-open={d.open ? '1' : '0'}
+                  style={{ cursor: interactive ? 'pointer' : undefined }}
+                  onPointerDown={interactive ? (e) => e.stopPropagation() : undefined}
+                  onClick={interactive ? (e) => { e.stopPropagation(); handleDoorInteract(d); } : undefined}
+                >
+                  <title>
+                    {[
+                      d.label ?? '门扇',
+                      d.open ? '已开启（视野穿透 · 点击关闭）' : d.locked ? '已上锁（阻挡视野）' : '已关闭（阻挡视野 · 点击推开）',
+                      d.secret ? '暗门' : ''
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </title>
+                  {d.open ? (
+                    <>
+                      <line
+                        x1={d.x1}
+                        y1={d.y1}
+                        x2={d.x2}
+                        y2={d.y2}
+                        stroke={stroke}
+                        strokeWidth={2 / s}
+                        strokeDasharray={`${5 / s} ${4 / s}`}
+                        opacity={0.45}
+                      />
+                      <line
+                        x1={d.x1}
+                        y1={d.y1}
+                        x2={sx}
+                        y2={sy}
+                        stroke={stroke}
+                        strokeWidth={4 / s}
+                        strokeLinecap="round"
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <line
+                        x1={d.x1}
+                        y1={d.y1}
+                        x2={d.x2}
+                        y2={d.y2}
+                        stroke="#0f172a"
+                        strokeWidth={8 / s}
+                        strokeLinecap="round"
+                        opacity={0.7}
+                      />
+                      <line
+                        x1={d.x1}
+                        y1={d.y1}
+                        x2={d.x2}
+                        y2={d.y2}
+                        stroke={stroke}
+                        strokeWidth={4.5 / s}
+                        strokeDasharray={d.secret ? `${6 / s} ${4 / s}` : undefined}
+                        strokeLinecap="round"
+                      />
+                    </>
+                  )}
+                  <circle
+                    cx={mx}
+                    cy={my}
+                    r={Math.min(11 / s, Math.max(7 / s, len * 0.16))}
+                    fill="#0f172a"
+                    stroke={stroke}
+                    strokeWidth={1.8 / s}
+                  />
+                  <text
+                    x={mx}
+                    y={my}
+                    textAnchor="middle"
+                    dy=".35em"
+                    fontSize={9 / s}
+                    fill={stroke}
+                    fontWeight="700"
+                    pointerEvents="none"
+                  >
+                    {d.locked ? '锁' : d.secret && !d.open ? '密' : d.open ? '开' : '门'}
+                  </text>
+                  {interactive && (
+                    <line
+                      x1={d.x1}
+                      y1={d.y1}
+                      x2={d.x2}
+                      y2={d.y2}
+                      stroke="transparent"
+                      strokeWidth={22 / s}
+                      strokeLinecap="round"
+                    />
+                  )}
+                </g>
+              );
+            })}
+
+          {/* Interactive Tactical Scene Hotspots (rendered beneath miniatures so tokens always drag cleanly) */}
+          {visibleHotspots.length > 0 && (
+            <g>
+              {visibleHotspots.map((hs) => {
+                const selectedHs = activeHotspotId === hs.id;
+                return (
+                  <g
+                    key={hs.id}
+                    data-hotspot={hs.id}
+                    transform={`translate(${hs.x} ${hs.y})`}
+                    style={{ cursor: 'pointer' }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playUiSoftTapSfx();
+                      setActiveDoorNotice(null);
+                      setActiveHotspotId((cur) => (cur === hs.id ? null : hs.id));
+                    }}
+                  >
+                    <title>{hs.title}</title>
+                    <circle r={13 / s} fill="transparent" />
+                    <circle
+                      r={14 / s}
+                      fill="none"
+                      stroke={selectedHs ? '#38bdf8' : '#fbbf24'}
+                      strokeWidth={1.6 / s}
+                      opacity={0.7}
+                      pointerEvents="none"
+                    >
+                      <animate attributeName="r" from={11 / s} to={19 / s} dur="2.2s" repeatCount="indefinite" />
+                      <animate attributeName="opacity" from="0.8" to="0.1" dur="2.2s" repeatCount="indefinite" />
+                    </circle>
+                    <circle
+                      r={11.5 / s}
+                      fill={selectedHs ? '#0c4a6e' : '#1e293b'}
+                      fillOpacity={0.92}
+                      stroke={selectedHs ? '#38bdf8' : '#fbbf24'}
+                      strokeWidth={2 / s}
+                    />
+                    <text textAnchor="middle" dy=".36em" fontSize={12 / s} pointerEvents="none">
+                      {hs.icon}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          )}
 
           {layoutPieces(board, gesture, selectedSet, s).map(({ t, p, r, label, labelY }) => {
             const actor = t.actorId ? actors[t.actorId] : undefined;
@@ -742,6 +973,90 @@ export function MapCanvas({
           <Scan />
         </button>
       </div>
+
+      {activeDoorNotice && !activeHotspot && (
+        <div
+          role="status"
+          className="absolute bottom-2 left-2 right-16 sm:right-auto sm:max-w-sm rounded-xl border border-rose-400/50 bg-slate-950/92 text-slate-100 px-3 py-2 shadow-xl backdrop-blur-md flex items-start justify-between gap-2 text-xs z-20"
+        >
+          <span className="leading-relaxed">🔒 {activeDoorNotice}</span>
+          <button
+            type="button"
+            aria-label="关闭门锁提示"
+            onClick={() => setActiveDoorNotice(null)}
+            className="text-slate-400 hover:text-white cursor-pointer shrink-0 p-0.5"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {activeHotspot && (
+        <div
+          role="dialog"
+          aria-label={`探索点：${activeHotspot.title}`}
+          className="absolute bottom-2 left-2 right-2 sm:right-auto sm:w-80 rounded-xl border border-amber-400/45 bg-slate-950/92 text-slate-100 p-3 shadow-2xl backdrop-blur-md space-y-2 text-xs z-20"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="font-semibold text-amber-200 flex items-center gap-1.5">
+                <span>{activeHotspot.icon}</span>
+                <span className="truncate">{activeHotspot.title}</span>
+              </div>
+              {activeHotspot.checkHint && (
+                <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[10px] text-amber-200">
+                  推荐检定：{activeHotspot.checkHint}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              aria-label="关闭地图热点卡片"
+              onClick={() => setActiveHotspotId(null)}
+              className="text-slate-400 hover:text-white cursor-pointer shrink-0 p-0.5"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-200/90 leading-relaxed">{activeHotspot.desc}</p>
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            {onInvestigateHotspot && (
+              <button
+                type="button"
+                onClick={() => {
+                  onInvestigateHotspot(activeHotspot.suggestedAction);
+                  setActiveHotspotId(null);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-semibold hover:brightness-105 cursor-pointer"
+              >
+                🔍 立即勘察
+              </button>
+            )}
+            {onFillHotspotDraft && (
+              <button
+                type="button"
+                onClick={() => {
+                  onFillHotspotDraft(activeHotspot.suggestedAction);
+                  setActiveHotspotId(null);
+                }}
+                className="px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-900 hover:border-amber-400 text-slate-100 cursor-pointer"
+              >
+                ✍ 填入行动框
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                pingMap(activeHotspot.x, activeHotspot.y);
+                setActiveHotspotId(null);
+              }}
+              className="px-2 py-1 rounded-lg border border-slate-700 bg-slate-900/80 hover:border-sky-400 text-slate-200 cursor-pointer"
+            >
+              📍 标记坐标
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

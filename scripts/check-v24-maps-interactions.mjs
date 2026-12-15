@@ -1,0 +1,189 @@
+// Run after pnpm build. Use existing Playwright via NODE_PATH.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { createServerApp } from '../apps/server/dist/app.js';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const { app } = await createServerApp({
+  dbPath: ':memory:',
+  staticDir: resolve(import.meta.dirname, '../apps/web/dist')
+});
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge' });
+
+try {
+  const baseUrl = await app.listen({ host: '127.0.0.1', port: 0 });
+  const errors = [];
+  const failedHttp = [];
+
+  // ================= 1. Desktop (1280x800): Gallery(36), Orpheus Scene & Hotspots, Exploration Bridge & 12 Battlemaps =================
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(12000);
+  page.on('pageerror', (e) => errors.push(`desktop pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`desktop console.error: ${m.text()}`);
+  });
+  page.on('response', (r) => {
+    if (r.status() >= 400 && !r.url().includes('favicon')) {
+      failedHttp.push(`desktop ${r.status()} ${r.url()}`);
+    }
+  });
+
+  await page.goto(baseUrl, { waitUntil: 'networkidle' });
+  await page.getByRole('dialog', { name: '欢迎来到跑团编年史' }).waitFor();
+
+  // Check 4 <picture> posters invariant + Orpheus raster spotlight + Gallery (36)
+  await page.waitForFunction(() => {
+    const picPosters = document.querySelectorAll('picture img[src*="poster-"]');
+    const orpheusThumb = document.querySelector('img[src*="poster-orpheus"]');
+    return (
+      picPosters.length === 4 &&
+      [...picPosters].every((i) => i.complete && i.naturalWidth > 0) &&
+      Boolean(orpheusThumb?.complete && orpheusThumb.naturalWidth > 0)
+    );
+  });
+
+  await page.getByRole('button', { name: /插画图鉴 \(36\)/ }).click();
+  await page.getByRole('dialog', { name: '插画与立绘图鉴' }).waitFor();
+  const galleryAllText = await page.getByRole('button', { name: /全部典藏/ }).innerText();
+  assert(galleryAllText.includes('36'), `Expected 36 artworks in gallery, got: ${galleryAllText}`);
+  await page.locator('[aria-label="插画与立绘图鉴"] img[src*="poster-orpheus"]').waitFor();
+
+  // Launch 《零秒乘客：俄耳甫斯号》 directly from Art Gallery!
+  const launchWait = page.waitForResponse((r) => r.url().endsWith('/mod_orpheus_zero_second/launch'));
+  await page.locator('[aria-label="插画与立绘图鉴"] button[title*="俄耳甫斯号"]').first().click();
+  await (await launchWait).finished();
+  await page.getByRole('dialog', { name: '插画与立绘图鉴' }).waitFor({ state: 'hidden' });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(250);
+
+  // Verify SceneStageBanner Orpheus raster + interactive scene hotspots
+  await page.waitForFunction(() => {
+    const img = document.querySelector('main img[src*="scene-orpheus"]');
+    return Boolean(img?.complete && img.naturalWidth > 0);
+  });
+
+  await page.locator('[data-scene-hotspot="sh_orp_clock"]').click();
+  await page.getByRole('region', { name: /场景探索点：凝固的航海黄铜时计/ }).waitFor();
+  await page.getByRole('button', { name: '✍ 填入行动框' }).click();
+  const draftAfterScene = await page.locator('textarea:visible').last().inputValue();
+  assert(draftAfterScene.includes('航海时计'), `Expected scene hotspot draft in composer, got: ${draftAfterScene}`);
+
+  await page.locator('[data-scene-hotspot="sh_orp_tube"]').click();
+  const investigateTurn = page.waitForResponse((r) => r.url().endsWith('/turns') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: '🔍 立即调查' }).click();
+  assert.equal((await investigateTurn).status(), 200);
+  await page.waitForTimeout(300);
+
+  // Switch to Veteran desktop -> KP 幕后, open ExplorationMap, verify bridge -> jump to 2D Tactical Table -> 1-Click Auto-Setup
+  await page.locator('button[title*="当前为"]').first().click();
+  await page.getByRole('button', { name: 'KP 幕后' }).click();
+  await page.locator('button[title*="探索地点"]').first().waitFor();
+  await page.locator('button[title*="探索地点"]').first().click();
+  await page.getByRole('button', { name: /勘察此处/ }).waitFor();
+  await page.getByRole('button', { name: /展开 2D 战图/ }).click();
+
+  const autoSetupBtn = page.getByRole('button', { name: /一键部署本场战图/ });
+  await autoSetupBtn.waitFor();
+  await autoSetupBtn.click();
+
+  // Wait for map_orpheus_liner artwork, spawned PC tokens, and doors
+  await page.waitForFunction(() => {
+    const img = document.querySelector('svg[aria-label="战术画布"] image');
+    const tokens = document.querySelectorAll('svg[aria-label="战术画布"] g[data-token]');
+    const doors = document.querySelectorAll('svg[aria-label="战术画布"] g[data-door]');
+    return Boolean(img?.href?.baseVal?.includes('map_orpheus_liner') && tokens.length >= 2 && doors.length >= 4);
+  });
+
+  // Toggle closed bulkhead door directly on SVG canvas -> turns dynamic vision raycast live
+  const targetDoor = page.locator('svg[aria-label="战术画布"] g[data-door="orp_d_salon_inf"]');
+  assert.equal(await targetDoor.getAttribute('data-door-open'), '0');
+  const doorTurn = page.waitForResponse((r) => r.url().endsWith('/turns') && r.request().method() === 'POST');
+  await targetDoor.click();
+  assert.equal((await doorTurn).status(), 200);
+  await page.waitForFunction(
+    () => document.querySelector('svg[aria-label="战术画布"] g[data-door="orp_d_salon_inf"]')?.getAttribute('data-door-open') === '1'
+  );
+
+  // Click interactive map hotspot on tactical board & verify fill-draft action
+  await page.locator('svg[aria-label="战术画布"] g[data-hotspot="orp_hs_breaker"]').click();
+  await page.getByRole('dialog', { name: /探索点：德尔菲传感器总闸箱/ }).waitFor();
+  await page.locator('[aria-label="探索点：德尔菲传感器总闸箱"] button', { hasText: '✍ 填入行动框' }).click();
+  const draftAfterMapHs = await page.locator('textarea:visible').last().inputValue();
+  assert(draftAfterMapHs.includes('配电箱'), `Expected map hotspot draft in composer, got: ${draftAfterMapHs}`);
+
+  // Open 12-battlemap library and verify all 12 WebP/JPG thumbnails load cleanly
+  await page.locator('button[title*="内置战棋地图 (12 套)"]').click();
+  await page.waitForFunction(() => {
+    const imgs = [...document.querySelectorAll('img[src*="map_"]')];
+    return imgs.length === 12 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+  });
+
+  const desktopOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.equal(desktopOverflow, 0, `Expected 0 horizontal overflow on desktop, got ${desktopOverflow}`);
+  await ctx.close();
+
+  // ================= 2. Mobile (390x844): Scene Hotspots + Tactical Door Strip =================
+  const mCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const mPage = await mCtx.newPage();
+  mPage.setDefaultTimeout(12000);
+  mPage.on('pageerror', (e) => errors.push(`mobile pageerror: ${e.message}`));
+  mPage.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`mobile console.error: ${m.text()}`);
+  });
+  mPage.on('response', (r) => {
+    if (r.status() >= 400 && !r.url().includes('favicon')) {
+      failedHttp.push(`mobile ${r.status()} ${r.url()}`);
+    }
+  });
+
+  await mPage.goto(baseUrl, { waitUntil: 'networkidle' });
+  await mPage.getByRole('dialog', { name: '欢迎来到跑团编年史' }).waitFor();
+  await mPage.getByRole('button', { name: /启航旗舰本/ }).click();
+  await mPage.getByRole('dialog', { name: '欢迎来到跑团编年史' }).waitFor({ state: 'hidden' });
+  await mPage.keyboard.press('Escape');
+  await mPage.waitForTimeout(250);
+
+  await mPage.locator('[data-scene-hotspot]').first().click();
+  await mPage.locator('[role="region"][aria-label*="场景探索点"]').waitFor();
+  const mOverflowScene = await mPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.equal(mOverflowScene, 0, `Expected 0 mobile overflow with scene hotspot card, got ${mOverflowScene}`);
+  await mPage.getByRole('button', { name: '收起探索点详情' }).click();
+
+  // Switch to Veteran & KP mode (mobile uses shortLabel "KP"), deploy board, open 门扇 strip in list view and toggle a door
+  await mPage.locator('button[title*="当前为"]').first().click();
+  await mPage.getByRole('button', { name: /^KP( 幕后)?$/ }).click();
+  await mPage.locator('button[title*="2D 战术"]').first().waitFor();
+  await mPage.locator('button[title*="2D 战术"]').first().click();
+  await mPage.getByRole('button', { name: /一键部署本场战图/ }).click();
+  await mPage.getByRole('button', { name: /门扇 \(/ }).waitFor();
+  await mPage.getByRole('button', { name: /门扇 \(/ }).click();
+  const doorStripTurn = mPage.waitForResponse((r) => r.url().endsWith('/turns') && r.request().method() === 'POST');
+  await mPage.getByRole('button', { name: '关门' }).first().click();
+  assert.equal((await doorStripTurn).status(), 200);
+
+  const mOverflowMap = await mPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.equal(mOverflowMap, 0, `Expected 0 mobile overflow with doors panel, got ${mOverflowMap}`);
+  await mCtx.close();
+
+  assert.deepEqual(errors, []);
+  assert.deepEqual(failedHttp, []);
+
+  console.log(JSON.stringify({
+    v24MapsAndInteractions: 'PASSED',
+    galleryArtworks: 36,
+    welcomeHallPicturePosters: 4,
+    battlemapsLoaded: 12,
+    sceneHotspots: 'verified',
+    explorationBridge: 'verified',
+    autoSetupAndDoorToggle: 'verified',
+    mobileOverflow: 0,
+    desktopOverflow: 0,
+    consoleErrors: 0,
+    failedHttp: 0
+  }, null, 2));
+} finally {
+  await browser.close();
+  await app.close();
+}

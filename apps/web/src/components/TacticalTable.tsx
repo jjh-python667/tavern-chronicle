@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { FogShape, MapLight, MapPoint, MapToken, MapWall, TacticalMapState } from '@tavern/core';
+import type { FogShape, MapDoor, MapLight, MapPoint, MapToken, MapWall, TacticalMapState } from '@tavern/core';
 import {
   ArrowDown,
   ArrowLeft,
@@ -7,6 +7,8 @@ import {
   ArrowUp,
   BoxSelect,
   CloudFog,
+  Compass,
+  DoorOpen,
   Eye,
   EyeOff,
   FileUp,
@@ -26,6 +28,7 @@ import {
   Plus,
   Ruler,
   Shield,
+  Sparkles,
   Sun,
   Trash2,
   Users,
@@ -34,8 +37,14 @@ import {
 import { apiJson, generateClientId } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 import type { CampaignStateResponse } from '../types/api';
-import { type BattlemapPreset, sortBattlemapPresetsForTheme } from '../utils/battlemapPresets';
+import {
+  type BattlemapPreset,
+  recommendBattlemapForTheme,
+  resolveBattlemapPreset,
+  sortBattlemapPresetsForTheme
+} from '../utils/battlemapPresets';
 import { detectSceneArtTheme } from '../utils/sceneTheme';
+import { playDoorSfx } from '../utils/sfx';
 import { parseUniversalVttFile } from '../utils/uvttParser';
 import { toast } from './Feedback';
 import { MapCanvas, type Tool } from './MapCanvas';
@@ -128,7 +137,15 @@ function place(board: TacticalMapState, pieces: MapToken[]) {
   return pieces;
 }
 
-export function TacticalTable({ state }: { state: CampaignStateResponse }) {
+export function TacticalTable({
+  state,
+  onInvestigateHotspot,
+  onFillHotspotDraft
+}: {
+  state: CampaignStateResponse;
+  onInvestigateHotspot?: (action: string) => void;
+  onFillHotspotDraft?: (draft: string) => void;
+}) {
   const { viewMode, seatSession, mapBusy, isStreaming, mapCommand } = useAppStore();
   const { tacticalMap: board, investigators, rulesetPackId, scene } = state.projectedState;
   const gm = !seatSession && viewMode === 'gm_debug';
@@ -141,6 +158,8 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
   const [polygon, setPolygon] = useState(false);
   const [tool, setTool] = useState<Tool>('move');
   const [fullscreen, setFullscreen] = useState(false);
+  const [showHotspots, setShowHotspots] = useState(true);
+  const [doorsPanelOpen, setDoorsPanelOpen] = useState(false);
   const [viewStyle, setViewStyle] = useState<'canvas' | 'list'>(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 'list' : 'canvas'
   );
@@ -152,7 +171,9 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
   const busy = uploading || mapBusy || isStreaming;
   const missing = Object.values(investigators).filter((a) => !board?.tokens.some((t) => t.actorId === a.id && t.kind === 'pc'));
   const currentTheme = detectSceneArtTheme(state.campaign.name, scene.location, rulesetPackId);
+  const recommendedPreset = recommendBattlemapForTheme(currentTheme);
   const sortedPresets = sortBattlemapPresetsForTheme(currentTheme);
+  const activePreset = resolveBattlemapPreset(board?.presetId);
 
   const switchTool = (mode: Tool, next?: Panel) => {
     setTool(mode);
@@ -182,6 +203,7 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
       height: preset.height,
       grid: preset.grid,
       walls: preset.walls,
+      doors: preset.doors,
       lights: preset.lights,
       dynamicVision: true,
       reset: true
@@ -191,6 +213,60 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
       setViewStyle('canvas');
       toast(`已铺设「${preset.title}」与动态光墙`);
     }
+  }
+
+  async function handleSmartAutoSetup(targetPreset = recommendedPreset) {
+    if (busy || !gm) return;
+    const ok = await mapCommand('SET_TACTICAL_MAP', {
+      assetId: null,
+      presetId: targetPreset.id,
+      width: targetPreset.width,
+      height: targetPreset.height,
+      grid: targetPreset.grid,
+      walls: targetPreset.walls,
+      doors: targetPreset.doors,
+      lights: targetPreset.lights,
+      dynamicVision: true,
+      reset: true
+    });
+    if (!ok) return;
+    const pcs = Object.values(investigators).slice(0, 8);
+    if (pcs.length > 0) {
+      const skeletonBoard: TacticalMapState = {
+        assetId: null,
+        presetId: targetPreset.id,
+        width: targetPreset.width,
+        height: targetPreset.height,
+        grid: targetPreset.grid,
+        walls: targetPreset.walls,
+        doors: targetPreset.doors,
+        lights: targetPreset.lights,
+        dynamicVision: true,
+        tokens: [],
+        fog: { enabled: false, shapes: [] }
+      };
+      const rawTokens: MapToken[] = pcs.map((actor, i) => {
+        const sp = targetPreset.spawnPoints[i % Math.max(1, targetPreset.spawnPoints.length)];
+        return {
+          id: generateClientId('pc'),
+          actorId: actor.id,
+          kind: 'pc',
+          label: actor.name.slice(0, 64),
+          size: 1,
+          x: sp ? sp.x : targetPreset.width / 2,
+          y: sp ? sp.y : targetPreset.height / 2,
+          color: colors[i % colors.length],
+          locked: false,
+          hidden: false
+        };
+      });
+      const placedTokens =
+        targetPreset.spawnPoints.length >= pcs.length ? rawTokens : place(skeletonBoard, rawTokens);
+      await mapCommand('UPSERT_MAP_TOKEN', { tokens: placedTokens });
+    }
+    switchTool('move');
+    setViewStyle('canvas');
+    toast(`已一键部署「${targetPreset.title.split(' · ')[0]}」战局（含光墙、门扇与全员入场）`);
   }
 
   async function importUvttFile(chosen: File) {
@@ -349,7 +425,7 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
       <div className="flex items-center justify-between text-[11px]">
         <span className="font-semibold text-[var(--text-main)] inline-flex items-center gap-1.5">
           <Images className="w-3.5 h-3.5 text-[var(--accent)]" />
-          内置顶视战棋地图库 (8 套 · 预置动态光墙)
+          内置顶视战棋地图库 (12 套 · 预置动态光墙、交互门与探索热点)
         </span>
         <button
           type="button"
@@ -406,7 +482,17 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
         <div className="map-tools justify-center min-h-20">
           {gm ? (
             <>
-              <button className="primary" disabled={busy} onClick={() => void newBoard()}>
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                title={`一键铺设最契合当前剧本的「${recommendedPreset.title.split(' · ')[0]}」并放置调查员`}
+                onClick={() => void handleSmartAutoSetup(recommendedPreset)}
+              >
+                <Sparkles />
+                <span>⚡ 一键部署本场战图</span>
+              </button>
+              <button disabled={busy} onClick={() => void newBoard()}>
                 <Grid2X2 />
                 启用网格底板
               </button>
@@ -414,11 +500,11 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
                 type="button"
                 disabled={busy}
                 aria-pressed={panel === 'presets'}
-                title="选用内置 8 套高清顶视战棋地图"
+                title="选用内置 12 套高清顶视战棋地图"
                 onClick={() => toggle('presets')}
               >
                 <Images />
-                <span>地图库 (8)</span>
+                <span>地图库 (12)</span>
               </button>
               {uploadControls}
             </>
@@ -438,6 +524,9 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
   };
   const fog = board.fog.shapes;
   const walls: MapWall[] = board.walls ?? [];
+  const doors: MapDoor[] = board.doors ?? [];
+  const visibleDoors = doors.filter((d) => gm || !d.secret || d.open);
+  const visibleHotspotCount = (activePreset?.hotspots ?? []).filter((h) => gm || !h.secret).length;
   const lights: MapLight[] = board.lights ?? [];
 
   const updateFog = (shapes: FogShape[]) => mapCommand('UPDATE_MAP_FOG', { enabled: Boolean(shapes.length), shapes });
@@ -465,10 +554,16 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
       height: board.height,
       grid: board.grid,
       walls: patch.walls ?? walls,
+      doors,
       lights: patch.lights ?? lights,
       dynamicVision: patch.dynamicVision ?? Boolean(board.dynamicVision),
       reset: false
     });
+
+  const handleToggleDoor = (doorId: string, patch?: { open?: boolean; locked?: boolean; secret?: boolean }) => {
+    if (busy) return;
+    void mapCommand('TOGGLE_MAP_DOOR', { id: doorId, ...(patch ?? {}) });
+  };
 
   const handleAddWall = (pts: MapPoint[]) => {
     if (!gm || busy || pts.length < 2) return;
@@ -614,10 +709,36 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
           <span>{fullscreen ? '退出全屏' : '全屏'}</span>
         </button>
 
+        {viewStyle === 'canvas' && visibleHotspotCount > 0 && (
+          <button
+            type="button"
+            aria-label={`热点 (${visibleHotspotCount})`}
+            title="显示或隐藏地图上的可勘察场景热点"
+            aria-pressed={showHotspots}
+            onClick={() => setShowHotspots((v) => !v)}
+          >
+            <Compass />
+            <span>热点 ({visibleHotspotCount})</span>
+          </button>
+        )}
+
+        {visibleDoors.length > 0 && (
+          <button
+            type="button"
+            aria-label={`门扇 (${visibleDoors.length})`}
+            title="开关或管理地图门扇（关闭门扇将实时阻断动态视野）"
+            aria-pressed={doorsPanelOpen}
+            onClick={() => setDoorsPanelOpen((v) => !v)}
+          >
+            <DoorOpen />
+            <span>门扇 ({visibleDoors.length})</span>
+          </button>
+        )}
+
         {gm && (
           <>
             <i className="mx-1 h-4 border-l border-[var(--border-strong)]" />
-            <button type="button" title="更换内置战棋地图 (8 套)" aria-pressed={panel === 'presets'} onClick={() => toggle('presets')}>
+            <button type="button" title="更换内置战棋地图 (12 套)" aria-pressed={panel === 'presets'} onClick={() => toggle('presets')}>
               <Images />
               <span>地图库</span>
             </button>
@@ -676,6 +797,64 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
           <button type="button" className="underline cursor-pointer" onClick={() => setSelectedIds([])}>
             取消框选
           </button>
+        </div>
+      )}
+
+      {doorsPanelOpen && visibleDoors.length > 0 && (
+        <div className="px-3 py-1.5 border-t border-[var(--border)] bg-[var(--bg-elevated)]/90 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="text-[var(--text-muted)] font-medium mr-1">门扇开关与光墙控制：</span>
+          {visibleDoors.map((d) => {
+            const lockedOutForPlayer = !gm && Boolean(d.locked);
+            return (
+              <div
+                key={d.id}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-panel)]"
+              >
+                <span className={d.open ? 'text-emerald-400' : d.locked ? 'text-rose-400' : d.secret ? 'text-purple-400' : 'text-amber-400'}>
+                  {d.locked ? '🔒' : d.secret ? '🗝️' : d.open ? '🟢' : '🟠'}
+                </span>
+                <span className="font-medium text-[var(--text-main)]">{d.label ?? d.id}</span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (lockedOutForPlayer) {
+                      playDoorSfx('locked');
+                      toast(`「${d.label ?? '门扇'}」已上锁，需在剧情中解锁或由房主打开`);
+                      return;
+                    }
+                    playDoorSfx(d.open ? 'close' : 'open');
+                    handleToggleDoor(d.id, { open: !d.open });
+                  }}
+                  className="px-1.5 py-0.2 rounded bg-[var(--accent-soft)] text-[var(--accent)] font-semibold hover:brightness-110 cursor-pointer disabled:opacity-50"
+                >
+                  {d.open ? '关门' : lockedOutForPlayer ? '锁住' : '开门'}
+                </button>
+                {gm && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      title={d.locked ? '解锁' : '上锁'}
+                      onClick={() => handleToggleDoor(d.id, { locked: !d.locked })}
+                      className="px-1 py-0.2 rounded border border-[var(--border)] text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                    >
+                      {d.locked ? '解锁' : '上锁'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      title={d.secret ? '公开为普通门' : '设为仅KP可见暗门'}
+                      onClick={() => handleToggleDoor(d.id, { secret: !d.secret })}
+                      className="px-1 py-0.2 rounded border border-[var(--border)] text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                    >
+                      {d.secret ? '公开' : '暗门'}
+                    </button>
+                  </>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -1016,6 +1195,11 @@ export function TacticalTable({ state }: { state: CampaignStateResponse }) {
           addFog={addFog}
           onAddWall={handleAddWall}
           onToggleLight={handleToggleLight}
+          onToggleDoor={handleToggleDoor}
+          hotspots={activePreset?.hotspots}
+          showHotspots={showHotspots}
+          onInvestigateHotspot={onInvestigateHotspot}
+          onFillHotspotDraft={onFillHotspotDraft}
         />
       )}
     </section>

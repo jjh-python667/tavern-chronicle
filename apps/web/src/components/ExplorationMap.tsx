@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Compass, Footprints, Lock, MapPin, Users, X } from 'lucide-react';
+import { Compass, Footprints, Lock, Map as MapIcon, MapPin, ShieldOff, Users, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { PublicLocationNode } from '../types/api';
 
 interface ExplorationMapProps {
   onClose?: () => void;
+  onOpenTacticalMap?: () => void;
+  onInvestigateLocation?: (action: string) => void;
 }
 
-export function ExplorationMap({ onClose }: ExplorationMapProps) {
+export function ExplorationMap({ onClose, onOpenTacticalMap, onInvestigateLocation }: ExplorationMapProps) {
   const { campaignState, seatSession, viewMode, isStreaming, sendTurn, changeScene } = useAppStore();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -62,6 +64,9 @@ export function ExplorationMap({ onClose }: ExplorationMapProps) {
   const adjacentIds = new Set(currentLoc?.connectedTo ?? []);
   const isGm = !seatSession && viewMode === 'gm_debug';
   const visitedCount = locations.filter((l) => l.visited || l.current).length;
+  const blindZone = campaignState.projectedState.meta?.blindZone;
+  const isSensorOffline = (locId: string) =>
+    Boolean(blindZone?.enabled && (blindZone.globalSensorOffline || blindZone.sensorOfflineByLocation?.[locId]));
 
   // Deduplicate undirected edges
   const edges: Array<{ key: string; from: { x: number; y: number }; to: { x: number; y: number }; locked: boolean; active: boolean }> = [];
@@ -214,6 +219,15 @@ export function ExplorationMap({ onClose }: ExplorationMapProps) {
                       </text>
                     </g>
                   )}
+                  {isSensorOffline(loc.id) && (
+                    <g transform="translate(-50, -18)">
+                      <title>该区域监控传感器离线 · 盲区频道可用</title>
+                      <circle r="7.5" fill="#0f766e" stroke="#5eead4" strokeWidth="1" />
+                      <text y="3" textAnchor="middle" fill="#ecfeff" fontSize="8" fontWeight="700">
+                        盲
+                      </text>
+                    </g>
+                  )}
                   <text
                     y="-2"
                     textAnchor="middle"
@@ -252,6 +266,12 @@ export function ExplorationMap({ onClose }: ExplorationMapProps) {
                     当前所在
                   </span>
                 )}
+                {isSensorOffline(selected.id) && (
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-teal-500/15 border border-teal-400/40 text-teal-300 text-[10px]">
+                    <ShieldOff className="w-2.5 h-2.5" />
+                    信号盲区
+                  </span>
+                )}
               </div>
               <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">{selected.publicDescription}</p>
               {!selected.locked && (npcsByLocation.get(selected.id)?.length ?? 0) > 0 && (
@@ -261,24 +281,50 @@ export function ExplorationMap({ onClose }: ExplorationMapProps) {
                 </div>
               )}
             </div>
-            {!selected.current && (
-              <button
-                type="button"
-                disabled={isStreaming || !canReachSelected}
-                onClick={() => void handleMoveTo(selected)}
-                className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 shrink-0"
-                title={
-                  selected.locked && !isGm
-                    ? '此地点尚未解锁，先在已开放区域调查寻找线索'
-                    : !canReachSelected
-                      ? '与当前位置未直接连通，请先移动到相邻房间'
-                      : `立即前往「${selected.name}」`
-                }
-              >
-                <Footprints className="w-3.5 h-3.5" />
-                {selected.locked && !isGm ? '已上锁' : canReachSelected ? '一键前往' : '未连通'}
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {!selected.locked && (
+                <button
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => {
+                    const action = `我仔细勘察「${selected.name}」周围的环境线索与异常细节。`;
+                    if (onInvestigateLocation) onInvestigateLocation(action);
+                    else void sendTurn({ input: action });
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-main)] text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                >
+                  🔍 勘察此处
+                </button>
+              )}
+              {onOpenTacticalMap && (
+                <button
+                  type="button"
+                  onClick={onOpenTacticalMap}
+                  className="px-2.5 py-1.5 rounded-lg border border-[var(--accent)]/45 bg-[var(--accent-soft)] text-[var(--accent)] font-medium text-xs inline-flex items-center gap-1 cursor-pointer hover:brightness-110"
+                >
+                  <MapIcon className="w-3.5 h-3.5" />
+                  展开 2D 战图
+                </button>
+              )}
+              {!selected.current && (
+                <button
+                  type="button"
+                  disabled={isStreaming || !canReachSelected}
+                  onClick={() => void handleMoveTo(selected)}
+                  className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 shrink-0"
+                  title={
+                    selected.locked && !isGm
+                      ? '此地点尚未解锁，先在已开放区域调查寻找线索'
+                      : !canReachSelected
+                        ? '与当前位置未直接连通，请先移动到相邻房间'
+                        : `立即前往「${selected.name}」`
+                  }
+                >
+                  <Footprints className="w-3.5 h-3.5" />
+                  {selected.locked && !isGm ? '已上锁' : canReachSelected ? '一键前往' : '未连通'}
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>

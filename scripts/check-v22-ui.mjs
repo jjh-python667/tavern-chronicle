@@ -51,10 +51,10 @@ try {
   await page.locator('button[title*="2D 战术"]').first().click();
   await page.getByRole('button', { name: /地图库/ }).click();
 
-  // Verify all 8 battlemap thumbnails load cleanly
+  // Verify all 12 battlemap thumbnails load cleanly
   await page.waitForFunction(() => {
     const imgs = [...document.querySelectorAll('img[src*="map_"]')];
-    return imgs.length === 8 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+    return imgs.length === 12 && imgs.every((img) => img.complete && img.naturalWidth > 0);
   });
 
   // Apply Celadon Pawnshop battlemap (pre-configured walls + lights + dynamicVision)
@@ -273,7 +273,7 @@ try {
 
   console.log(JSON.stringify({
     v22UiCheck: 'PASSED',
-    battlemapsLoaded: 8,
+    battlemapsLoaded: 12,
     dynamicVisionAndLights: true,
     fullscreenVttEsc: true,
     rtsBoxSelectBatchMove: movedCount,

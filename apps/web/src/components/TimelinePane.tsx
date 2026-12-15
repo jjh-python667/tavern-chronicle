@@ -778,8 +778,40 @@ export function TimelinePane({
       )}
 
       <Suspense fallback={null}>
-        {exploreOpen && <ExplorationMap onClose={() => setExploreOpen(false)} />}
-        {mapOpen && <TacticalTable key={activeBranch.id} state={campaignState} />}
+        {exploreOpen && (
+          <ExplorationMap
+            onClose={() => setExploreOpen(false)}
+            onOpenTacticalMap={() => {
+              setExploreOpen(false);
+              setMapOpen(true);
+            }}
+            onInvestigateLocation={(action) => {
+              if (submitGuardRef.current || isStreaming) return;
+              submitGuardRef.current = true;
+              void sendTurn({ input: action }).finally(() => {
+                submitGuardRef.current = false;
+              });
+            }}
+          />
+        )}
+        {mapOpen && (
+          <TacticalTable
+            key={activeBranch.id}
+            state={campaignState}
+            onInvestigateHotspot={(action) => {
+              if (submitGuardRef.current || isStreaming) return;
+              submitGuardRef.current = true;
+              void sendTurn({ input: action }).finally(() => {
+                submitGuardRef.current = false;
+              });
+            }}
+            onFillHotspotDraft={(draft) => {
+              setInput(draft);
+              notifyTyping(draft);
+              textareaRef.current?.focus();
+            }}
+          />
+        )}
       </Suspense>
       <DiceStageOverlay />
 
@@ -919,6 +951,18 @@ export function TimelinePane({
           tension={projectedState.scene.tension}
           backdropDataUrl={projectedState.scene.backdropDataUrl}
           canEditScene={!seatSession}
+          onInvestigateHotspot={(action) => {
+            if (submitGuardRef.current || isStreaming) return;
+            submitGuardRef.current = true;
+            void sendTurn({ input: action }).finally(() => {
+              submitGuardRef.current = false;
+            });
+          }}
+          onFillHotspotDraft={(draft) => {
+            setInput(draft);
+            notifyTyping(draft);
+            textareaRef.current?.focus();
+          }}
           onOpenSceneEditor={() => {
             setSceneLocation(projectedState.scene.location);
             setSceneTime(projectedState.scene.time);

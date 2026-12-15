@@ -1,7 +1,7 @@
 import { projectDeductions, projectNpcForAudience } from './gameplay-depth.js';
 import { projectMetaForAudience, resolveActiveLoopSliceId } from './meta-narrative.js';
 import type { RulesetPack } from './rulesets/interface.js';
-import type { AudienceScope, GameEvent, LoreEntry, WorldState } from './types.js';
+import type { AudienceScope, GameEvent, LoreEntry, MapDoor, MapWall, TacticalMapState, WorldState } from './types.js';
 
 /**
  * Deterministically reconstructs WorldState from a snapshot + ordered suffix events.
@@ -122,6 +122,42 @@ export function filterEventsByLoopSlice(
   return { visible, excludedCount, foreignRevisions };
 }
 
+function projectTacticalMapForAudience(tacticalMap: TacticalMapState): TacticalMapState {
+  const tokens = tacticalMap.tokens.filter((t) => !t.hidden);
+  if (!tacticalMap.doors?.length) {
+    return { ...tacticalMap, tokens };
+  }
+  const existingWallIds = new Set((tacticalMap.walls ?? []).map((w) => w.id));
+  const visibleDoors: MapDoor[] = [];
+  const secretWallOccluders: MapWall[] = [];
+  let seq = 0;
+  for (const door of tacticalMap.doors) {
+    if (door.secret && !door.open) {
+      while (existingWallIds.has(`sec_wall_${seq}`)) seq += 1;
+      const wallId = `sec_wall_${seq}`;
+      existingWallIds.add(wallId);
+      secretWallOccluders.push({
+        id: wallId,
+        points: [
+          { x: door.x1, y: door.y1 },
+          { x: door.x2, y: door.y2 }
+        ]
+      });
+      seq += 1;
+    } else {
+      visibleDoors.push(door);
+    }
+  }
+  return {
+    ...tacticalMap,
+    tokens,
+    doors: visibleDoors,
+    walls: secretWallOccluders.length
+      ? [...(tacticalMap.walls ?? []), ...secretWallOccluders]
+      : tacticalMap.walls
+  };
+}
+
 /**
  * Strips GM-only world state (secretNotes) for player or public_narrator views.
  */
@@ -153,10 +189,7 @@ export function projectWorldStateForAudience(
     ...base,
     solvedDeductionIds,
     ...(sliceId ? { rollingSummary: '' } : {}),
-    ...(base.tacticalMap ? { tacticalMap: {
-      ...base.tacticalMap,
-      tokens: base.tacticalMap.tokens.filter(t => !t.hidden)
-    } } : {}),
+    ...(base.tacticalMap ? { tacticalMap: projectTacticalMapForAudience(base.tacticalMap) } : {}),
     secretNotes: [],
     discoveredClues: visibleClues,
     handouts: base.handouts

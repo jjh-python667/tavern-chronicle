@@ -34,6 +34,10 @@ const GM_ONLY_SAMPLE_COMMANDS: CommandSample[] = [
       grid: { enabled: true, size: 64, unitLabel: '米', unitScale: 1.5, offsetX: 0, offsetY: 0 }
     }
   },
+  {
+    actionType: 'TOGGLE_MAP_DOOR',
+    payload: { id: 'door_1', locked: true }
+  },
   { actionType: 'ADVANCE_CLOCK', payload: { clockId: 'clk1', delta: 1, title: 'C', max: 6 } },
   { actionType: 'UPDATE_NPC_ATTITUDE', payload: { npcId: 'n1', name: 'NPC', attitude: 'wary' } },
   { actionType: 'DRAW_DESTINY', payload: {} },
