@@ -12,6 +12,35 @@ async function voyage(width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.setDefaultTimeout(8000);
   const errors = [];
+  const sockets = [];
+  // A pong is an ordered barrier after the frames sent on that socket.
+  async function connect(url) {
+    const socket = new WebSocket(url);
+    sockets.push(socket);
+    const frames = [];
+    socket.onmessage = e => frames.push(JSON.parse(e.data));
+    await new Promise((resolve, reject) => {
+      socket.onopen = resolve;
+      socket.onerror = reject;
+    });
+    const send = data => socket.send(JSON.stringify(data));
+    const flush = async () => {
+      const ts = frames.length;
+      send({ type: 'ping', ts });
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error('pong timeout')), 4000);
+        const check = () => {
+          if (!frames.some(m => m.type === 'pong' && m.ts === ts)) return;
+          clearTimeout(timer);
+          socket.removeEventListener('message', check);
+          resolve();
+        };
+        socket.addEventListener('message', check);
+        check();
+      });
+    };
+    return { send, flush, frames };
+  }
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
@@ -28,23 +57,32 @@ async function voyage(width, height) {
   try {
     const url = await app.listen({ host: '127.0.0.1', port: 0 });
     await page.goto(url, { waitUntil: 'networkidle' });
-    for (const [w, h] of [[1280,800],[1024,768],[390,844],[375,812]]) {
-      await page.setViewportSize({ width: w, height: h });
-      const quick = page.getByText(/更多官方剧本一键直达/).locator('..');
-      await quick.waitFor();
-      const result = await quick.evaluate(el => ({
-        count: el.querySelectorAll('button').length,
-        gap: el.parentElement.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom
-      }));
-      console.log('hall', w, result);
-      assert.equal(result.count, 6);
-      assert(result.gap >= 0);
-    }
-    await page.setViewportSize({ width, height });
+    const checkHall = async () => {
+      for (const [w, h] of [[1280,800],[1024,768],[390,844],[375,812]]) {
+        await page.setViewportSize({ width: w, height: h });
+        const quick = page.getByText(/更多官方剧本一键直达/).locator('..');
+        await quick.waitFor();
+        const result = await quick.evaluate(el => ({
+          count: el.querySelectorAll('button').length,
+          gap: el.parentElement.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom
+        }));
+        console.log('hall', w, result);
+        assert.equal(result.count, 6);
+        assert(result.gap >= 0);
+      }
+      await page.setViewportSize({ width, height });
+    };
+    await checkHall();
     const launched = page.waitForResponse(r => r.url().endsWith('/mod_orpheus_zero_second/launch'));
     await button(/启航旗舰本/).click();
     const { campaign } = await (await launched).json();
     const branchId = campaign.activeBranchId;
+    const ws = url.replace('http:', 'ws:') + '/api/campaigns/' + campaign.id + '/ws?audience=';
+    const display = await connect(ws + 'public_narrator');
+    const teammate = await connect(ws + 'player');
+    teammate.send({ type: 'blind_zone_chat', text: 'ONLINE_BLOCKED' });
+    await teammate.flush();
+    assert(!JSON.stringify(teammate.frames).includes('ONLINE_BLOCKED'));
     const head = () => repo.getBranch(branchId).headRevisionId;
     const gm = async (actionType, payload) => {
       const res = await page.request.post(url + '/api/campaigns/' + campaign.id + '/turns', {
@@ -82,6 +120,11 @@ async function voyage(width, height) {
     await page.getByPlaceholder(/在盲区/).fill(plan);
     await button('直连发送').click();
     await page.getByText(plan, { exact: true }).first().waitFor();
+    await teammate.flush();
+    await display.flush();
+    assert(teammate.frames.some(m => m.type === 'blind_zone_message' && m.message.text === plan));
+    assert(!JSON.stringify(display.frames).includes(plan));
+    assert(!JSON.stringify(display.frames).includes('clk_orp_delphi_purge'));
     assert(!JSON.stringify(repo.reconstructStateAtRevision(campaign, head()).allEvents).includes(plan));
     for (const theme of ['dark', 'light']) {
       if (theme === 'light') {
@@ -91,12 +134,37 @@ async function voyage(width, height) {
       await page.locator('html[data-theme=' + theme + ']').waitFor();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.locator('[data-motion-quality="static"][data-atmosphere-preset]').waitFor({ state: 'attached' });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await button('更多功能').click();
+    for (const [label, quality] of [['电影','cinema'], ['静景','static'], ['均衡','balanced']]) {
+      await page.getByRole('group', { name: '快捷画面动效切换' }).getByText(label).click();
+      const layer = page.locator('[data-atmosphere-preset][data-motion-quality=' + quality + ']');
+      await layer.waitFor({ state: 'attached' });
+      assert.equal(await layer.locator('canvas').count(), quality === 'static' ? 0 : 1);
+    }
+    await button('打开故事启程大厅').click();
+    await checkHall();
+    await page.keyboard.press('Escape');
+    if (width === 1280) {
+      await page.getByRole('button', { name: '模组库', exact: true }).click();
+      const library = page.getByRole('dialog', { name: '跑团模组库' });
+      await library.getByRole('searchbox').fill('俄耳甫斯');
+      const summary = library.locator('summary').filter({ hasText: '可认领角色' });
+      await summary.click();
+      await library.getByText('陆沉', { exact: true }).first().waitFor();
+      await summary.click();
+      assert.equal(await library.getByText('陆沉', { exact: true }).first().isVisible(), false);
+      await page.keyboard.press('Escape');
+    }
     assert.deepEqual(errors, []);
     console.log(width, height, 'Orpheus radio, vault, audit, diff, blind channel, themes OK', errors);
   } catch (err) {
     console.error(errors, (await page.locator('body').innerText()).slice(-460));
     throw err;
   } finally {
+    sockets.forEach(socket => socket.close());
     await page.close();
     await app.close();
   }
