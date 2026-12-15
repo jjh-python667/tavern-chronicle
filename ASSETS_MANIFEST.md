@@ -85,3 +85,33 @@
 | `portrait_liuli` | `assets/artwork/portraits/liuli.{webp,jpg}` | 384×384 | 28.3 / 28.5 KiB | 《云海方舟》琉璃·星械 | 黄铜放大目镜、齿轮皮围裙与星晶胸针魔导发条机关师半身立绘 |
 
 > 截至 Batch 4，图库累计 **34 幅原创复古铜版水彩原画（68 个 WebP + JPEG 文件）**：**10/10 官方剧本 100% 独立欢迎海报 + 100% 独立主场景横幅**，叠加 **14 幅角色水彩立绘**，并全新接入独立懒加载 **「插画与立绘图鉴」**（支持分类筛选、`←`/`→` 键盘翻页、全屏赏析与一键开团）及右侧角色卡 **点击立绘放大赏析**。
+
+---
+
+## Batch 5 — v2.2–v2.4 旗舰原画补齐与 12 套正顶视战术战图（共 36 幅原画 / 72 文件 + 12 套战图 / 24 文件）
+
+### 5A. 《零秒乘客：俄耳甫斯号》专属手绘原画（2 幅 / 4 文件）
+
+| 资源 ID | 文件路径（相对 `apps/web/public/`） | 分辨率 | 体积（WebP / JPEG） | 对应场景 | 视觉构图摘要 |
+|---|---|---:|---:|---|---|
+| `poster_orpheus` | `assets/artwork/poster-orpheus.{webp,jpg}` | 1200×675 | 105.3 / 130.9 KiB | 欢迎大厅海报 · 《零秒乘客：俄耳甫斯号》 | 1999 年跨年闰秒凝固在南太平洋极夜海面上的科考邮轮、青色声呐波纹与表盘齿轮环 |
+| `scene_orpheus` | `assets/artwork/scene-orpheus.{webp,jpg}` | 1200×675 | 130.1 / 162.3 KiB | 局内主场景横幅 · 《零秒乘客：俄耳甫斯号》 | 头等舱沙龙大厅、停滞在 `23:59:60` 的黄铜航海精密时计、气动传输管墙与德尔菲监控微光 |
+
+> 至此 **11/11 套官方剧本 100% 独立手绘海报 + 100% 独立主场景原画**，叠加 **14 幅立绘** 构成完整 **36 幅水彩典藏图鉴（72 个 WebP/JPEG 文件）**。
+
+### 5B. 正顶视 2D 战术战棋底图库（12 套 · 1280×800 · 预置光墙、交互门与探索热点）
+
+| 预置 ID | 文件路径（相对 `apps/web/public/`） | 体积（WebP / JPEG） | 对应舞台 |
+|---|---|---:|---|
+| `map_orpheus_liner` | `assets/battlemaps/map_orpheus_liner.{webp,jpg}` | 127.5 / 158.7 KiB | 《俄耳甫斯号 · 主甲板与天球观测厅》 |
+| `map_blackwood_manor` | `assets/battlemaps/map_blackwood_manor.{webp,jpg}` | 154.9 / 184.8 KiB | 《布莱克伍德庄园 · 底层大厅与植物暖房》 |
+| `map_starfall_academy` | `assets/battlemaps/map_starfall_academy.{webp,jpg}` | 175.2 / 199.2 KiB | 《星坠学院 · 星盘钟楼与秘法藏书室》 |
+| `map_watchmaker_shop` | `assets/battlemaps/map_watchmaker_shop.{webp,jpg}` | 99.8 / 143.6 KiB | 《老钟表匠的店铺 · 星铜怀表案发现场》 |
+| `map_dorm_404` | `assets/battlemaps/map_dorm_404.{webp,jpg}` | 97.8 / 148.1 KiB | 《旧实验楼四楼 · 声学实验室与配电间》 |
+| `map_celadon_pawnshop` | `assets/battlemaps/map_celadon_pawnshop.{webp,jpg}` | 109.2 / 158.5 KiB | 《永安典当铺合院 · 正厅与樟木地库》 |
+| `map_greystone_ruins` | `assets/battlemaps/map_greystone_ruins.{webp,jpg}` | 170.4 / 200.6 KiB | 《灰岩哨站 · 矮人太阳石遗迹》 |
+| `map_mist_train` | `assets/battlemaps/map_mist_train.{webp,jpg}` | 149.5 / 186.1 KiB | 《雾港末班车 · 餐车与一等卧铺车厢》 |
+| `map_fog_lighthouse` | `assets/battlemaps/map_fog_lighthouse.{webp,jpg}` | 135.5 / 171.1 KiB | 《雾灯守望塔 · 栈桥与海蚀潮洞》 |
+| `map_acorn_bell` | `assets/battlemaps/map_acorn_bell.{webp,jpg}` | 257.3 / 266.7 KiB | 《微光鼠堡 · 苔原水车磨坊与树根集市》 |
+| `map_sky_ark` | `assets/battlemaps/map_sky_ark.{webp,jpg}` | 99.1 / 138.2 KiB | 《云海方舟 · 信风号星象与引擎甲板》 |
+| `map_tavern_crossroads` | `assets/battlemaps/map_tavern_crossroads.{webp,jpg}` | 125.8 / 171.6 KiB | 《提灯者十字路口酒馆 · 炉火大厅与密窖》 |

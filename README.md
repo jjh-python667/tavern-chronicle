@@ -11,11 +11,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-9A6B1F?style=flat-square)](./LICENSE)
 [![Rulesets](https://img.shields.io/badge/Rulesets-CoC_7e_%2B_D%26D_5e-2F4858?style=flat-square)](#核心特色)
 [![Desktop](https://img.shields.io/badge/Desktop-Tauri_v2_%2B_React_19-4A5568?style=flat-square)](#本地开发与构建)
-[![Worlds](https://img.shields.io/badge/Official_Worlds-10_Modules-8C5A2B?style=flat-square)](#4-新手友好剧场动态史诗背景与手机竖屏打磨)
-[![Artwork](https://img.shields.io/badge/Artwork-34_Hand--Painted-7C3AED?style=flat-square)](./ASSETS_MANIFEST.md)
-[![Tests](https://img.shields.io/badge/Verified-170_Tests_%2B_500_Sim-15803D?style=flat-square)](./EVALUATION_REPORT_V21.md)
+[![Worlds](https://img.shields.io/badge/Playable_Worlds-11_Official_%2B_20_Ext-8C5A2B?style=flat-square)](#4-新手友好剧场动态背景交互地图与手机竖屏打磨)
+[![Artwork](https://img.shields.io/badge/Visuals-36_Art_%2B_12_Battlemaps-7C3AED?style=flat-square)](./ASSETS_MANIFEST.md)
+[![Tests](https://img.shields.io/badge/Verified-234_Tests_%2B_8_Edge_E2E-15803D?style=flat-square)](./EVALUATION_REPORT_V24.md)
 
-[架构与不变量](./docs/ARCHITECTURE.md) · [版本路线图](./ROADMAP.md) · [外置规则包 SDK](./docs/RULESET_SDK.md) · [视觉素材清单](./ASSETS_MANIFEST.md) · [开源标杆对标](./OPEN_SOURCE_BENCHMARK_V18.md) · [v2.1 终审实测](./EVALUATION_REPORT_V21.md)
+[架构与不变量](./docs/ARCHITECTURE.md) · [版本路线图](./ROADMAP.md) · [外置规则包 SDK](./docs/RULESET_SDK.md) · [视觉素材清单](./ASSETS_MANIFEST.md) · [开源标杆对标](./OPEN_SOURCE_BENCHMARK_V18.md) · [v2.3 审计](./EVALUATION_REPORT_V23.md) · [v2.4 审计](./EVALUATION_REPORT_V24.md)
 
 </div>
 
@@ -23,51 +23,63 @@
 
 > **项目定位**：融合轻量级在线跑团工具的零门槛开局体验与专业 VTT 的防剧透席位秩序。新人无需背规则、无需先配 API Key 即可开演；老手与同学群既可单人短团、局域网/异地手机扫码开黑，也可切入真人 KP 协作台精细带团。
 
-## 视觉预览 · Artwork & Worlds
+## 视觉预览 · Artwork, Battlemaps & Worlds
 
-全部 **10 套官方剧本** 均配备独立的复古水彩铜版画欢迎海报与局内主场景横幅，叠加 **14 幅核心角色立绘**（共 **34 幅原画 / 68 个 WebP+JPEG 双格式文件**，支持局内全屏「赏画」灯箱、角色立绘放大与独立图鉴）。
+全部 **11 套官方剧本** 均配备独立的复古水彩铜版画欢迎海报与局内主场景横幅，叠加 **14 幅核心角色立绘**（共 **36 幅原画 / 72 个 WebP+JPEG 双格式文件**）以及 **12 套正顶视 2D 战术战棋底图（24 个 WebP+JPEG 文件，预置动态光墙、交互门与探索热点）**，支持局内全屏「赏画」灯箱、角色立绘放大与独立图鉴。
 
 <table>
   <tr>
+    <td align="center" width="50%">
+      <img src="./apps/web/public/assets/artwork/poster-orpheus.jpg" alt="零秒乘客：俄耳甫斯号" width="100%" />
+      <br />
+      <sub><strong>《零秒乘客：俄耳甫斯号》</strong> · CoC 7e 旗舰元叙事长篇（双轨切片 / 不可靠 AI / 盲区作战）</sub>
+    </td>
     <td align="center" width="50%">
       <img src="./apps/web/public/assets/artwork/poster-celadon-pawnshop.jpg" alt="青瓷雨夜：古镇当铺的第七口箱" width="100%" />
       <br />
       <sub><strong>《青瓷雨夜：古镇当铺的第七口箱》</strong> · CoC 7e 1933 江南民俗悬疑</sub>
     </td>
+  </tr>
+  <tr>
     <td align="center" width="50%">
       <img src="./apps/web/public/assets/artwork/poster-sky-ark.jpg" alt="云海方舟：风蚀浮空城遗迹" width="100%" />
       <br />
       <sub><strong>《云海方舟：风蚀浮空城遗迹》</strong> · D&D 5e 魔导飞艇轻史诗冒险</sub>
     </td>
-  </tr>
-  <tr>
     <td align="center" width="50%">
       <img src="./apps/web/public/assets/artwork/poster-acorn-bell.jpg" alt="微光鼠堡：失落的橡果钟" width="100%" />
       <br />
       <sub><strong>《微光鼠堡：失落的橡果钟》</strong> · D&D 5e 治愈系微缩奇幻</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="./apps/web/public/assets/artwork/poster-midnight-404.jpg" alt="子夜四〇四：旧实验楼怪谈" width="100%" />
-      <br />
-      <sub><strong>《子夜四〇四：旧实验楼怪谈》</strong> · CoC 7e 校园微恐多人首推</sub>
-    </td>
   </tr>
 </table>
 
 <details>
-<summary>展开查看更多局内主场景横幅与角色水彩立绘（共 34 幅）</summary>
+<summary>展开查看更多局内主场景横幅、2D 顶视战图与角色水彩立绘（36 幅原画 + 12 套战图）</summary>
 <br />
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="./apps/web/public/assets/artwork/scene-celadon-pawnshop.jpg" alt="永安当铺局内场景" width="100%" />
+      <img src="./apps/web/public/assets/artwork/scene-orpheus.jpg" alt="俄耳甫斯号头等舱沙龙场景" width="100%" />
       <br />
-      <sub>局内场景 · 永安当铺高柜与雨夜天井</sub>
+      <sub>主场景原画 · 《零秒乘客：俄耳甫斯号》头等舱沙龙（23:59:60 凝固瞬间）</sub>
     </td>
     <td align="center" width="50%">
-      <img src="./apps/web/public/assets/artwork/scene-sky-ark.jpg" alt="云海方舟浮空天文台" width="100%" />
+      <img src="./apps/web/public/assets/artwork/scene-celadon-pawnshop.jpg" alt="永安当铺局内场景" width="100%" />
       <br />
-      <sub>局内场景 · 浮空城汉白玉日晷天文台</sub>
+      <sub>主场景原画 · 《青瓷雨夜》永安当铺高柜与雨夜天井</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./apps/web/public/assets/battlemaps/map_orpheus_liner.jpg" alt="俄耳甫斯号主甲板顶视战图" width="100%" />
+      <br />
+      <sub>2D 顶视战图 · 俄耳甫斯号主甲板与天球观测厅（含动态光墙、气密门与配电暗门）</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./apps/web/public/assets/battlemaps/map_blackwood_manor.jpg" alt="布莱克伍德庄园顶视战图" width="100%" />
+      <br />
+      <sub>2D 顶视战图 · 布莱克伍德庄园底层大厅与植物暖房</sub>
     </td>
   </tr>
 </table>
@@ -133,25 +145,30 @@ flowchart LR
 - **断线稳态与动作幂等**：房间事件携带单调 `room_seq` 与 `room_epoch`（200 条环形重放缓冲），手机锁屏切回前台自动探活并增量补拉缺失事件（溢出自动回退全量快照）；回合、投骰、烧幸运、道具使用、推理、投票、桌外聊天等均按 `(操作, 房间, 分支, 调用者, action_id)` 隔离去重。
 - **全路径战争迷雾**：实时广播、重连增量补拉、全量快照、记忆账本、战报导出与归档恢复均按已认证席位 `(audience, seatId)` 实时过滤，确保 `/rh` 暗骰、`GM_SECRET_NOTE`、他人私聊、`gm_only` 暗签与时钟、`gmAgenda` 及未解锁秘密零泄露。
 
-### 4. 新手友好剧场、动态史诗背景与手机竖屏打磨
-- **1 套 2 分钟实战教学 + 9 套开箱即用纯跑团剧本（共 10 套官方剧本）**：
-  1. 《失窃的星铜怀表》（2 分钟交互式新手实训：调查、移动、实战对抗）
-  2. 《子夜四〇四：旧实验楼怪谈》（CoC 7e 校园微恐，4 名预设调查员，同学开黑首推）
-  3. 《青瓷雨夜：古镇当铺的第七口箱》（CoC 7e 1933 民国江南水乡民俗悬疑，算盘戏腔与死当秘辛）
-  4. 《云海方舟：风蚀浮空城遗迹》（D&D 5e 蒸汽魔导飞艇 × 古代云端浮空遗迹史诗轻冒险）
-  5. 《微光鼠堡：失落的橡果钟》（D&D 5e 治愈系微缩奇幻，致敬 *Mausritter* / *Humblewood*，零门槛轻冒险）
-  6. 《雾灯守望塔：1928 灰岬断联夜》（CoC 7e 暴风雨海岬孤岛灯塔，双线悬疑与停电摸黑探索）
-  7. 《雾港末班车：失踪的第七节车厢》（CoC 7e 暴风雪蒸汽列车悬疑）
-  8. 《星坠学院：失控的秘法钟楼》（D&D 5e 奇幻学院小队冒险）
-  9. 《布莱克伍德庄园的回声》（CoC 7e 维多利亚古宅调查）
-  10. 《灰岩哨站：哥布林遗迹》（D&D 5e 经典地城探索）
+### 4. 新手友好剧场、动态背景、交互地图与手机竖屏打磨
+- **31 个可玩世界（1 套新手冷开场 + 10 套官方图文剧本 + 20 套社区扩展模组）**：
+  1. 《失窃的星铜怀表》（2 分钟 4 拍冷开场实训：无压入戏、首骰引导、自由输入与高潮结团）
+  2. 《零秒乘客：俄耳甫斯号》（CoC 7e 旗舰元叙事长篇：AI 隐形导演 3 档推理调节、双轨轮回切片与气动传输管、德尔菲-99 不可靠三态叙事、机械打孔卡静默覆写 Diff、物理盲区脱机频道与单人跨轨对讲机搭档）
+  3. 《子夜四〇四：旧实验楼怪谈》（CoC 7e 校园微恐，4 名预设调查员，同学开黑首推）
+  4. 《青瓷雨夜：古镇当铺的第七口箱》（CoC 7e 1933 民国江南水乡民俗悬疑，算盘戏腔与死当秘辛）
+  5. 《云海方舟：风蚀浮空城遗迹》（D&D 5e 蒸汽魔导飞艇 × 古代云端浮空遗迹史诗轻冒险）
+  6. 《微光鼠堡：失落的橡果钟》（D&D 5e 治愈系微缩奇幻，致敬 *Mausritter* / *Humblewood*，零门槛轻冒险）
+  7. 《雾灯守望塔：1928 灰岬断联夜》（CoC 7e 暴风雨海岬孤岛灯塔，双线悬疑与停电摸黑探索）
+  8. 《雾港末班车：失踪的第七节车厢》（CoC 7e 暴风雪蒸汽列车悬疑）
+  9. 《星坠学院：失控的秘法钟楼》（D&D 5e 奇幻学院小队冒险）
+  10. 《布莱克伍德庄园的回声》（CoC 7e 维多利亚古宅调查）
+  11. 《灰岩哨站：哥布林遗迹》（D&D 5e 经典地城探索）
+- **12 套 2D 顶视战棋地图、事件溯源交互门与场景探索点**：
+  - 全 11 大官方世界与自由酒馆各配专属正顶视战图（支持 `.dd2vtt` 导入、RTS 框选批量走位、**「⚡ 一键部署本场战图」** 自动铺设光墙、门扇并放置我方调查员）；支持剧场公共投影端 `?display=1`。
+  - **事件溯源动态交互门（`TOGGLE_MAP_DOOR`）**：关闭/上锁门扇实时阻断 2D 动态视野射线，点击画布门扇或窄屏「门扇」控制条即可推开/关闭并触发低增益木门/锁舌音效；预置暗门表严格留在服务端按席位校验，关闭态暗门对访客与公共屏投影为匿名阻光墙体 `sec_wall_*`。
+  - **场景探索点 & 探索图联动**：全部 11 套题材主场景横幅支持点击可折叠「探索点」图钉直接填入行动或发起调查；探索地图支持信号盲区提示、一键勘察与一键切入 2D 战术图。
 - **情境智能新手引导 + 老手禅意模式无缝切换**：
   - 2×2 实时胜率建议卡自动联动右侧当前操作角色，按黑暗状态、伤势、未探房间、敌方目标、推理线索与 NPC 偏好技能（`最吃这套`）动态生成一键使用道具、迎击、交涉与推理卡；始终保留自由输入框、支持 **「换一批」**、**「台词起头」**、**「规则小抄」** 与 **「规则透视」**。
   - 支持三档阅读字号持久化、禅模式（`Z`）、数字选卡（`1`–`4`）、行动历史（`↑`/`↓`）、斜杠指令补全（`/`）、快捷键速查（`?`）、模组库分类筛选与搜索、时间线检索筛选；切换模式保留输入框草稿与当前阅读锚点。
 - **史诗动态氛围背景 + 柔化 Web Audio**：
-  - 内置按需懒加载的四层动态氛围背景（Ken Burns 缓慢推进主场景残影 + 10 大世界观专属天气粒子：江南微雨、云海流萤、暴雪飞絮、星屑秘法等 + 黑暗/战斗/张力实时响应）；支持 **「动态背景 / 静景」** 持久化开关，后台切页自动停帧，尊重系统 `prefers-reduced-motion` 并针对暗黑与羊皮纸双主题校准正文对比度（AAA 级 ≥ 15.9∶1）。
-  - 柔化离线 Web Audio 氛围音与桌内音效，支持总静音 + 氛围音/音效独立双滑杆。
-- **手机竖屏专项优化**：适配 `safe-area-inset` 与 `visualViewport` 软键盘高度、≥44px 触控热区、弹窗/抽屉互斥防死锁；2D 战术地图窄屏默认提供 **「精简站位 / 距离列表视图」**（支持方向键微调走位与实时测距），一键切回画布。
+  - 内置按需懒加载的三层式动态背景（Ken Burns 缓慢推进主场景残影 + 11 大世界观专属 Canvas 天气/暗涌微粒预设 + 状态暗角与 CRT 信号撕裂响应）；支持 **「电影完整 / 轻盈均衡 / 纯静态省电」** 与 **「动态背景 / 静景」** 持久化开关，后台切页自动停帧，尊重系统 `prefers-reduced-motion` 并校准双主题对比度（AAA 级 ≥ 14.15∶1）。
+  - 柔化离线 Web Audio 氛围音与桌内/门扇音效，支持总静音 + 氛围音/音效独立双滑杆。
+- **手机竖屏专项优化**：适配 `safe-area-inset` 与 `visualViewport` 软键盘高度、≥44px 触控热区、弹窗/抽屉互斥防死锁；2D 战术地图窄屏默认提供 **「精简站位 / 距离列表视图」**（支持方向键微调走位与门扇控制条），一键切回画布。
 - **完整玩法闭环、6 类神谕灵感与结团海报**：支持 22 种角色卡次数道具、12 套内置怪物图鉴、点选式 **「线索推理板」**（连锁推理解锁线索与非剧透疑点方向提示）、活态 NPC 好感与隐秘情报解锁、张力驱动的分支与暗签命运抉择、灵感取自 *Ironsworn* 的 **6 类「神谕灵感」**，以及 7 枚零重复桌游荣誉勋章与 1080px Canvas 典藏高光海报（无剧透 PNG 导出）。
 
 ### 5. 模组工坊、战报与 `.trpgarchive` 完整归档
@@ -191,10 +208,10 @@ flowchart LR
 # 1. 安装依赖（可选：参考 .env.example 配置端口、数据库路径与限流参数）
 pnpm install --frozen-lockfile
 
-# 2. 一键串行全检（core 构建 → 全仓类型检查 → 170 项单测与集成测试 → 生产构建）
+# 2. 一键串行全检（core 构建 → 全仓类型检查 → 234 项单测与集成测试 → 生产构建）
 pnpm verify
 
-# 3. 500 局确定性自动化试玩压测
+# 3. 确定性自动化试玩压测（默认 500 局；可用 --sessions 300 抽检）
 pnpm playtest:sim
 
 # 4. 开发模式（服务端 :3456 + Vite 前端 :5173）
@@ -212,9 +229,9 @@ pnpm --filter @tavern/desktop tauri build --config src-tauri/tauri.release.conf.
 
 ## 质量保障与实测状态
 
-- **自动化测试**：170/170 单测与集成测试通过（Core 94 + Server 76，零跳过），覆盖确定性重放、战争迷雾隔离、断线补拉、幂等、存档迁移与角色权限边界。
-- **500 局自动化试玩**：10 套官方剧本各 50 局（8,532 指令 / 4,500 次掷骰），崩溃、软锁、泄密、重复勋章与失败无后续均为 0。
-- **多端浏览器回归**：6 套 Edge Playwright 回归覆盖 `1280×800`、`1024×768`、`375×812`、`390×844` 及 `430px` 短屏视口，控制台错误、HTTP 404 与横向溢出均为 0。详见 [v2.1 终审实测报告](./EVALUATION_REPORT_V21.md)。
+- **自动化测试**：**234/234** 单测与集成测试通过（Core 24 文件 **124 项** + Server 23 文件 **110 项**，零跳过），覆盖确定性重放、战争迷雾隔离、双轨切片与盲区、交互门权限矩阵与服务端暗门隔离、WS 断线补拉、幂等与存档恢复。
+- **自动化试玩压测**：`300/300` 局内置剧本与教学本压测（5,168 条指令 / 2,700 次掷骰），崩溃、软锁、泄密、重复奖章局与失败无后续均为 0。
+- **多端浏览器回归**：**8/8** 套 Edge Playwright 回归（`check-mobile`、`check-beginner-journey`、`check-v20-ui`、`check-v21-ui`、`check-ux-audit`、`check-v22-ui`、`check-orpheus-e2e`、`check-v24-maps-interactions`）覆盖 `1280×800`、`1024×768`、`390×844`、`375×812` 及 `430px` 短屏视口，主包 `332.22 kB`（0 Vite 告警，0 `zod` 残留），控制台错误、HTTP 404 与横向溢出均为 0。详见 [v2.3 审计报告](./EVALUATION_REPORT_V23.md) 与 [v2.4 审计报告](./EVALUATION_REPORT_V24.md)。
 
 ---
 
