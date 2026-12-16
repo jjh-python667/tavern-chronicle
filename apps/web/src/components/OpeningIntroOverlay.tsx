@@ -37,71 +37,71 @@ interface IntroThemeSpec {
 const INTRO_THEMES: Record<OpeningIntroStyle, IntroThemeSpec> = {
   astrolabe: {
     id: 'astrolabe',
-    label: '星盘鎏金',
-    shortLabel: '星盘',
-    eyebrow: 'DETERMINISTIC TABLETOP CHRONICLE',
-    motto: '骰落定局 · 雾里见真 · 三十重异境待启',
-    acts: ['I. 星盘启封', 'II. 命运落骰', 'III. 编年史题铭', 'IV. 帷幕轻启'],
-    baseHex: '#070910',
+    label: '烛影鎏金',
+    shortLabel: '鎏金',
+    eyebrow: 'GRAND TABLETOP CHRONICLE · EDITION III',
+    motto: '炉火映骰 · 雾里见真 · 十一卷长篇异境待启',
+    acts: ['I. 铜盘启封', 'II. 烛火落骰', 'III. 编年史题铭', 'IV. 帷幕轻启'],
+    baseHex: '#120b06',
     backdropCss:
-      'radial-gradient(ellipse 68% 54% at 50% 44%, rgba(226, 171, 83, 0.24) 0%, rgba(16, 21, 35, 0.92) 48%, #06080f 100%)',
+      'radial-gradient(ellipse 74% 58% at 50% 42%, rgba(238, 179, 78, 0.34) 0%, rgba(56, 30, 14, 0.90) 46%, #100905 100%)',
     haloCss:
-      'radial-gradient(circle, rgba(245, 198, 108, 0.42) 0%, rgba(217, 152, 56, 0.14) 44%, transparent 72%)',
-    accentHex: '#e2ab53',
-    secondaryHex: '#f8e2b2',
-    titleGradient: 'linear-gradient(180deg, #fff8e6 0%, #f1c875 48%, #c98a32 100%)',
-    lineGradient: 'from-transparent via-amber-300/90 to-transparent',
-    ringColor: 'rgba(235, 186, 98, 0.62)',
-    ringSecondary: 'rgba(248, 226, 178, 0.34)',
-    particleColors: ['#f8dfa4', '#e2ab53', '#fff4d6', '#b88234'],
+      'radial-gradient(circle, rgba(251, 206, 114, 0.52) 0%, rgba(217, 142, 48, 0.18) 46%, transparent 74%)',
+    accentHex: '#efb857',
+    secondaryHex: '#fff0c7',
+    titleGradient: 'linear-gradient(180deg, #fffdf5 0%, #f6d180 46%, #c88228 100%)',
+    lineGradient: 'from-transparent via-amber-300/95 to-transparent',
+    ringColor: 'rgba(243, 192, 102, 0.72)',
+    ringSecondary: 'rgba(255, 232, 182, 0.38)',
+    particleColors: ['#fff2cc', '#f3b954', '#ffd88a', '#d98332'],
     particleMotion: 'orbit',
-    chordHz: [146.83, 220.0, 293.66, 369.99, 587.33],
+    chordHz: [146.83, 220.0, 293.66, 369.99, 440.0, 587.33],
     icon: Sparkles
   },
   eldritch: {
     id: 'eldritch',
-    label: '诡雾灯塔',
-    shortLabel: '诡雾',
-    eyebrow: 'CALL OF THE FOG · INVESTIGATION ARCHIVE',
-    motto: '理性如烛 · 迷雾深处 · 聆听不可名状之低语',
-    acts: ['I. 潮雾聚拢', 'II. 孤灯破夜', 'III. 诡秘档案', 'IV. 踏入迷雾'],
-    baseHex: '#050911',
+    label: '海雾煤灯',
+    shortLabel: '海雾',
+    eyebrow: 'GASLAMP & ABYSS · INVESTIGATION ARCHIVE',
+    motto: '提灯破雾 · 理性如烛 · 聆听潮汐尽头的低语',
+    acts: ['I. 海雾聚拢', 'II. 铜灯破夜', 'III. 秘辛档案', 'IV. 踏入迷雾'],
+    baseHex: '#0b100e',
     backdropCss:
-      'radial-gradient(ellipse 68% 54% at 50% 43%, rgba(56, 189, 248, 0.22) 0%, rgba(22, 20, 44, 0.92) 44%, #050911 100%)',
+      'radial-gradient(ellipse 70% 56% at 50% 43%, rgba(64, 186, 168, 0.24) 0%, rgba(26, 38, 34, 0.92) 46%, #090d0c 100%)',
     haloCss:
-      'radial-gradient(circle, rgba(94, 234, 212, 0.34) 0%, rgba(167, 139, 250, 0.16) 46%, transparent 72%)',
-    accentHex: '#67e8f9',
-    secondaryHex: '#c4b5fd',
-    titleGradient: 'linear-gradient(180deg, #ecfeff 0%, #99f6e4 46%, #a78bfa 100%)',
-    lineGradient: 'from-transparent via-cyan-300/85 to-transparent',
-    ringColor: 'rgba(103, 232, 249, 0.56)',
-    ringSecondary: 'rgba(196, 181, 253, 0.38)',
-    particleColors: ['#a5f3fc', '#c4b5fd', '#5eead4', '#94a3b8'],
+      'radial-gradient(circle, rgba(234, 188, 104, 0.36) 0%, rgba(74, 186, 166, 0.18) 48%, transparent 74%)',
+    accentHex: '#6ee7b7',
+    secondaryHex: '#fde68a',
+    titleGradient: 'linear-gradient(180deg, #f5fff8 0%, #a7f3d0 46%, #d4a857 100%)',
+    lineGradient: 'from-transparent via-emerald-300/85 to-transparent',
+    ringColor: 'rgba(110, 231, 183, 0.56)',
+    ringSecondary: 'rgba(253, 230, 138, 0.40)',
+    particleColors: ['#fde68a', '#6ee7b7', '#a7f3d0', '#d4a857'],
     particleMotion: 'mist',
-    chordHz: [146.83, 220.0, 261.63, 329.63, 523.25],
+    chordHz: [146.83, 220.0, 261.63, 329.63, 440.0, 523.25],
     icon: MoonStar
   },
   ember: {
     id: 'ember',
-    label: '炉火远征',
+    label: '绯红炉火',
     shortLabel: '炉火',
-    eyebrow: 'CHRONICLE OF HEROES · REALM FORGED',
-    motto: '剑锋所指 · 契约长燃 · 于未知疆域铭刻传说',
-    acts: ['I. 炉火初燃', 'II. 徽记铸成', 'III. 英雄启程', 'IV. 推门入局'],
-    baseHex: '#0b0605',
+    eyebrow: 'CHRONICLE OF HEROES · HEARTH FORGED',
+    motto: '炉火长燃 · 契约铭心 · 与同桌挚友共铸传说',
+    acts: ['I. 炉火初燃', 'II. 纹章铸成', 'III. 英雄启程', 'IV. 推门入局'],
+    baseHex: '#130805',
     backdropCss:
-      'radial-gradient(ellipse 68% 54% at 50% 46%, rgba(249, 115, 22, 0.28) 0%, rgba(34, 15, 9, 0.92) 46%, #0a0605 100%)',
+      'radial-gradient(ellipse 72% 56% at 50% 46%, rgba(249, 115, 22, 0.32) 0%, rgba(56, 18, 11, 0.92) 48%, #100604 100%)',
     haloCss:
-      'radial-gradient(circle, rgba(251, 146, 60, 0.44) 0%, rgba(239, 68, 68, 0.18) 46%, transparent 74%)',
+      'radial-gradient(circle, rgba(251, 146, 60, 0.50) 0%, rgba(220, 38, 38, 0.22) 46%, transparent 74%)',
     accentHex: '#fb923c',
-    secondaryHex: '#fde68a',
+    secondaryHex: '#fef08a',
     titleGradient: 'linear-gradient(180deg, #fffbeb 0%, #fcd34d 45%, #ea580c 100%)',
-    lineGradient: 'from-transparent via-orange-400/90 to-transparent',
-    ringColor: 'rgba(251, 146, 60, 0.62)',
-    ringSecondary: 'rgba(253, 224, 71, 0.36)',
+    lineGradient: 'from-transparent via-orange-400/95 to-transparent',
+    ringColor: 'rgba(251, 146, 60, 0.68)',
+    ringSecondary: 'rgba(254, 240, 138, 0.40)',
     particleColors: ['#fef08a', '#fb923c', '#f87171', '#fdba74'],
     particleMotion: 'rise',
-    chordHz: [130.81, 196.0, 261.63, 392.0, 587.33],
+    chordHz: [130.81, 196.0, 261.63, 329.63, 392.0, 587.33],
     icon: Flame
   }
 };
@@ -157,24 +157,37 @@ function playOpeningChime(spec: IntroThemeSpec, allowCreateContext: boolean): bo
     filter.connect(master);
     master.connect(ctx.destination);
 
+    // Warm orchestral cello fifth sub-drone + gilded harp arpeggio
+    const subOsc = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    subOsc.type = 'sawtooth';
+    subOsc.frequency.setValueAtTime(spec.chordHz[0] * 0.5, now);
+    subGain.gain.setValueAtTime(0.0001, now);
+    subGain.gain.linearRampToValueAtTime(0.18, now + 0.35);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.65);
+    subOsc.connect(subGain);
+    subGain.connect(filter);
+    subOsc.start(now);
+    subOsc.stop(now + 2.7);
+
     spec.chordHz.forEach((hz, index) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      const startAt = now + index * 0.11;
-      const dur = 1.95 - index * 0.14;
-      const peak = index === 0 ? 0.42 : index === spec.chordHz.length - 1 ? 0.22 : 0.30;
+      const startAt = now + index * 0.105;
+      const dur = 2.1 - index * 0.12;
+      const peak = index === 0 ? 0.38 : index === spec.chordHz.length - 1 ? 0.24 : 0.28;
 
       osc.type = index % 2 === 0 ? 'sine' : 'triangle';
       osc.frequency.setValueAtTime(hz, startAt);
 
       gain.gain.setValueAtTime(0.0001, startAt);
-      gain.gain.linearRampToValueAtTime(peak, startAt + 0.09);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + Math.max(0.6, dur));
+      gain.gain.linearRampToValueAtTime(peak, startAt + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + Math.max(0.65, dur));
 
       osc.connect(gain);
       gain.connect(filter);
       osc.start(startAt);
-      osc.stop(startAt + Math.max(0.65, dur + 0.05));
+      osc.stop(startAt + Math.max(0.7, dur + 0.06));
     });
     return true;
   } catch {
@@ -567,6 +580,17 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
         />
       )}
 
+      {/* Volumetric warm golden sun-rays radiating behind centerpiece */}
+      {!reducedMotion && (
+        <div
+          aria-hidden="true"
+          className="intro-sun-rays pointer-events-none absolute inset-[-20%] opacity-45"
+          style={{
+            background: `repeating-conic-gradient(from 0deg at 50% 45%, transparent 0deg 14deg, ${spec.accentHex}18 14deg 21deg, transparent 21deg 36deg)`
+          }}
+        />
+      )}
+
       {/* Eldritch rotating lighthouse beam accent */}
       {styleId === 'eldritch' && !reducedMotion && (
         <div
@@ -584,16 +608,16 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
         />
       )}
 
-      {/* Theatrical top & bottom velvet letterbox curtains */}
+      {/* Theatrical top & bottom warm velvet letterbox curtains with double gilded trim */}
       <div
         aria-hidden="true"
-        className={`intro-curtain-top fixed top-0 inset-x-0 h-[7.5vh] max-h-14 bg-[#05070c]/95 border-b border-amber-200/15 transition-transform duration-500 ease-out ${
+        className={`intro-curtain-top fixed top-0 inset-x-0 h-[7.5vh] max-h-14 bg-[#140a05]/95 border-b border-amber-300/30 shadow-[0_6px_28px_rgba(0,0,0,0.65)] transition-transform duration-500 ease-out ${
           exiting ? '-translate-y-full' : 'translate-y-0'
         }`}
       />
       <div
         aria-hidden="true"
-        className={`intro-curtain-bottom fixed bottom-0 inset-x-0 h-[7.5vh] max-h-14 bg-[#05070c]/95 border-t border-amber-200/15 transition-transform duration-500 ease-out ${
+        className={`intro-curtain-bottom fixed bottom-0 inset-x-0 h-[7.5vh] max-h-14 bg-[#140a05]/95 border-t border-amber-300/30 shadow-[0_-6px_28px_rgba(0,0,0,0.65)] transition-transform duration-500 ease-out ${
           exiting ? 'translate-y-full' : 'translate-y-0'
         }`}
       />
@@ -755,7 +779,7 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
               background: `linear-gradient(135deg, ${spec.secondaryHex}, ${spec.accentHex}, rgba(255,255,255,0.22))`
             }}
           >
-            <div className="relative w-full h-full rounded-[22px] overflow-hidden bg-[#0a0e18] ring-1 ring-black/60">
+            <div className="relative w-full h-full rounded-[22px] overflow-hidden bg-[#1a1008] ring-1 ring-amber-200/30">
               <img
                 src={APP_ICON_URL}
                 alt="跑团编年史徽标"
@@ -801,15 +825,15 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
         </p>
 
         {/* Engraved Craft Pills */}
-        <div className="intro-badges-in mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-[11px] text-amber-100/85">
-          <span className="rounded-full border border-white/15 bg-white/[0.06] backdrop-blur-sm px-3 py-1 tracking-wide">
-            CoC 7e × D&amp;D 5e
+        <div className="intro-badges-in mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-[11px] text-amber-100/90">
+          <span className="rounded-full border border-amber-300/25 bg-amber-950/35 backdrop-blur-sm px-3 py-1 tracking-wide">
+            AI 实时分支选项
           </span>
-          <span className="rounded-full border border-white/15 bg-white/[0.06] backdrop-blur-sm px-3 py-1 tracking-wide">
-            30 套内置世界
+          <span className="rounded-full border border-amber-300/25 bg-amber-950/35 backdrop-blur-sm px-3 py-1 tracking-wide">
+            11 卷典藏剧本 · 12 副精绘战图
           </span>
-          <span className="rounded-full border border-white/15 bg-white/[0.06] backdrop-blur-sm px-3 py-1 tracking-wide">
-            34 幅手绘原画
+          <span className="rounded-full border border-amber-300/25 bg-amber-950/35 backdrop-blur-sm px-3 py-1 tracking-wide">
+            134 幅铜版原画 · 桌边互动
           </span>
         </div>
       </div>

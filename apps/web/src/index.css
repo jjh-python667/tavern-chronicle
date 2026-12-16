@@ -2,6 +2,27 @@
 
 :root,
 html[data-theme="dark"] {
+  --bg-app: #130d09;
+  --bg-panel: #1b140e;
+  --bg-elevated: #261c14;
+  --bg-input: #16100b;
+  --border: #3c2d20;
+  --border-strong: #5a4430;
+  --text-main: #f7efe2;
+  --text-muted: #c2ae95;
+  --accent: #eab354;
+  --accent-fg: #1b1208;
+  --accent-soft: rgba(234, 179, 84, 0.17);
+  --success: #52d681;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --info: #7ab8f5;
+  --scene-accent: #eab354;
+  --scene-glow: rgba(234, 179, 84, 0.26);
+  --scene-tint: rgba(48, 28, 12, 0.30);
+}
+
+html[data-theme="dark"][data-dark-tone="obsidian"] {
   --bg-app: #0c0e13;
   --bg-panel: #12151c;
   --bg-elevated: #191d26;
@@ -13,34 +34,30 @@ html[data-theme="dark"] {
   --accent: #e2ab53;
   --accent-fg: #15110a;
   --accent-soft: rgba(226, 171, 83, 0.14);
-  --success: #4ade80;
-  --warning: #fbbf24;
-  --danger: #f87171;
-  --info: #60a5fa;
   --scene-accent: #e2ab53;
   --scene-glow: rgba(226, 171, 83, 0.20);
   --scene-tint: rgba(16, 20, 30, 0.24);
 }
 
 html[data-theme="light"] {
-  --bg-app: #f6f3ec;
-  --bg-panel: #ffffff;
-  --bg-elevated: #efeae0;
-  --bg-input: #ffffff;
-  --border: #ddd5c5;
-  --border-strong: #c2b69e;
-  --text-main: #1f1c18;
-  --text-muted: #685e52;
-  --accent: #9f671e;
+  --bg-app: #f7f1e4;
+  --bg-panel: #fdfaf3;
+  --bg-elevated: #efe6d4;
+  --bg-input: #fffdf8;
+  --border: #dcd0b8;
+  --border-strong: #bfa989;
+  --text-main: #221a12;
+  --text-muted: #665848;
+  --accent: #9c5f18;
   --accent-fg: #fffaf2;
-  --accent-soft: rgba(159, 103, 30, 0.12);
+  --accent-soft: rgba(156, 95, 24, 0.13);
   --success: #15803d;
   --warning: #b45309;
   --danger: #b91c1c;
   --info: #1d4ed8;
-  --scene-accent: #9f671e;
-  --scene-glow: rgba(159, 103, 30, 0.14);
-  --scene-tint: rgba(180, 122, 46, 0.08);
+  --scene-accent: #9c5f18;
+  --scene-glow: rgba(156, 95, 24, 0.16);
+  --scene-tint: rgba(186, 124, 46, 0.10);
 }
 
 html,
@@ -598,7 +615,7 @@ form:not(:focus-within) > .command-menu { display: none; }
   .desk-loading { grid-template-columns: 1fr 2.5fr 1fr; }
   .desk-loading > div:not(:nth-child(2)) { display: block; }
 }
-.desk-overlay { background: rgb(7 10 16 / .62); backdrop-filter: blur(7px); }
+.desk-overlay { background: rgb(18 11 6 / .70); backdrop-filter: blur(8px); }
 .desk-overlay > div { max-height: min(92dvh, calc(var(--app-vvh,100dvh) - 1.5rem)); }
 .desk-overlay > div > :first-child { position: sticky; top: 0; z-index: 2; flex-shrink: 0; }
 .desk-actions { position: sticky; bottom: -1.25rem; padding-block: .8rem; background: var(--bg-panel); z-index: 2; }
@@ -883,7 +900,40 @@ html[data-motion-quality="static"] :is(.choice-card-lift, .epic-bg-ken-burns, .e
   will-change: transform;
 }
 .intro-light-sweep {
-  background: linear-gradient(90deg, transparent, rgba(255, 240, 200, 0.28), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 232, 176, 0.34), transparent);
   animation: introLightSweep 3.2s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both;
   will-change: transform, opacity;
+}
+
+/* v3.0 AAA Warm Hearth Volumetric Rays, Brass Card Flip & Live AI Choice Shimmer */
+@keyframes introSunRays {
+  0% { transform: rotate(0deg) scale(1); opacity: 0.34; }
+  50% { transform: rotate(18deg) scale(1.06); opacity: 0.56; }
+  100% { transform: rotate(36deg) scale(1); opacity: 0.34; }
+}
+.intro-sun-rays {
+  animation: introSunRays 18s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+@keyframes stageHearthBreath {
+  0%, 100% { opacity: 0.52; transform: scale(1); }
+  50% { opacity: 0.84; transform: scale(1.04); }
+}
+.stage-hearth-glow {
+  animation: stageHearthBreath 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.brass-card-scene { perspective: 1000px; }
+.brass-card-inner {
+  transform-style: preserve-3d;
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.brass-card-inner[data-flipped="true"] { transform: rotateY(180deg); }
+.brass-card-face { backface-visibility: hidden; }
+.brass-card-back { transform: rotateY(180deg); }
+.ai-choice-card {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 26%, transparent), 0 4px 16px rgba(0, 0, 0, 0.16);
+}
+html[data-motion-quality="static"] :is(.intro-sun-rays, .stage-hearth-glow) {
+  animation: none !important;
 }

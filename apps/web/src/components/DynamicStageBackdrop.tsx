@@ -516,12 +516,12 @@ export default function DynamicStageBackdrop({
   }, [caps.canvasEnabled, caps.maxDpr, caps.maxParticles, preset, isLight, isDarkScene, inCombat, intensityMul, blindZoneOffline]);
 
   const layer1Opacity = isDarkScene
-    ? 'opacity-[0.06]'
+    ? 'opacity-[0.11]'
     : isLight
-      ? 'opacity-[0.08]'
+      ? 'opacity-[0.13]'
       : bgSettings.intensity === 'vivid'
-        ? 'opacity-[0.23]'
-        : 'opacity-[0.18]';
+        ? 'opacity-[0.36]'
+        : 'opacity-[0.28]';
 
   return (
     <div
@@ -553,7 +553,7 @@ export default function DynamicStageBackdrop({
         )}
 
         <div
-          className={`w-full h-full blur-[20px] saturate-[1.06] ${
+          className={`w-full h-full ${isLight ? 'blur-[12px] saturate-[1.08]' : 'blur-[8px] saturate-[1.18] contrast-[1.06]'} ${
             caps.kenBurnsEnabled ? 'epic-bg-ken-burns' : 'scale-105'
           }`}
         >
@@ -610,15 +610,25 @@ export default function DynamicStageBackdrop({
             />
           )}
           <div
+            className={`stage-hearth-glow absolute -inset-10 pointer-events-none ${
+              isLight ? 'opacity-25' : 'opacity-65'
+            }`}
+            style={{
+              background: isLight
+                ? 'radial-gradient(ellipse 72% 48% at 50% 0%, rgba(217, 152, 56, 0.14), transparent 72%)'
+                : 'radial-gradient(ellipse 68% 44% at 50% -6%, rgba(234, 179, 84, 0.22), transparent 68%), radial-gradient(ellipse 56% 40% at 88% 92%, rgba(217, 119, 6, 0.14), transparent 72%)'
+            }}
+          />
+          <div
             className={`epic-aurora-drift absolute -inset-12 transition-opacity duration-700 ${
-              isLight ? 'opacity-32' : 'opacity-62'
+              isLight ? 'opacity-36' : 'opacity-72'
             }`}
             style={{
               background: inCombat
-                ? 'radial-gradient(ellipse 65% 45% at 22% 18%, rgba(220, 68, 55, 0.16), transparent 70%), radial-gradient(ellipse 55% 45% at 82% 82%, rgba(217, 119, 6, 0.12), transparent 72%)'
+                ? 'radial-gradient(ellipse 65% 45% at 22% 18%, rgba(220, 68, 55, 0.18), transparent 70%), radial-gradient(ellipse 55% 45% at 82% 82%, rgba(217, 119, 6, 0.14), transparent 72%)'
                 : omenTension >= 4
-                  ? 'radial-gradient(ellipse 65% 45% at 75% 15%, rgba(167, 139, 250, 0.17), transparent 70%), radial-gradient(ellipse 55% 45% at 20% 80%, rgba(244, 63, 94, 0.1), transparent 72%)'
-                  : 'radial-gradient(ellipse 68% 45% at 50% 8%, var(--scene-glow, color-mix(in srgb, var(--accent) 16%, transparent)), transparent 74%)'
+                  ? 'radial-gradient(ellipse 65% 45% at 75% 15%, rgba(167, 139, 250, 0.19), transparent 70%), radial-gradient(ellipse 55% 45% at 20% 80%, rgba(244, 63, 94, 0.12), transparent 72%)'
+                  : 'radial-gradient(ellipse 70% 48% at 50% 8%, var(--scene-glow, color-mix(in srgb, var(--accent) 22%, transparent)), transparent 74%)'
             }}
           />
         </>
@@ -642,8 +652,8 @@ export default function DynamicStageBackdrop({
               : inCombat
                 ? 'radial-gradient(ellipse 72% 66% at 50% 48%, transparent 54%, rgba(185, 28, 28, 0.15) 100%)'
                 : isLight
-                  ? 'radial-gradient(ellipse 78% 74% at 50% 46%, rgba(246, 243, 236, 0.18) 54%, rgba(104, 70, 36, 0.09) 100%)'
-                  : 'radial-gradient(ellipse 76% 72% at 50% 46%, rgba(12, 14, 19, 0.12) 54%, rgba(5, 8, 16, 0.48) 100%)'
+                  ? 'radial-gradient(ellipse 78% 74% at 50% 46%, rgba(247, 241, 228, 0.22) 52%, rgba(124, 78, 34, 0.11) 100%)'
+                  : 'radial-gradient(ellipse 76% 72% at 50% 46%, rgba(19, 13, 9, 0.18) 50%, rgba(11, 7, 4, 0.62) 100%)'
         }}
       />
 

@@ -169,10 +169,10 @@ export function WelcomeHallModal({
         <div className="relative overflow-hidden px-5 sm:px-6 pt-2 pb-1.5 border-b border-[var(--border)] bg-gradient-to-br from-[var(--accent-soft)] via-[var(--bg-panel)] to-[var(--bg-elevated)] shrink-0">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-8 opacity-45 epic-aurora-drift"
+            className="pointer-events-none absolute -inset-8 opacity-55 epic-aurora-drift"
             style={{
               background:
-                'radial-gradient(ellipse 55% 60% at 18% 20%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 72%), radial-gradient(ellipse 48% 55% at 86% 78%, rgba(251, 191, 36, 0.14), transparent 70%)'
+                'radial-gradient(ellipse 58% 64% at 16% 18%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 72%), radial-gradient(ellipse 52% 58% at 86% 78%, rgba(245, 158, 11, 0.18), transparent 70%)'
             }}
           />
           <button
@@ -185,7 +185,7 @@ export function WelcomeHallModal({
           </button>
 
           <div className="flex items-start gap-3 sm:gap-4 pr-8">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl overflow-hidden border border-[var(--accent)]/45 bg-[#0f172a] shadow-md shrink-0 mt-0.5">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl overflow-hidden border border-[var(--accent)]/55 bg-[#1b1108] shadow-md shrink-0 mt-0.5">
               <img
                 src={APP_ICON_URL}
                 alt="跑团编年史图标"
