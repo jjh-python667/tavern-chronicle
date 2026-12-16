@@ -125,7 +125,7 @@
 |官方海报、主场景|22|0|[原画清单](apps/web/src/utils/artworkManifest.ts)|
 |战术战图|12|0|[战图预设](apps/web/src/utils/battlemapPresets.ts)|
 |调查员|36（14 既有 + 22 Batch 6 满覆实绘）|0|[portraits](apps/web/public/assets/artwork/portraits/slots.txt)|
-|怪物志|11（Batch 6 第 3 波实绘）|1（`dnd_clockwork_sentinel` 待第 4 波补齐）|[bestiary](apps/web/public/assets/artwork/bestiary/slots.txt)|
+|怪物志|12（Batch 6 第 3–4 波实绘）|0|[bestiary](apps/web/public/assets/artwork/bestiary/slots.txt)|
 |道具图鉴|0|22|[gear](apps/web/public/assets/artwork/gear/slots.txt)|
 |物证样本|0|9|[handouts](apps/web/public/assets/artwork/handouts/slots.txt)|
 |人物志|0|21|[npcs](apps/web/public/assets/artwork/npcs/slots.txt)|
@@ -143,9 +143,9 @@
 
 ---
 
-## Batch 6（第 1–3 波 · 22/22 调查员满覆 + 11/12 怪物志 AI 手绘水彩实绘 · WebP + JPEG）
+## Batch 6（第 1–4 波 · 22/22 调查员满覆 + 12/12 怪物志 AI 手绘水彩实绘 · WebP + JPEG）
 
-> 沿用复古水彩铜版墨线画风与 Sharp 编码（调查员 `384×384`、怪物志 `512×512`，WebP 质量 82 + JPEG 质量 84）；经 `/api/artwork-slots` 自动发现激活，失败按 `WebP → JPEG → 铜版 SVG` 逐级回退。第 3 波已实现 **36/36** 全部调查员立绘位图满覆及 **11/12** 怪物志实绘（余 1 项 `dnd_clockwork_sentinel` 将于第 4 波配额重置后补齐）。
+> 沿用复古水彩铜版墨线画风与 Sharp 编码（调查员 `384×384`、怪物志 `512×512`，WebP 质量 82 + JPEG 质量 84）；经 `/api/artwork-slots` 自动发现激活，失败按 `WebP → JPEG → 铜版 SVG` 逐级回退。第 4 波完成 Batch 6 **34/34**，调查员合计 **36/36**，怪物志 **12/12**。
 
 ### 调查员立绘（22/22 满覆 · `384×384` WebP + JPEG）
 
@@ -174,7 +174,7 @@
 | `pc_21` | `portraits/pc_21.{webp,jpg}` | 384×384 | 35.9 / 34.9 KiB | 纪未明 · 《零秒乘客：俄耳甫斯号》（第 1 波） |
 | `shenyan_orpheus` | `portraits/shenyan_orpheus.{webp,jpg}` | 384×384 | 38.5 / 37.6 KiB | 沈砚（邮轮法医版）· 《零秒乘客：俄耳甫斯号》（第 1 波） |
 
-### 怪物志卡面（11/12 实绘 · `512×512` WebP + JPEG）
+### 怪物志卡面（12/12 实绘 · `512×512` WebP + JPEG）
 
 | 槽位 ID | 文件路径（相对 `apps/web/public/assets/artwork/`） | 分辨率 | 体积（WebP / JPEG） | 对应生物 |
 |---|---|---:|---:|---|
@@ -189,4 +189,12 @@
 | `dnd_shadow_wolf` | `bestiary/dnd_shadow_wolf.{webp,jpg}` | 512×512 | 75.6 / 67.5 KiB | 暗影幼狼（第 3 波） |
 | `dnd_arcane_construct` | `bestiary/dnd_arcane_construct.{webp,jpg}` | 512×512 | 73.2 / 70.7 KiB | 失控秘法构装体（第 3 波） |
 | `dnd_cloud_raider` | `bestiary/dnd_cloud_raider.{webp,jpg}` | 512×512 | 69.7 / 66.9 KiB | 云盗滑翔斥候（第 3 波） |
-| `dnd_clockwork_sentinel` | `—` | — | 铜版 SVG 兜底 | 古城发条守望偶（第 4 波待补） |
+| `dnd_clockwork_sentinel` | `bestiary/dnd_clockwork_sentinel.{webp,jpg}` | 512×512 | 82.2 / 87.7 KiB | 古城发条守望偶（第 4 波） |
+
+<details><summary>守望偶生成记录（内置 imagegen，Sharp 缩放编码）</summary>
+
+1:1 正方形原创奇幻怪物志插画《古城发条守望偶》。夕阳照在云海上空的大理石观象台，古代青铜发条守望偶居中持一柄长戟静立，周身青铜绿锈和精密齿轮、黄铜铆钉，肩背一座醒目的四叶风车，面甲细缝中有温暖琥珀微光。黄昏的金色边光，远景淡淡的希腊式圆柱、星象环和云海。中近景从大腿上部至头顶，风车和头盔上方留足天空，面容在圆形裁剪内清晰。细腻的古典欧洲铜版蚀刻墨线、手工交叉排线和低饱和透明水彩，复古颗粒纸纹，深青铜与淡金赭石层次。满版单幅图像，无白边、画框、文字、数字、符号、水印或 UI。
+
+编辑已生成的正方形原画。唯一的修正是把四个纯白角落全部用连贯的绘画补满。取消圆形裁切。将天空、晚霞、云海和建筑自然向外延展，一直到正方形每个边缘与每一个角的最后一个像素；左上角与右上角必须是紫灰色黄昏天空，左下角是大理石建筑，右下角是粉金色云海。保持古城发条守望偶、头顶的留白距离、四叶风车、戟、铜版蚀刻淡彩笔触。输出1:1满版方图，无白色留边，无边框，无文字，无水印。
+
+</details>
