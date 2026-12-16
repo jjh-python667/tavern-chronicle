@@ -198,3 +198,22 @@
 编辑已生成的正方形原画。唯一的修正是把四个纯白角落全部用连贯的绘画补满。取消圆形裁切。将天空、晚霞、云海和建筑自然向外延展，一直到正方形每个边缘与每一个角的最后一个像素；左上角与右上角必须是紫灰色黄昏天空，左下角是大理石建筑，右下角是粉金色云海。保持古城发条守望偶、头顶的留白距离、四叶风车、戟、铜版蚀刻淡彩笔触。输出1:1满版方图，无白色留边，无边框，无文字，无水印。
 
 </details>
+
+## v2.0.0 · AI 旗舰剧场
+
+[槽位与字节数](apps/web/public/assets/artwork/flagships/slots.txt) · [矢量兜底](apps/web/src/art/flagships.ts)
+
+两张封面均为 1200×675，八位人物均为 384×384。Sharp 从原画居中裁切，先读 WebP（质量 82），解码失败改读 JPEG（84），最后显示内联 SVG。拍品海报使用项目提供的晚宴原画，其余九幅为本轮 AI 独立生成的位图。SVG 只用于兜底。
+
+| 槽位 | WebP 字节 | JPEG 字节 | SVG |
+| --- | ---: | ---: | --- |
+| [poster-thirteenth-lot](apps/web/public/assets/artwork/flagships/poster-thirteenth-lot.webp) | 139364 | [189348](apps/web/public/assets/artwork/flagships/poster-thirteenth-lot.jpg) | 已接入 |
+| [poster-platform-four](apps/web/public/assets/artwork/flagships/poster-platform-four.webp) | 108536 | [155815](apps/web/public/assets/artwork/flagships/poster-platform-four.jpg) | 已接入 |
+| [npc-victor](apps/web/public/assets/artwork/flagships/npc-victor.webp) | 28584 | [36354](apps/web/public/assets/artwork/flagships/npc-victor.jpg) | 已接入 |
+| [npc-clara](apps/web/public/assets/artwork/flagships/npc-clara.webp) | 26848 | [34738](apps/web/public/assets/artwork/flagships/npc-clara.jpg) | 已接入 |
+| [npc-heinrich](apps/web/public/assets/artwork/flagships/npc-heinrich.webp) | 30034 | [36509](apps/web/public/assets/artwork/flagships/npc-heinrich.jpg) | 已接入 |
+| [npc-oliver](apps/web/public/assets/artwork/flagships/npc-oliver.webp) | 23708 | [31816](apps/web/public/assets/artwork/flagships/npc-oliver.jpg) | 已接入 |
+| [npc-margaret](apps/web/public/assets/artwork/flagships/npc-margaret.webp) | 31552 | [38418](apps/web/public/assets/artwork/flagships/npc-margaret.jpg) | 已接入 |
+| [npc-chen-guodong](apps/web/public/assets/artwork/flagships/npc-chen-guodong.webp) | 23550 | [31857](apps/web/public/assets/artwork/flagships/npc-chen-guodong.jpg) | 已接入 |
+| [npc-zhou-wan](apps/web/public/assets/artwork/flagships/npc-zhou-wan.webp) | 25630 | [33459](apps/web/public/assets/artwork/flagships/npc-zhou-wan.jpg) | 已接入 |
+| [npc-xu-ming](apps/web/public/assets/artwork/flagships/npc-xu-ming.webp) | 21140 | [29635](apps/web/public/assets/artwork/flagships/npc-xu-ming.jpg) | 已接入 |

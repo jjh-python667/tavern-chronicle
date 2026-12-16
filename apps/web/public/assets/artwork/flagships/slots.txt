@@ -1,0 +1,11 @@
+# WebP (82) -> JPEG (84) -> SVG / apps/web/src/art/flagships.ts
+poster-thirteenth-lot 1200x675 webp:139364 jpg:189348
+poster-platform-four 1200x675 webp:108536 jpg:155815
+npc-victor 384x384 webp:28584 jpg:36354
+npc-clara 384x384 webp:26848 jpg:34738
+npc-heinrich 384x384 webp:30034 jpg:36509
+npc-oliver 384x384 webp:23708 jpg:31816
+npc-margaret 384x384 webp:31552 jpg:38418
+npc-chen-guodong 384x384 webp:23550 jpg:31857
+npc-zhou-wan 384x384 webp:25630 jpg:33459
+npc-xu-ming 384x384 webp:21140 jpg:29635
