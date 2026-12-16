@@ -314,3 +314,32 @@ cf d1 insights recommendations
 - **生产构建与包体安全**：`dist/assets/index-*.js` = **307.34 kB**（< 345 kB），`vendor-misc` = **26.01 kB**（≤ 30 kB），0 Vite 告警，0 Zod 残留，0 私有暗门/暗机关泄露。
 - **300 局模拟**：5,172 条指令、2,700 次掷骰，崩溃 0、软锁 0、泄密 0、重复勋章 0、失败后无后续 0，骰面贴合率 82.05%。
 - **Edge 真实浏览器验收（11/11 全绿）**：`check-v30-aaa.mjs`、`check-mobile.mjs`、`check-beginner-journey.mjs`、`check-v17-ui.mjs`、`check-v20-ui.mjs`、`check-v21-ui.mjs`、`check-ux-audit.mjs`、`check-v22-ui.mjs`、`check-orpheus-e2e.mjs`、`check-v24-maps-interactions.mjs`、`check-v25-visuals-and-maps.mjs` 全部通过，控制台错误 0、HTTP 4xx/5xx 0、横向溢出 0。
+
+---
+
+## v4.0 3A 巅峰重塑：真 3D 电影开篇、6 大桌边小游戏、全剧本难度与 28 枚彩蛋、单人旅伴与多人合击（分支 `feat/v4.0-aaa-masterpiece`，基线 `29cd70c`）
+
+- **日期**：2026-12-16
+- **交付目标**：零新增 npm 依赖下实现纯数学投影真 3D 电影级开场与 3D 启程剧场大厅、3D 实体翻滚多面体骰与多环冲击波特效、扩充至 6 大桌边互动小游戏与 3 平面 3D 视差舞台背景 + 拟真 Foley 音效、融合开源 TRPG 机制（Ironsworn / Blades in the Dark / Cairn / Mausritter / Mothership）深化全部 11 卷官方剧本的 3 档难度与 28 枚隐藏彩蛋图鉴，并落地 BG3/迪斯科式单人活态 AI 旅伴与高能多人合击面板。
+
+### 核心改动清单
+1. **全 11 卷剧本难度分级、28 枚隐藏彩蛋与开源神谕（`packages/core`）**：
+   - 新增 100% 零 Zod 浏览器安全模块 `packages/core/src/modules/easter-eggs.ts`，内置 28 枚隐藏彩蛋（11 卷官方剧本每卷 2 枚 + 6 枚跨世界通用元彩蛋）与全 11 卷 1–5 星难度/潜力档案及 `story` / `classic` / `hardcore` 三档节奏曲线。
+   - 升级 `director.ts` 三档难度调优、严禁改骰的 Blades 风格「魔鬼交易（Devil's Bargain）」与单人旅伴互动引导；扩充 `oracle-sparks.ts`（保留 6 大核心表 + 新增 4 类开源扩展表）与 `destiny-deck.ts`（CoC/D&D 各扩至 24 张）。
+   - 深化 `presets.ts` 与 `orpheus.ts` 全部 11 卷官方剧本：无剧透三幕剧与多结局导演指令、全 11 卷 L1–L3 渐进 `directorHints`、全部命运分支卡补齐第 3 条「魔鬼交易」抉择与彩蛋触发词条，严守 `11` 模组 / `46` 房间 / `21` 人物志 / 零剧透战争迷雾不变量；新增 `v40-scenarios-and-eggs.test.ts`（7 项）。
+2. **真 3D 电影开篇、3D 启程大厅与 3D 多面体掷骰特效（`cinema-3d`）**：
+   - 新增零依赖纯数学 3D 投影 Canvas2D 引擎 `Stage3DViewport.tsx`（支持 `opening` / `hall` / `dice` 三模式：真 3D 二十面体 D20 与十面体 D10、前后半环穿插遮挡的 3 层黄铜浑天仪、透视罗盘地面、60ms 落骰顿帧 hitstop、DPR ≤ 1.5、`document.hidden` 暂停与 `prefers-reduced-motion` 静帧响应）。
+   - 升级 `OpeningIntroOverlay.tsx`（4 幕电影进度徽标、交互式 3D 视角倾斜与分层 `translateZ` 浮雕景深、「推门入座 · 开启今晚篇章」主按钮）、`WelcomeHallModal.tsx`（Hero 3D 烛光浑天仪、单行「今晚推荐体验路径」、4 张海报桌面端 3D 倾斜与高光追踪，四视口 6 枚快启胶囊保持 `8px` 留白）、`DiceStageOverlay.tsx`、`TableVfxLayer.tsx`（多环透视冲击波/双弦暴击斩痕/彩蛋星芒法阵）与 `CinematicCutsceneOverlay.tsx`（Pentiment 式 3D 章节过场）。
+3. **6 大桌边互动小游戏、3 平面 3D 视差背景与 Foley 拟音（`games-and-vfx`）**：
+   - 升级 `TabletopMiniGameModal.tsx` 从 3 款扩充至 6 款：打磨黄铜拨针开锁、示波器调谐与 12 张金箔塔罗，新增 **秘法符文星阵**（3×3 黄铜导能阵 BFS 实时连通）、**酒馆吹牛骰盅**（3d6 vs AI 老板「老橡木」含 1 点百搭与连胜持久化）、**密文转轮破译**（同心双圈黄铜转轮 + 12 组剧本主题密语）。
+   - 升级 `DynamicStageBackdrop.tsx` 为远景原画 + 中景体积丁达尔光束/烟霭带 + 前景单画布分层虚化散景（严格 ≤ 44 粒子）的 3 平面 3D 视差舞台，并新增战斗暖烬、高预兆紫金光晕与发现/彩蛋金色绽放（`tavern:discovery-bloom` + `TimelinePane` `discovery` 边缘光晕联动）；`SceneStageBanner.tsx` 增加 3D 镜框高光且严守图钉 `≥ 3.5px` 间距；`sfx.ts` / `ambientAudio.ts` 新增骰盅摇晃、符文咔嗒、转轮棘轮、彩蛋竖琴音效及炉火噼啪与和声铺底（严格静音归零）。
+4. **单人防枯燥活态 AI 旅伴、28 枚彩蛋图鉴与多人合击面板（`solo-coop-engine`）**：
+   - 新增懒加载 `SoloCompanionDock.tsx`（11 世界专属旅伴 + 迪斯科式「直觉/理性/胆识」内心声音频道、4 大防枯燥按钮「搭档合击 / 篝火幕间 / 突发奇遇 / 彩蛋图鉴」、持久化 28 枚隐藏彩蛋图鉴与解锁竖琴+金光庆典、5 阶 Ironsworn 冒险誓约黄铜进度条）与 `CoopSynergyPanel.tsx`（5 枚全桌即时弹幕反应、一拍合击定向掩护卡、分头行动与双轨位置雷达、一键战术表决模板），并在 `PartyPollBar.tsx` 新增 3 套一键战术投票模板。
+   - 扩展 `apps/server/src/llm/mock.ts` 至全部 11 套独立世界叙事池（新增青瓷烟雨与云海方舟独立池），补充篝火闲聊、突发奇遇、搭档合击、6 大桌边小游戏成果与隐藏彩蛋的响应式离线演绎（严守仅读投影消息与战争迷雾零泄密），新增 `v40-solo-coop-eggs.test.ts`（6 项）。
+
+### 串行验收结果（2026-12-16）
+- **类型检查与全量测试**：`pnpm --filter @tavern/core build` + `pnpm typecheck` 零报错；`pnpm test` **276/276 通过**（Core 26 文件 142/142 + Server 26 文件 134/134，零跳测）。
+- **生产构建与包体安全**：`pnpm build` **0 Vite/Rollup 告警**；`dist/assets/index-*.js` = **330,402 字节**（`< 345,000`），`vendor-misc` = **26,006 字节**（`≤ 30,000`），`0` 新依赖，`0` `ZodError|_zod` 残留，`0` 私有暗门/暗灯字符串泄露（78 JS chunks 全扫通过）。
+- **300 局模拟**：5,158 条指令、2,700 次掷骰，崩溃 0、软锁 0、泄密 0、重复勋章 0、失败后无后续 0，骰面贴合率 **82.98%**，去重叙事 617 条。
+- **Edge 真实浏览器验收（12/12 全绿 + 实机截图目视复核）**：新增 `scripts/check-v40-masterpiece.mjs` 及全部 11 套既有 Edge 套件（`check-mobile`、`check-beginner-journey`、`check-v17-ui`、`check-v20-ui`、`check-v21-ui`、`check-ux-audit`、`check-v22-ui`、`check-orpheus-e2e`、`check-v24-maps-interactions`、`check-v25-visuals-and-maps`、`check-v30-aaa`）全部通过；暗黑正文对比度 `16.89:1`，欢迎大厅四视口 6 胶囊均保持 `8px` 留白，战图横幅热点间距 `≥ 3.5px`，控制台错误 / 4xx-5xx / 横向溢出均为 `0`。
+- **Windows 桌面端重建与隔离冒烟**：重建 `apps/desktop/src-tauri/target/release/tavern-chronicle.exe`（25,868,288 字节）与 `server.mjs`（6,928,531 字节），静态资源与 `apps/web/dist` 逐字节一致；`$env:TEMP` 隔离环境变量冒烟实测 `/`、`/api/health`、`/api/modules`（30 模组）、`/api/artwork-slots`（96 槽位）全返回 `200`，零触碰用户桌面存档目录。
