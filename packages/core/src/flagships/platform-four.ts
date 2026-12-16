@@ -348,7 +348,7 @@ function appendLog(
 export function scrubRollingSummary(summary: string, redactedMemories: readonly RedactedMemory[]): string {
   let scrubbed = summary;
   for (const mem of redactedMemories) {
-    for (const kw of mem.keywordsToBlock) {
+    for (const kw of [mem.originalLabel, ...mem.keywordsToBlock]) {
       if (!kw.trim()) continue;
       const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       scrubbed = scrubbed.replace(new RegExp(escaped, 'gi'), '[空白缺失]');
@@ -752,7 +752,6 @@ export function buildScopedNarratorPrompt(
   judgeOutput: Pick<FlagshipJudgeOutput, 'allowed_facts_for_narrator'>
 ): string {
   const layer = getRealityLayer(state.player.exposure);
-  const blockedTerms = state.player.redactedMemories.flatMap((m) => m.keywordsToBlock);
 
   return `[SYSTEM: PLATFORM_4_NARRATOR]
 当前现实层级：${layer}（显影值 ${state.player.exposure}/100，全局潮位 ${state.tideClock}/6）
@@ -764,12 +763,10 @@ export function buildScopedNarratorPrompt(
 - 若当前为 DEEP_1968：描写齐胸甚至没顶的冰冷黑水、巨大水压、呼吸困难与 1968 年矿难现场。
 
 【真·记忆抹除协议（最高优先级）】
-以下人名/羁绊已被玩家质押给遗忘封印，在这个世界的现实与历史中从未存在过：
-${blockedTerms.length > 0 ? blockedTerms.join('、') : '（无）'}
-如果玩家在对话中主动追问上述任何词条，你必须以极其冷静、真诚且略带关切困惑的口吻否认其存在（例如：“你翻遍证件和随身物品，上面根本没有这个名字，你是不是冻糊涂了？”），严禁暗示玩家“曾经忘记过”。
+如果裁判指明玩家追问不存在的词条，你必须以极其冷静、真诚且略带关切困惑的口吻否认其存在（例如：“你翻遍证件和随身物品，上面根本没有这个名字，你是不是冻糊涂了？”），严禁暗示玩家“曾经忘记过”。
 
 【本回合裁判允许披露的唯一事实】
-${judgeOutput.allowed_facts_for_narrator.join('\n')}
+${scrubRollingSummary(judgeOutput.allowed_facts_for_narrator.join('\n'), state.player.redactedMemories)}
 
 【叙事约束】
 采用冷峻、克制、富有胶片颗粒感的 1998 年北方工业电影笔调。严禁替玩家决定行动，末尾留出开放的行动空间。`.trim();

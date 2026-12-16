@@ -1,3 +1,4 @@
+import { getRealityLayer, type BanquetGameState, type Platform4GameState } from '@tavern/core';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
@@ -2235,28 +2236,23 @@ export class Repository {
     };
   }
 
-  listFlagshipSessions(
-    moduleId?: string
-  ): Array<{ id: string; moduleId: string; difficulty: string; updatedAt: string }> {
-    const rows = (
-      moduleId
-        ? this.db
-            .prepare(
-              'SELECT id, module_id, difficulty, updated_at FROM flagship_sessions WHERE module_id = ? ORDER BY updated_at DESC LIMIT 20'
-            )
-            .all(moduleId)
-        : this.db
-            .prepare(
-              'SELECT id, module_id, difficulty, updated_at FROM flagship_sessions ORDER BY updated_at DESC LIMIT 30'
-            )
-            .all()
-    ) as Array<{ id: string; module_id: string; difficulty: string; updated_at: string }>;
-    return rows.map((r) => ({
-      id: r.id,
-      moduleId: r.module_id,
-      difficulty: r.difficulty,
-      updatedAt: r.updated_at
-    }));
+  listFlagshipSessions(moduleId?: string) {
+    const rows = this.db.prepare(
+      `SELECT id, module_id, difficulty, updated_at, state_json FROM flagship_sessions
+       WHERE (? IS NULL OR module_id = ?) ORDER BY updated_at DESC, rowid DESC LIMIT 30`
+    ).all(moduleId ?? null, moduleId ?? null) as Array<{
+      id: string; module_id: string; difficulty: string; updated_at: string; state_json: string
+    }>;
+    return rows.map(row => {
+      const state = JSON.parse(row.state_json) as BanquetGameState | Platform4GameState;
+      return {
+        id: row.id, sessionId: row.id, moduleId: row.module_id, difficulty: row.difficulty,
+        updatedAt: row.updated_at, turnCount: state.turnCount, ended: Boolean(state.ending),
+        ...(state.moduleId === 'module_thirteenth_lot'
+          ? { act: state.act, auctionRound: state.auctionRound, lotsResolved: state.lots.filter(l => l.ownerId !== 'UNSOLD').length }
+          : { layer: getRealityLayer(state.player.exposure), tideClock: state.tideClock })
+      };
+    });
   }
 
   deleteFlagshipSession(id: string): boolean {

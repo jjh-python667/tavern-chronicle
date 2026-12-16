@@ -53,7 +53,7 @@ describe('v4.2 Double Flagship HTTP & SQLite Persistence Integration', () => {
     });
     expect(pawn2.json().state.platterAwakening).toBe(2);
     expect(pawn2.json().state.transcripts[0].displayedText).toContain('十一副银质餐具');
-    expect(pawn2.json().state.transcripts[0].originalText).toContain('十二副银质餐具');
+    expect(pawn2.json().state.transcripts[0].originalText).toBeUndefined();
 
     // Bid & win lot_01 + trigger ending
     const bidRes = await app.inject({

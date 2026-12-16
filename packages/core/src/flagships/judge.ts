@@ -349,6 +349,10 @@ export function parseJudgeJsonResponse(raw: string): Partial<FlagshipJudgeOutput
   try {
     const parsed = JSON.parse(stripped.slice(start, end + 1)) as Record<string, unknown>;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    for (const delta of [parsed.panic_delta, parsed.trust_delta]) {
+      if (delta == null) continue;
+      if (typeof delta !== 'object' || Array.isArray(delta) || !Object.values(delta).every(Number.isFinite)) return null;
+    }
     return {
       requires_roll: Boolean(parsed.requires_roll),
       skill_name: typeof parsed.skill_name === 'string' ? parsed.skill_name : null,

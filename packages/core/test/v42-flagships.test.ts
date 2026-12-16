@@ -236,7 +236,7 @@ describe('v4.2 Flagship 2: 《白昼溺亡于第四站台》 DoD', () => {
     expect(hit).toBe('林小满');
 
     const prompt = buildScopedNarratorPrompt(state, { allowed_facts_for_narrator: ['站台一片死寂'] });
-    expect(prompt).toContain('林小满');
+    expect(prompt).not.toContain('林小满');
     expect(prompt).toContain('真·记忆抹除协议');
 
     const reply = synthesizePlatform4OfflineReply(state, '林小满现在在哪？');
