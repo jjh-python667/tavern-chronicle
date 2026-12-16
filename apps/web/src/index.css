@@ -1010,3 +1010,9 @@ html[data-motion-quality="static"] :is(.intro-sun-rays, .stage-hearth-glow) {
     animation: none !important;
   }
 }
+
+[data-intro-still="true"], [data-intro-still="true"] *,
+[data-motion-quality="static"], [data-motion-quality="static"] * {
+  animation: none !important;
+  transition: none !important;
+}

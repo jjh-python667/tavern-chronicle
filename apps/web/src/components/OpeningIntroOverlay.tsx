@@ -195,6 +195,12 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
   const [actIndex, setActIndex] = useState<0 | 1 | 2 | 3>(0);
   const [autoPlay, setAutoPlay] = useState<boolean>(() => loadAutoPlayEnabled());
   const [soundPlayed, setSoundPlayed] = useState(false);
+  const [hidden, setHidden] = useState(() => document.hidden);
+  useEffect(() => {
+    const sync = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, []);
   const [reducedMotion, setReducedMotion] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -295,7 +301,7 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
 
   // Act progression + auto-complete timeline + subtle audio chime (zero autoplay warnings)
   useEffect(() => {
-    if (!open) return;
+    if (!open || hidden) return;
 
     const played = playOpeningChime(spec, false);
     setSoundPlayed(played);
@@ -322,7 +328,7 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
       window.clearTimeout(t3);
       window.clearTimeout(tFailsafe);
     };
-  }, [open, runSeed, spec, reducedMotion, triggerExit, onFinish]);
+  }, [open, hidden, runSeed, spec, reducedMotion, triggerExit, onFinish]);
 
   // Keyboard shortcuts: Escape skips; 1/2/3 switches intro theme live
   useEffect(() => {
@@ -426,6 +432,7 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
       onPointerLeave={handlePointerLeave}
       onClick={() => triggerExit(false)}
       style={{ backgroundColor: spec.baseHex, backgroundImage: spec.backdropCss }}
+      data-intro-still={hidden || reducedMotion}
       className={`fixed inset-0 z-[70] flex flex-col items-center justify-center overflow-hidden select-none cursor-pointer transition-opacity duration-500 ${
         exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
@@ -437,7 +444,7 @@ export function OpeningIntroOverlay({ open, initialStyle, onFinish }: OpeningInt
         styleId={styleId}
         actIndex={actIndex}
         exiting={exiting}
-        reducedMotion={reducedMotion}
+        reducedMotion={hidden || reducedMotion}
         pointerRef={pointerRef}
         className="absolute inset-0 w-full h-full"
       />

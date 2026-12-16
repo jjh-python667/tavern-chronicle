@@ -1117,10 +1117,10 @@ function inferCustomSeed(input: ScenarioClassificationInput): ScenarioTaxonomySe
 export function inferKnownModuleId(
   moduleIdOrCampaignName?: string | null
 ): string | null {
-  if (!moduleIdOrCampaignName) return null;
+  if (typeof moduleIdOrCampaignName !== 'string') return null;
   const trimmed = moduleIdOrCampaignName.trim();
   if (!trimmed) return null;
-  if (SCENARIO_TAXONOMY_SEEDS[trimmed]) return trimmed;
+  if (Object.hasOwn(SCENARIO_TAXONOMY_SEEDS, trimmed)) return trimmed;
 
   const lower = trimmed.toLowerCase();
   for (const seed of Object.values(SCENARIO_TAXONOMY_SEEDS)) {
@@ -1141,8 +1141,14 @@ export function resolveScenarioTaxonomy(
   input: string | ScenarioClassificationInput,
   playStyleOrDiff?: CampaignPlayStyle | DeductionDifficulty | DifficultyTierKey | string | null
 ): ScenarioTaxonomyProfile {
-  const normalizedInput: ScenarioClassificationInput =
-    typeof input === 'string' ? { id: input } : input;
+  const raw = typeof input === 'string' ? { id: input } : input;
+  const normalizedInput: ScenarioClassificationInput = {
+    ...raw,
+    id: typeof raw?.id === 'string' && raw.id && !Object.hasOwn(Object.prototype, raw.id)
+      ? raw.id : 'mod_custom_unknown',
+    title: typeof raw?.title === 'string' ? raw.title : '',
+    tags: Array.isArray(raw?.tags) ? raw.tags : []
+  };
 
   const isExplicitCustomModule = normalizedInput.id.startsWith('mod_custom');
   const matchedId =

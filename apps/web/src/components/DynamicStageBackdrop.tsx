@@ -497,8 +497,20 @@ export default function DynamicStageBackdrop({
     return () => window.removeEventListener('resize', syncVp);
   }, []);
 
+  const [still, setStill] = useState(() => document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setStill(document.hidden || query.matches);
+    query.addEventListener('change', sync);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      query.removeEventListener('change', sync);
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, []);
+
   const effectiveQuality: MotionQuality =
-    enabledProp === false
+    still || enabledProp === false
       ? 'static'
       : motionQualityProp ?? bgSettings.motionQuality;
   const caps = useMemo(

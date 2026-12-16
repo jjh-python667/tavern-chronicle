@@ -30,7 +30,7 @@ export function categoryBadgeStyle(categoryId: ScenarioCategoryId): {
 } {
   const tone = categoryAccentCssVar(categoryId);
   return {
-    color: tone,
+    color: 'var(--text-main)',
     borderColor: `color-mix(in srgb, ${tone} 46%, transparent)`,
     backgroundColor: `color-mix(in srgb, ${tone} 14%, transparent)`
   };
@@ -92,6 +92,7 @@ function buildRingPoints(cx: number, cy: number, radius: number): string {
 }
 
 function formatScore(n: number): string {
+  if (!Number.isFinite(n)) return '—';
   return Number.isInteger(n) ? `${n}.0` : n.toFixed(1);
 }
 

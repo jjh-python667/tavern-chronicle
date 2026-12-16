@@ -97,6 +97,15 @@ export function ScenarioDossierModal({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (!open) return;
+    const trigger = document.activeElement;
+    document.querySelector<HTMLButtonElement>('[aria-label="关闭剧本难度雷达档案"]')?.focus({preventScroll:true});
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({preventScroll:true});
+    };
+  }, [open]);
+
   const profile = useMemo(
     () => resolveScenarioTaxonomy(scenario, tier),
     [scenario, tier]
