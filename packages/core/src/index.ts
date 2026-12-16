@@ -34,3 +34,6 @@ export * from './oracle-sparks.js';
 export * from './director.js';
 export * from './meta-narrative.js';
 export * from './atmosphere.js';
+export * from './flagships/judge.js';
+export * from './flagships/thirteenth-lot.js';
+export * from './flagships/platform-four.js';

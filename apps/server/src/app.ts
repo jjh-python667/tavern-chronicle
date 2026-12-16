@@ -7,6 +7,7 @@ import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { registerModuleRoutes } from './moduleRoutes.js';
+import { registerFlagshipRoutes } from './flagshipRoutes.js';
 import {
   ActionTypeSchema,
   isMapAction,
@@ -1422,6 +1423,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
   // Preset & Custom Module Packs
   registerModuleRoutes(app, repo, assertHost, requireHost);
+  registerFlagshipRoutes(app, repo, assertHost, requireHost);
 
   app.get('/api/campaigns/:id/export-module', async (req) => {
     const { id } = req.params as { id: string };
