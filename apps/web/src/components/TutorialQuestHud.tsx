@@ -44,7 +44,10 @@ export function TutorialQuestHud({
   const hero = invs.find((i) => !i.isEnemy) ?? invs[0];
   const enemy = invs.find((i) => i.isEnemy);
 
-  const step1Done = timeline.length > 1;
+  // Joining adds an investigator revision, but only an actual declaration advances the lesson.
+  const step1Done = timeline.slice(1).some(turn => turn.events.some(e =>
+    e.eventType === 'DIALOGUE_SPOKEN' || e.eventType === 'SKILL_CHECK_RESOLVED' || e.eventType === 'COC_COMBAT_RESOLVED'
+  ));
   const step2Done = allEvents.some((e) => e.eventType === 'SKILL_CHECK_RESOLVED');
   const step3Done = projectedState.scene.location.includes('储藏室');
   const step4Done = allEvents.some((e) => e.eventType === 'COC_COMBAT_RESOLVED');
