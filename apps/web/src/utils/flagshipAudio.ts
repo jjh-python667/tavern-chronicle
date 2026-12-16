@@ -5,12 +5,40 @@
  */
 
 import type { RealityLayer } from '@tavern/core/browser';
-import { getAudioPrefs } from './audioMixer';
+import { useEffect, useState } from 'react';
+import { getAudioPrefs, subscribeAudioPrefs } from './audioMixer';
 
 let flagshipCtx: AudioContext | null = null;
 
+let active = false;
+
+export function useFlagshipSound(enabled: boolean) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    function sync() {
+      active = enabled && !document.hidden && !getAudioPrefs().masterMuted;
+      setReady(active);
+      if (!active && flagshipCtx) {
+        void flagshipCtx.close().catch(() => {});
+        flagshipCtx = null;
+      }
+    }
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    const unsubscribe = subscribeAudioPrefs(sync);
+    return () => {
+      unsubscribe();
+      document.removeEventListener('visibilitychange', sync);
+      active = false;
+      if (flagshipCtx) void flagshipCtx.close().catch(() => {});
+      flagshipCtx = null;
+    };
+  }, [enabled]);
+  return enabled && ready;
+}
+
 function getCtx(): AudioContext | null {
-  if (typeof window === 'undefined') return null;
+  if (!active || typeof window === 'undefined' || document.hidden) return null;
   const prefs = getAudioPrefs();
   if (prefs.masterMuted) return null;
   try {
@@ -193,9 +221,14 @@ export function createPlatform4AmbientController(): Platform4AudioController {
       intervalId = null;
     }
     try {
-      humOsc?.stop();
-      humOsc?.disconnect();
-      humGain?.disconnect();
+      if (humOsc && humGain) {
+        const osc = humOsc, gain = humGain;
+        const now = osc.context.currentTime;
+        gain.gain.cancelAndHoldAtTime(now);
+        gain.gain.linearRampToValueAtTime(0, now + 0.05);
+        osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+        osc.stop(now + 0.06);
+      }
     } catch {
       // ignore
     }
@@ -237,16 +270,17 @@ export function createPlatform4AmbientController(): Platform4AudioController {
     try {
       humOsc = ctx.createOscillator();
       humGain = ctx.createGain();
-      const lvl = Math.min(0.1, prefs.ambientVolume * (activeLayer === 'DEEP_1968' ? 0.14 : 0.07));
+      const lvl = Math.min(0.045, prefs.ambientVolume * (activeLayer === 'DEEP_1968' ? 0.14 : 0.07));
       humOsc.type = activeLayer === 'SURFACE_1998' ? 'sawtooth' : 'sine';
       humOsc.frequency.setValueAtTime(
-        activeLayer === 'SURFACE_1998' ? 50 : activeLayer === 'OVERLAP_DUAL' ? 74 : 42,
+        activeLayer === 'SURFACE_1998' ? 50 : activeLayer === 'OVERLAP_DUAL' ? 74 : 60,
         ctx.currentTime
       );
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(activeLayer === 'DEEP_1968' ? 120 : 210, ctx.currentTime);
-      humGain.gain.setValueAtTime(lvl, ctx.currentTime);
+      humGain.gain.setValueAtTime(0, ctx.currentTime);
+      humGain.gain.linearRampToValueAtTime(lvl, ctx.currentTime + 0.12);
       humOsc.connect(filter);
       filter.connect(humGain);
       humGain.connect(ctx.destination);

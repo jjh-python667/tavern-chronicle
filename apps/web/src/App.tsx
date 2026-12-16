@@ -86,6 +86,7 @@ export function App() {
   const [modal, setModal] = useState<'welcome' | 'settings' | 'new_campaign' | 'modules' | 'flagships' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | 'compendium' | 'minigames' | null>(null);
   const [activeFlagship, setActiveFlagship] = useState<{
     id: 'module_thirteenth_lot' | 'module_platform_four';
+    resumeSessionId?: string;
     difficulty: 'guided' | 'standard' | 'hardcore';
   } | null>(null);
   const [guideTab, setGuideTab] = useState<GuideTab>('quickstart');
@@ -364,9 +365,9 @@ export function App() {
           <FlagshipTheaterHubModal
             open={true}
             onClose={() => openModalSafe(null)}
-            onLaunchTheater={(id, difficulty) => {
+            onLaunchTheater={(id, difficulty, resumeSessionId) => {
               openModalSafe(null);
-              setActiveFlagship({ id, difficulty });
+              setActiveFlagship({ id, difficulty, resumeSessionId });
             }}
           />
         )}
@@ -374,6 +375,7 @@ export function App() {
           <ThirteenthLotTheater
             open={true}
             initialDifficulty={activeFlagship.difficulty}
+            resumeSessionId={activeFlagship.resumeSessionId}
             onClose={() => setActiveFlagship(null)}
           />
         )}
@@ -381,6 +383,7 @@ export function App() {
           <PlatformFourTheater
             open={true}
             initialDifficulty={activeFlagship.difficulty}
+            resumeSessionId={activeFlagship.resumeSessionId}
             onClose={() => setActiveFlagship(null)}
           />
         )}

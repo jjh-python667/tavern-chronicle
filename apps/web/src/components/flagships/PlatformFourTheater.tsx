@@ -1,3 +1,5 @@
+import { FlagshipArt } from './FlagshipArt';
+import { PosterButton } from './PosterButton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -35,6 +37,7 @@ import {
 } from 'lucide-react';
 import { apiJson } from '../../api/client';
 import {
+  useFlagshipSound,
   createPlatform4AmbientController,
   playBlueprintLockSfx,
   playStampThudSfx
@@ -50,12 +53,14 @@ const LOCATION_ORDER: LocationId[] = [
 
 export interface PlatformFourTheaterProps {
   open: boolean;
+  resumeSessionId?: string;
   initialDifficulty?: FlagshipDifficultyMode;
   onClose: () => void;
 }
 
 export function PlatformFourTheater({
   open,
+  resumeSessionId,
   initialDifficulty = 'standard',
   onClose
 }: PlatformFourTheaterProps) {
@@ -68,6 +73,7 @@ export function PlatformFourTheater({
 
   const [chatInput, setChatInput] = useState('');
   const [audioOn, setAudioOn] = useState(false);
+  const running = useFlagshipSound(open && audioOn && !state?.ending);
   const [debugOpen, setDebugOpen] = useState(false);
   const [blueprintOpen, setBlueprintOpen] = useState(false);
   const [redactOpen, setRedactOpen] = useState(false);
@@ -87,16 +93,18 @@ export function PlatformFourTheater({
 
   const layer = state ? getRealityLayer(state.player.exposure) : 'SURFACE_1998';
 
-  const startSession = async (diff: FlagshipDifficultyMode) => {
+  const startSession = async (diff: FlagshipDifficultyMode, savedId?: string) => {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       const res = await apiJson<{ sessionId: string; state: Platform4GameState }>(
-        '/api/flagships/module_platform_four/sessions',
-        { method: 'POST', body: JSON.stringify({ difficulty: diff }) }
+        savedId ? '/api/flagships/sessions/' + encodeURIComponent(savedId) : '/api/flagships/module_platform_four/sessions',
+        savedId ? undefined : { method: 'POST', body: JSON.stringify({ difficulty: diff }) }
       );
+      if (res.state.moduleId !== 'module_platform_four') throw new Error('剧场与存档不匹配');
       setSessionId(res.sessionId);
+      setDifficulty(res.state.difficulty);
       setState(res.state);
       setBpX(res.state.blueprint.overlayX);
       setBpY(res.state.blueprint.overlayY);
@@ -113,7 +121,7 @@ export function PlatformFourTheater({
   useEffect(() => {
     if (!open) return;
     if (!sessionId) {
-      void startSession(difficulty);
+      void startSession(difficulty, resumeSessionId);
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -127,8 +135,8 @@ export function PlatformFourTheater({
   }, [open]);
 
   useEffect(() => {
-    ambientRef.current?.setLayer(layer, audioOn);
-  }, [layer, audioOn]);
+    ambientRef.current?.setLayer(layer, running);
+  }, [layer, running]);
 
   useEffect(() => {
     if (!open) return;
@@ -175,6 +183,7 @@ export function PlatformFourTheater({
       if (state) setBreathLeft(state.player.maxBreathSec);
       return;
     }
+    if (!running) return;
     const id = window.setInterval(() => {
       setBreathLeft((prev) => {
         if (prev <= 1) {
@@ -185,7 +194,7 @@ export function PlatformFourTheater({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [open, layer, state?.ending, state?.player.maxBreathSec, sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, running, layer, state?.ending, state?.player.maxBreathSec, sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const previewAligned = useMemo(() => {
     if (!state) return false;
@@ -315,7 +324,7 @@ export function PlatformFourTheater({
         >
           <div className="flex items-center gap-2 font-bold">
             <Timer className="h-4 w-4 animate-pulse text-red-300" />
-            <span>深层潜航 · 水下闭气倒计时：</span>
+            <span>深层潜航 · 水下闭气倒计时{running ? '：' : '（静音暂停）'}</span>
             <span className="rounded bg-red-900 px-2 py-0.5 font-mono text-sm text-white">
               {breathLeft}s / {state.player.maxBreathSec}s
             </span>
@@ -565,6 +574,7 @@ export function PlatformFourTheater({
               <div className="space-y-1.5 text-[11px]">
                 <div className="rounded-lg border border-current/15 p-2 space-y-1">
                   <div className="flex justify-between font-bold">
+                    <FlagshipArt slot="npc-chen-guodong" alt={PLATFORM4_NPCS.chen_guodong.name} layer={layer} />
                     <span>{PLATFORM4_NPCS.chen_guodong.name}</span>
                     <span>{state.worldFlags.chenGuodongExposed ? '⚠ 伪装揭穿' : '表层热心'}</span>
                   </div>
@@ -573,6 +583,7 @@ export function PlatformFourTheater({
 
                 <div className="rounded-lg border border-current/15 p-2 space-y-1">
                   <div className="flex items-center justify-between gap-1 font-bold">
+                    <FlagshipArt slot="npc-zhou-wan" alt={PLATFORM4_NPCS.zhou_wan.name} layer={layer} />
                     <span>{PLATFORM4_NPCS.zhou_wan.name}</span>
                     <span className="text-[10px]">
                       {state.worldFlags.zhouWanStatus === 'SAVED'
@@ -598,6 +609,7 @@ export function PlatformFourTheater({
 
                 <div className="rounded-lg border border-current/15 p-2 space-y-1">
                   <div className="flex items-center justify-between gap-1 font-bold">
+                    <FlagshipArt slot="npc-xu-ming" alt={PLATFORM4_NPCS.xu_ming.name} layer={layer} />
                     <span>{PLATFORM4_NPCS.xu_ming.name}</span>
                     <span>{state.worldFlags.xuMingMemoryRestored ? '✦ 已觉醒' : '受遗忘污染'}</span>
                   </div>
@@ -1095,7 +1107,7 @@ export function PlatformFourTheater({
           aria-label={state.ending.title}
           className="fixed inset-0 z-[85] flex items-center justify-center bg-black/88 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-xl space-y-4 rounded-3xl border-2 border-sky-400/70 bg-[#08131b] p-6 text-sky-100 shadow-2xl">
+          <div className="max-h-[94dvh] overflow-y-auto w-full max-w-xl space-y-4 rounded-3xl border-2 border-sky-400/70 bg-[#08131b] p-6 text-sky-100 shadow-2xl">
             <div className="flex items-center justify-between gap-2">
               <span className="rounded-full bg-sky-400 px-3 py-0.5 text-xs font-bold text-slate-950">
                 {state.ending.badge}
@@ -1107,6 +1119,7 @@ export function PlatformFourTheater({
               )}
             </div>
             <h2 className="font-chronicle text-2xl font-bold text-white">{state.ending.title}</h2>
+            <PosterButton state={state} />
             <p className="text-sm leading-relaxed text-sky-100/90">{state.ending.epilogue}</p>
             <ul className="space-y-1.5 rounded-xl border border-sky-500/30 bg-[#050d14] p-3 text-xs text-sky-200/90">
               {state.ending.butterflyDossier.map((line, i) => (

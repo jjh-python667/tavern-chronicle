@@ -1,3 +1,5 @@
+import { FlagshipArt } from './FlagshipArt';
+import { PosterButton } from './PosterButton';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -27,6 +29,7 @@ import {
 } from 'lucide-react';
 import { apiJson } from '../../api/client';
 import {
+  useFlagshipSound,
   playGavelKnockSfx,
   playPorcelainShatterSfx,
   playTypewriterClackSfx
@@ -139,12 +142,14 @@ function PorcelainMaskSvg({ integrity, max }: { integrity: number; max: number }
 
 export interface ThirteenthLotTheaterProps {
   open: boolean;
+  resumeSessionId?: string;
   initialDifficulty?: DifficultyMode;
   onClose: () => void;
 }
 
 export function ThirteenthLotTheater({
   open,
+  resumeSessionId,
   initialDifficulty = 'standard',
   onClose
 }: ThirteenthLotTheaterProps) {
@@ -173,9 +178,15 @@ export function ThirteenthLotTheater({
 
   const [diffMode, setDiffMode] = useState(false);
   const [sfxEnabled, setSfxEnabled] = useState(true);
+  useFlagshipSound(open && sfxEnabled);
+  useEffect(() => {
+    if (!shaking) return;
+    const timer = window.setTimeout(() => setShaking(false), 420);
+    return () => window.clearTimeout(timer);
+  }, [shaking]);
   const [mirrorInput, setMirrorInput] = useState('');
 
-  const startSession = async (diff: DifficultyMode) => {
+  const startSession = async (diff: DifficultyMode, savedId?: string) => {
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -184,10 +195,12 @@ export function ThirteenthLotTheater({
     setSelectedEvidenceId(null);
     try {
       const res = await apiJson<{ sessionId: string; state: BanquetGameState }>(
-        '/api/flagships/module_thirteenth_lot/sessions',
-        { method: 'POST', body: JSON.stringify({ difficulty: diff }) }
+        savedId ? '/api/flagships/sessions/' + encodeURIComponent(savedId) : '/api/flagships/module_thirteenth_lot/sessions',
+        savedId ? undefined : { method: 'POST', body: JSON.stringify({ difficulty: diff }) }
       );
+      if (res.state.moduleId !== 'module_thirteenth_lot') throw new Error('剧场与存档不匹配');
       setSessionId(res.sessionId);
+      setDifficulty(res.state.difficulty);
       setState(res.state);
       const firstLot = res.state.lots[0];
       setBidAmount(firstLot ? firstLot.startingPrice : 1);
@@ -201,7 +214,7 @@ export function ThirteenthLotTheater({
   useEffect(() => {
     if (!open) return;
     if (!sessionId) {
-      void startSession(difficulty);
+      void startSession(difficulty, resumeSessionId);
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -278,7 +291,6 @@ export function ThirteenthLotTheater({
       if (detail.hit) {
         if (sfxEnabled) playPorcelainShatterSfx();
         setShaking(true);
-        window.setTimeout(() => setShaking(false), 420);
       }
     }
   };
@@ -593,7 +605,12 @@ export function ThirteenthLotTheater({
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <PorcelainMaskSvg integrity={npc.maskIntegrity} max={npc.maxMaskIntegrity} />
+                      <div className="relative shrink-0">
+                        <FlagshipArt slot={`npc-${npcId}`} alt={npc.displayName.split('（')[0]} />
+                        <span className="pointer-events-none absolute -bottom-1 -right-2 origin-bottom-right scale-[.59]">
+                          <PorcelainMaskSvg integrity={npc.maskIntegrity} max={npc.maxMaskIntegrity} />
+                        </span>
+                      </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-bold text-[#F5E6C8]">
                           {npc.displayName.split('（')[0]}
@@ -1132,11 +1149,12 @@ export function ThirteenthLotTheater({
           aria-label={state.ending.title}
           className="fixed inset-0 z-[85] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-xl space-y-4 rounded-3xl border-2 border-[#C9A25B] bg-[#19120e] p-6 shadow-2xl">
+          <div className="max-h-[94dvh] overflow-y-auto w-full max-w-xl space-y-4 rounded-3xl border-2 border-[#C9A25B] bg-[#19120e] p-6 shadow-2xl">
             <span className="inline-block rounded-full bg-[#C9A25B] px-3 py-0.5 text-xs font-bold text-[#161210]">
               {state.ending.badge}
             </span>
             <h2 className="font-chronicle text-2xl font-bold text-[#FFF3DA]">{state.ending.title}</h2>
+            <PosterButton state={state} />
             <p className="text-sm leading-relaxed text-[#E6D5B8]">{state.ending.epilogue}</p>
             <ul className="space-y-1.5 rounded-xl border border-[#C9A25B]/30 bg-[#120d0b] p-3 text-xs text-[#D5C1A3]">
               {state.ending.epilogueHighlights.map((h, i) => (
