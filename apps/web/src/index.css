@@ -420,8 +420,8 @@ button:disabled { cursor: not-allowed; opacity: .48; }
   100% { transform: scaleY(1); opacity: 1; }
 }
 @keyframes cutsceneCardIn {
-  0% { opacity: 0; transform: translateY(10px) scale(0.97); letter-spacing: 0.16em; }
-  100% { opacity: 1; transform: translateY(0) scale(1); letter-spacing: 0.04em; }
+  0% { opacity: 0; transform: translateY(12px) translateZ(-28px) rotateX(10deg) scale(0.96); letter-spacing: 0.16em; }
+  100% { opacity: 1; transform: translateY(0) translateZ(0) rotateX(0deg) scale(1); letter-spacing: 0.04em; }
 }
 @keyframes cutsceneLineExpand {
   0% { transform: scaleX(0); opacity: 0; }
@@ -638,7 +638,7 @@ form:not(:focus-within) > .command-menu { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion-override="1"]) :is(.choice-card-lift, .desk-overlay *, .epic-bg-ken-burns, .epic-banner-ken-burns, .epic-aurora-drift, .epic-lighthouse-beam, .epic-light-sweep, .epic-mist-drift, .epic-storm-flash, .epic-tube-flicker, .stage-low-san-vignette, .stage-edge-halo-critical, .stage-edge-halo-fumble, .stage-edge-halo-madness, .stage-signal-tear, .portrait-swap-in, .clue-expand-in, .stage-crossfade-out,
-  .intro-ring-cw, .intro-ring-ccw, .intro-halo-bloom, .intro-shockwave, .intro-emblem-pop, .intro-eyebrow-in, .intro-rule-expand, .intro-title-reveal, .intro-motto-in, .intro-badges-in, .intro-progress-fill, .intro-light-sweep) { transition: none !important; animation: none !important; }
+  .intro-ring-cw, .intro-ring-ccw, .intro-halo-bloom, .intro-shockwave, .intro-emblem-pop, .intro-eyebrow-in, .intro-rule-expand, .intro-title-reveal, .intro-motto-in, .intro-badges-in, .intro-progress-fill, .intro-light-sweep, .intro-sun-rays, .stage-hearth-glow) { transition: none !important; animation: none !important; }
   html:not([data-motion-override="1"]) .choice-card-lift:hover { transform: none; }
 }
 html[data-motion-quality="static"] :is(.choice-card-lift, .epic-bg-ken-burns, .epic-banner-ken-burns, .epic-aurora-drift, .epic-lighthouse-beam, .epic-light-sweep, .epic-mist-drift, .epic-storm-flash, .epic-tube-flicker, .stage-low-san-vignette, .stage-edge-halo-critical, .stage-edge-halo-fumble, .stage-edge-halo-madness, .stage-signal-tear, .portrait-swap-in, .clue-expand-in, .stage-crossfade-out) {
@@ -846,8 +846,8 @@ html[data-motion-quality="static"] :is(.choice-card-lift, .epic-bg-ken-burns, .e
   100% { opacity: 1; transform: scaleX(1); }
 }
 @keyframes introTitleReveal {
-  0% { opacity: 0; transform: translateY(14px) scale(0.95); letter-spacing: 0.32em; }
-  100% { opacity: 1; transform: translateY(0) scale(1); letter-spacing: 0.14em; }
+  0% { opacity: 0; transform: translateY(14px) rotateX(12deg) scale(0.95); letter-spacing: 0.32em; }
+  100% { opacity: 1; transform: translateY(0) rotateX(0deg) scale(1); letter-spacing: 0.14em; }
 }
 @keyframes introProgressFill {
   0% { transform: scaleX(0); }

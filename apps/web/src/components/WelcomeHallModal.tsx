@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   BookOpenCheck,
+  Compass,
   Cpu,
   GraduationCap,
   Image as ImageIcon,
@@ -17,6 +18,7 @@ import { getEpicBgSettings, getViewportMotionCapabilities, subscribeEpicBgSettin
 import { ArtworkBackdrop } from './ArtworkBackdrop';
 import { markOnboardingSeen } from '../utils/onboardingState';
 import { type SceneArtTheme } from './SceneIllustration';
+import { Stage3DViewport } from './Stage3DViewport';
 
 interface StoryPoster {
   id: string;
@@ -25,6 +27,9 @@ interface StoryPoster {
   theme: SceneArtTheme;
   badge: string;
   badgeTone: string;
+  moodRibbon: string;
+  stars: string;
+  difficultyLabel: string;
   title: string;
   subtitle: string;
   meta: string;
@@ -38,6 +43,9 @@ const FEATURED_POSTERS: StoryPoster[] = [
     theme: 'tutorial',
     badge: '零基础推荐 · 2 分钟',
     badgeTone: 'bg-amber-400/95 text-slate-950',
+    moodRibbon: 'from-amber-400/80 via-yellow-200/60 to-transparent',
+    stars: '★☆☆☆☆',
+    difficultyLabel: '轻松入门',
     title: '《失窃的星铜怀表》',
     subtitle: '互动探案初体验',
     meta: '单人教学 · 含实战对抗',
@@ -50,6 +58,9 @@ const FEATURED_POSTERS: StoryPoster[] = [
     theme: 'campus',
     badge: '同学开黑首推',
     badgeTone: 'bg-rose-500/90 text-white',
+    moodRibbon: 'from-rose-400/80 via-amber-300/45 to-transparent',
+    stars: '★★★☆☆',
+    difficultyLabel: '校园悬疑',
     title: '《子夜四〇四》',
     subtitle: '旧实验楼校园微恐',
     meta: 'CoC 7e · 1–4 人 · 4 张预设卡',
@@ -62,6 +73,9 @@ const FEATURED_POSTERS: StoryPoster[] = [
     theme: 'acorn_bell',
     badge: '微缩童话奇幻 · 新',
     badgeTone: 'bg-lime-400/95 text-slate-950',
+    moodRibbon: 'from-lime-400/80 via-amber-200/50 to-transparent',
+    stars: '★★☆☆☆',
+    difficultyLabel: '绘本奇幻',
     title: '《微光鼠堡：失落的橡果钟》',
     subtitle: '微光森林 · 绘本冒险',
     meta: 'D&D 5e · 1–4 人 · 轻松奇幻',
@@ -74,6 +88,9 @@ const FEATURED_POSTERS: StoryPoster[] = [
     theme: 'celadon_town',
     badge: '民国中式悬疑 · 新',
     badgeTone: 'bg-teal-400/95 text-slate-950',
+    moodRibbon: 'from-teal-300/85 via-amber-300/50 to-transparent',
+    stars: '★★★★☆',
+    difficultyLabel: '民俗志怪',
     title: '《青瓷雨夜：古镇当铺的第七口箱》',
     subtitle: '1933 江南烟雨与死当秘辛',
     meta: 'CoC 7e · 1–4 人 · 民俗志怪',
@@ -114,7 +131,9 @@ export function WelcomeHallModal({
   const [error, setError] = useState<string | null>(null);
   const [bgSettings, setBgSettings] = useState(() => getEpicBgSettings());
   useEffect(() => subscribeEpicBgSettings(setBgSettings), []);
-  const hallParallax = getViewportMotionCapabilities(bgSettings.motionQuality).parallaxEnabled;
+  const motionCaps = getViewportMotionCapabilities(bgSettings.motionQuality);
+  const hallParallax = motionCaps.parallaxEnabled;
+  const hallReducedMotion = bgSettings.reducedMotion || bgSettings.motionQuality === 'static';
 
   if (!open) return null;
 
@@ -151,11 +170,44 @@ export function WelcomeHallModal({
     }
   };
 
+  const handlePosterTiltMove = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!hallParallax) return;
+    const card = e.currentTarget;
+    const rect = card.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / Math.max(1, rect.width);
+    const py = (e.clientY - rect.top) / Math.max(1, rect.height);
+    const rotY = Math.max(-7, Math.min(7, (px - 0.5) * 14));
+    const rotX = Math.max(-5.5, Math.min(5.5, (0.5 - py) * 11));
+    card.style.transform = `perspective(880px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translateY(-2px)`;
+
+    const layer = card.querySelector<HTMLElement>('[data-poster-parallax]');
+    if (layer) {
+      const nx = Math.max(-6, Math.min(6, (px - 0.5) * -12));
+      const ny = Math.max(-4, Math.min(4, (py - 0.5) * -8));
+      layer.style.transform = `translate3d(${nx.toFixed(1)}px, ${ny.toFixed(1)}px, 0) scale(1.06)`;
+    }
+
+    const glint = card.querySelector<HTMLElement>('[data-poster-glint]');
+    if (glint) {
+      glint.style.opacity = '1';
+      glint.style.background = `radial-gradient(240px circle at ${Math.round(px * 100)}% ${Math.round(py * 100)}%, rgba(255, 232, 168, 0.28), rgba(239, 184, 87, 0.08) 42%, transparent 72%)`;
+    }
+  };
+
+  const handlePosterTiltLeave = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const card = e.currentTarget;
+    card.style.transform = '';
+    const layer = card.querySelector<HTMLElement>('[data-poster-parallax]');
+    if (layer) layer.style.transform = '';
+    const glint = card.querySelector<HTMLElement>('[data-poster-glint]');
+    if (glint) glint.style.opacity = '0';
+  };
+
   const usingBuiltin = !settings || settings.provider === 'mock';
 
   return (
     <div
-      className="desk-overlay fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+      className="desk-overlay fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4"
       onClick={handleClose}
     >
       <div
@@ -163,29 +215,45 @@ export function WelcomeHallModal({
         aria-modal="true"
         aria-label="欢迎来到跑团编年史"
         onClick={(e) => e.stopPropagation()}
-        className="chronicle-beat-in w-full max-w-4xl max-h-[95dvh] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-panel)] shadow-2xl overflow-hidden flex flex-col"
+        className="chronicle-beat-in w-full max-w-4xl max-h-[95dvh] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-panel)] shadow-[0_24px_70px_rgba(0,0,0,0.68)] overflow-hidden flex flex-col"
       >
-        {/* Theatrical Hero Header */}
-        <div className="relative overflow-hidden px-5 sm:px-6 pt-2 pb-1.5 border-b border-[var(--border)] bg-gradient-to-br from-[var(--accent-soft)] via-[var(--bg-panel)] to-[var(--bg-elevated)] shrink-0">
+        {/* 3A Theatrical Hero Header with real-time 3D ember & candlelight beams */}
+        <div className="relative overflow-hidden px-4 sm:px-6 pt-2 pb-1.5 border-b border-[var(--border)] bg-gradient-to-br from-[var(--accent-soft)] via-[var(--bg-panel)] to-[var(--bg-elevated)] shrink-0">
+          {/* Subtle real-time 3D floating ember/dust field & brass armillary silhouette */}
+          <Stage3DViewport
+            mode="hall"
+            styleId="astrolabe"
+            reducedMotion={hallReducedMotion}
+            interactive={hallParallax}
+            className="absolute inset-0 w-full h-full opacity-85"
+          />
+
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-8 opacity-55 epic-aurora-drift"
+            className="pointer-events-none absolute -inset-8 opacity-45 epic-aurora-drift"
             style={{
               background:
-                'radial-gradient(ellipse 58% 64% at 16% 18%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 72%), radial-gradient(ellipse 52% 58% at 86% 78%, rgba(245, 158, 11, 0.18), transparent 70%)'
+                'radial-gradient(ellipse 58% 64% at 14% 18%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 72%), radial-gradient(ellipse 52% 58% at 86% 78%, rgba(245, 158, 11, 0.2), transparent 70%)'
             }}
           />
+
+          {/* Top gilded filigree accent */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 inset-x-10 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/60 to-transparent"
+          />
+
           <button
             type="button"
             onClick={handleClose}
             aria-label="关闭启程大厅"
-            className="absolute right-4 top-4 p-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+            className="absolute right-3.5 top-3 z-20 p-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
 
-          <div className="flex items-start gap-3 sm:gap-4 pr-8">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl overflow-hidden border border-[var(--accent)]/55 bg-[#1b1108] shadow-md shrink-0 mt-0.5">
+          <div className="relative z-10 flex items-center gap-3 sm:gap-3.5 pr-8">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl overflow-hidden border border-[var(--accent)]/65 bg-[#1b1108] shadow-[0_0_20px_rgba(234,179,84,0.28)] shrink-0">
               <img
                 src={APP_ICON_URL}
                 alt="跑团编年史图标"
@@ -193,35 +261,51 @@ export function WelcomeHallModal({
                 draggable={false}
               />
             </div>
-            <div className="space-y-1.5 min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--accent)]">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>跑团编年史 · 启程大厅</span>
+            <div className="space-y-0.5 min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold tracking-wider text-[var(--accent)]">
+                <Sparkles className="w-3 h-3" />
+                <span>跑团编年史 · 3D 启程剧场大厅</span>
               </div>
-              <h1 className="font-chronicle text-base sm:text-2xl font-bold text-[var(--text-main)] tracking-wide">
+              <h1 className="font-chronicle text-sm sm:text-xl font-bold text-[var(--text-main)] tracking-wide leading-tight">
                 欢迎入座，今晚想开启哪一段故事？
               </h1>
-              <p className="hidden sm:block text-xs sm:text-[13px] text-[var(--text-muted)] leading-relaxed max-w-2xl">
-                选一张海报，独自入戏或邀好友同桌。离线也能玩。
+              <p className="hidden sm:block text-[11.5px] text-[var(--text-muted)] leading-snug">
+                选一张立体海报，独自入戏或邀好友同桌，离线也能畅玩。
               </p>
             </div>
           </div>
 
+          {/* Sleek 1-line Recommended First-Impression Experience Path Strip */}
+          <div className="relative z-10 mt-1 hidden sm:flex items-center gap-2 rounded-lg border border-[var(--accent)]/25 bg-[var(--bg-panel)]/75 backdrop-blur-xs px-2.5 py-0.5 text-[10.5px] text-[var(--text-muted)]">
+            <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] shrink-0">
+              <Compass className="w-3 h-3" />
+              <span>今晚推荐体验路径</span>
+            </span>
+            <span className="text-[var(--border-strong)]">|</span>
+            <span className="truncate">
+              <strong className="text-[var(--text-main)] font-medium">① 2 分钟冷开场试玩</strong>
+              <span className="mx-1.5 text-[var(--accent)]">→</span>
+              <strong className="text-[var(--text-main)] font-medium">② AI 实时分支决策</strong>
+              <span className="mx-1.5 text-[var(--accent)]">→</span>
+              <strong className="text-[var(--text-main)] font-medium">③ 3D 战图与桌边小游戏</strong>
+            </span>
+          </div>
+
           {/* Beginner vs Veteran Instant Experience Toggle */}
-          <div className="mt-1.5 grid grid-cols-2 gap-2 text-xs">
+          <div className="relative z-10 mt-1.5 grid grid-cols-2 gap-2 text-xs">
             <button
               type="button"
               onClick={() => setExperienceMode(true)}
               aria-pressed={beginnerMode}
-              className={`text-left rounded-xl border px-3 py-2 flex items-start gap-2.5 cursor-pointer transition-all ${
+              className={`text-left rounded-xl border px-2.5 sm:px-3 py-1.5 flex items-start gap-2 cursor-pointer transition-all ${
                 beginnerMode
                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-sm'
-                  : 'border-[var(--border)] bg-[var(--bg-elevated)]/70 hover:border-[var(--border-strong)]'
+                  : 'border-[var(--border)] bg-[var(--bg-elevated)]/75 hover:border-[var(--border-strong)]'
               }`}
             >
               <GraduationCap className={`w-4 h-4 mt-0.5 shrink-0 ${beginnerMode ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`} />
               <div className="min-w-0">
-                <div className="font-semibold text-[var(--text-main)] flex items-center gap-1.5">
+                <div className="font-semibold text-[var(--text-main)] flex items-center gap-1.5 leading-snug">
                   <span>我是跑团新手<span className="hidden sm:inline"> · 沉浸剧场模式</span></span>
                   {beginnerMode && (
                     <span className="hidden sm:inline px-1.5 py-0.2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[10px] font-bold">
@@ -229,8 +313,8 @@ export function WelcomeHallModal({
                     </span>
                   )}
                 </div>
-                <div className="hidden sm:block text-[11px] text-[var(--text-muted)] mt-0.5">
-                  看胜率，点选行动。
+                <div className="hidden sm:block text-[10.5px] text-[var(--text-muted)] leading-tight">
+                  看胜率，点选行动，旅伴随行提示。
                 </div>
               </div>
             </button>
@@ -239,15 +323,15 @@ export function WelcomeHallModal({
               type="button"
               onClick={() => setExperienceMode(false)}
               aria-pressed={!beginnerMode}
-              className={`text-left rounded-xl border px-3 py-2 flex items-start gap-2.5 cursor-pointer transition-all ${
+              className={`text-left rounded-xl border px-2.5 sm:px-3 py-1.5 flex items-start gap-2 cursor-pointer transition-all ${
                 !beginnerMode
                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-sm'
-                  : 'border-[var(--border)] bg-[var(--bg-elevated)]/70 hover:border-[var(--border-strong)]'
+                  : 'border-[var(--border)] bg-[var(--bg-elevated)]/75 hover:border-[var(--border-strong)]'
               }`}
             >
               <Swords className={`w-4 h-4 mt-0.5 shrink-0 ${!beginnerMode ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`} />
               <div className="min-w-0">
-                <div className="font-semibold text-[var(--text-main)] flex items-center gap-1.5">
+                <div className="font-semibold text-[var(--text-main)] flex items-center gap-1.5 leading-snug">
                   <span>我是老手 / KP<span className="hidden sm:inline"> · 完整桌面</span></span>
                   {!beginnerMode && (
                     <span className="hidden sm:inline px-1.5 py-0.2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[10px] font-bold">
@@ -255,15 +339,15 @@ export function WelcomeHallModal({
                     </span>
                   )}
                 </div>
-                <div className="hidden sm:block text-[11px] text-[var(--text-muted)] mt-0.5">
-                  完整属性、先攻与 KP 工具。
+                <div className="hidden sm:block text-[10.5px] text-[var(--text-muted)] leading-tight">
+                  完整属性、先攻与 KP 幕后工具。
                 </div>
               </div>
             </button>
           </div>
         </div>
 
-        {/* Illustrated Story Posters Grid */}
+        {/* Illustrated 3D Story Posters Grid */}
         <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-2 space-y-1.5">
           {error && (
             <div className="rounded-xl border border-[var(--danger)]/50 bg-[var(--danger)]/10 px-3.5 py-2 text-xs text-[var(--danger)]">
@@ -294,16 +378,16 @@ export function WelcomeHallModal({
                   setBusyId(null);
                 }
               }}
-              className="group w-full text-left rounded-2xl border border-sky-500/45 bg-gradient-to-r from-sky-500/12 via-[var(--bg-elevated)] to-[var(--bg-elevated)] hover:border-sky-400 px-3 py-2 flex items-center gap-3 cursor-pointer transition-colors disabled:opacity-60"
+              className="group relative overflow-hidden w-full text-left rounded-2xl border border-sky-400/50 bg-gradient-to-r from-sky-500/14 via-[var(--bg-elevated)] to-[var(--bg-elevated)] hover:border-sky-300 hover:shadow-[0_10px_28px_-10px_rgba(56,189,248,0.4)] px-3 py-1.5 flex items-center gap-3 cursor-pointer transition-all disabled:opacity-60"
             >
-              <div className="hidden sm:block relative w-20 sm:w-28 h-12 sm:h-14 rounded-xl overflow-hidden border border-sky-400/35 shrink-0 bg-slate-950">
+              <div className="hidden sm:block relative w-24 h-12 rounded-xl overflow-hidden border border-sky-400/40 shrink-0 bg-slate-950 shadow-inner">
                 {(() => {
                   const orpheusPoster = resolvePosterArtwork('orpheus');
                   return orpheusPoster ? (
                     <img
                       src={orpheusPoster.webp ?? orpheusPoster.src}
                       alt={orpheusPoster.alt}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       loading="eager"
                       decoding="async"
                       onError={(e) => {
@@ -321,7 +405,7 @@ export function WelcomeHallModal({
                     />
                   );
                 })()}
-                <span className="absolute bottom-1 right-1 px-1.5 py-0.2 rounded bg-black/75 text-sky-200 text-[9px] font-mono">
+                <span className="absolute bottom-0.5 right-1 px-1 py-0.2 rounded bg-black/75 text-sky-200 text-[9px] font-mono">
                   CoC 7e
                 </span>
               </div>
@@ -333,24 +417,28 @@ export function WelcomeHallModal({
                   <span className="px-1.5 py-0.2 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/35 text-[10px] font-medium">
                     首开推荐：剧情沉浸档
                   </span>
-                  <span className="hidden sm:inline text-[10px] text-[var(--text-muted)]">
-                    深海闰秒悬疑 · 3–5 小时 · 重推理烧脑
+                  <span className="hidden sm:inline text-[10px] text-amber-300/90 font-mono" aria-hidden="true">
+                    ★★★★★
+                  </span>
+                  <span className="hidden md:inline text-[10px] text-[var(--text-muted)]">
+                    深海闰秒悬疑 · 3–5 小时
                   </span>
                 </div>
                 <div className="font-chronicle text-sm sm:text-base font-bold text-[var(--text-main)] truncate">
                   《零秒乘客：俄耳甫斯号》
                 </div>
-                <p className="hidden sm:block text-[11px] text-[var(--text-muted)] truncate">
+                <p className="hidden sm:block text-[10.5px] text-[var(--text-muted)] truncate">
                   1999年闰秒 23:59:60 锁死邮轮：同桌不同轮、不可靠 AI、静默改史与物理盲区反杀（1–4 人均完整可玩）。
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1 font-semibold rounded-xl px-2.5 py-1.5 bg-sky-400 text-slate-950 text-xs shrink-0 motion-safe:group-hover:translate-x-0.5 transition-transform">
+              <span className="inline-flex items-center gap-1 font-semibold rounded-xl px-2.5 py-1.5 bg-sky-400 text-slate-950 text-xs shrink-0 motion-safe:group-hover:translate-x-0.5 transition-transform shadow-sm">
                 <Play className="w-3 h-3 fill-current" />
                 <span>{busyId === 'mod_orpheus_zero_second' ? '部署中...' : '启航旗舰本'}</span>
               </span>
             </button>
           )}
 
+          {/* 4 Curated Featured Story Poster Cards with real 3D Tilt & Specular Light Glint */}
           <div className="grid grid-cols-2 gap-2">
             {FEATURED_POSTERS.map((poster) => {
               const isLoading = busyId === poster.id;
@@ -359,24 +447,27 @@ export function WelcomeHallModal({
                   key={poster.id}
                   type="button"
                   disabled={Boolean(busyId) || isGuest}
-                  onMouseMove={(e) => {
-                    if (!hallParallax) return;
-                    const layer = e.currentTarget.querySelector<HTMLElement>('[data-poster-parallax]');
-                    if (!layer) return;
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    const nx = Math.max(-6, Math.min(6, ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * -12));
-                    const ny = Math.max(-4, Math.min(4, ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * -8));
-                    layer.style.transform = `translate3d(${nx.toFixed(1)}px, ${ny.toFixed(1)}px, 0) scale(1.04)`;
-                  }}
-                  onMouseLeave={(e) => {
-                    const layer = e.currentTarget.querySelector<HTMLElement>('[data-poster-parallax]');
-                    if (layer) layer.style.transform = '';
-                  }}
+                  onMouseMove={handlePosterTiltMove}
+                  onMouseLeave={handlePosterTiltLeave}
                   onClick={() => void handleStartPoster(poster)}
-                  className="choice-card-lift group text-left rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] overflow-hidden flex flex-col cursor-pointer disabled:opacity-60"
+                  style={{ willChange: hallParallax ? 'transform' : undefined }}
+                  className="choice-card-lift group relative text-left rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] hover:shadow-[0_14px_30px_-10px_rgba(234,179,84,0.34)] overflow-hidden flex flex-col cursor-pointer transition-[transform,border-color,box-shadow] duration-200 ease-out disabled:opacity-60"
                 >
+                  {/* Dynamic golden specular sheen overlay (desktop hover) */}
+                  <div
+                    data-poster-glint
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-20 opacity-0 transition-opacity duration-200"
+                  />
+
+                  {/* Top genre mood ribbon */}
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute top-0 inset-x-0 z-10 h-[2px] bg-gradient-to-r ${poster.moodRibbon}`}
+                  />
+
                   {/* Illustrated Poster Cover */}
-                  <div className="relative h-[72px] sm:h-[65px] w-full overflow-hidden">
+                  <div className="relative h-[68px] sm:h-[64px] w-full overflow-hidden">
                     <div data-poster-parallax className="w-full h-full transition-transform duration-300 ease-out">
                       <ArtworkBackdrop
                         asset={resolvePosterArtwork(poster.theme)}
@@ -386,32 +477,38 @@ export function WelcomeHallModal({
                         className="transition-transform duration-500 group-hover:scale-105"
                       />
                     </div>
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/30 to-transparent p-2.5 flex flex-col justify-between">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shadow-sm ${poster.badgeTone}`}>
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/32 to-transparent p-2 sm:p-2.5 flex flex-col justify-between">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className={`px-2 py-0.2 rounded-full text-[9.5px] sm:text-[10px] font-bold shadow-sm ${poster.badgeTone}`}>
                           {poster.badge}
                         </span>
-                        <span className="hidden sm:inline text-[10px] text-slate-200/90 bg-black/45 px-2 py-0.5 rounded-full backdrop-blur-xs">
-                          {poster.meta}
+                        <span className="hidden sm:inline-flex items-center gap-1 text-[9.5px] text-amber-200/95 bg-black/55 border border-amber-300/20 px-1.5 py-0.2 rounded-full backdrop-blur-xs">
+                          <span className="font-mono tracking-tighter text-amber-300">{poster.stars}</span>
+                          <span className="text-slate-200/90">{poster.meta}</span>
                         </span>
                       </div>
-                      <div>
-                        <div className="font-chronicle text-xs sm:text-base font-bold text-white leading-tight drop-shadow">
-                          {poster.title}
+                      <div className="flex items-end justify-between gap-1">
+                        <div className="min-w-0">
+                          <div className="font-chronicle text-xs sm:text-[15px] font-bold text-white leading-tight drop-shadow truncate">
+                            {poster.title}
+                          </div>
+                          <div className="hidden sm:block text-[10.5px] text-amber-200/90 leading-tight">{poster.subtitle}</div>
                         </div>
-                        <div className="hidden sm:block text-[11px] text-amber-200/90">{poster.subtitle}</div>
+                        <span className="hidden sm:inline text-[9.5px] text-amber-100/85 bg-black/45 px-1.5 py-0.2 rounded shrink-0">
+                          {poster.difficultyLabel}
+                        </span>
                       </div>
                     </div>
                   </div>
 
                   {/* Poster Pitch + Play CTA */}
-                  <div className="px-2 py-1 sm:px-3 flex-1 flex flex-col justify-between gap-1">
-                    <p className="hidden sm:block text-[11.5px] text-[var(--text-muted)] leading-relaxed line-clamp-2">{poster.pitch}</p>
+                  <div className="px-2 py-1 sm:px-3 sm:py-1.5 flex-1 flex flex-col justify-between gap-1">
+                    <p className="hidden sm:block text-[11px] text-[var(--text-muted)] leading-snug line-clamp-2">{poster.pitch}</p>
                     <div className="flex items-center justify-center sm:justify-between text-xs sm:pt-1 border-t border-[var(--border)]/60">
-                      <span className="hidden sm:inline text-[11px] text-[var(--text-muted)]">
+                      <span className="hidden sm:inline text-[10.5px] text-[var(--text-muted)]">
                         {poster.kind === 'tutorial' ? '最适合第一次接触跑团' : '开箱即玩 · 支持好友联机'}
                       </span>
-                      <span className="inline-flex items-center gap-1 font-semibold rounded-lg px-2.5 py-1.5 bg-[var(--accent)] text-[var(--accent-fg)] motion-safe:group-hover:translate-x-0.5 transition-transform">
+                      <span className="inline-flex items-center gap-1 font-semibold rounded-lg px-2.5 py-1 bg-[var(--accent)] text-[var(--accent-fg)] motion-safe:group-hover:translate-x-0.5 transition-transform shadow-xs">
                         <Play className="w-3 h-3 fill-current" />
                         <span>{isLoading ? '正在布置剧场...' : '3 秒开团'}</span>
                       </span>
@@ -423,7 +520,7 @@ export function WelcomeHallModal({
           </div>
 
           {!isGuest && (
-            <div className="rounded-xl border border-[var(--border)]/80 bg-[var(--bg-elevated)]/60 px-2 py-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <div className="rounded-xl border border-[var(--border)]/80 bg-[var(--bg-elevated)]/65 px-2.5 py-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="text-[var(--text-muted)] font-medium mr-1 shrink-0">更多官方剧本一键直达：</span>
               {MORE_QUICK_WORLDS.map((w) => (
                 <button
@@ -439,6 +536,9 @@ export function WelcomeHallModal({
                       theme: 'sky_ark',
                       badge: '',
                       badgeTone: '',
+                      moodRibbon: '',
+                      stars: '',
+                      difficultyLabel: '',
                       title: w.title,
                       subtitle: '',
                       meta: '',
@@ -460,8 +560,8 @@ export function WelcomeHallModal({
         </div>
 
         {/* Warm Quick-Action Footer */}
-        <div className="px-5 sm:px-7 py-2 border-t border-[var(--border)] bg-[var(--bg-elevated)]/65 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="px-4 sm:px-6 py-2 border-t border-[var(--border)] bg-[var(--bg-elevated)]/70 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => {
