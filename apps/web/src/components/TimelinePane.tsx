@@ -455,9 +455,9 @@ export function TimelinePane({
   };
 
   const isDnd = campaign.rulesetPackId === 'dnd5e-subset';
-  const beginnerOptions = beginnerMode && (!seatSession || seatSession.seat.actorId) ? buildBeginnerActionOptions(campaignState, selfActorId, actionVariant, roomHotspots) : [];
-  const microBranchOptions = beginnerMode && (!seatSession || seatSession.seat.actorId) ? buildMicroBranchOptions(campaignState, selfActorId, roomHotspots, visitedHotspots) : [];
-  const compassTip = beginnerMode ? buildBeginnerCompassTip(campaignState, selfActorId) : null;
+  const beginnerOptions = beginnerMode && (!seatSession || seatSession.seat.actorId) ? buildBeginnerActionOptions(campaignState, selfActorId, actionVariant, roomHotspots, seatSession?.seat.id) : [];
+  const microBranchOptions = beginnerMode && (!seatSession || seatSession.seat.actorId) ? buildMicroBranchOptions(campaignState, selfActorId, roomHotspots, visitedHotspots, seatSession?.seat.id) : [];
+  const compassTip = beginnerMode ? buildBeginnerCompassTip(campaignState, selfActorId, seatSession?.seat.id) : null;
   const roleplayStarters = beginnerMode && startersOpen ? buildRoleplayStarters(campaignState) : [];
   const selectedBeginnerOpt = helpPanel
     ? beginnerOptions.find((o) => o.id === helpPanel) ?? null

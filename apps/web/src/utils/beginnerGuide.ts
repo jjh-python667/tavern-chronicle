@@ -34,6 +34,35 @@ export interface RoomHotspotInput {
   flavor?: string;
   actionDraft: string;
   checkHint?: string;
+  secret?: boolean;
+  unlockClueId?: string;
+}
+
+function publicEvidence(state: CampaignStateResponse['projectedState'], actorId?: string, seatId?: string) {
+  const loop = state.meta?.loopSlice;
+  const slice = loop?.enabled
+    ? (seatId && loop.seatSlices[seatId]) || (actorId && loop.actorSlices[actorId]) || loop.defaultSliceId
+    : undefined;
+  return state.discoveredClues.filter(c => !c.visibleSeatId && (!c.loopSliceId || c.loopSliceId === slice));
+}
+
+function publicPoints(points: RoomHotspotInput[], clues: ReturnType<typeof publicEvidence>) {
+  const seen = new Set<string>();
+  return points.filter(p => {
+    if (p.secret || seen.has(p.id) || !p.title.trim() || !p.actionDraft.trim()) return false;
+    if (p.unlockClueId && !clues.some(c => c.id === p.unlockClueId)) return false;
+    seen.add(p.id);
+    return true;
+  });
+}
+
+function pauseToObserve(): BeginnerActionOption {
+  return {
+    id: 'observe_pause', label: '停一步，留心周围变化', actionText: '我停下手里的动作，静看周围有什么变化。',
+    iconKind: 'listen', shortPitch: '留在原处，给对方一点反应时间。', oddsLabel: '静观',
+    risk: 'safe', riskLabel: '谨慎', howItWorks: '先观察眼前的反应，再决定下一步。',
+    consequence: '等待也会消耗时间。'
+  };
 }
 
 export interface MicroBranchOption {
@@ -226,7 +255,8 @@ function computeOdds(
  */
 export function buildBeginnerCompassTip(
   state: CampaignStateResponse,
-  selfActorId?: string | null
+  selfActorId?: string | null,
+  seatId?: string
 ): { text: string; tone: 'accent' | 'warning' | 'info' | 'success' } | null {
   const { projectedState, timeline } = state;
   const invs = Object.values(projectedState.investigators);
@@ -236,7 +266,7 @@ export function buildBeginnerCompassTip(
   const hasLightGear = Boolean(
     selfInv?.gear?.some((g) => g.effect.type === 'clear_darkness' && g.uses > 0 && !g.exhausted)
   );
-  const publicClues = projectedState.discoveredClues.filter(c => !c.visibleSeatId);
+  const publicClues = publicEvidence(projectedState, selfInv?.id, seatId);
   const unsolvedDeductions = (projectedState.deductions ?? []).filter(
     (d) => !(projectedState.solvedDeductionIds ?? []).includes(d.id)
   );
@@ -359,7 +389,8 @@ export function buildBeginnerActionOptions(
   state: CampaignStateResponse,
   selfActorId?: string | null,
   variantIndex = 0,
-  roomHotspots: RoomHotspotInput[] = []
+  roomHotspots: RoomHotspotInput[] = [],
+  seatId?: string
 ): BeginnerActionOption[] {
   const isDnd = state.campaign.rulesetPackId === 'dnd5e-subset';
   const { projectedState } = state;
@@ -371,8 +402,7 @@ export function buildBeginnerActionOptions(
   const exploreLocs = state.explorationLocations ?? [];
   const currentLocObj = exploreLocs.find((l) => l.current || l.name === location);
   const visibleNpc =
-    (currentLocObj ? projectedState.npcTracks?.find((n) => n.locationId === currentLocObj.id) : undefined) ??
-    projectedState.npcTracks?.[0];
+    currentLocObj ? projectedState.npcTracks?.find(n => n.locationId === currentLocObj.id) : undefined;
   const adjacentUnlockedLocs = exploreLocs.filter(
     (l) => !l.current && !l.locked && (currentLocObj?.connectedTo?.includes(l.id) ?? false)
   );
@@ -395,7 +425,7 @@ export function buildBeginnerActionOptions(
   const healGear = gearList.find((g) => g.effect.type === 'heal_hp');
   const calmGear = gearList.find((g) => g.effect.type === 'restore_san');
   const boostGear = gearList.find((g) => g.effect.type === 'grant_bonus_die' || g.effect.type === 'grant_momentum');
-  const publicClues = projectedState.discoveredClues.filter(c => !c.visibleSeatId);
+  const publicClues = publicEvidence(projectedState, selfInv?.id, seatId);
   const latestClue = publicClues.at(-1);
   const unsolvedDeductions = (projectedState.deductions ?? []).filter(
     (d) => !(projectedState.solvedDeductionIds ?? []).includes(d.id)
@@ -409,6 +439,7 @@ export function buildBeginnerActionOptions(
   const searchMod: 'none' | 'bonus' | 'penalty' =
     isDarkNow && !hasBonusDie ? 'penalty' : !isDarkNow && hasBonusDie ? 'bonus' : 'none';
   const searchOdds = computeOdds(searchVal, isDnd, 12, searchMod);
+  roomHotspots = publicPoints(roomHotspots, publicClues);
   const firstHotspot = roomHotspots[0];
   const secondHotspot = roomHotspots[1];
   const thirdHotspot = roomHotspots[2] ?? roomHotspots[1];
@@ -578,6 +609,7 @@ export function buildBeginnerActionOptions(
         consequence: '成功：打开常规搜索之外的剧情分支；失败：局势生出小波折，继续由你拍板。'
       });
     }
+    if (!secondSkill) alt.push(pauseToObserve());
     return alt;
   }
 
@@ -1174,6 +1206,7 @@ export function buildBeginnerActionOptions(
     });
   }
 
+  if (options.length === 3) options.push(pauseToObserve());
   return options;
 }
 
@@ -1185,7 +1218,8 @@ export function buildMicroBranchOptions(
   state: CampaignStateResponse,
   selfActorId?: string | null,
   roomHotspots: RoomHotspotInput[] = [],
-  visitedHotspotIds: string[] = []
+  visitedHotspotIds: string[] = [],
+  seatId?: string
 ): MicroBranchOption[] {
   const { projectedState } = state;
   const location = projectedState.scene.location || '当前场景';
@@ -1195,11 +1229,11 @@ export function buildMicroBranchOptions(
   const aliveEnemy = invs.find((i) => i.isEnemy && i.hp > 0);
   const currentLocObj = (state.explorationLocations ?? []).find((l) => l.current || l.name === location);
   const visibleNpc =
-    (currentLocObj ? projectedState.npcTracks?.find((n) => n.locationId === currentLocObj.id) : undefined) ??
-    projectedState.npcTracks?.[0];
+    currentLocObj ? projectedState.npcTracks?.find(n => n.locationId === currentLocObj.id) : undefined;
   const isCoc = state.campaign.rulesetPackId !== 'dnd5e-subset';
 
   const chips: MicroBranchOption[] = [];
+  roomHotspots = publicPoints(roomHotspots, publicEvidence(projectedState, selfInv?.id, seatId));
   const orderedSpots = [
     ...roomHotspots.filter((h) => !visited.has(h.id)),
     ...roomHotspots.filter((h) => visited.has(h.id))
