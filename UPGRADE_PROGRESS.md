@@ -343,3 +343,29 @@ cf d1 insights recommendations
 - **300 局模拟**：5,158 条指令、2,700 次掷骰，崩溃 0、软锁 0、泄密 0、重复勋章 0、失败后无后续 0，骰面贴合率 **82.98%**，去重叙事 617 条。
 - **Edge 真实浏览器验收（12/12 全绿 + 实机截图目视复核）**：新增 `scripts/check-v40-masterpiece.mjs` 及全部 11 套既有 Edge 套件（`check-mobile`、`check-beginner-journey`、`check-v17-ui`、`check-v20-ui`、`check-v21-ui`、`check-ux-audit`、`check-v22-ui`、`check-orpheus-e2e`、`check-v24-maps-interactions`、`check-v25-visuals-and-maps`、`check-v30-aaa`）全部通过；暗黑正文对比度 `16.89:1`，欢迎大厅四视口 6 胶囊均保持 `8px` 留白，战图横幅热点间距 `≥ 3.5px`，控制台错误 / 4xx-5xx / 横向溢出均为 `0`。
 - **Windows 桌面端重建与隔离冒烟**：重建 `apps/desktop/src-tauri/target/release/tavern-chronicle.exe`（25,868,288 字节）与 `server.mjs`（6,928,531 字节），静态资源与 `apps/web/dist` 逐字节一致；`$env:TEMP` 隔离环境变量冒烟实测 `/`、`/api/health`、`/api/modules`（30 模组）、`/api/artwork-slots`（96 槽位）全返回 `200`，零触碰用户桌面存档目录。
+
+---
+
+## v4.1 全剧本分类体系与交互式六维难度雷达精雕（分支 `feat/v4.1-scenario-taxonomy-and-radar`，基线 `93ab7cf`）
+
+- **日期**：2026-12-16
+- **交付目标**：为全平台全部 31 个可玩世界（11 套官方精品本 + 20 套扩展模组）及任意自定义/导入模组构建结构化 6 大题材分类体系与纯 SVG 交互式六维难度雷达图，覆盖模组库、启程剧场大厅与局内左侧栏三大入口，兼顾暗黑暖烛/羊皮纸双主题高对比度、多端零溢出与零剧透承诺。
+
+### 核心改动清单
+1. **31 世界分类与六维雷达内核（`packages/core/src/modules/taxonomy.ts`）**：
+   - 新增 100% 零 Zod 浏览器安全模块 `taxonomy.ts`（同步导出至 `index.ts` 与 `browser.ts`）：定义 **6 大均衡题材分类**（`密室诡计·科幻深海` 6 本、`民俗志怪·民国哥特` 6 本、`都市怪谈·校园探案` 5 本、`魔导学院·蒸汽浮空` 5 本、`地城远征·热血史诗` 4 本、`童话轻奇幻·潜行妙趣` 5 本）、4 种基调、3 档时长与 3 档难度带。
+   - 手工精调全部 **31 个世界** 的六维难度雷达（`推理解谜 / 生存致死 / 精神压迫 / 战术博弈 / 交涉演绎 / 分支自由`，每维 1.0–5.0 分 + 零剧透逐维解说 + 适合人群 + 原型标签）；提供 `computeTierAdjustedRadar` 随「剧情沉浸 / 经典博弈 / 深渊硬核」三档实时偏移雷达轮廓（严守不改骰子概率），并提供自制/导入模组智能推断兜底与 `inferKnownModuleId` 战役标题映射。
+2. **古董星盘风交互式 SVG 雷达与深度对比档案（`apps/web`）**：
+   - 新增零依赖组件 `ScenarioRadarChart.tsx`（`micro` / `compact` / `full` 三规格）：支持古董浑天仪刻度外环、渐变发光填充、经典基准虚线对照、双剧本叠加对比轮廓、交互顶点高亮与 `prefers-reduced-motion` 降级；在 `index.css` 新增暗黑/羊皮纸双主题自适应 `--cat-*` 宝石/矿物色变量确保双主题清晰高对比。
+   - 新增 `ScenarioDossierModal.tsx`（经 `createPortal` 挂载至 `document.body` 彻底杜绝侧栏层叠遮罩）：提供三档难度实时变形预览、全 31 世界分组下拉**双剧本同屏雷达对比**、点击任一维度展开零剧透解说与对比差距、多结局/彩蛋速览，以及「以当前预览档位 3 秒开团」直达入口。
+3. **三端无缝融合与分包控体**：
+   - **模组库（`ModuleLibraryModal.tsx`）**：在保留既有全部规则/来源筛选胶囊基础上，新增 6 大分类实时计数条、3 档难度速筛与 5 种排序（含按难度、推理解谜、战术博弈排序）；教学本与全部 30 张剧本卡均嵌入实时联动迷你六维雷达（共 31 枚）+ 最高两维进度条 +「雷达档案」入口，并过滤重复规则标签。
+   - **启程大厅（`WelcomeHallModal.tsx`）**：零增高融入分类徽章与悬浮雷达直达按钮（四视口 6 枚快启胶囊余量均稳守 `8px`）。
+   - **局内左侧栏（`LeftSidebar.tsx`）**：在「剧情」页顶部新增可折叠「当前剧本分类与六维雷达」卡片，支持展开 184px 紧凑交互雷达或打开全屏双剧本对比档案。
+   - **Vite 分包（`apps/web/vite.config.ts`）**：独立拆分 `scenario-taxonomy` 懒加载分包（71.46 kB / gzip 29.20 kB），主入口 `index-*.js` 稳控于 `330.57 kB`（`< 345 kB`）。
+
+### 串行验收结果（2026-12-16）
+- **核心与服务端单测**：`pnpm --filter @tavern/core build` + `pnpm typecheck` 零报错；`pnpm test` **283/283 通过**（Core 27 文件 149/149 + Server 26 文件 134/134，新增 `v41-taxonomy-and-radar.test.ts` 7 项测试，零跳测）。
+- **包体与安全扫描**：`index-*.js` = **330,573 字节**（`< 345,000`），`vendor-misc` = **26,006 字节**（`≤ 30,000`），79 个 JS 分包 `0` Zod 残留、`0` Vite 告警。
+- **Edge 真实浏览器验收（13/13 全绿 + 6 张实机截屏目视复核）**：新增 `scripts/check-v41-taxonomy-radar.mjs` 与全部 12 套既有回归套件（`check-mobile`、`check-beginner-journey`、`check-v17-ui`、`check-v20-ui`、`check-v21-ui`、`check-ux-audit`、`check-v22-ui`、`check-orpheus-e2e`、`check-v24-maps-interactions`、`check-v25-visuals-and-maps`、`check-v30-aaa`、`check-v40-masterpiece`）全部通过，零控制台错误 / 零 404 / 零横向溢出；已逐张审查暗黑/羊皮纸/侧栏/模组卡片/390px 手机竖屏实机截屏。
+- **Windows 桌面端重建与隔离冒烟**：使用 `--features custom-protocol` 同步编译独立版 `apps/desktop/src-tauri/target/release/tavern-chronicle.exe`（25,891,328 字节）与 `resources/server/server.mjs`（6,974,612 字节）；临时目录隔离冒烟 `/`（200）、`/api/health`（true）、`/api/modules`（30）全部通过，零触碰用户 `AppData` 存档。
