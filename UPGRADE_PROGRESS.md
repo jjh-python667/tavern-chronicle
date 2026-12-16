@@ -278,3 +278,10 @@ cf d1 insights recommendations
 - **四象限 16 项行动卡与微步分支条**：`buildBeginnerActionOptions` 扩展至 4 组剧情姿态（聚焦探查 / 潜行巧解 / 交涉博弈 / 另辟蹊径 × 4 卡 = 16 项），新增 `buildMicroBranchOptions` 联动当前房间公开探索点与按兵观察/退路试探芯片，教学 HUD 第一至第四步均拆出多分支行动入口。
 - **Batch 6 AI 铜版水彩填槽（33/34 槽位就绪）**：完成全部 **22/22** 预设调查员立绘（`384×384` WebP+JPEG，图鉴 36/36 全位图覆盖）及 **11/12** 怪物志卡面（`512×512` WebP+JPEG，`94` 项 `/api/artwork-slots` 就绪，仅余 `dnd_clockwork_sentinel` 待第 4 波配额重置后补齐）；验证 `coc_cultist.webp` 损坏时自动回退 `.jpg`。
 - **串行回归**：Core `127/127` + Server `117/117` = **244/244** 通过；`pnpm build` 入口 `337.71 kB`（`vendor-misc 26.01 kB`、0 Vite 告警、0 Zod 残留）；300 局模拟 `0` 崩溃 / `0` 软锁 / `0` 泄密；全部 **9/9** 原版 Edge 套件 + `verify-batch6-slots.mjs` 全部通过。
+
+## 2026-12-16 · Batch 6 第四波与增量终审
+
+- 34/34 槽位完成。22 对调查员及 12 对怪物全部通过 Sharp 解码与 Edge 图鉴实测。守望偶由内置 imagegen 生成，已同步桌面。34 个 WebP 故障注入均回退到 JPEG。
+- 先复现再修复单段超长、引号断裂、伪转场和中止时保存越界文本的问题。行动建议隔离席位、轨道与隐藏探索点，去重复并补足无专长时的第四张卡。修正访客加入误推进教学步骤。
+- 终版 Core 133/133，Server 124/124，0 跳过。入口 338.58 kB，vendor-misc 26.01 kB，72 个 JS 文件无 Zod 和预置私有字符串残留。300 局五项计数为 0。原版 Edge 9/9 与新增 `scripts/audit-batch6.mjs` 通过。
+- 桌面资源 271 个文件与源一致，exe 已重建，隔离 Sidecar 三个端点均返回 200。保留用户存档和应用标识符。详见[终审报告](EVALUATION_REPORT_V25.md)末章。
