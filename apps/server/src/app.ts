@@ -345,7 +345,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
   app.get('/api/health', async () => ({
     ok: true,
-    version: '1.2.0',
+    version: '2.0.0',
     uptimeSec: Math.round((Date.now() - startedAtMs) / 1000),
     sqliteWal: true,
     rulesets: listRulesetPacks().map((r) => r.manifest)
