@@ -369,3 +369,29 @@ cf d1 insights recommendations
 - **包体与安全扫描**：`index-*.js` = **330,573 字节**（`< 345,000`），`vendor-misc` = **26,006 字节**（`≤ 30,000`），79 个 JS 分包 `0` Zod 残留、`0` Vite 告警。
 - **Edge 真实浏览器验收（13/13 全绿 + 6 张实机截屏目视复核）**：新增 `scripts/check-v41-taxonomy-radar.mjs` 与全部 12 套既有回归套件（`check-mobile`、`check-beginner-journey`、`check-v17-ui`、`check-v20-ui`、`check-v21-ui`、`check-ux-audit`、`check-v22-ui`、`check-orpheus-e2e`、`check-v24-maps-interactions`、`check-v25-visuals-and-maps`、`check-v30-aaa`、`check-v40-masterpiece`）全部通过，零控制台错误 / 零 404 / 零横向溢出；已逐张审查暗黑/羊皮纸/侧栏/模组卡片/390px 手机竖屏实机截屏。
 - **Windows 桌面端重建与隔离冒烟**：使用 `--features custom-protocol` 同步编译独立版 `apps/desktop/src-tauri/target/release/tavern-chronicle.exe`（25,891,328 字节）与 `resources/server/server.mjs`（6,974,612 字节）；临时目录隔离冒烟 `/`（200）、`/api/health`（true）、`/api/modules`（30）全部通过，零触碰用户 `AppData` 存档。
+
+---
+
+## v4.2 双 AI 原生旗舰剧场落地：《第十三件拍品：未寄出的晚宴》与《白昼溺亡于第四站台》（分支 `feat/v4.2-double-flagship-13th-lot-and-platform4`，基线 `43325b4`）
+
+- **日期**：2026-12-16
+- **交付目标**：依据 42 页双旗舰技术与架构规格书，在严守既有 10 官方模组 + 1 教学本 + 20 扩展模组零回归的前提下，通过独立「AI 专属交互旗舰剧场」子系统完整交付两部 AI 原生 CoC 7e 旗舰剧本的确定性核心引擎、双模型/离线服务端路由、SQLite 持久化会话表、零依赖 Web Audio 拟音与专属交互剧场 UI。
+
+### 核心改动清单
+1. **双旗舰规格文档（`docs/PRD_13th_lot.md`、`docs/PRD_platform4.md`）**：固化全状态机字段、拍品/地点/NPC 矩阵、AI 双轨 Prompt 隔离协议、难度容差表与 DoD 验收指标。
+2. **共享判定内核与双旗舰确定性引擎（`packages/core/src/flagships/`）**：
+   - `judge.ts`：CoC 7e D100 确定性裁决（大成功 / 极难 / 困难 / 普通 / 失败 / 大失败）、`evaluatePawnSecretQuality` 防敷衍灌水守卫、`parseJudgeJsonResponse` 容错解析、以及内置 6 维雷达与「🔴 硬性推荐 AI KP」标识的 `FLAGSHIP_THEATER_CATALOG`。
+   - `thirteenth-lot.ts`（`module_thirteenth_lot`）：3 轮 13 件拍品（`lot_01`–`lot_13`）、5 名多智能体 NPC（含海因里希前两轮保留 `≥5` 筹码策略与动态恐慌/破绽）、`computeNpcBid` 混合暗标/双雄明叫加价机制、走廊私聊点数（引导 4 / 标准 3 / 硬核 2）、`lot_08` 诚实沙漏与 `lot_04` 观剧双筒镜、拍桌质证击碎假面触发人设变调、暗金典当台（技能 `-20` / SAN `-1D6` / 复古打字机 `≥20` 字黑历史防敷衍典当，推进 `platterAwakening`）与 `lot_12` 火漆赎回、静默转录篡改引擎（阈值 `2/4/6` 篡改 `十二副银质餐具 → 十一副银质餐具` 等历史并由 `lot_07` 解锁红蓝 Diff）、第三幕镜像银盘 Boss 克隆玩家口癖与未赎回黑历史 + 3 重确定性结局。
+   - `platform-four.ts`（`module_platform_four`）：5 处灰烬口镇地点（零号泵房默认锁定）与 3 名关键 NPC（周晚在 `tideClock >= 3` 未救出时尸变、47 名矿工真名唤醒徐明）、三档显影分层状态机（`0–30 SURFACE_1998` / `31–70 OVERLAP_DUAL` / `71–100 DEEP_1968` + 闭气超时惩罚）、1998 表层总闸跨层供电开关（未合闸返回「无电力供应」，合闸后深层开启磁力保险柜解锁 1968 矿井图与 24 名矿工名录）、确定性双层蓝图对齐校验（顺时针旋转 `90°` 且锚点 `(420, 310)` 容差内解锁零号泵房）、不可逆记忆涂黑质押（`████████████` + 清洗滚动摘要 + 注入 `【真·记忆抹除协议】` 冷静否认抹除对象）、第一幕原话采集与 1968 磁带回声劫持 + 3 重确定性结局。
+3. **服务端路由、SQLite 持久化与双模型/离线适配（`apps/server`）**：
+   - `schema.ts` / `repository.ts` 新增增补表 `flagship_sessions`（零破坏旧库迁移），`flagshipRoutes.ts` 暴露 `/api/flagships`、`/api/flagships/:moduleId/sessions` 及两部旗舰的完整动作端点，支持已配置 LLM 双模型（Judge JSON + Scoped Narrator）与零 Key 离线高保真引擎无缝运行。
+4. **双旗舰交互剧场 UI、Web Audio 拟音与懒加载分包（`apps/web`）**：
+   - `flagshipAudio.ts`：零依赖 Web Audio 合成木槌落锤、碎瓷裂面、打字机机械键击、以及第四站台 50Hz 日光灯电流 / 滴水回声 / 60Hz 水下闷压 + SOS 铁管摩斯电码三层动态音景。
+   - `FlagshipTheaterHubModal.tsx`、`ThirteenthLotTheater.tsx`、`PlatformFourTheater.tsx` 接入顶栏与模组库第 5 标签页「AI 旗舰剧场」：`ThirteenthLotTheater` 提供维多利亚暗金界面、可拖拽/点选拍桌质证手牌栏、微震动与假面裂纹 SVG、暗金典当抽屉与留声机母带 Diff 视窗；`PlatformFourTheater` 通过根节点 `data-layer` 驱动表层无阴影惨白 (`box-shadow: none !important`)、叠影青红重影与黑水波浪、深层暗涌压迫与顶部猩红闭气倒计时条，并内置 `800×600` 可拖拽旋转工程蓝图工作台与记忆涂黑印章弹窗。
+   - `vite.config.ts` 将双旗舰剧场独立切分至懒加载 `flagship-theaters` 分包（269.24 kB / gzip 102.64 kB），主入口 `index-*.js` 进一步缩减至 **277.98 kB**（`< 345 kB`）。
+
+### 串行验收结果（2026-12-16）
+- **类型检查与全量测试**：`pnpm --filter @tavern/core build` + `pnpm typecheck` 零报错；`pnpm test` **295/295 通过**（Core 28 文件 159/159 + Server 27 文件 136/136，新增 `v42-flagships.test.ts` 10 项核心 DoD 测试与 `v42-flagships.integration.test.ts` 2 项全链路 HTTP/SQLite 集成测试，零跳测）。
+- **包体与安全扫描**：`pnpm build` **0 Vite/Rollup 告警**；`index-*.js` = **277.98 kB**（gzip 86.34 kB），`vendor-misc` = **26.01 kB**（`≤ 30 kB`），0 新增 npm 依赖，全部分包 `0` `ZodError|_zod` 残留。
+- **Edge 真实浏览器验收（6/6 全绿 + 4 张双旗舰实机截屏目视复核）**：新增 `scripts/check-v42-double-flagship.mjs` 全自动走通双旗舰全部 DoD（灌水拒绝、静默篡改、走廊恐慌、盲拍得标、拍桌碎面；1998 表层零阴影、55 叠影、85 深层闭气 HUD、跨层总闸供电锁、1968 磁带原话劫持、双层蓝图 90° 解锁零号泵房、记忆涂黑冷静否认与 390×844 零溢出），叠加 5 套既有回归套件（`check-v41-taxonomy-radar`、`check-v40-masterpiece`、`check-mobile`、`check-beginner-journey`、`check-v21-ui`）6/6 零报错零溢出通过。
+- **Windows 桌面端重建与隔离冒烟**：`pnpm bundle:sidecar` + `cargo build --release --features custom-protocol` 生成独立版 `apps/desktop/src-tauri/target/release/tavern-chronicle.exe`（24.73 MB）与配套 `resources`；临时目录隔离冒烟实测 `/`（200）、`/api/health`（200）、`/api/modules`（30）、`/api/flagships`（2 部旗舰剧场）全绿，零触碰用户 `AppData` 存档。
