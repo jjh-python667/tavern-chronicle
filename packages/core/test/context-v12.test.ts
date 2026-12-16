@@ -10,6 +10,7 @@ import {
   formatAuthoritativeStateLedger,
   generateDnd5eHero
 } from '../src/index.js';
+import { DELPHI_99_PROMPTS } from '../src/modules/orpheus.js';
 import type { Campaign, GameEvent, Narration, Revision } from '../src/index.js';
 
 describe('Phase 2: 3-Tier Context Memory Ledger, Budget Trimming & Prompt Hardening', () => {
@@ -31,7 +32,7 @@ describe('Phase 2: 3-Tier Context Memory Ledger, Budget Trimming & Prompt Harden
     rulesetPackId: 'dnd5e-subset'
   };
 
-  it('enforces 3-tier token budget trimming, prioritizes asyncRollingSummary with tail preservation, and slims intent judge context', () => {
+  it.each(['', ...Object.values(DELPHI_99_PROMPTS)])('enforces 3-tier token budget trimming, prioritizes asyncRollingSummary with tail preservation, and slims intent judge context (#%#)', (narrativeFilterPrompt) => {
     const state = Coc7eSubsetRuleset.createInitialState({
       investigators: { [DEMO_COC_INVESTIGATOR.id]: structuredClone(DEMO_COC_INVESTIGATOR) }
     });
@@ -92,11 +93,15 @@ describe('Phase 2: 3-Tier Context Memory Ledger, Budget Trimming & Prompt Harden
       tokenLimit: 4096,
       maxOutputTokens: 768,
       customSystemPrompt: '附加设定。'.repeat(800),
+      narrativeFilterPrompt,
       asyncRollingSummary: asyncSummary
     });
 
     const fullPrompt = narratorCtx.messages.map((m) => m.content).join('\n');
     expect(estimateTokens(fullPrompt) + 768).toBeLessThanOrEqual(4096);
+    expect(fullPrompt).toContain('单拍微步推进');
+    expect(fullPrompt).toContain('仅当已明确触发结局时优雅收束');
+    if (narrativeFilterPrompt) expect(fullPrompt).toContain(narrativeFilterPrompt);
     expect(fullPrompt).toContain('[第一层 · 权威状态账本');
     expect(fullPrompt).toContain('四楼404实验室');
     expect(fullPrompt).toContain('反向频率公式');
