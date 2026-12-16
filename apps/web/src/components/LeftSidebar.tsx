@@ -30,6 +30,8 @@ import { useAppStore } from '../store/useAppStore';
 import type { CampaignPlayStyle, HandoutRecord } from '../types/api';
 
 const MetaNarrativeDrawerSection = lazy(() => import('./MetaNarrativeDrawerSection'));
+const SoloCompanionDock = lazy(() => import('./SoloCompanionDock'));
+const CoopSynergyPanel = lazy(() => import('./CoopSynergyPanel'));
 
 export type LeftSidebarTab = 'clues' | 'lore' | 'plot' | 'memory';
 
@@ -49,6 +51,8 @@ export function LeftSidebar({
     clueBoardRequested, auditRequested,
     viewMode,
     seatSession,
+    onlineMembers,
+    pendingAssists,
     toggleLore,
     addLore,
     deleteLore,
@@ -812,6 +816,16 @@ export function LeftSidebar({
             )}
           </div>
         )}
+
+        {/* v4.0 Solo Companion, Easter Egg Codex & Co-Op Synergy Docks (lazy-loaded) */}
+        <div className="pt-2 border-t border-[var(--border)]/70 space-y-2.5">
+          <Suspense fallback={null}>
+            <SoloCompanionDock defaultOpen />
+          </Suspense>
+          <Suspense fallback={null}>
+            <CoopSynergyPanel defaultOpen={onlineMembers.length > 1 || pendingAssists.length > 0} />
+          </Suspense>
+        </div>
       </div>
 
       {lightboxHandout && (
