@@ -124,8 +124,8 @@
 |---|---:|---:|---|
 |官方海报、主场景|22|0|[原画清单](apps/web/src/utils/artworkManifest.ts)|
 |战术战图|12|0|[战图预设](apps/web/src/utils/battlemapPresets.ts)|
-|调查员|34（14 既有 + 20 第 1–2 波实绘）|2（待第 3 波补齐）|[portraits](apps/web/public/assets/artwork/portraits/slots.txt)|
-|怪物志|0|12（待第 3 波补齐）|[bestiary](apps/web/public/assets/artwork/bestiary/slots.txt)|
+|调查员|36（14 既有 + 22 Batch 6 满覆实绘）|0|[portraits](apps/web/public/assets/artwork/portraits/slots.txt)|
+|怪物志|11（Batch 6 第 3 波实绘）|1（`dnd_clockwork_sentinel` 待第 4 波补齐）|[bestiary](apps/web/public/assets/artwork/bestiary/slots.txt)|
 |道具图鉴|0|22|[gear](apps/web/public/assets/artwork/gear/slots.txt)|
 |物证样本|0|9|[handouts](apps/web/public/assets/artwork/handouts/slots.txt)|
 |人物志|0|21|[npcs](apps/web/public/assets/artwork/npcs/slots.txt)|
@@ -143,29 +143,50 @@
 
 ---
 
-## Batch 6（第 1–2 波 · 20 幅 AI 手绘水彩立绘填槽 · `384×384` WebP + JPEG）
+## Batch 6（第 1–3 波 · 22/22 调查员满覆 + 11/12 怪物志 AI 手绘水彩实绘 · WebP + JPEG）
 
-> 沿用复古水彩铜版墨线画风与 Sharp 编码（WebP 质量 82 + JPEG 质量 84）；经 `/api/artwork-slots` 自动发现激活，失败按 `WebP → JPEG → 铜版 SVG` 逐级回退。第 1–2 波已补齐 20/22 幅预设调查员立绘，其余 2 幅（`pc_15`、`pc_18`）与 12 幅怪物志卡面于第 3 波配额重置后补齐。
+> 沿用复古水彩铜版墨线画风与 Sharp 编码（调查员 `384×384`、怪物志 `512×512`，WebP 质量 82 + JPEG 质量 84）；经 `/api/artwork-slots` 自动发现激活，失败按 `WebP → JPEG → 铜版 SVG` 逐级回退。第 3 波已实现 **36/36** 全部调查员立绘位图满覆及 **11/12** 怪物志实绘（余 1 项 `dnd_clockwork_sentinel` 将于第 4 波配额重置后补齐）。
 
-| 槽位 ID | 文件路径（相对 `apps/web/public/assets/artwork/`） | 分辨率 | 体积（WebP / JPEG） | 对应角色与剧本 |
+### 调查员立绘（22/22 满覆 · `384×384` WebP + JPEG）
+
+| 槽位 ID | 文件路径（相对 `apps/web/public/assets/artwork/`） | 分辨率 | 体积（WebP / JPEG） | 对应角色与波次 |
 |---|---|---:|---:|---|
-| `pc_1` | `portraits/pc_1.{webp,jpg}` | 384×384 | 33.0 / 33.6 KiB | 沈青梧 · 《青瓷雨夜》（青瓷全员 3/3 满覆） |
-| `pc_2` | `portraits/pc_2.{webp,jpg}` | 384×384 | 33.0 / 33.3 KiB | 岚风·空刃（第 2 波实绘） |
-| `pc_3` | `portraits/pc_3.{webp,jpg}` | 384×384 | 40.9 / 38.1 KiB | 赤羽·云歌 · 《云海方舟》 |
-| `pc_4` | `portraits/pc_4.{webp,jpg}` | 384×384 | 43.2 / 40.0 KiB | 沈岚（第 2 波实绘） |
-| `pc_5` | `portraits/pc_5.{webp,jpg}` | 384×384 | 38.2 / 36.2 KiB | 周衡 · 《雾港末班车》 |
-| `pc_6` | `portraits/pc_6.{webp,jpg}` | 384×384 | 42.0 / 40.0 KiB | 唐岳（第 2 波实绘） |
-| `pc_7` | `portraits/pc_7.{webp,jpg}` | 384×384 | 36.5 / 35.5 KiB | 陆昭（第 2 波实绘） |
-| `pc_8` | `portraits/pc_8.{webp,jpg}` | 384×384 | 38.2 / 36.0 KiB | 罗兰·银盾（第 2 波实绘） |
-| `pc_9` | `portraits/pc_9.{webp,jpg}` | 384×384 | 42.1 / 39.8 KiB | 薇拉·星语（第 2 波实绘） |
-| `pc_10` | `portraits/pc_10.{webp,jpg}` | 384×384 | 42.9 / 39.9 KiB | 菲恩·影步（第 2 波实绘） |
-| `pc_11` | `portraits/pc_11.{webp,jpg}` | 384×384 | 39.5 / 36.5 KiB | 塞琳娜（第 2 波实绘） |
-| `pc_12` | `portraits/pc_12.{webp,jpg}` | 384×384 | 39.3 / 36.6 KiB | 林默（第 2 波实绘） |
-| `pc_13` | `portraits/pc_13.{webp,jpg}` | 384×384 | 40.2 / 38.8 KiB | 苏岚（第 2 波实绘） |
-| `pc_14` | `portraits/pc_14.{webp,jpg}` | 384×384 | 36.5 / 33.6 KiB | 陈舟（第 2 波实绘） |
-| `pc_16` | `portraits/pc_16.{webp,jpg}` | 384×384 | 42.9 / 40.0 KiB | 莱拉·风行（第 2 波实绘） |
-| `pc_17` | `portraits/pc_17.{webp,jpg}` | 384×384 | 41.2 / 38.4 KiB | 艾尔里克（第 2 波实绘） |
-| `pc_19` | `portraits/pc_19.{webp,jpg}` | 384×384 | 27.4 / 29.1 KiB | 陆沉 · 《零秒乘客：俄耳甫斯号》 |
-| `pc_20` | `portraits/pc_20.{webp,jpg}` | 384×384 | 33.1 / 33.4 KiB | 程澈 · 《零秒乘客：俄耳甫斯号》 |
-| `pc_21` | `portraits/pc_21.{webp,jpg}` | 384×384 | 35.9 / 34.9 KiB | 纪未明 · 《零秒乘客：俄耳甫斯号》 |
-| `shenyan_orpheus` | `portraits/shenyan_orpheus.{webp,jpg}` | 384×384 | 38.5 / 37.6 KiB | 沈砚（邮轮法医版）· 《零秒乘客：俄耳甫斯号》（旗舰全员 4/4 满覆） |
+| `pc_1` | `portraits/pc_1.{webp,jpg}` | 384×384 | 33.0 / 33.6 KiB | 沈青梧 · 《青瓷雨夜》（第 1 波） |
+| `pc_2` | `portraits/pc_2.{webp,jpg}` | 384×384 | 33.0 / 33.3 KiB | 岚风·空刃（第 2 波） |
+| `pc_3` | `portraits/pc_3.{webp,jpg}` | 384×384 | 40.9 / 38.1 KiB | 赤羽·云歌 · 《云海方舟》（第 1 波） |
+| `pc_4` | `portraits/pc_4.{webp,jpg}` | 384×384 | 43.2 / 40.0 KiB | 沈岚（第 2 波） |
+| `pc_5` | `portraits/pc_5.{webp,jpg}` | 384×384 | 38.2 / 36.2 KiB | 周衡 · 《雾港末班车》（第 1 波） |
+| `pc_6` | `portraits/pc_6.{webp,jpg}` | 384×384 | 42.0 / 40.0 KiB | 唐岳（第 2 波） |
+| `pc_7` | `portraits/pc_7.{webp,jpg}` | 384×384 | 36.5 / 35.5 KiB | 陆昭（第 2 波） |
+| `pc_8` | `portraits/pc_8.{webp,jpg}` | 384×384 | 38.2 / 36.0 KiB | 罗兰·银盾（第 2 波） |
+| `pc_9` | `portraits/pc_9.{webp,jpg}` | 384×384 | 42.1 / 39.8 KiB | 薇拉·星语（第 2 波） |
+| `pc_10` | `portraits/pc_10.{webp,jpg}` | 384×384 | 42.9 / 39.9 KiB | 菲恩·影步（第 2 波） |
+| `pc_11` | `portraits/pc_11.{webp,jpg}` | 384×384 | 39.5 / 36.5 KiB | 塞琳娜（第 2 波） |
+| `pc_12` | `portraits/pc_12.{webp,jpg}` | 384×384 | 39.3 / 36.6 KiB | 林默（第 2 波） |
+| `pc_13` | `portraits/pc_13.{webp,jpg}` | 384×384 | 40.2 / 38.8 KiB | 苏岚（第 2 波） |
+| `pc_14` | `portraits/pc_14.{webp,jpg}` | 384×384 | 36.5 / 33.6 KiB | 陈舟（第 2 波） |
+| `pc_15` | `portraits/pc_15.{webp,jpg}` | 384×384 | 42.8 / 39.4 KiB | 凯伦·晨星 · 《灰岩哨站》（第 3 波） |
+| `pc_16` | `portraits/pc_16.{webp,jpg}` | 384×384 | 42.9 / 40.0 KiB | 莱拉·风行（第 2 波） |
+| `pc_17` | `portraits/pc_17.{webp,jpg}` | 384×384 | 41.2 / 38.4 KiB | 艾尔里克（第 2 波） |
+| `pc_18` | `portraits/pc_18.{webp,jpg}` | 384×384 | 40.4 / 38.1 KiB | 塞拉菲娜 · 《灰岩哨站》（第 3 波） |
+| `pc_19` | `portraits/pc_19.{webp,jpg}` | 384×384 | 27.4 / 29.1 KiB | 陆沉 · 《零秒乘客：俄耳甫斯号》（第 1 波） |
+| `pc_20` | `portraits/pc_20.{webp,jpg}` | 384×384 | 33.1 / 33.4 KiB | 程澈 · 《零秒乘客：俄耳甫斯号》（第 1 波） |
+| `pc_21` | `portraits/pc_21.{webp,jpg}` | 384×384 | 35.9 / 34.9 KiB | 纪未明 · 《零秒乘客：俄耳甫斯号》（第 1 波） |
+| `shenyan_orpheus` | `portraits/shenyan_orpheus.{webp,jpg}` | 384×384 | 38.5 / 37.6 KiB | 沈砚（邮轮法医版）· 《零秒乘客：俄耳甫斯号》（第 1 波） |
+
+### 怪物志卡面（11/12 实绘 · `512×512` WebP + JPEG）
+
+| 槽位 ID | 文件路径（相对 `apps/web/public/assets/artwork/`） | 分辨率 | 体积（WebP / JPEG） | 对应生物 |
+|---|---|---:|---:|---|
+| `coc_cultist` | `bestiary/coc_cultist.{webp,jpg}` | 512×512 | 62.7 / 59.8 KiB | 狂热教徒（第 3 波） |
+| `coc_ghoul` | `bestiary/coc_ghoul.{webp,jpg}` | 512×512 | 72.0 / 66.9 KiB | 墓穴食尸鬼（第 3 波） |
+| `coc_deep_one_hybrid` | `bestiary/coc_deep_one_hybrid.{webp,jpg}` | 512×512 | 58.2 / 57.9 KiB | 深潜者混血（第 3 波） |
+| `coc_echo_wraith` | `bestiary/coc_echo_wraith.{webp,jpg}` | 512×512 | 66.4 / 61.7 KiB | 共鸣幻影（第 3 波） |
+| `coc_opera_shade` | `bestiary/coc_opera_shade.{webp,jpg}` | 512×512 | 66.6 / 65.4 KiB | 戏腔纸傀（第 3 波） |
+| `coc_tidal_shadow` | `bestiary/coc_tidal_shadow.{webp,jpg}` | 512×512 | 57.9 / 56.3 KiB | 潮影渡客（第 3 波） |
+| `dnd_goblin_scout` | `bestiary/dnd_goblin_scout.{webp,jpg}` | 512×512 | 79.0 / 72.2 KiB | 哥布林斥候（第 3 波） |
+| `dnd_skeleton_guard` | `bestiary/dnd_skeleton_guard.{webp,jpg}` | 512×512 | 87.1 / 78.6 KiB | 骷髅卫兵（第 3 波） |
+| `dnd_shadow_wolf` | `bestiary/dnd_shadow_wolf.{webp,jpg}` | 512×512 | 75.6 / 67.5 KiB | 暗影幼狼（第 3 波） |
+| `dnd_arcane_construct` | `bestiary/dnd_arcane_construct.{webp,jpg}` | 512×512 | 73.2 / 70.7 KiB | 失控秘法构装体（第 3 波） |
+| `dnd_cloud_raider` | `bestiary/dnd_cloud_raider.{webp,jpg}` | 512×512 | 69.7 / 66.9 KiB | 云盗滑翔斥候（第 3 波） |
+| `dnd_clockwork_sentinel` | `—` | — | 铜版 SVG 兜底 | 古城发条守望偶（第 4 波待补） |

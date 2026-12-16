@@ -271,3 +271,10 @@ cf d1 insights recommendations
 - 41 个子地点、83 个横幅探索点。12 张战图含 52 个区域、49 个热点、39 扇门和 42 个灯光或环境开关。支持双向定位、就地操作、移动列表和直线/圆/锥测量。
 - 243 项测试全部通过。300 局模拟五项缺陷计数均为 0。Edge 原套件 8/8，新专项 1/1。入口 323.16 kB，vendor-misc 26.01 kB，生产脚本无私有字符串或 Zod 残留。
 - [完整验收报告](EVALUATION_REPORT_V25.md) 包含按地点清单、各战图数据、浏览器与 Sidecar 实测、数字断言修改和待真机复核项。
+
+## 2026-12-16 · 单拍控速防跳戏、四象限分支与 Batch 6 水彩填槽（Wave 1–3）
+
+- **单拍微步防跳戏与输出上限护栏**：强化 `assembleContext` 与《失窃的星铜怀表》叙事指令，锁定单轮仅响应当前地点内 1 个具体动作；服务端新增 `resolvePacingOutputCap`（保留推理模型 `<think>` 预算，非推理模型按简洁/标准/文学收束）与 `guardAgainstRailroadedNarration`（未发生 `SCENE_CHANGED` 时自动拦截伪“场景转场”及跨房间连演段落）。
+- **四象限 16 项行动卡与微步分支条**：`buildBeginnerActionOptions` 扩展至 4 组剧情姿态（聚焦探查 / 潜行巧解 / 交涉博弈 / 另辟蹊径 × 4 卡 = 16 项），新增 `buildMicroBranchOptions` 联动当前房间公开探索点与按兵观察/退路试探芯片，教学 HUD 第一至第四步均拆出多分支行动入口。
+- **Batch 6 AI 铜版水彩填槽（33/34 槽位就绪）**：完成全部 **22/22** 预设调查员立绘（`384×384` WebP+JPEG，图鉴 36/36 全位图覆盖）及 **11/12** 怪物志卡面（`512×512` WebP+JPEG，`94` 项 `/api/artwork-slots` 就绪，仅余 `dnd_clockwork_sentinel` 待第 4 波配额重置后补齐）；验证 `coc_cultist.webp` 损坏时自动回退 `.jpg`。
+- **串行回归**：Core `127/127` + Server `117/117` = **244/244** 通过；`pnpm build` 入口 `337.71 kB`（`vendor-misc 26.01 kB`、0 Vite 告警、0 Zod 残留）；300 局模拟 `0` 崩溃 / `0` 软锁 / `0` 泄密；全部 **9/9** 原版 Edge 套件 + `verify-batch6-slots.mjs` 全部通过。
