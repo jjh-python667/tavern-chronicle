@@ -1,6 +1,5 @@
 import { Feedback, DeskSkeleton } from './components/Feedback';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { LeftSidebar } from './components/LeftSidebar';
 import type { GuideTab } from './components/OnboardingGuideModal';
 import type { RightInspectorTab } from './components/RightInspector';
 import { TimelinePane } from './components/TimelinePane';
@@ -10,6 +9,7 @@ import { useAppStore } from './store/useAppStore';
 import { hasSeenOnboarding } from './utils/onboardingState';
 import { safeLocalGet, safeSessionGet } from './utils/safeStorage';
 
+const LeftSidebar = lazy(() => import('./components/LeftSidebar').then((m) => ({ default: m.LeftSidebar })));
 const RightInspector = lazy(() => import('./components/RightInspector').then(m => ({ default: m.RightInspector })));
 const ArtGalleryModal = lazy(() => import('./components/ArtGalleryModal').then((m) => ({ default: m.ArtGalleryModal })));
 const CharacterSheetModal = lazy(() => import('./components/CharacterSheetModal').then((m) => ({ default: m.CharacterSheetModal })));
@@ -257,7 +257,11 @@ export function App() {
       ) : (
         <>
           <div className="flex-1 flex min-h-0 overflow-hidden">
-            {desktopLeftOpen && <LeftSidebar />}
+            {desktopLeftOpen && (
+              <Suspense fallback={<aside className="w-[260px] shrink-0 border-r border-[var(--border)] bg-[var(--bg-panel)]" />}>
+                <LeftSidebar />
+              </Suspense>
+            )}
             <TimelinePane
               onSheet={openCharacterSheetSafe}
               shortcutsBlocked={Boolean(introState.open || modal || showJoinModal || editingSheetInvId || activeCutscene || drawer !== 'none')}
@@ -290,7 +294,9 @@ export function App() {
             <div className="fixed inset-0 z-40 flex">
               {drawer === 'left' ? (
                 <>
-                  <LeftSidebar isDrawer onCloseDrawer={() => setDrawer('none')} />
+                  <Suspense fallback={<aside className="w-[280px] shrink-0 bg-[var(--bg-panel)]" />}>
+                    <LeftSidebar isDrawer onCloseDrawer={() => setDrawer('none')} />
+                  </Suspense>
                   <div className="flex-1 bg-black/60 backdrop-blur-xs" onClick={() => setDrawer('none')} />
                 </>
               ) : (

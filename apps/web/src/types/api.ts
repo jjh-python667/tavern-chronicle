@@ -1,4 +1,5 @@
 import type {
+  AiSuggestedChoice,
   BestiaryTemplate,
   Branch,
   Campaign,
@@ -242,6 +243,7 @@ export interface CampaignStateResponse {
   blindZoneMessages?: BlindZoneMessage[];
   turnSpotlight?: TurnSpotlight | null;
   onlineMembers: OnlineMember[];
+  suggestedChoices?: AiSuggestedChoice[];
   lastTelemetry: ContextTelemetry | null;
 }
 
@@ -283,6 +285,7 @@ export interface LocalRuntimeDiscovery {
 }
 
 export type {
+  AiSuggestedChoice,
   BestiaryTemplate,
   Branch,
   Campaign,

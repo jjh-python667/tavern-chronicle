@@ -487,3 +487,12 @@ export interface ContextTelemetry {
   excludedCrossBranchCount: number;
   excludedCrossSliceCount?: number;
 }
+
+export interface AiSuggestedChoice {
+  id: string;
+  label: string;
+  actionText: string;
+  tag: string;
+  risk?: 'safe' | 'moderate' | 'risky';
+  skillHint?: string;
+}

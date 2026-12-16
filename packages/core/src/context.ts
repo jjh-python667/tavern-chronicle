@@ -459,6 +459,14 @@ function buildNarrationSystemPrompt(input: AssembleContextInput): string {
           '5) 【新手友好模式】保持故事代入感，本轮结尾用简短一两句清晰留下 2~3 个互不相同的具体抉择方向（如“贴近细看某物 / 换个语气试探在场的人 / 轻手移步查探另一处”）并点出大致风险，绝不替玩家选中或提前演完其中任何一项（不剧透暗线）。'
         ]
       : []),
+    ...(!input.latestUserInput?.startsWith('[后台记忆压缩任务]') &&
+    !input.latestUserInput?.startsWith('[长团剧情纪要请求]') &&
+    !input.latestUserInput?.startsWith('[KP 辅助草稿请求]') &&
+    !input.latestUserInput?.startsWith('[AI 队友扮演请求]')
+      ? [
+          '【实时分支选项】正文结束后另起一行附带 <<<CHOICES>>>[{"label":"≤12字标题","tag":"调查|交涉|巧取|果断","actionText":"第一人称单拍具体行动","risk":"safe|moderate|risky"}]<<<END_CHOICES>>>（恰好 4 条紧扣刚写画面的不同分支，严禁剧透未公开秘密或跨房间跳跃）。'
+        ]
+      : []),
     ...(input.directorDirective ? [formatDirectorPromptDirectives(input.directorDirective)].filter(Boolean) : []),
     ...(input.narrativeFilterPrompt?.trim() ? [input.narrativeFilterPrompt.trim()] : [])
   ].join('\n');

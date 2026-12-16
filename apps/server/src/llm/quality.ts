@@ -1,4 +1,235 @@
-import { stripReasoningTags } from '@tavern/core';
+import { stripReasoningTags, type AiSuggestedChoice, type WorldState } from '@tavern/core';
+
+export const CHOICE_BLOCK_START = '<<<CHOICES>>>';
+export const CHOICE_BLOCK_END = '<<<END_CHOICES>>>';
+
+const CHOICE_BLOCK_RE = /<<<CHOICES>>>[\s\S]*?(?:<<<END_CHOICES>>>|$)/gi;
+
+function normalizeChoiceRisk(value: unknown): 'safe' | 'moderate' | 'risky' {
+  if (value === 'safe' || value === 'moderate' || value === 'risky') return value;
+  const s = String(value ?? '').toLowerCase();
+  if (/高|险|risk|danger|bold/.test(s)) return 'risky';
+  if (/稳|低|safe|calm/.test(s)) return 'safe';
+  return 'moderate';
+}
+
+/**
+ * Extracts and strips the optional hidden `<<<CHOICES>>>[...]<<<END_CHOICES>>>` block
+ * from narrator output so raw JSON or markers NEVER leak into visible chat prose or archives.
+ */
+export function extractSuggestedChoices(raw: string): { prose: string; choices: AiSuggestedChoice[] } {
+  if (!raw) return { prose: '', choices: [] };
+  const startIdx = raw.indexOf(CHOICE_BLOCK_START);
+  if (startIdx < 0) {
+    return { prose: raw, choices: [] };
+  }
+  const prose = raw.slice(0, startIdx).trimEnd();
+  const afterStart = raw.slice(startIdx + CHOICE_BLOCK_START.length);
+  const endIdx = afterStart.indexOf(CHOICE_BLOCK_END);
+  const rawPayload = (endIdx >= 0 ? afterStart.slice(0, endIdx) : afterStart)
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  const choices: AiSuggestedChoice[] = [];
+  const arrayMatch = rawPayload.match(/\[[\s\S]*\]/);
+  if (arrayMatch) {
+    try {
+      const parsed = JSON.parse(arrayMatch[0]) as unknown;
+      if (Array.isArray(parsed)) {
+        const seenLabels = new Set<string>();
+        for (let i = 0; i < parsed.length && choices.length < 5; i++) {
+          const item = parsed[i];
+          if (!item || typeof item !== 'object') continue;
+          const rec = item as Record<string, unknown>;
+          const label = String(rec.label ?? rec.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 18);
+          const actionText = String(rec.actionText ?? rec.action ?? rec.prompt ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+          if (!label || !actionText || seenLabels.has(label)) continue;
+          seenLabels.add(label);
+          const tag = String(rec.tag ?? rec.category ?? '实时分支').replace(/\s+/g, ' ').trim().slice(0, 8) || '实时分支';
+          const skillHint = typeof rec.skillHint === 'string' && rec.skillHint.trim()
+            ? rec.skillHint.trim().slice(0, 12)
+            : undefined;
+          choices.push({
+            id: `ai_opt_${choices.length + 1}`,
+            label,
+            actionText,
+            tag,
+            risk: normalizeChoiceRisk(rec.risk),
+            ...(skillHint ? { skillHint } : {})
+          });
+        }
+      }
+    } catch {
+      // Malformed trailing JSON: silently drop choices while keeping clean stripped prose
+    }
+  }
+  return { prose, choices };
+}
+
+/**
+ * Streaming filter that holds back the trailing tag boundary (`<<<CHOICES>>>`) during SSE streaming
+ * so raw marker brackets never flash in the player's narration bubble.
+ */
+export function createChoiceStreamFilter(onSafeDelta: (delta: string) => void): {
+  push: (delta: string) => void;
+  flush: () => void;
+} {
+  let tail = '';
+  let suppressed = false;
+  const guardLen = CHOICE_BLOCK_START.length;
+
+  return {
+    push(delta: string) {
+      if (suppressed || !delta) return;
+      const combined = tail + delta;
+      const startIdx = combined.indexOf(CHOICE_BLOCK_START);
+      if (startIdx >= 0) {
+        const safePart = combined.slice(0, startIdx);
+        if (safePart) onSafeDelta(safePart);
+        tail = '';
+        suppressed = true;
+        return;
+      }
+      if (combined.length > guardLen) {
+        const emitLen = combined.length - guardLen;
+        onSafeDelta(combined.slice(0, emitLen));
+        tail = combined.slice(emitLen);
+      } else {
+        tail = combined;
+      }
+    },
+    flush() {
+      if (suppressed || !tail) {
+        tail = '';
+        return;
+      }
+      const startIdx = tail.indexOf(CHOICE_BLOCK_START);
+      const safePart = startIdx >= 0 ? tail.slice(0, startIdx) : tail;
+      if (safePart) onSafeDelta(safePart);
+      tail = '';
+      suppressed = true;
+    }
+  };
+}
+
+/**
+ * Deterministic, spoiler-free reactive choice generator used when the offline Mock adapter runs
+ * or when an upstream LLM omits `<<<CHOICES>>>`. Strictly reads ONLY public narrator-projected state + prose.
+ */
+export function buildReactiveChoicesFallback(params: {
+  projectedState: WorldState;
+  prose: string;
+  rulesetPackId: string;
+  lastEventTypes: string[];
+}): AiSuggestedChoice[] {
+  const { projectedState, prose, rulesetPackId, lastEventTypes } = params;
+  const loc = projectedState.scene.location || '当前场景';
+  const isDnd = rulesetPackId === 'dnd5e-subset';
+  const isDark = Boolean(projectedState.sceneDarkness && !projectedState.illuminated);
+  const hasEnemy = Object.values(projectedState.investigators).some((i) => i.isEnemy && i.hp > 0);
+  const newestClue = projectedState.discoveredClues[projectedState.discoveredClues.length - 1];
+  const hadClue = lastEventTypes.includes('CLUE_REVEALED') && newestClue;
+  const hadCombat = lastEventTypes.includes('COC_COMBAT_RESOLVED') || lastEventTypes.includes('DND_ATTACK_RESOLVED') || hasEnemy;
+  const hadFail = /没能|扑空|差了一|滑开|打乱|受阻|落空/.test(prose);
+  const mentionsSound = /声|响|脚步|低语|广播|敲击|电报|哼唱|呜咽/.test(prose);
+  const mentionsDevice = /钟|表|仪|机|锁|门|箱|灯|闸|终端|纸/.test(prose);
+
+  const list: AiSuggestedChoice[] = [];
+  const push = (c: Omit<AiSuggestedChoice, 'id'>) => {
+    if (list.length < 4 && !list.some((x) => x.label === c.label)) {
+      list.push({ id: `ai_opt_${list.length + 1}`, ...c });
+    }
+  };
+
+  if (hadCombat) {
+    push({
+      label: isDnd ? '寻觅掩体稳住阵脚' : '借家具格挡顺势后撤',
+      tag: '战术',
+      risk: 'safe',
+      skillHint: isDnd ? '察觉' : '闪避',
+      actionText: `在「${loc}」迅速贴近身侧掩体，护住要害同时观察对手下一击的破绽。`
+    });
+    push({
+      label: isDnd ? '抢攻压制敌方破绽' : '趁势贴近强行夺回先机',
+      tag: '果断',
+      risk: 'risky',
+      skillHint: isDnd ? '运动' : '斗殴',
+      actionText: `不给对手喘息空当，在「${loc}」压低重心果断抢攻，试图打断对方节奏。`
+    });
+  }
+
+  if (isDark) {
+    push({
+      label: '借微光摸索门框与开关',
+      tag: '照明',
+      risk: 'safe',
+      skillHint: isDnd ? '察觉' : '侦查',
+      actionText: `在昏暗的「${loc}」里扶稳墙沿，放慢呼吸先摸清近处灯具、开关或火源位置。`
+    });
+  }
+
+  if (hadClue && newestClue) {
+    push({
+      label: `顺着「${newestClue.title.slice(0, 7)}」深挖`,
+      tag: '追索',
+      risk: 'moderate',
+      skillHint: isDnd ? '调查' : '侦查',
+      actionText: `我盯着刚刚发现的「${newestClue.title}」，对照「${loc}」里的陈设细查有没有呼应的暗记或残痕。`
+    });
+  }
+
+  if (mentionsSound) {
+    push({
+      label: '屏息贴近辨明异响来源',
+      tag: '听声',
+      risk: 'moderate',
+      skillHint: isDnd ? '察觉' : '聆听',
+      actionText: `示意同伴暂缓脚步，在「${loc}」原地屏息侧耳，分辨刚才那阵异响究竟来自墙内还是门外。`
+    });
+  }
+
+  if (mentionsDevice) {
+    push({
+      label: '细检眼前的器物与接缝',
+      tag: '细查',
+      risk: 'moderate',
+      skillHint: isDnd ? '调查' : '侦查',
+      actionText: `俯身凑近「${loc}」里最显眼的器物与门窗接缝，不动声色检查划痕、温度和近期触碰痕迹。`
+    });
+  }
+
+  if (hadFail) {
+    push({
+      label: '退后半步换个切入角度',
+      tag: '变招',
+      risk: 'safe',
+      actionText: `不在刚才受阻的地方硬耗，我先退后半步在「${loc}」重新审视全局，换一条更稳妥的思路切入。`
+    });
+  }
+
+  push({
+    label: '压低声音试探在场者反应',
+    tag: '交涉',
+    risk: 'moderate',
+    skillHint: isDnd ? '洞察' : '心理学',
+    actionText: `我放缓语气，借着眼前刚发生的细节轻声发问，暗中留意在场者的眼神停顿与微表情。`
+  });
+  push({
+    label: '迅速标记退路与可借之物',
+    tag: '谋略',
+    risk: 'safe',
+    actionText: `在「${loc}」里先不动声色记下出口方位、顺手可用的物件与照明死角，为下一拍突发状况留足后手。`
+  });
+  push({
+    label: '大胆迈前一步正面破局',
+    tag: '激进',
+    risk: 'risky',
+    actionText: `不再观望，我直接迈前一步逼近「${loc}」里最反常的焦点，准备用最直接的方式把藏在暗处的东西逼出来。`
+  });
+
+  return list.slice(0, 4);
+}
 
 export const LOCAL_RUNTIME_SAFE_MAX_CTX = 8192;
 export const LOCAL_RUNTIME_MIN_CTX = 4096;
@@ -80,7 +311,7 @@ export function resolvePacingOutputCap(
   if (isReasoningModelId(modelId)) {
     return safeReq;
   }
-  const cap = narrationLength === 'concise' ? 420 : narrationLength === 'literary' ? 960 : 680;
+  const cap = narrationLength === 'concise' ? 580 : narrationLength === 'literary' ? 1120 : 860;
   return Math.min(safeReq, cap);
 }
 
@@ -97,7 +328,7 @@ export function guardAgainstRailroadedNarration(
   }
 ): string {
   if (!raw || opts.isSummary) return raw;
-  const trimmed = raw.trim();
+  const trimmed = extractSuggestedChoices(raw).prose.trim();
   const thinkBlocks: string[] = [];
   const visibleWithTokens = trimmed.replace(/<think>[\s\S]*?<\/think>/gi, (m) => {
     thinkBlocks.push(m);
@@ -149,6 +380,7 @@ export function guardAgainstRailroadedNarration(
 }
 
 const CONTROL_GARBAGE_PATTERNS: RegExp[] = [
+  CHOICE_BLOCK_RE,
   /<tool_call>[\s\S]*?<\/tool_call>/gi,
   /<\/?tool_call>/gi,
   /<\|(?:im_end|im_start|endoftext|eot_id|end_of_text|begin_of_text|assistant|user|system)\|>/gi
