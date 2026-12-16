@@ -33,7 +33,39 @@ export const LENGTH_TRUNCATION_HINT =
 export type NarrationLengthMode = 'concise' | 'standard' | 'literary';
 
 const FAKE_SCENE_TRANSITION_LINE_RE =
-  /^[（(\[【—\-\s]*(?:骰点已解锁[，,、\s]*)?(?:场景转场|场景切换|转场至|镜头切换)(?:[^）)\]】\n]{0,48})[）)\]】—\-\s]*$/;
+  /^[*#_（(\[【—\-\s]*(?:骰点已解锁[，,、\s]*)?(?:场景转场|场景切换|转场至|切换至|镜头切换|镜头切至)[^）)\]】\n]{0,48}[）)\]】—\-*_\s]*$/;
+
+const quotePairs: Record<string, string> = { '“': '”', '「': '」', '『': '』', '"': '"' };
+
+function trackQuote(stack: string[], ch: string) {
+  if (ch === stack.at(-1)) stack.pop();
+  else if (quotePairs[ch]) stack.push(quotePairs[ch]);
+}
+
+function trimLongBeat(text: string, target: number, limit: number): string {
+  const quotes: string[] = [];
+  let boundary = 0;
+  let offset = 0;
+  for (const ch of text) {
+    if (offset + ch.length > limit) break;
+    offset += ch.length;
+    trackQuote(quotes, ch);
+    if (!quotes.length && /[。！？…」』”"]/.test(ch)) {
+      boundary = offset;
+      if (offset >= target) break;
+    }
+  }
+  if (boundary) return text.slice(0, boundary);
+  // A model may stream a single unpunctuated speech. Reserve space for ellipsis and closing quotes.
+  quotes.length = 0;
+  offset = 0;
+  for (const ch of text) {
+    if (offset + ch.length + quotes.length + 2 > limit) break;
+    trackQuote(quotes, ch);
+    offset += ch.length;
+  }
+  return text.slice(0, offset).trimEnd() + '…' + quotes.reverse().join('');
+}
 
 /**
  * Caps narrator output token budget for non-reasoning models so single turns respond in one tight story beat
@@ -76,18 +108,13 @@ export function guardAgainstRailroadedNarration(
 
   let lines = visible.split(/\n/);
   if (!opts.sceneChangedThisTurn) {
-    let seenChars = 0;
-    const cutIdx = lines.findIndex((line) => {
-      const cleanLine = line.trim();
-      if (seenChars >= 40 && FAKE_SCENE_TRANSITION_LINE_RE.test(cleanLine)) {
-        return true;
-      }
-      seenChars += cleanLine.length;
+    const quotes: string[] = [];
+    const cutIdx = lines.findIndex(line => {
+      if (!quotes.length && FAKE_SCENE_TRANSITION_LINE_RE.test(line.trim())) return true;
+      for (const ch of line) trackQuote(quotes, ch);
       return false;
     });
-    if (cutIdx > 0) {
-      lines = lines.slice(0, cutIdx);
-    }
+    if (cutIdx >= 0) lines = lines.slice(0, cutIdx);
   }
 
   let bounded = lines.join('\n').trim();
@@ -100,11 +127,13 @@ export function guardAgainstRailroadedNarration(
   const paras = bounded.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   if (paras.length > 1 && (bounded.length > maxChars || (paras.length > maxParas && bounded.length > paraSoftFloor))) {
     const kept: string[] = [];
+    const openQuotes: string[] = [];
     let acc = 0;
     for (const para of paras) {
-      if (kept.length > 0 && (kept.length >= maxParas || acc + para.length > targetChars)) {
+      if (!openQuotes.length && kept.length > 0 && (kept.length >= maxParas || acc + para.length > targetChars)) {
         break;
       }
+      for (const ch of para) trackQuote(openQuotes, ch);
       kept.push(para);
       acc += para.length + 2;
     }
@@ -113,6 +142,8 @@ export function guardAgainstRailroadedNarration(
     }
   }
 
+  if (bounded.length > maxChars) bounded = trimLongBeat(bounded, targetChars, maxChars);
+  if (!bounded) bounded = '（场景未变，请决定下一步行动。）';
   if (thinkBlocks.length === 0) return bounded;
   return `${thinkBlocks.join('\n')}\n\n${bounded}`.trim();
 }

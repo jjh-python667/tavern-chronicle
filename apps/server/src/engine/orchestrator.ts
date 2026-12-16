@@ -366,6 +366,11 @@ export class TurnOrchestrator {
       }
     };
 
+    const guardBeat = (text: string) => guardAgainstRailroadedNarration(text, {
+      sceneChangedThisTurn: Boolean(params.sceneChangedThisTurn),
+      narrationLength: params.settings.narrationLength,
+      isSummary: Boolean(params.isSummary)
+    });
     const first = await runAttempt({
       tokenLimit: params.baseTokenLimit,
       maxTokens: resolvePacingOutputCap(
@@ -378,7 +383,7 @@ export class TurnOrchestrator {
     });
 
     if (params.signal?.aborted) {
-      const clean = sanitizeNarrationText(first.raw).text;
+      const clean = guardBeat(sanitizeNarrationText(first.raw).text);
       return {
         content:
           clean ||
@@ -396,7 +401,7 @@ export class TurnOrchestrator {
           throw new Error('AI 重写旁白响应超时，请稍后重试');
         }
         return {
-          content: buildNarrationFailureNotice('timeout', first.raw),
+          content: buildNarrationFailureNotice('timeout', guardBeat(first.raw)),
           telemetry: first.ctx.telemetry
         };
       }
@@ -407,7 +412,7 @@ export class TurnOrchestrator {
           throw first.error;
         }
         return {
-          content: buildNarrationFailureNotice('network_error', first.raw),
+          content: buildNarrationFailureNotice('network_error', guardBeat(first.raw)),
           telemetry: first.ctx.telemetry
         };
       }
@@ -418,17 +423,13 @@ export class TurnOrchestrator {
       });
       if (firstAssessment.kind === 'ok') {
         return {
-          content: guardAgainstRailroadedNarration(firstAssessment.sanitized, {
-            sceneChangedThisTurn: Boolean(params.sceneChangedThisTurn),
-            narrationLength: params.settings.narrationLength,
-            isSummary: Boolean(params.isSummary)
-          }),
+          content: guardBeat(firstAssessment.sanitized),
           telemetry: first.ctx.telemetry
         };
       }
       if (!firstAssessment.shouldRetry) {
         return {
-          content: buildNarrationFailureNotice(firstAssessment.kind, firstAssessment.sanitized),
+          content: buildNarrationFailureNotice(firstAssessment.kind, guardBeat(firstAssessment.sanitized)),
           telemetry: first.ctx.telemetry
         };
       }
@@ -463,7 +464,7 @@ export class TurnOrchestrator {
     });
 
     if (params.signal?.aborted) {
-      const clean = sanitizeNarrationText(second.raw || first.raw).text;
+      const clean = guardBeat(sanitizeNarrationText(second.raw || first.raw).text);
       return {
         content:
           clean ||
@@ -479,7 +480,7 @@ export class TurnOrchestrator {
           throw new Error('AI 重写旁白响应超时，请稍后重试');
         }
         return {
-          content: buildNarrationFailureNotice('timeout', bestPartial),
+          content: buildNarrationFailureNotice('timeout', guardBeat(bestPartial)),
           telemetry: second.ctx.telemetry
         };
       }
@@ -489,7 +490,7 @@ export class TurnOrchestrator {
       return {
         content: buildNarrationFailureNotice(
           retryReason === 'context_overflow' ? 'length_truncated_short' : 'network_error',
-          bestPartial
+          guardBeat(bestPartial)
         ),
         telemetry: second.ctx.telemetry
       };
@@ -501,11 +502,7 @@ export class TurnOrchestrator {
     });
     if (secondAssessment.kind === 'ok') {
       return {
-        content: guardAgainstRailroadedNarration(secondAssessment.sanitized, {
-          sceneChangedThisTurn: Boolean(params.sceneChangedThisTurn),
-          narrationLength: params.settings.narrationLength,
-          isSummary: Boolean(params.isSummary)
-        }),
+        content: guardBeat(secondAssessment.sanitized),
         telemetry: second.ctx.telemetry
       };
     }
@@ -515,7 +512,7 @@ export class TurnOrchestrator {
         ? secondAssessment.sanitized
         : (firstAssessment?.sanitized ?? '');
     return {
-      content: buildNarrationFailureNotice(secondAssessment.kind, bestPartial),
+      content: buildNarrationFailureNotice(secondAssessment.kind, guardBeat(bestPartial)),
       telemetry: second.ctx.telemetry
     };
   }
