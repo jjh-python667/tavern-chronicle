@@ -252,10 +252,13 @@ describe('Phase 2: 3-Tier Context Memory Ledger, Budget Trimming & Prompt Harden
     expect(cocSys).toContain('严禁越权与篡改数值');
     expect(cocSys).toContain('严禁剧透');
     expect(cocSys).toContain('去翻译腔与去复读');
+    expect(cocSys).toContain('单拍微步推进与互动钩子');
+    expect(cocSys).toContain('严禁替玩家移动到其他房间');
     expect(cocSys).toContain('新手友好模式');
 
     expect(dndSys).toContain('龙与地下城 5e 地下城主');
     expect(dndSys).toContain('严禁越权与篡改数值');
+    expect(dndSys).toContain('单拍微步推进与互动钩子');
     expect(dndSys).not.toContain('克苏鲁的呼唤 7e');
     expect(dndSys).not.toContain('新手友好模式');
   });

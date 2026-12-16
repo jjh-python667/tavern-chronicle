@@ -72,7 +72,37 @@ export function TutorialQuestHud({
     setBusyStep(true);
     try {
       await sendTurn({
-        input: '我先安抚焦急的老钟表匠陈伯，弯腰查看碎裂的玻璃展柜，确认星铜怀表是刚被偷走的。'
+        input: '我先轻声安抚焦急的老钟表匠陈伯，问清星铜怀表失窃前后的具体动静，先不急着冲进后屋。'
+      });
+    } finally {
+      setBusyStep(false);
+    }
+  };
+
+  const handleBranchAction = async (text: string) => {
+    if (isStreaming || busyStep) return;
+    setBusyStep(true);
+    try {
+      await sendTurn({ input: text });
+    } finally {
+      setBusyStep(false);
+    }
+  };
+
+  const handleListenStep2 = async () => {
+    if (isStreaming || busyStep || !hero) return;
+    setBusyStep(true);
+    try {
+      await sendTurn({
+        directCommand: {
+          actionType: 'ATTEMPT_CHECK',
+          payload: {
+            actorId: hero.id,
+            skillName: '聆听',
+            difficulty: 'regular',
+            reason: '屏息贴门辨别后方储藏室里的脚步声与动静'
+          }
+        }
       });
     } finally {
       setBusyStep(false);
@@ -271,17 +301,35 @@ export function TutorialQuestHud({
                 第 1 步 · 发起第一次行动宣言
               </div>
               <p className="text-[var(--text-muted)] leading-relaxed">
-                跑团最核心的玩法就是<strong>用自然语言描述你想做什么</strong>。你可以直接在最下方输入框打字，或点下方按钮一键向陈伯了解案情！
+                跑团最核心的玩法就是<strong>一次只做一小步</strong>并由你决定走向。你可以直接在下方打字，或挑一种开场方向先试探：
               </p>
-              <button
-                type="button"
-                disabled={isStreaming || busyStep}
-                onClick={handleStage1}
-                className="px-3.5 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
-              >
-                <MessageSquare className="w-3.5 h-3.5" />
-                一键执行：安抚陈伯并查看展柜
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isStreaming || busyStep}
+                  onClick={handleStage1}
+                  className="px-3.5 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  一键执行：先安抚陈伯问清经过
+                </button>
+                <button
+                  type="button"
+                  disabled={isStreaming || busyStep}
+                  onClick={() => handleBranchAction('我暂不搭话，先蹲身靠近碎裂展柜只查看玻璃缺口方向与星铜粉末。')}
+                  className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                >
+                  分支：先蹲身细看碎裂展柜
+                </button>
+                <button
+                  type="button"
+                  disabled={isStreaming || busyStep}
+                  onClick={() => handleBranchAction('我停在柜台旁朝后屋门缝轻声发问并侧耳细听，先不推门进入。')}
+                  className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                >
+                  分支：贴近后屋门缝听动静
+                </button>
+              </div>
             </>
           )}
 
@@ -294,15 +342,25 @@ export function TutorialQuestHud({
               <p className="text-[var(--text-muted)] leading-relaxed">
                 你的角色<strong>林晓</strong>拥有高达 <code>80</code> 的「侦查」技能。掷 <code>1d100</code> 时只要点数 <code>≤ 80</code> 即为成功（越低越好）！若不慎失败，还能在结果卡片上体验「烧幸运挽回」。
               </p>
-              <button
-                type="button"
-                disabled={isStreaming || busyStep}
-                onClick={handleStage2}
-                className="px-3.5 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
-              >
-                <Dices className="w-3.5 h-3.5" />
-                一键投骰：侦查展柜星铜粉末 (1d100 ≤ 80)
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isStreaming || busyStep}
+                  onClick={handleStage2}
+                  className="px-3.5 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                >
+                  <Dices className="w-3.5 h-3.5" />
+                  一键投骰：侦查展柜星铜粉末 (1d100 ≤ 80)
+                </button>
+                <button
+                  type="button"
+                  disabled={isStreaming || busyStep}
+                  onClick={handleListenStep2}
+                  className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                >
+                  换一招：先掷「聆听」辨别门后声响 (1d100 ≤ 65)
+                </button>
+              </div>
             </>
           )}
 
@@ -324,6 +382,14 @@ export function TutorialQuestHud({
                 >
                   <Compass className="w-3.5 h-3.5" />
                   推门进入「老旧储藏室」
+                </button>
+                <button
+                  type="button"
+                  disabled={isStreaming || busyStep}
+                  onClick={() => handleBranchAction('我先把储藏室木门推开一条窄缝，探眼偷看里面黑影的位置，先不急着跨进去。')}
+                  className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                >
+                  谨慎分支：推门缝先暗中窥探
                 </button>
                 <button
                   type="button"
@@ -377,14 +443,24 @@ export function TutorialQuestHud({
                       挥动橡木警棍攻击偷表贼！(格斗 75)
                     </button>
                     {enemy.hp > 0 && (
-                      <button
-                        type="button"
-                        disabled={isStreaming || busyStep}
-                        onClick={handleThiefCounter}
-                        className="px-3 py-1.5 rounded-lg border border-[var(--danger)]/50 bg-[var(--danger)]/10 text-[var(--danger)] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                      >
-                        体验敌方反击 (锈铁撬棍)
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={isStreaming || busyStep}
+                          onClick={handleThiefCounter}
+                          className="px-3 py-1.5 rounded-lg border border-[var(--danger)]/50 bg-[var(--danger)]/10 text-[var(--danger)] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                        >
+                          体验敌方反击 (锈铁撬棍)
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isStreaming || busyStep}
+                          onClick={() => handleBranchAction('我先横住木箱堵住窗台，大声喝止偷表贼别乱动，试着问出是谁让他来偷星铜怀表的。')}
+                          className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                        >
+                          交涉分支：先卡住窗口逼问来历
+                        </button>
+                      </>
                     )}
                   </div>
                 </>

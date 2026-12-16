@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { ALL_BESTIARY_TEMPLATES, BUILTIN_MODULE_PACKS, GEAR_CATALOG, TUTORIAL_MODULE_PACK, createEnemyFromTemplate } from '../src/index.js';
-import { buildBeginnerActionOptions } from '../../../apps/web/src/utils/beginnerGuide.js';
+import { buildBeginnerActionOptions, buildMicroBranchOptions } from '../../../apps/web/src/utils/beginnerGuide.js';
 
 it('covers every gated clue with each preset character and validates gear and bestiary counts', () => {
   for (const mod of [TUTORIAL_MODULE_PACK, ...BUILTIN_MODULE_PACKS]) {
@@ -39,9 +39,18 @@ it('does not copy a private clue into a public suggestion or count it as public 
     scene: { location: '入口' }, investigators: { [actor.id]: actor }, deductions: mod.deductions,
     discoveredClues: [{ id: 'a', title: '甲' }, { id: 'b', title: '单席密文', visibleSeatId: 'private' }]
   } } as unknown as Parameters<typeof buildBeginnerActionOptions>[0];
-  for (const variant of [0, 1]) {
+  const allLabels = new Set<string>();
+  for (const variant of [0, 1, 2, 3]) {
     const options = buildBeginnerActionOptions(state, actor.id, variant);
+    expect(options).toHaveLength(4);
     expect(JSON.stringify(options)).not.toContain('单席密文');
     expect(options.some(o => o.uiAction === 'open_clues')).toBe(false);
+    for (const opt of options) allLabels.add(opt.label);
   }
+  expect(allLabels.size).toBeGreaterThanOrEqual(12);
+  const micro = buildMicroBranchOptions(state, actor.id, [
+    { id: 'spot_1', title: '雕花柜台', actionDraft: '我细看雕花柜台边缘的划痕。' }
+  ]);
+  expect(micro.length).toBeGreaterThanOrEqual(2);
+  expect(JSON.stringify(micro)).not.toContain('单席密文');
 });

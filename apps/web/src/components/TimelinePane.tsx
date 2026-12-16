@@ -56,14 +56,17 @@ const TutorialQuestHud = lazy(() => import('./TutorialQuestHud').then((m) => ({ 
 const ExplorationMap = lazy(() => import('./ExplorationMap').then((m) => ({ default: m.ExplorationMap })));
 const TacticalTable = lazy(() => import('./TacticalTable').then((m) => ({ default: m.TacticalTable })));
 import {
+  ACTION_STANCE_TABS,
   buildBeginnerActionOptions,
   buildBeginnerCompassTip,
+  buildMicroBranchOptions,
   buildRoleplayStarters,
   type BeginnerActionOption
 } from '../utils/beginnerGuide';
 import { getEpicBgSettings, subscribeEpicBgSettings } from '../utils/epicBgPrefs';
 import { detectSceneArtTheme } from '../utils/sceneTheme';
 import { playUiSoftTapSfx } from '../utils/sfx';
+import { useRoomPoints } from '../utils/useRoomPoints';
 
 const DynamicStageBackdrop = lazy(() => import('./DynamicStageBackdrop'));
 
@@ -225,6 +228,10 @@ export function TimelinePane({
   const artThemeNow = campaignState
     ? detectSceneArtTheme(campaignState.campaign.name, campaignState.projectedState.scene.location, campaignState.campaign.rulesetPackId)
     : 'manor';
+  const { points: roomHotspots, visited: visitedHotspots } = useRoomPoints(
+    campaignState?.projectedState.scene.location ?? '',
+    artThemeNow
+  );
   const modulePresetNow =
     typeof campaignState?.character?.rawExtensions?.atmospherePreset === 'string'
       ? campaignState.character.rawExtensions.atmospherePreset
@@ -448,7 +455,8 @@ export function TimelinePane({
   };
 
   const isDnd = campaign.rulesetPackId === 'dnd5e-subset';
-  const beginnerOptions = beginnerMode && (!seatSession || seatSession.seat.actorId) ? buildBeginnerActionOptions(campaignState, selfActorId, actionVariant) : [];
+  const beginnerOptions = beginnerMode && (!seatSession || seatSession.seat.actorId) ? buildBeginnerActionOptions(campaignState, selfActorId, actionVariant, roomHotspots) : [];
+  const microBranchOptions = beginnerMode && (!seatSession || seatSession.seat.actorId) ? buildMicroBranchOptions(campaignState, selfActorId, roomHotspots, visitedHotspots) : [];
   const compassTip = beginnerMode ? buildBeginnerCompassTip(campaignState, selfActorId) : null;
   const roleplayStarters = beginnerMode && startersOpen ? buildRoleplayStarters(campaignState) : [];
   const selectedBeginnerOpt = helpPanel
@@ -1443,7 +1451,7 @@ export function TimelinePane({
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-[11px] font-semibold text-[var(--accent)] inline-flex items-center gap-1 shrink-0">
                     <Sparkles className="w-3 h-3" />
-                    <span>{actionVariant % 2 === 1 ? '换个思路' : '建议行动'}</span>
+                    <span>{actionVariant % 4 === 0 ? '建议行动' : ACTION_STANCE_TABS[actionVariant % ACTION_STANCE_TABS.length]}</span>
                     {actingActorId && <span className="hidden sm:inline truncate max-w-20">· {selected.name}</span>}
                   </span>
                   {compassTip && (
@@ -1464,15 +1472,39 @@ export function TimelinePane({
                 <div className="flex items-center gap-1.5 shrink-0">
                   {choicesExpanded && (
                     <>
+                      <div className="stance-tabs-strip hidden md:inline-flex items-center gap-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] p-0.5">
+                        {ACTION_STANCE_TABS.map((stanceLabel, idx) => {
+                          const activeStance = actionVariant % ACTION_STANCE_TABS.length === idx;
+                          return (
+                            <button
+                              key={stanceLabel}
+                              type="button"
+                              aria-pressed={activeStance}
+                              onClick={() => {
+                                playUiSoftTapSfx();
+                                setActionVariant(idx);
+                                setHelpPanel(null);
+                              }}
+                              className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer transition-colors ${
+                                activeStance
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                              }`}
+                            >
+                              {stanceLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
                       <button
                         type="button"
                         onClick={() => {
                           playUiSoftTapSfx();
-                          setActionVariant((v) => (v + 1) % 2);
+                          setActionVariant((v) => (v + 1) % 4);
                           setHelpPanel(null);
                         }}
                         className="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-[10px] text-[var(--text-muted)] inline-flex items-center gap-0.5 cursor-pointer"
-                        title="切换另一组创意扮演或道具思路"
+                        title="切换下一组剧情走向与行动思路（共 4 组 16 项）"
                       >
                         <RefreshCw className="w-2.5 h-2.5" />
                         <span>换一批</span>
@@ -1679,6 +1711,11 @@ export function TimelinePane({
                                   {opt.highlightTag}
                                 </span>
                               )}
+                              {!opt.highlightTag && opt.branchTag && (
+                                <span className="hidden lg:inline px-1.5 py-0.2 rounded-full border border-[var(--border)] bg-[var(--bg-panel)]/70 text-[var(--text-muted)] text-[9px]">
+                                  {opt.branchTag}
+                                </span>
+                              )}
                               <span className={`px-1.5 py-0.2 rounded-full border text-[10px] font-medium shrink-0 ${oddsTone}`}>
                                 {opt.oddsLabel}
                               </span>
@@ -1717,6 +1754,30 @@ export function TimelinePane({
                       </div>
                     );
                   })}
+                </div>
+              )}
+
+              {choicesExpanded && microBranchOptions.length > 0 && (
+                <div className="micro-branch-strip flex items-center gap-1.5 overflow-x-auto pt-0.5 pb-0.5 text-[10px]">
+                  <span className="text-[var(--text-muted)] shrink-0 font-medium">细化走向：</span>
+                  {microBranchOptions.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      disabled={isStreaming}
+                      onClick={() => {
+                        playUiSoftTapSfx();
+                        setHelpPanel(null);
+                        void sendAction(chip.actionText);
+                      }}
+                      title={`${chip.branchTag} · 点击发送单拍微步行动`}
+                      className="micro-branch-chip shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)]/80 hover:border-[var(--accent)] hover:text-[var(--accent)] text-[var(--text-main)] cursor-pointer disabled:opacity-45 transition-colors"
+                    >
+                      <span aria-hidden="true">{chip.icon}</span>
+                      <span>{chip.label}</span>
+                      <span className="hidden lg:inline text-[9px] text-[var(--text-muted)]">· {chip.branchTag}</span>
+                    </button>
+                  ))}
                 </div>
               )}
             </div>

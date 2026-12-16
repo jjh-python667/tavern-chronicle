@@ -30,6 +30,93 @@ export interface NarrationAssessment {
 export const LENGTH_TRUNCATION_HINT =
   '\n\n（提示：模型因上下文窗口或输出长度上限提前截断，可在「模型设置」中调低上下文上限或降低频率惩罚后点击「重写旁白」重试。）';
 
+export type NarrationLengthMode = 'concise' | 'standard' | 'literary';
+
+const FAKE_SCENE_TRANSITION_LINE_RE =
+  /^[（(\[【—\-\s]*(?:骰点已解锁[，,、\s]*)?(?:场景转场|场景切换|转场至|镜头切换)(?:[^）)\]】\n]{0,48})[）)\]】—\-\s]*$/;
+
+/**
+ * Caps narrator output token budget for non-reasoning models so single turns respond in one tight story beat
+ * instead of rambling through multiple rooms/resolutions in a single reply, while keeping full reasoning budgets intact.
+ */
+export function resolvePacingOutputCap(
+  modelId: string,
+  requestedMaxTokens: number,
+  narrationLength: NarrationLengthMode = 'standard'
+): number {
+  const safeReq = Math.max(128, Math.round(requestedMaxTokens || 1024));
+  if (isReasoningModelId(modelId)) {
+    return safeReq;
+  }
+  const cap = narrationLength === 'concise' ? 420 : narrationLength === 'literary' ? 960 : 680;
+  return Math.min(safeReq, cap);
+}
+
+/**
+ * Prevents AI-GM railroading by stopping before hallucinated scene transitions when no real SCENE_CHANGED occurred
+ * and keeping runaway novella outputs within a single dramatic beat without breaking `<think>` blocks or mid-sentence text.
+ */
+export function guardAgainstRailroadedNarration(
+  raw: string,
+  opts: {
+    sceneChangedThisTurn: boolean;
+    narrationLength?: NarrationLengthMode;
+    isSummary?: boolean;
+  }
+): string {
+  if (!raw || opts.isSummary) return raw;
+  const trimmed = raw.trim();
+  const thinkBlocks: string[] = [];
+  const visibleWithTokens = trimmed.replace(/<think>[\s\S]*?<\/think>/gi, (m) => {
+    thinkBlocks.push(m);
+    return '';
+  });
+  const visible = visibleWithTokens.trim();
+  if (!visible) return raw;
+
+  let lines = visible.split(/\n/);
+  if (!opts.sceneChangedThisTurn) {
+    let seenChars = 0;
+    const cutIdx = lines.findIndex((line) => {
+      const cleanLine = line.trim();
+      if (seenChars >= 40 && FAKE_SCENE_TRANSITION_LINE_RE.test(cleanLine)) {
+        return true;
+      }
+      seenChars += cleanLine.length;
+      return false;
+    });
+    if (cutIdx > 0) {
+      lines = lines.slice(0, cutIdx);
+    }
+  }
+
+  let bounded = lines.join('\n').trim();
+  const mode = opts.narrationLength ?? 'standard';
+  const maxChars = mode === 'concise' ? 380 : mode === 'literary' ? 760 : 520;
+  const maxParas = mode === 'concise' ? 3 : mode === 'literary' ? 5 : 4;
+  const paraSoftFloor = mode === 'concise' ? 300 : mode === 'literary' ? 600 : 420;
+  const targetChars = mode === 'concise' ? 280 : mode === 'literary' ? 560 : 380;
+
+  const paras = bounded.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  if (paras.length > 1 && (bounded.length > maxChars || (paras.length > maxParas && bounded.length > paraSoftFloor))) {
+    const kept: string[] = [];
+    let acc = 0;
+    for (const para of paras) {
+      if (kept.length > 0 && (kept.length >= maxParas || acc + para.length > targetChars)) {
+        break;
+      }
+      kept.push(para);
+      acc += para.length + 2;
+    }
+    if (kept.length > 0) {
+      bounded = kept.join('\n\n');
+    }
+  }
+
+  if (thinkBlocks.length === 0) return bounded;
+  return `${thinkBlocks.join('\n')}\n\n${bounded}`.trim();
+}
+
 const CONTROL_GARBAGE_PATTERNS: RegExp[] = [
   /<tool_call>[\s\S]*?<\/tool_call>/gi,
   /<\/?tool_call>/gi,

@@ -38,7 +38,9 @@ import {
   assessNarrationQuality,
   buildNarrationFailureNotice,
   detectLocalRuntimeKind,
+  guardAgainstRailroadedNarration,
   isContextOverflowError,
+  resolvePacingOutputCap,
   sanitizeNarrationText,
   type NarrationDefectKind,
   type StreamFinishMeta
@@ -300,6 +302,8 @@ export class TurnOrchestrator {
     campaign: Campaign;
     baseTokenLimit: number;
     swipeIndex: number;
+    sceneChangedThisTurn?: boolean;
+    isSummary?: boolean;
     signal?: AbortSignal;
     throwOnTerminalError: boolean;
     buildContext: (tokenLimit: number, extraSystemHint?: string) => ReturnType<typeof assembleContext>;
@@ -364,7 +368,11 @@ export class TurnOrchestrator {
 
     const first = await runAttempt({
       tokenLimit: params.baseTokenLimit,
-      maxTokens: params.settings.maxOutputTokens,
+      maxTokens: resolvePacingOutputCap(
+        params.adapter.modelId,
+        params.settings.maxOutputTokens,
+        params.settings.narrationLength
+      ),
       frequencyPenalty: params.settings.frequencyPenalty,
       presencePenalty: params.settings.presencePenalty
     });
@@ -409,7 +417,14 @@ export class TurnOrchestrator {
         maxTokens: params.settings.maxOutputTokens
       });
       if (firstAssessment.kind === 'ok') {
-        return { content: firstAssessment.sanitized, telemetry: first.ctx.telemetry };
+        return {
+          content: guardAgainstRailroadedNarration(firstAssessment.sanitized, {
+            sceneChangedThisTurn: Boolean(params.sceneChangedThisTurn),
+            narrationLength: params.settings.narrationLength,
+            isSummary: Boolean(params.isSummary)
+          }),
+          telemetry: first.ctx.telemetry
+        };
       }
       if (!firstAssessment.shouldRetry) {
         return {
@@ -485,7 +500,14 @@ export class TurnOrchestrator {
       maxTokens: retryMaxTokens
     });
     if (secondAssessment.kind === 'ok') {
-      return { content: secondAssessment.sanitized, telemetry: second.ctx.telemetry };
+      return {
+        content: guardAgainstRailroadedNarration(secondAssessment.sanitized, {
+          sceneChangedThisTurn: Boolean(params.sceneChangedThisTurn),
+          narrationLength: params.settings.narrationLength,
+          isSummary: Boolean(params.isSummary)
+        }),
+        telemetry: second.ctx.telemetry
+      };
     }
 
     const bestPartial =
@@ -1074,6 +1096,7 @@ export class TurnOrchestrator {
         campaign,
         baseTokenLimit: baseNarratorLimit,
         swipeIndex: 0,
+        sceneChangedThisTurn: commitRes.events.some((e) => e.eventType === 'SCENE_CHANGED'),
         signal: params.signal,
         throwOnTerminalError: false,
         buildContext: buildNarratorCtx,
@@ -1199,6 +1222,7 @@ export class TurnOrchestrator {
       campaign,
       baseTokenLimit: baseSwipeLimit,
       swipeIndex: existingNarrations.length,
+      sceneChangedThisTurn: revEvents.some((e) => e.eventType === 'SCENE_CHANGED'),
       signal: params.signal,
       throwOnTerminalError: true,
       buildContext: (tokenLimit, extraSystemHint) =>

@@ -609,6 +609,9 @@ form:not(:focus-within) > .command-menu { display: none; }
   .desk-overlay > div > :first-child { background-color: var(--bg-panel); }
   .desk-overlay > div > .overflow-y-auto { flex: none; overflow: visible; }
 }
+@media (max-height: 520px) {
+  .micro-branch-strip { display: none; }
+}
 @keyframes noticeFade { 0%,100% { opacity: 0; } 9%,88% { opacity: 1; } }
 @keyframes deskGlimmer { to { opacity: .45; } }
 @media (prefers-reduced-motion: no-preference) {
