@@ -54,7 +54,7 @@ it.each(BATTLEMAP_PRESETS)('$id has continuous jambs and unobstructed interactio
 
 it('resolves every official location and filters private points before rendering', async () => {
   const rooms = [TUTORIAL_MODULE_PACK, ...BUILTIN_MODULE_PACKS].flatMap(p => p.locations ?? []);
-  expect(rooms).toHaveLength(41);
+  expect(rooms).toHaveLength(46);
   expect(BATTLEMAP_PRESETS).toHaveLength(12);
   for (const room of rooms) {
     const { id, points } = await roomPoints(room.name, 'manor');

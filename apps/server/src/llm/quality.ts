@@ -311,7 +311,7 @@ export function resolvePacingOutputCap(
   if (isReasoningModelId(modelId)) {
     return safeReq;
   }
-  const cap = narrationLength === 'concise' ? 580 : narrationLength === 'literary' ? 1120 : 860;
+  const cap = narrationLength === 'concise' ? 420 : narrationLength === 'literary' ? 960 : 680;
   return Math.min(safeReq, cap);
 }
 

@@ -650,7 +650,7 @@ export function MapCanvas({
         </defs>
 
         <g transform={`translate(${camera.x} ${camera.y}) scale(${s})`}>
-          <rect {...rect} fill="#18202a" stroke="#475569" strokeWidth={1 / s} />
+          <rect {...rect} fill="#17110b" stroke="#5c4632" strokeWidth={1.2 / s} />
 
           {boardImageUrl && (
             <image
@@ -667,7 +667,7 @@ export function MapCanvas({
             />
           )}
 
-          {/* Warm raycast light pools under grid/tokens */}
+          {/* Warm flickering candlelit / lantern raycast light pools under grid/tokens */}
           {visionData?.lightPolys.map(({ light }) => (
             <rect
               key={`glow_${light.id}`}
@@ -676,7 +676,14 @@ export function MapCanvas({
               clipPath={`url(#${uid}lclip_${light.id})`}
               style={{ mixBlendMode: 'screen' }}
               pointerEvents="none"
-            />
+            >
+              <animate
+                attributeName="opacity"
+                values="0.88;1;0.82;0.96;0.88"
+                dur="4.4s"
+                repeatCount="indefinite"
+              />
+            </rect>
           ))}
 
           {grid.enabled && grid.size * s >= 4 && <rect {...rect} fill={url('grid')} />}
@@ -848,6 +855,45 @@ export function MapCanvas({
             </g>
           )}
 
+          {/* Live Token Drag Movement Trail & Distance Ruler */}
+          {gesture?.token && gesture.moved && (
+            <g pointerEvents="none">
+              <line
+                x1={gesture.token.x}
+                y1={gesture.token.y}
+                x2={gesture.current.x}
+                y2={gesture.current.y}
+                stroke="#fbbf24"
+                strokeWidth={2.5 / s}
+                strokeDasharray={`${6 / s} ${4 / s}`}
+                opacity={0.9}
+              />
+              <circle cx={gesture.token.x} cy={gesture.token.y} r={4.5 / s} fill="#fbbf24" opacity={0.85} />
+              <g transform={`translate(${(gesture.token.x + gesture.current.x) / 2} ${(gesture.token.y + gesture.current.y) / 2 - 12 / s})`}>
+                <rect
+                  x={-28 / s}
+                  y={-9 / s}
+                  width={56 / s}
+                  height={18 / s}
+                  rx={6 / s}
+                  fill="#1a120b"
+                  fillOpacity={0.92}
+                  stroke="#fbbf24"
+                  strokeWidth={1 / s}
+                />
+                <text
+                  textAnchor="middle"
+                  dy=".35em"
+                  fontSize={10 / s}
+                  fill="#fde68a"
+                  fontWeight="700"
+                >
+                  {rangeText(grid, gesture.token, gesture.current)}
+                </text>
+              </g>
+            </g>
+          )}
+
           {layoutPieces(board, gesture, selectedSet, s).map(({ t, p, r, label, labelY }) => {
             const actor = t.actorId ? actors[t.actorId] : undefined;
             const hp = actor ? clamp(actor.hp / Math.max(1, actor.maxHp), 1) : 0;
@@ -1015,6 +1061,28 @@ export function MapCanvas({
         <span className="absolute top-2 left-2 text-xs text-white bg-black/60 px-2 py-1 rounded">
           {image ? '底图读取失败' : '加载底图…'}
         </span>
+      )}
+
+      {focusZone && !activeHotspot && !activeDoorNotice && (
+        <div
+          role="note"
+          className="pointer-events-none absolute top-2 right-2 max-w-[260px] rounded-xl border border-amber-400/45 bg-[#18110b]/92 text-amber-50 px-3 py-2 shadow-xl backdrop-blur-md space-y-1 text-[11px] z-10"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-amber-300 truncate">{focusZone.name}</span>
+            {focusZone.lighting && (
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-500/15 border border-amber-400/35 text-[9px] text-amber-200 shrink-0">
+                {focusZone.lighting === 'bright' ? '明亮' : focusZone.lighting === 'dim' ? '微光' : '昏暗'}
+              </span>
+            )}
+          </div>
+          {focusZone.terrain && (
+            <div className="text-[10px] text-amber-200/90 font-medium">⛰️ {focusZone.terrain}</div>
+          )}
+          <div className="text-[10px] text-amber-100/80 leading-snug">
+            {focusZone.tacticalNote ?? focusZone.hint}
+          </div>
+        </div>
       )}
 
       {vertices.length > 0 && (
