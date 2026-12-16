@@ -355,3 +355,84 @@ export function playCutsceneStingSfx(kind: 'chapter' | 'scene' | 'encounter' | '
   playTone(293.66, 293.66, 0.42, 'triangle', 0.028, 0.09, 0.025);
   playTone(392, 392, 0.48, 'sine', 0.028, 0.18, 0.028);
 }
+
+/** Leather dice cup rattle for Liar's Dice & tabletop shake rituals. */
+export function playCupShakeSfx(): void {
+  triggerHaptic([10, 18, 10, 22, 14]);
+  const scale = getActiveSfxScale();
+  if (scale <= 0.001) return;
+  const ctx = getSharedAudioContext(true);
+  if (ctx) {
+    try {
+      const startAt = ctx.currentTime;
+      const dest = getSfxDestination(ctx);
+      const len = Math.max(1, Math.floor(ctx.sampleRate * 0.28));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const t = i / len;
+        const env = Math.sin(Math.PI * t) * (0.65 + 0.35 * Math.sin(t * Math.PI * 6));
+        ch[i] = (Math.random() * 2 - 1) * env;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(620, startAt);
+      bp.frequency.exponentialRampToValueAtTime(980, startAt + 0.24);
+      bp.Q.value = 1.4;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.linearRampToValueAtTime(Math.max(0.0002, 0.024 * scale), startAt + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.28);
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(dest);
+      src.start(startAt);
+    } catch {
+      // ignore before gesture
+    }
+  }
+  playWoodClick(0.0, 440, 0.056);
+  playWoodClick(0.055, 580, 0.068);
+  playWoodClick(0.115, 490, 0.062);
+  playWoodClick(0.175, 640, 0.072);
+  playWoodClick(0.245, 520, 0.058);
+  playWoodClick(0.32, 380, 0.075);
+}
+
+/** Crystalline brass conduit snap for Rune Circuit tile rotation & activation. */
+export function playRuneSnapSfx(energized = false): void {
+  triggerHaptic(energized ? [10, 18, 12] : 9);
+  if (getActiveSfxScale() <= 0.001) return;
+  playWoodClick(0, energized ? 820 : 620, 0.042);
+  if (energized) {
+    // Warm C5-G5-C6 crystalline resonance chord
+    playTone(523.25, 523.25, 0.24, 'sine', 0.032, 0.006, 0.01);
+    playTone(783.99, 783.99, 0.28, 'triangle', 0.028, 0.042, 0.012);
+    playTone(1046.5, 1046.5, 0.36, 'sine', 0.034, 0.085, 0.014);
+  } else {
+    playTone(659.25, 783.99, 0.11, 'sine', 0.024, 0.008, 0.008);
+  }
+}
+
+/** Mechanical brass detent tick for Cipher Wheel rotation. */
+export function playCipherTickSfx(aligned = false): void {
+  triggerHaptic(aligned ? 14 : 7);
+  if (getActiveSfxScale() <= 0.001) return;
+  playWoodClick(0, aligned ? 1120 : 920, aligned ? 0.048 : 0.032);
+  playTone(aligned ? 1240 : 1060, aligned ? 1560 : 720, aligned ? 0.14 : 0.042, 'triangle', aligned ? 0.03 : 0.02, 0.004, 0.004);
+}
+
+/** Magical harp arpeggio for discovering hidden easter eggs & secret ciphers. */
+export function playEasterEggFanfareSfx(): void {
+  triggerHaptic([14, 24, 18, 28, 26]);
+  if (getActiveSfxScale() <= 0.001) return;
+  const notes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98];
+  notes.forEach((hz, idx) => {
+    const delay = idx * 0.068;
+    const isTop = idx === notes.length - 1;
+    playTone(hz, hz, isTop ? 0.56 : 0.3, 'sine', isTop ? 0.044 : 0.032, delay, 0.014);
+    playTone(hz * 2, hz * 2, isTop ? 0.4 : 0.18, 'triangle', 0.012, delay + 0.01, 0.014);
+  });
+}

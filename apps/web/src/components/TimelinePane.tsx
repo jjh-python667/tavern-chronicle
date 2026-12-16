@@ -201,7 +201,7 @@ export function TimelinePane({
   const [bgSettings, setBgSettings] = useState(() => getEpicBgSettings());
   useEffect(() => subscribeEpicBgSettings(setBgSettings), []);
   const [signalTearTick, setSignalTearTick] = useState(0);
-  const [edgeHalo, setEdgeHalo] = useState<{ kind: 'critical' | 'fumble' | 'madness' | null; tick: number }>({
+  const [edgeHalo, setEdgeHalo] = useState<{ kind: 'critical' | 'fumble' | 'madness' | 'discovery' | null; tick: number }>({
     kind: null,
     tick: 0
   });
@@ -253,7 +253,9 @@ export function TimelinePane({
           ? 'fumble'
           : newest.kind === 'san_glitch'
             ? 'madness'
-            : null;
+            : newest.kind === 'clue_starburst'
+              ? 'discovery'
+              : null;
     if (mapped) {
       setEdgeHalo((prev) => ({ kind: mapped, tick: prev.tick + 1 }));
     }
@@ -662,7 +664,7 @@ export function TimelinePane({
                   type="button"
                   onClick={onOpenMiniGames}
                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] cursor-pointer text-[var(--accent)] hover:bg-[var(--accent-soft)]"
-                  title="打开桌边小游戏（拨针开锁 / 共振调谐 / 黄铜塔罗）"
+                  title="打开桌边小游戏（拨针开锁 / 共振调谐 / 黄铜塔罗 / 符文星阵 / 吹牛骰盅 / 密文转轮）"
                   aria-label="桌边小游戏"
                 >
                   <Gamepad2 size={13} />

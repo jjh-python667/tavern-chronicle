@@ -1,2 +1,2 @@
-export { default } from './DynamicStageBackdrop';
+export { default, triggerStageDiscoveryBloom } from './DynamicStageBackdrop';
 export type { DynamicStageBackdropProps } from './DynamicStageBackdrop';

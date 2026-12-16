@@ -37,13 +37,30 @@ function applyLiveAmbientGain(): void {
   if (!activeGraph) return;
   try {
     const now = activeGraph.ctx.currentTime;
-    const target = getEffectiveAmbientGain() * MAX_AMBIENT_CEILING;
+    const raw = getEffectiveAmbientGain() * MAX_AMBIENT_CEILING;
+    const target = raw <= 0.0001 ? 0 : raw;
     activeGraph.master.gain.cancelScheduledValues(now);
     activeGraph.master.gain.setValueAtTime(activeGraph.master.gain.value, now);
     activeGraph.master.gain.linearRampToValueAtTime(target, now + 0.08);
   } catch {
     // ignore WebAudio scheduling errors
   }
+}
+
+/**
+ * Generates a short organic hearth-ember crackle impulse buffer (click-free windowed pop).
+ */
+function createCrackleImpulseBuffer(ctx: AudioContext): AudioBuffer {
+  const len = Math.max(64, Math.floor(ctx.sampleRate * 0.022));
+  const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+  const ch = buffer.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const t = i / len;
+    const attack = Math.min(1, t * 18);
+    const decay = Math.pow(1 - t, 3.6);
+    ch[i] = (Math.random() * 2 - 1) * attack * decay;
+  }
+  return buffer;
 }
 
 /**
@@ -142,13 +159,14 @@ export function startAmbient(preset: ConcreteAmbientPreset, volume?: number): bo
 
   try {
     const now = ctx.currentTime;
-    const targetGain = getEffectiveAmbientGain() * MAX_AMBIENT_CEILING;
+    const rawTarget = getEffectiveAmbientGain() * MAX_AMBIENT_CEILING;
+    const targetGain = rawTarget <= 0.0001 ? 0 : rawTarget;
 
     // Master warmth lowpass bus prevents ear-fatiguing sibilance & harsh upper harmonics
     const warmthBus = ctx.createBiquadFilter();
     warmthBus.type = 'lowpass';
     warmthBus.frequency.value =
-      preset === 'arcane' ? 1650 : preset === 'storm' ? 1350 : preset === 'tavern' ? 1200 : 880;
+      preset === 'arcane' ? 1750 : preset === 'storm' ? 1400 : preset === 'tavern' ? 1320 : 920;
     warmthBus.Q.value = 0.55;
 
     const master = ctx.createGain();
@@ -161,8 +179,9 @@ export function startAmbient(preset: ConcreteAmbientPreset, volume?: number): bo
     const timers: number[] = [];
 
     // Seamless filtered warm noise bed
+    const warmNoiseBuf = createSeamlessWarmNoiseBuffer(ctx, 4.5);
     const noise = ctx.createBufferSource();
-    noise.buffer = createSeamlessWarmNoiseBuffer(ctx, 4.5);
+    noise.buffer = warmNoiseBuf;
     noise.loop = true;
 
     const filter = ctx.createBiquadFilter();
@@ -187,9 +206,9 @@ export function startAmbient(preset: ConcreteAmbientPreset, volume?: number): bo
       noiseGain.gain.value = 0.38;
     } else {
       filter.type = 'bandpass';
-      filter.frequency.value = 380;
-      filter.Q.value = 0.8;
-      noiseGain.gain.value = 0.3;
+      filter.frequency.value = 360;
+      filter.Q.value = 0.78;
+      noiseGain.gain.value = 0.28;
     }
     noise.connect(filter);
     filter.connect(noiseGain);
@@ -197,48 +216,129 @@ export function startAmbient(preset: ConcreteAmbientPreset, volume?: number): bo
     noise.start(now);
     sources.push(noise);
 
-    // Subtle breathing harmonic drone (slow LFO modulation prevents listening fatigue)
+    // Subtle low hearth rumble bed for cozy tavern / stormy indoor hearth scenes
+    if (preset === 'tavern' || preset === 'storm') {
+      const rumble = ctx.createBufferSource();
+      rumble.buffer = warmNoiseBuf;
+      rumble.loop = true;
+      const rumbleFilter = ctx.createBiquadFilter();
+      rumbleFilter.type = 'lowpass';
+      rumbleFilter.frequency.value = 135;
+      rumbleFilter.Q.value = 0.65;
+      const rumbleGain = ctx.createGain();
+      rumbleGain.gain.value = preset === 'tavern' ? 0.24 : 0.13;
+      rumble.connect(rumbleFilter);
+      rumbleFilter.connect(rumbleGain);
+      rumbleGain.connect(warmthBus);
+      rumble.start(now);
+      sources.push(rumble);
+    }
+
+    // Warm multi-voice breathing harmonic pad (gentle detuning + pad lowpass prevents listening fatigue)
+    const padFilter = ctx.createBiquadFilter();
+    padFilter.type = 'lowpass';
+    padFilter.frequency.value = preset === 'arcane' ? 860 : preset === 'tense' ? 420 : 620;
+    padFilter.Q.value = 0.5;
+
     const droneBus = ctx.createGain();
     droneBus.gain.value = 1;
     const breathLfo = ctx.createOscillator();
     const breathDepth = ctx.createGain();
     breathLfo.type = 'sine';
-    breathLfo.frequency.value = preset === 'tense' ? 0.16 : 0.09;
-    breathDepth.gain.value = 0.18;
+    breathLfo.frequency.value = preset === 'tense' ? 0.15 : 0.085;
+    breathDepth.gain.value = 0.2;
     breathLfo.connect(breathDepth);
     breathDepth.connect(droneBus.gain);
     breathLfo.start(now);
     sources.push(breathLfo);
+
+    padFilter.connect(droneBus);
     droneBus.connect(warmthBus);
 
-    const droneFreqs =
+    const padVoices: Array<{ freq: number; detuneHz: number; level: number; type: OscillatorType }> =
       preset === 'arcane'
-        ? [196, 293.66]
+        ? [
+            { freq: 196, detuneHz: -0.25, level: 0.075, type: 'sine' },
+            { freq: 293.66, detuneHz: 0.3, level: 0.06, type: 'triangle' },
+            { freq: 369.99, detuneHz: -0.2, level: 0.032, type: 'sine' }
+          ]
         : preset === 'tense'
-          ? [65.41, 98.0]
+          ? [
+              { freq: 65.41, detuneHz: -0.18, level: 0.105, type: 'sine' },
+              { freq: 98.0, detuneHz: 0.22, level: 0.085, type: 'triangle' },
+              { freq: 155.56, detuneHz: -0.15, level: 0.032, type: 'sine' }
+            ]
           : preset === 'storm'
-            ? [110, 164.81]
+            ? [
+                { freq: 110, detuneHz: -0.22, level: 0.068, type: 'sine' },
+                { freq: 164.81, detuneHz: 0.26, level: 0.052, type: 'triangle' },
+                { freq: 246.94, detuneHz: -0.18, level: 0.026, type: 'sine' }
+              ]
             : preset === 'train'
-              ? [82.41]
-              : [130.81, 196];
+              ? [
+                  { freq: 82.41, detuneHz: -0.16, level: 0.072, type: 'sine' },
+                  { freq: 123.47, detuneHz: 0.2, level: 0.044, type: 'triangle' }
+                ]
+              : [
+                  // Cozy warm tavern hearth fifth + ninth pad
+                  { freq: 130.81, detuneHz: -0.24, level: 0.072, type: 'sine' },
+                  { freq: 196.0, detuneHz: 0.28, level: 0.056, type: 'triangle' },
+                  { freq: 293.66, detuneHz: -0.2, level: 0.028, type: 'sine' }
+                ];
 
-    for (const freq of droneFreqs) {
+    for (const voice of padVoices) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      g.gain.value = preset === 'arcane' ? 0.085 : preset === 'tense' ? 0.12 : 0.065;
+      osc.type = voice.type;
+      osc.frequency.value = voice.freq + voice.detuneHz;
+      g.gain.value = voice.level;
       osc.connect(g);
-      g.connect(droneBus);
+      g.connect(padFilter);
       osc.start(now);
       sources.push(osc);
+    }
+
+    // Subtle procedural hearth-fire crackle texture for warm indoor scenes (routed via warmthBus -> master)
+    if (preset === 'tavern' || preset === 'storm') {
+      const crackleBuf = createCrackleImpulseBuffer(ctx);
+      const crackleInterval = preset === 'tavern' ? 390 : 720;
+      const crackleTimer = window.setInterval(() => {
+        if (!activeGraph || activeGraph.ctx !== ctx || ctx.state !== 'running' || getEffectiveAmbientGain() <= 0.0001) {
+          return;
+        }
+        const chance = preset === 'tavern' ? 0.68 : 0.42;
+        if (Math.random() > chance) return;
+        const burstCount = Math.random() < 0.34 ? 2 : 1;
+        const baseNow = ctx.currentTime;
+        for (let b = 0; b < burstCount; b++) {
+          const offset = b * (0.045 + Math.random() * 0.12) + Math.random() * 0.14;
+          const src = ctx.createBufferSource();
+          src.buffer = crackleBuf;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = 1150 + Math.random() * 1350;
+          bp.Q.value = 2.4 + Math.random() * 1.8;
+          const g = ctx.createGain();
+          const peak = (preset === 'tavern' ? 0.055 : 0.032) * (0.55 + Math.random() * 0.9);
+          g.gain.setValueAtTime(0.0001, baseNow + offset);
+          g.gain.linearRampToValueAtTime(peak, baseNow + offset + 0.003);
+          g.gain.exponentialRampToValueAtTime(0.0001, baseNow + offset + 0.022);
+          src.connect(bp);
+          bp.connect(g);
+          g.connect(warmthBus);
+          src.start(baseNow + offset);
+        }
+      }, crackleInterval);
+      timers.push(crackleTimer);
     }
 
     // Soft rhythmic accents (smooth ADSR attack/release, routed through warmthBus)
     if (preset === 'train' || preset === 'arcane' || preset === 'tense') {
       const intervalMs = preset === 'train' ? 1050 : preset === 'arcane' ? 1850 : 1300;
       const timer = window.setInterval(() => {
-        if (!activeGraph || activeGraph.ctx !== ctx || ctx.state !== 'running') return;
+        if (!activeGraph || activeGraph.ctx !== ctx || ctx.state !== 'running' || getEffectiveAmbientGain() <= 0.0001) {
+          return;
+        }
         const t0 = ctx.currentTime;
         const hit = (delay: number, freq: number, dur: number, peak: number) => {
           const osc = ctx.createOscillator();

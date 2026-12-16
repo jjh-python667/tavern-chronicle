@@ -50,6 +50,7 @@ export function SceneStageBanner({
   const [activeHotspotId, setActiveHotspotId] = useState<string | null>(null);
   const [bgSettings, setBgSettings] = useState(() => getEpicBgSettings());
   const parallaxWrapRef = useRef<HTMLDivElement | null>(null);
+  const sheenRef = useRef<HTMLDivElement | null>(null);
   const artTheme = detectSceneArtTheme(campaignName, location, rulesetPackId);
   const sceneAsset = resolveSceneArtwork(artTheme);
   const image = backdropDataUrl?.startsWith('data:image/')
@@ -116,14 +117,23 @@ export function SceneStageBanner({
       onMouseMove={(e) => {
         if (!motionCaps.parallaxEnabled || !parallaxWrapRef.current) return;
         const rect = e.currentTarget.getBoundingClientRect();
-        const nx = Math.max(-6, Math.min(6, ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * -12));
-        const ny = Math.max(-4, Math.min(4, ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * -8));
-        parallaxWrapRef.current.style.transform = `translate3d(${nx.toFixed(1)}px, ${ny.toFixed(1)}px, 0) scale(1.03)`;
+        const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+        const relY = (e.clientY - rect.top) / Math.max(1, rect.height);
+        const nx = Math.max(-6, Math.min(6, (relX - 0.5) * -12));
+        const ny = Math.max(-4, Math.min(4, (relY - 0.5) * -8));
+        const ry = Math.max(-1.4, Math.min(1.4, (relX - 0.5) * 2.8));
+        const rx = Math.max(-1.1, Math.min(1.1, (relY - 0.5) * -2.2));
+        parallaxWrapRef.current.style.transform = `perspective(900px) translate3d(${nx.toFixed(1)}px, ${ny.toFixed(1)}px, 0) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) scale(1.035)`;
+        if (sheenRef.current) {
+          sheenRef.current.style.opacity = '1';
+          sheenRef.current.style.background = `radial-gradient(280px circle at ${(relX * 100).toFixed(1)}% ${(relY * 100).toFixed(1)}%, rgba(255, 232, 176, 0.17), rgba(234, 179, 84, 0.04) 45%, transparent 72%)`;
+        }
       }}
       onMouseLeave={() => {
         if (parallaxWrapRef.current) parallaxWrapRef.current.style.transform = '';
+        if (sheenRef.current) sheenRef.current.style.opacity = '0';
       }}
-      className="group max-w-[780px] mx-auto relative rounded-2xl overflow-hidden border border-[var(--border)] ring-1 ring-inset ring-white/10 h-36 sm:h-40 shadow-lg select-none"
+      className="group max-w-[780px] mx-auto relative rounded-2xl overflow-hidden border border-[var(--border-strong)]/80 ring-1 ring-inset ring-amber-200/15 h-36 sm:h-40 shadow-[0_12px_28px_-12px_rgba(0,0,0,0.68)] select-none"
     >
       <div ref={parallaxWrapRef} className="w-full h-full transition-transform duration-300 ease-out">
         <ArtworkBackdrop
@@ -137,13 +147,22 @@ export function SceneStageBanner({
         />
       </div>
 
-      {/* Cinematic volumetric light sweep across the hero painting */}
+      {/* Cinematic volumetric light sweep & warm brass 3D specular frame sheen (before hotspots to preserve DOM adjacency) */}
       {motionCaps.kenBurnsEnabled && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/2 epic-light-sweep"
         />
       )}
+      <div
+        ref={sheenRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-2xl shadow-[inset_0_1px_0_rgba(255,236,192,0.22),inset_0_-24px_32px_rgba(10,6,3,0.42)]"
+      />
 
       {/* Interactive Scene Hotspot Pins over artwork */}
       {hotspotsVisible && hotspots.length > 0 && (
