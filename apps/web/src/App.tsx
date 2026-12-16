@@ -28,6 +28,15 @@ const SessionRecapModal = lazy(() => import('./components/SessionRecapModal').th
 const TableVfxLayer = lazy(() => import('./components/TableVfxLayer').then((m) => ({ default: m.TableVfxLayer })));
 const WelcomeHallModal = lazy(() => import('./components/WelcomeHallModal').then((m) => ({ default: m.WelcomeHallModal })));
 const PublicDisplayView = lazy(() => import('./components/PublicDisplayView').then((m) => ({ default: m.PublicDisplayView })));
+const FlagshipTheaterHubModal = lazy(() =>
+  import('./components/flagships/FlagshipTheaterHubModal').then((m) => ({ default: m.FlagshipTheaterHubModal }))
+);
+const ThirteenthLotTheater = lazy(() =>
+  import('./components/flagships/ThirteenthLotTheater').then((m) => ({ default: m.ThirteenthLotTheater }))
+);
+const PlatformFourTheater = lazy(() =>
+  import('./components/flagships/PlatformFourTheater').then((m) => ({ default: m.PlatformFourTheater }))
+);
 
 function isPublicDisplayMode(): boolean {
   if (typeof window === 'undefined') return false;
@@ -74,7 +83,11 @@ export function App() {
     setComposerDraft,
     sendTurn
   } = useAppStore();
-  const [modal, setModal] = useState<'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | 'compendium' | 'minigames' | null>(null);
+  const [modal, setModal] = useState<'welcome' | 'settings' | 'new_campaign' | 'modules' | 'flagships' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | 'compendium' | 'minigames' | null>(null);
+  const [activeFlagship, setActiveFlagship] = useState<{
+    id: 'module_thirteenth_lot' | 'module_platform_four';
+    difficulty: 'guided' | 'standard' | 'hardcore';
+  } | null>(null);
   const [guideTab, setGuideTab] = useState<GuideTab>('quickstart');
   const [leftPinned, setLeftPinned] = useState(true);
   const [rightPinned, setRightPinned] = useState(true);
@@ -150,7 +163,7 @@ export function App() {
   };
 
   const openModalSafe = (
-    next: 'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | 'compendium' | 'minigames' | null
+    next: 'welcome' | 'settings' | 'new_campaign' | 'modules' | 'flagships' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | 'compendium' | 'minigames' | null
   ) => {
     if (next !== null) {
       setDrawer('none');
@@ -238,6 +251,7 @@ export function App() {
         onOpenSettings={() => openModalSafe('settings')}
         onOpenNewCampaign={() => openModalSafe('new_campaign')}
         onOpenModules={() => openModalSafe('modules')}
+        onOpenFlagships={() => openModalSafe('flagships')}
         onOpenRoom={() => openModalSafe('room')}
         onOpenRoster={() => openModalSafe('roster')}
         onOpenRecap={() => openModalSafe('recap')}
@@ -337,7 +351,39 @@ export function App() {
 
         {modal === 'settings' && <SettingsModal onClose={() => openModalSafe(null)} />}
         {modal === 'new_campaign' && <NewCampaignModal onClose={() => openModalSafe(null)} />}
-        {modal === 'modules' && <ModuleLibraryModal onClose={() => openModalSafe(null)} />}
+        {modal === 'modules' && (
+          <ModuleLibraryModal
+            onClose={() => openModalSafe(null)}
+            onLaunchFlagship={(id, difficulty) => {
+              openModalSafe(null);
+              setActiveFlagship({ id, difficulty });
+            }}
+          />
+        )}
+        {modal === 'flagships' && (
+          <FlagshipTheaterHubModal
+            open={true}
+            onClose={() => openModalSafe(null)}
+            onLaunchTheater={(id, difficulty) => {
+              openModalSafe(null);
+              setActiveFlagship({ id, difficulty });
+            }}
+          />
+        )}
+        {activeFlagship?.id === 'module_thirteenth_lot' && (
+          <ThirteenthLotTheater
+            open={true}
+            initialDifficulty={activeFlagship.difficulty}
+            onClose={() => setActiveFlagship(null)}
+          />
+        )}
+        {activeFlagship?.id === 'module_platform_four' && (
+          <PlatformFourTheater
+            open={true}
+            initialDifficulty={activeFlagship.difficulty}
+            onClose={() => setActiveFlagship(null)}
+          />
+        )}
         {modal === 'roster' && <RosterModal onClose={() => openModalSafe(null)} />}
         {modal === 'compendium' && <RulesCompendiumModal open={true} onClose={() => openModalSafe(null)} />}
         {modal === 'minigames' && (

@@ -41,6 +41,7 @@ interface TopBarProps {
   onOpenSettings: () => void;
   onOpenNewCampaign: () => void;
   onOpenModules: () => void;
+  onOpenFlagships?: () => void;
   onOpenRoom: () => void;
   onOpenRoster: () => void;
   onOpenRecap: () => void;
@@ -57,6 +58,7 @@ export function TopBar({
   onOpenSettings,
   onOpenNewCampaign,
   onOpenModules,
+  onOpenFlagships,
   onOpenRoom,
   onOpenRoster,
   onOpenRecap,
@@ -231,6 +233,18 @@ export function TopBar({
               <BookOpenCheck className="w-3.5 h-3.5" />
               <span className="hidden md:inline">模组库</span>
             </button>
+
+            {onOpenFlagships && (
+              <button
+                type="button"
+                onClick={onOpenFlagships}
+                className="hidden lg:inline-flex items-center gap-1 rounded-lg border border-rose-400/50 bg-rose-500/12 text-rose-300 hover:border-rose-300 px-2.5 py-1 text-xs font-semibold cursor-pointer shrink-0"
+                title="AI 专属交互旗舰剧场：《第十三件拍品》与《白昼溺亡于第四站台》"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>AI 旗舰剧场</span>
+              </button>
+            )}
 
             {!beginnerMode && (
               <button
@@ -420,6 +434,19 @@ export function TopBar({
                     <BookOpenCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
                     模组库 / 剧本导入
                   </button>
+                  {onOpenFlagships && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        onOpenFlagships();
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer font-medium text-rose-400"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-rose-400" />
+                      AI 专属旗舰剧场（2 部）
+                    </button>
+                  )}
                   {campaignState && (
                     <>
                       <button

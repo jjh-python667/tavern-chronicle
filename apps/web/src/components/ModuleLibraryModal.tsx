@@ -7,8 +7,10 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ModuleValidationReport } from '@tavern/core';
 import {
   DEDUCTION_DIFFICULTY_LIST,
+  FLAGSHIP_THEATER_CATALOG,
   PLAY_STYLE_LIST,
   SCENARIO_CATEGORIES,
+  SCENARIO_CATEGORY_MAP,
   SCENARIO_DIFFICULTY_BANDS,
   TEMPLATE_BESTIARY_PACK_JSON,
   TEMPLATE_CHARACTER_JSON,
@@ -20,6 +22,8 @@ import {
   parseImportedCharacterTemplate,
   resolveScenarioTaxonomy,
   type DifficultyTierKey,
+  type FlagshipDifficultyMode,
+  type FlagshipTheaterId,
   type ScenarioCategoryId,
   type ScenarioDifficultyBand
 } from '@tavern/core/browser';
@@ -231,7 +235,13 @@ const covers: Record<string, SceneArtTheme> = {
 const NEW_V2_MODULE_IDS = new Set(['mod_celadon_pawnshop', 'mod_sky_ark']);
 const FLAGSHIP_MODULE_IDS = new Set(['mod_orpheus_zero_second']);
 
-export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
+export function ModuleLibraryModal({
+  onClose,
+  onLaunchFlagship
+}: {
+  onClose: () => void;
+  onLaunchFlagship?: (id: FlagshipTheaterId, difficulty: FlagshipDifficultyMode) => void;
+}) {
   const {
     modules,
     activeCampaignId,
@@ -246,7 +256,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
     clearCustomBestiary,
     sendTurn
   } = useAppStore();
-  const [tab, setTab] = useState<'browse' | 'import' | 'editor' | 'resources'>('browse');
+  const [tab, setTab] = useState<'browse' | 'flagships' | 'import' | 'editor' | 'resources'>('browse');
   const [moduleFilter, setModuleFilter] = useState<'all' | 'official' | 'community' | 'coc' | 'dnd' | 'custom'>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | ScenarioCategoryId>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<'all' | ScenarioDifficultyBand>('all');
@@ -607,7 +617,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <div className="grid shrink-0 grid-cols-4 gap-1 border-b border-[var(--border)] px-2 pt-1 text-xs sm:px-5">
+        <div className="grid shrink-0 grid-cols-5 gap-1 border-b border-[var(--border)] px-2 pt-1 text-[11px] sm:text-xs sm:px-5">
           <button
             type="button"
             onClick={() => setTab('browse')}
@@ -617,6 +627,16 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
             }`}
           >
             模组库
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('flagships')}
+            aria-pressed={tab === 'flagships'}
+            className={`px-1 py-2 border-b-2 font-medium cursor-pointer ${
+              tab === 'flagships' ? 'border-rose-400 text-rose-400' : 'border-transparent text-[var(--text-muted)]'
+            }`}
+          >
+            AI 旗舰剧场
           </button>
           <button
             type="button"
@@ -1250,6 +1270,59 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
               </div>
                 );
               })()}
+            </div>
+          ) : tab === 'flagships' ? (
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+              {FLAGSHIP_THEATER_CATALOG.map((item) => {
+                const cat = SCENARIO_CATEGORY_MAP[item.categoryId];
+                const defaultDiff: FlagshipDifficultyMode =
+                  activePreviewTier === 'story' ? 'guided' : activePreviewTier === 'hardcore' ? 'hardcore' : 'standard';
+                return (
+                  <div
+                    key={item.id}
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3.5"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold"
+                          style={categoryBadgeStyle(item.categoryId)}
+                        >
+                          {cat.badge} {cat.label}
+                        </span>
+                        <span className="rounded-full border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-400">
+                          {item.kpBadgeLabel}
+                        </span>
+                      </div>
+                      <div className="text-sm font-bold text-[var(--text-main)]">《{item.title}》</div>
+                      <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">{item.pitch}</p>
+                      <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)] p-2">
+                        <ScenarioRadarChart
+                          scores={item.radar}
+                          accentColor={categoryAccentCssVar(item.categoryId)}
+                          variant="compact"
+                          title={`《${item.title}》六维难度雷达`}
+                          className="!w-[132px] !h-[132px] shrink-0"
+                        />
+                        <ul className="min-w-0 flex-1 space-y-1 text-[10px] text-[var(--text-muted)]">
+                          {item.signatureMechanics.map((m, i) => (
+                            <li key={i}>✦ {m}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!onLaunchFlagship}
+                      onClick={() => onLaunchFlagship?.(item.id, defaultDiff)}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--accent-fg)] cursor-pointer disabled:opacity-40"
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                      <span>启动独立交互旗舰剧场</span>
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           ) : tab === 'import' ? (
             <div className="space-y-4">

@@ -951,3 +951,62 @@ html[data-motion-quality="static"] :is(.choice-card-lift, .epic-bg-ken-burns, .e
 html[data-motion-quality="static"] :is(.intro-sun-rays, .stage-hearth-glow) {
   animation: none !important;
 }
+
+/* v4.2 Double Flagship: 13th Lot Micro-Shake & Platform 4 3-Tier Diegetic Exposure Pipeline */
+@keyframes flagshipMicroShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-5px, 2px, 0); }
+  40% { transform: translate3d(5px, -3px, 0); }
+  60% { transform: translate3d(-4px, -2px, 0); }
+  80% { transform: translate3d(3px, 2px, 0); }
+}
+.flagship-shake {
+  animation: flagshipMicroShake 0.38s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* Platform 4 Layer 1 (0-30): SURFACE_1998 — stark shadowless daylight */
+[data-flagship-theater="module_platform_four"][data-layer="SURFACE_1998"] {
+  background-color: #EAECEF;
+  color: #161C24;
+}
+[data-flagship-theater="module_platform_four"][data-layer="SURFACE_1998"],
+[data-flagship-theater="module_platform_four"][data-layer="SURFACE_1998"] * {
+  box-shadow: none !important;
+}
+
+/* Platform 4 Layer 2 (31-70): OVERLAP_DUAL — cyan/red chromatic aberration + black water wave */
+[data-flagship-theater="module_platform_four"][data-layer="OVERLAP_DUAL"] {
+  background: linear-gradient(180deg, #1b2530 0%, #0e1821 72%, #070d12 100%);
+  color: #e6f0f7;
+}
+[data-flagship-theater="module_platform_four"][data-layer="OVERLAP_DUAL"] .p4-bubble {
+  text-shadow: -1px 0 rgba(0, 255, 255, 0.35), 1px 0 rgba(255, 0, 60, 0.35);
+}
+
+/* Platform 4 Layer 3 (71-100): DEEP_1968 — abyssal underwater refraction & heavy vignette */
+[data-flagship-theater="module_platform_four"][data-layer="DEEP_1968"] {
+  background: radial-gradient(ellipse 75% 65% at 50% 42%, #0d2230 0%, #07131A 68%, #02080c 100%);
+  color: #d8eef7;
+}
+[data-flagship-theater="module_platform_four"][data-layer="DEEP_1968"]::after {
+  content: '';
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  box-shadow: inset 0 0 110px rgba(0, 0, 0, 0.85), inset 0 0 28px rgba(14, 165, 233, 0.22);
+}
+
+@keyframes p4WaveDrift {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.p4-water-wave {
+  animation: p4WaveDrift 9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flagship-shake,
+  .p4-water-wave {
+    animation: none !important;
+  }
+}
