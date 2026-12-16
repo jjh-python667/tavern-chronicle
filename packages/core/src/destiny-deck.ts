@@ -280,6 +280,90 @@ export const COC_DESTINY_DECK: DestinyCard[] = [
       { id: 'review_clues', label: '一起梳理时间线', skill: '侦查', odds: '侦查 ≤ 技能', cost: '停下休整片刻', payoff: '思路豁然开朗，势头 +1', successMomentum: 1, failureLuck: 0 },
       { id: 'steady_nerves', label: '轻声安抚彼此', skill: '说服', odds: '说服 ≤ 技能', cost: '分享心底顾虑', payoff: '士气回稳，羁绊 +1、HP +1', successHp: 1, successBond: 1 }
     ]
+  },
+  {
+    id: 'coc_dest_devils_bargain',
+    ruleset: 'coc7e-subset',
+    kind: 'twist',
+    title: '暗门后的魔鬼交易',
+    subtitle: '悬疑博弈 · 三重抉择',
+    description: '一道暗格卡死在关键刻度上，阴影深处却仿佛传来低沉的诱惑——只要你肯付出一点代价，门缝立刻为你敞开。',
+    effectHint: '稳健排查、大胆强破，或接下高风险高回报的魔鬼交易。',
+    choices: [
+      { id: 'steady_probe', label: '稳健摸清暗扣结构', skill: '侦查', odds: '侦查 ≤ 技能', cost: '节奏稍慢', payoff: '无伤洞悉机关，势头 +1', successMomentum: 1 },
+      { id: 'force_latch', label: '用工具强行撬开卡榫', skill: '机械维修', odds: '机械维修 ≤ 技能', cost: '声响会引来注意', payoff: '立刻破门抢占先机，势头 +1', successMomentum: 1, failureHp: -1 },
+      { id: 'accept_bargain', label: '【魔鬼交易】以幸运为筹换取洞察', skill: '心理学', odds: '心理学 ≤ 技能', cost: '透支一丝气运', payoff: '势头 +2、羁绊 +1（失败亦稳住阵脚）', successMomentum: 2, successBond: 1, successLuck: -3, failureLuck: -2, failureMomentum: 1 }
+    ]
+  },
+  {
+    id: 'coc_dest_flashback_kit',
+    ruleset: 'coc7e-subset',
+    kind: 'boon',
+    title: '出发前的闪回布置',
+    subtitle: '巧思反制 · 闪回抉择',
+    description: '眼前看似陷入绝境，你却忽然想起临出发前在风衣内袋或联络人处悄悄留过一手后招！',
+    effectHint: '亮出预先备好的小工具、动用暗线口信，或借势虚张声势。',
+    choices: [
+      { id: 'reveal_tool', label: '掏出早已备好的应急工具', skill: '机械维修', odds: '机械维修 ≤ 技能', cost: '用掉这份压箱底准备', payoff: '局势瞬间盘活，势头 +1、幸运 +2', successMomentum: 1, successLuck: 2 },
+      { id: 'call_favor', label: '说出提前打点好的熟人暗号', skill: '话术', odds: '话术 ≤ 技能', cost: '欠对方一份人情', payoff: '化险为夷，羁绊 +1、势头 +1', successBond: 1, successMomentum: 1 },
+      { id: 'bluff_escape', label: '【魔鬼交易】孤注一掷虚张声势', skill: '心理学', odds: '心理学 ≤ 技能', cost: '穿帮会陷入被动', payoff: '全场震慑，势头 +2', successMomentum: 2, failureLuck: -3 }
+    ]
+  },
+  {
+    id: 'coc_dest_solo_lantern',
+    ruleset: 'coc7e-subset',
+    kind: 'interlude',
+    title: '独行灯影与内心直觉',
+    subtitle: '单人旅伴插曲 · 暖心补给',
+    description: '风雨声隔绝了外头的喧嚣，随行搭档递来一块手帕，而你脑海里的“直觉”轻声提醒你重看刚刚掠过的一处细节。',
+    effectHint: '借这段珍贵留白复盘线索、修整伤势，或与搭档打个小赌提提神。',
+    choices: [
+      { id: 'trust_gut', label: '倾听直觉重拼线索碎片', skill: '侦查', odds: '侦查 ≤ 技能', cost: '多花半刻沉思', payoff: '灵光再现，势头 +1、幸运 +3', successMomentum: 1, successLuck: 3 },
+      { id: 'patch_self', label: '趁静谧重新包扎稳住呼吸', skill: '急救', odds: '急救 ≤ 技能', cost: '耗去一点绷带', payoff: '恢复 2 HP，心神回稳', successHp: 2, failureHp: 1 },
+      { id: 'companion_banter', label: '与搭档互开玩笑驱散寒意', skill: '说服', odds: '说服 ≤ 技能', cost: '短暂放下戒备', payoff: '士气高昂，羁绊 +1、势头 +1', successBond: 1, successMomentum: 1 }
+    ]
+  },
+  {
+    id: 'coc_dest_solo_omen',
+    ruleset: 'coc7e-subset',
+    kind: 'encounter',
+    title: '暗巷里的匿名递信人',
+    subtitle: '单人突发奇遇 · 秘密线报',
+    description: '一道裹着雨衣的矮小身影从柱后闪过，把一枚系着红绳的黄铜牌塞进你手心便欲转身消失在雨雾里！',
+    effectHint: '追问来历、暗中尾随，或凭老辣眼光记住对方身上的破绽。',
+    choices: [
+      { id: 'catch_messenger', label: '压低声音叫住并套出实情', skill: '话术', odds: '话术 ≤ 技能', cost: '可能打草惊蛇', payoff: '收获珍贵线报，势头 +1、幸运 +2', successMomentum: 1, successLuck: 2 },
+      { id: 'shadow_step', label: '借夜色悄声跟上三步', skill: '潜行', odds: '潜行 ≤ 技能', cost: '雨滑易露声响', payoff: '摸清神秘第三方据点，势头 +1', successMomentum: 1, failureHp: -1 },
+      { id: 'read_token', label: '【魔鬼交易】当场亮出诚意交换情报', skill: '心理学', odds: '心理学 ≤ 技能', cost: '暴露己方身份', payoff: '对方留下一句救命真言，势头 +2、羁绊 +1', successMomentum: 2, successBond: 1, failureLuck: -2 }
+    ]
+  },
+  {
+    id: 'coc_dest_coop_crossfire',
+    ruleset: 'coc7e-subset',
+    kind: 'twist',
+    title: '一拍即合的双线合击',
+    subtitle: '多人协作高光 · 团队配合',
+    description: '危险逼近的刹那，你与同伴目光交汇——一人吸引正面注意，另一人绕向侧翼，千载难逢的配合窗口就在眼前！',
+    effectHint: '默契佯攻、精准策应，或冒着风险完成极限交叉救援。',
+    choices: [
+      { id: 'decoy_feint', label: '高声佯攻替同伴拉出空档', skill: '话术', odds: '话术 ≤ 技能', cost: '成为眼前焦点', payoff: '全队势头 +1、羁绊 +1', successMomentum: 1, successBond: 1, failureHp: -1 },
+      { id: 'flank_assist', label: '借掩护悄声切入侧面拆招', skill: '潜行', odds: '潜行 ≤ 技能', cost: '拉开队形距离', payoff: '完美反制，势头 +2', successMomentum: 2, failureHp: -1 },
+      { id: 'back_to_back', label: '背靠背死守要冲互相照应', skill: '侦查', odds: '侦查 ≤ 技能', cost: '放弃冒进机会', payoff: '滴水不漏，羁绊 +1、HP +1', successBond: 1, successHp: 1 }
+    ]
+  },
+  {
+    id: 'coc_dest_coop_vow',
+    ruleset: 'coc7e-subset',
+    kind: 'interlude',
+    title: '暴风雪前的铁誓约定',
+    subtitle: '多人羁绊 · 共克时艰',
+    description: '局势即将进入最惊险的终盘，你们把各自掌心覆在地图或油灯旁——今晚无论门后是什么，绝不丢下任何一个人。',
+    effectHint: '梳理分工、互相检查急救装备，或立下不屈的誓约。',
+    choices: [
+      { id: 'assign_roles', label: '明确分工并约定紧急暗号', skill: '图书馆使用', odds: '图书馆使用 ≤ 技能', cost: '短暂驻足部署', payoff: '全队默契拉满，势头 +1、羁绊 +1', successMomentum: 1, successBond: 1 },
+      { id: 'check_kits', label: '互相清点药包与照明器具', skill: '急救', odds: '急救 ≤ 技能', cost: '共享储备物资', payoff: '稳健回血 1 HP、幸运 +3', successHp: 1, successLuck: 3 },
+      { id: 'swear_vow', label: '举盏碰杯立下全员归航之誓', skill: '说服', odds: '说服 ≤ 技能', cost: '立誓则不容退缩', payoff: '燃起高昂斗志，羁绊 +2、势头 +1', successBond: 2, successMomentum: 1 }
+    ]
   }
 ];
 
@@ -498,6 +582,90 @@ export const DND_DESTINY_DECK: DestinyCard[] = [
     choices: [
       { id: 'decode_sketch', label: '对照地形破译速写', skill: '调查', odds: '调查 DC 12', cost: '在亮处摊开地图', payoff: '锁定捷径，势头 +1', difficulty: 'regular', successMomentum: 1 },
       { id: 'follow_bird', label: '喂食并追踪它飞去的塔楼', skill: '察觉', odds: '察觉 DC 12', cost: '消耗一点口粮', payoff: '提前洞察前方埋伏，势头 +1', difficulty: 'regular', successMomentum: 1 }
+    ]
+  },
+  {
+    id: 'dnd_dest_devils_bargain',
+    ruleset: 'dnd5e-subset',
+    kind: 'twist',
+    title: '古老契约石碑的魔鬼交易',
+    subtitle: '地城博弈 · 三重抉择',
+    description: '遗迹岔口矗立着一尊微笑的黄铜秤雕像，碑文用古龙语低语：“献出一丝筹码，我便替你掀开前方的迷雾。”',
+    effectHint: '按部就班破解符文、稳妥绕行，或接受高能魔鬼交易。',
+    choices: [
+      { id: 'decipher_scale', label: '冷静解析天平上的秘法铭文', skill: '奥秘', odds: '奥秘 DC 12', cost: '多停留一轮', payoff: '识破机关奥秘，势头 +1', difficulty: 'regular', successMomentum: 1 },
+      { id: 'bypass_statue', label: '贴墙潜行避开雕像视线', skill: '隐匿', odds: '隐匿 DC 12', cost: '放弃雕像馈赠', payoff: '安全通过，保持隐蔽', difficulty: 'regular', successMomentum: 1, failureHp: -1 },
+      { id: 'seal_bargain', label: '【魔鬼交易】以鲜血轻点秤盘换取强运', skill: '洞悉', odds: '洞悉 DC 13', cost: '承受 1 点血祭擦伤', payoff: '魔网狂涌，势头 +2、羁绊 +1', difficulty: 'regular', successMomentum: 2, successBond: 1, successHp: -1, failureHp: -2, failureMomentum: 1 }
+    ]
+  },
+  {
+    id: 'dnd_dest_flashback_pack',
+    ruleset: 'dnd5e-subset',
+    kind: 'boon',
+    title: '老练冒险者的闪回背包',
+    subtitle: '巧思筹备 · 闪回抉择',
+    description: '面对棘手的断崖、陷阱或怪脾气守卫，你忽然拍了拍行囊——出发前在集市顺手淘来的冷门宝贝终于派上大用场！',
+    effectHint: '掏出钩索、亮出集市口令，或来一场大胆的即兴表演。',
+    choices: [
+      { id: 'pull_rope', label: '甩出出发前备好的精工钩索', skill: '运动', odds: '运动 DC 12', cost: '消耗一根绳钉', payoff: '优雅飞跃险境，势头 +1', difficulty: 'regular', successMomentum: 1 },
+      { id: 'recall_lore', label: '背出酒馆老旅人教过的古代问候语', skill: '游说', odds: '游说 DC 12', cost: '须大方露面', payoff: '守卫卸下敌意，羁绊 +1、势头 +1', difficulty: 'regular', successBond: 1, successMomentum: 1 },
+      { id: 'arcane_trick', label: '【魔鬼交易】过载一枚旧魔导火花石', skill: '奥秘', odds: '奥秘 DC 15', cost: '火花石彻底碎裂', payoff: '照亮密道并震退伏兵，势头 +2', difficulty: 'hard', successMomentum: 2, failureHp: -1 }
+    ]
+  },
+  {
+    id: 'dnd_dest_solo_hearth',
+    ruleset: 'dnd5e-subset',
+    kind: 'interlude',
+    title: '独行旅伴的林间小憩',
+    subtitle: '单人营地插曲 · 温暖补给',
+    description: '短暂避开险境后，你的随行向导生起一小堆无烟星火，烤热了两块麦饼，顺便把一路上的线索重新在泥地上画了出来。',
+    effectHint: '分享补给恢复体力、切磋战技，或跟搭档聊聊彼此的往事。',
+    choices: [
+      { id: 'warm_meal', label: '分食热麦饼并草药敷伤', skill: '医药', odds: '医药 DC 11', cost: '消耗一份口粮', payoff: '体力大增，恢复 3 HP、羁绊 +1', difficulty: 'regular', successHp: 3, successBond: 1, failureHp: 1 },
+      { id: 'scout_sketch', label: '对着泥地地图推演前方弱点', skill: '调查', odds: '调查 DC 12', cost: '花片刻推演', payoff: '洞察破绽，势头 +1', difficulty: 'regular', successMomentum: 1 },
+      { id: 'hearth_song', label: '哼一段故乡小调提振斗志', skill: '游说', odds: '游说 DC 12', cost: '歌声可能传出少许', payoff: '士气沸腾，羁绊 +1、势头 +1', difficulty: 'regular', successBond: 1, successMomentum: 1 }
+    ]
+  },
+  {
+    id: 'dnd_dest_solo_merchant',
+    ruleset: 'dnd5e-subset',
+    kind: 'encounter',
+    title: '背着灯笼的奇异行商',
+    subtitle: '单人奇幻奇遇 · 秘密交易',
+    description: '拐角处竟然蹲着一名背着叮当货架的神秘行商，手里晃着一只装满发光星砂的小瓶，笑眯眯地问你要不要做笔划算买卖。',
+    effectHint: '讨价还价换取消息、洞察对方来历，或用冒险故事交换补给。',
+    choices: [
+      { id: 'trade_story', label: '用亲身冒险故事换一条密道情报', skill: '游说', odds: '游说 DC 12', cost: '分享行踪线索', payoff: '得知隐藏捷径，势头 +1', difficulty: 'regular', successMomentum: 1 },
+      { id: 'read_merchant', label: '端详货架识别行商真正来头', skill: '洞悉', odds: '洞悉 DC 12', cost: '目光锐利略显失礼', payoff: '对方肃然起敬赠送良药，HP +2、势头 +1', difficulty: 'regular', successHp: 2, successMomentum: 1 },
+      { id: 'mystery_flask', label: '【魔鬼交易】一口换下神秘发光药瓶', skill: '奥秘', odds: '奥秘 DC 14', cost: '药效难以完全预料', payoff: '爆发奇效，HP +3、势头 +2', difficulty: 'hard', successHp: 3, successMomentum: 2, failureHp: -1 }
+    ]
+  },
+  {
+    id: 'dnd_dest_coop_combo',
+    ruleset: 'dnd5e-subset',
+    kind: 'twist',
+    title: '战阵合击 · 破绽一线',
+    subtitle: '多人协作高光 · 战术连携',
+    description: '强敌或机关露出转瞬即逝的空档！前排稳住重心、后排蓄势待发，正是打出传奇连携合击的绝佳瞬间！',
+    effectHint: '盾墙掩护、侧翼奇袭，或法术与利刃交织打出高燃一击。',
+    choices: [
+      { id: 'shield_wall', label: '挺身架盾为队友撑开施法空间', skill: '运动', odds: '运动 DC 12', cost: '直面正面冲击', payoff: '队友完美输出，羁绊 +1、势头 +1', difficulty: 'regular', successBond: 1, successMomentum: 1, failureHp: -1 },
+      { id: 'twin_strike', label: '踩着同伴信号同步夹击弱点', skill: '察觉', odds: '察觉 DC 12', cost: '时机要求精准', payoff: '一举扭转战局，势头 +2', difficulty: 'regular', successMomentum: 2, failureHp: -1 },
+      { id: 'arcane_spark', label: '以魔网微光点亮敌方死角', skill: '奥秘', odds: '奥秘 DC 13', cost: '消耗片刻专注', payoff: '全队势如破竹，势头 +1、羁绊 +1', difficulty: 'regular', successMomentum: 1, successBond: 1 }
+    ]
+  },
+  {
+    id: 'dnd_dest_coop_banner',
+    ruleset: 'dnd5e-subset',
+    kind: 'interlude',
+    title: '出征前的星辉祝祷',
+    subtitle: '多人羁绊 · 荣耀同盟',
+    description: '踏入决战大厅前，你们把武器或法杖并排碰响——从今夜起，这段传奇将以你们整个小队的名字载入酒馆编年史。',
+    effectHint: '重整阵型、分享药水，或高喊小队战号鼓舞士气。',
+    choices: [
+      { id: 'share_tonic', label: '平分最后几口草药清露', skill: '医药', odds: '医药 DC 11', cost: '留给自己的更少', payoff: '全队神采奕奕，HP +2、羁绊 +1', difficulty: 'regular', successHp: 2, successBond: 1 },
+      { id: 'plan_flank', label: '快速敲定进门后的三步阵型', skill: '调查', odds: '调查 DC 12', cost: '短暂休整', payoff: '开局抢占先手，势头 +1', difficulty: 'regular', successMomentum: 1 },
+      { id: 'rally_cry', label: '立下并肩凯旋的冒险者誓言', skill: '游说', odds: '游说 DC 12', cost: '声势惊动殿内', payoff: '战意冲霄，羁绊 +2、势头 +1', difficulty: 'regular', successBond: 2, successMomentum: 1 }
     ]
   }
 ];

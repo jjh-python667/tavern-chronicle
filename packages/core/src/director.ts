@@ -107,6 +107,116 @@ export interface DirectorHintEntry {
   suppressIfClueIds?: string[];
 }
 
+export interface DevilsBargainOffer {
+  id: string;
+  title: string;
+  costHint: string;
+  dramaticPayoff: string;
+  promptNote: string;
+}
+
+export interface DirectorDifficultyTuning {
+  id: DeductionDifficulty;
+  failStreakAssistThreshold: number;
+  stallAssistThreshold: number;
+  allowPressureEscalation: boolean;
+  devilsBargainMode: 'proactive' | 'on_streak' | 'off';
+  soloNudgeThresholdTurns: number;
+  clockPressureBias: -1 | 0 | 1;
+  summary: string;
+}
+
+export const DIRECTOR_DIFFICULTY_TUNING: Record<DeductionDifficulty, DirectorDifficultyTuning> = {
+  story_immersion: {
+    id: 'story_immersion',
+    failStreakAssistThreshold: 1,
+    stallAssistThreshold: 2,
+    allowPressureEscalation: false,
+    devilsBargainMode: 'proactive',
+    soloNudgeThresholdTurns: 2,
+    clockPressureBias: -1,
+    summary: '剧情沉浸：首次关键失手即提供 Fail-Forward 与魔鬼交易选项，永不额外升压，单人 2 轮无推进自动触发旅伴搭话。'
+  },
+  classic_mystery: {
+    id: 'classic_mystery',
+    failStreakAssistThreshold: 2,
+    stallAssistThreshold: 2,
+    allowPressureEscalation: true,
+    devilsBargainMode: 'on_streak',
+    soloNudgeThresholdTurns: 3,
+    clockPressureBias: 0,
+    summary: '经典博弈：连败或停滞 2 轮启动温和扶助并在挫败时给出魔鬼交易；队伍势如破竹时适度拉高紧迫感。'
+  },
+  abyss_hardcore: {
+    id: 'abyss_hardcore',
+    failStreakAssistThreshold: 99,
+    stallAssistThreshold: 99,
+    allowPressureEscalation: false,
+    devilsBargainMode: 'off',
+    soloNudgeThresholdTurns: 0,
+    clockPressureBias: 1,
+    summary: '深渊硬核：强制锁定 BALANCED，彻底关闭导演提示、Fail-Forward 与魔鬼交易，全靠玩家记录与战术自救。'
+  }
+};
+
+export function getDirectorDifficultyTuning(diff?: DeductionDifficulty | null): DirectorDifficultyTuning {
+  if (diff && diff in DIRECTOR_DIFFICULTY_TUNING) {
+    return DIRECTOR_DIFFICULTY_TUNING[diff];
+  }
+  return DIRECTOR_DIFFICULTY_TUNING.classic_mystery;
+}
+
+export const DEVILS_BARGAIN_CATALOG: DevilsBargainOffer[] = [
+  {
+    id: 'db_loud_breakthrough',
+    title: '险中求胜 · 声响惊动暗处',
+    costHint: '弄出明显声响（令危机时钟 +1 或引来巡逻注意）',
+    dramaticPayoff: '仍强行撬开/摸到核心线索的一角，避免原地卡死',
+    promptNote: '允许玩家选择弄出声响惊动守卫或推动环境压力，以此硬扛拿到眼前线索或打开通路。'
+  },
+  {
+    id: 'db_time_debt',
+    title: '透支时辰 · 危机逼近一步',
+    costHint: '多耽搁宝贵一刻钟（公开危机倒计时 +1）',
+    dramaticPayoff: '反复核验后终于拼出缺失细节，稳稳把剧情往前推',
+    promptNote: '允许玩家以时间流逝、大潮/暴雨/倒计时逼近为代价，换取一次柳暗花明的突破。'
+  },
+  {
+    id: 'db_gear_strain',
+    title: '器物折损 · 燃尽最后余光',
+    costHint: '一件照明或工具出现故障/耗尽一次使用机会',
+    dramaticPayoff: '在灯火熄灭或扳手折断前的刹那成功抢出关键物品或信息',
+    promptNote: '允许玩家以手电没电、油灯熄灭或工具卡损为戏剧代价，在最后半秒完成险中脱困。'
+  },
+  {
+    id: 'db_social_favor',
+    title: '人情暗债 · 暴露一行软肋',
+    costHint: '欠下在场 NPC 一份人情，或被迫透露己方一项真实意图',
+    dramaticPayoff: '换取对方松口指路、放行或交出意料之外的私密线索',
+    promptNote: '允许玩家通过向警惕的 NPC 交底或立下承诺，换取局势立刻转活。'
+  },
+  {
+    id: 'db_nerve_price',
+    title: '惊鸿一瞥 · 承受心神震荡',
+    costHint: '承受轻微伤痛或心神损耗（1–2 点 HP/SAN/幸运）',
+    dramaticPayoff: '在剧痛或寒意袭来的一瞬强行记住诡异铭文、声音频率或敌方破绽',
+    promptNote: '允许玩家硬顶恐惧或擦伤换取关键洞察，凸显跑团的孤勇与悲壮张力。'
+  },
+  {
+    id: 'db_leave_trace',
+    title: '留痕破局 · 幕后黑手察觉',
+    costHint: '在现场留下明显痕迹或失手遗落随身小物',
+    dramaticPayoff: '立刻抢占先机突入下一间关键密室，不再停滞不前',
+    promptNote: '允许玩家留下蛛丝马迹招致幕后反派警觉，换取毫不拖泥带水的剧情突进。'
+  }
+];
+
+export function pickDevilsBargainForBeat(seed: number, rulesetPackId?: string): DevilsBargainOffer {
+  const offset = rulesetPackId === 'dnd5e-subset' ? 2 : 0;
+  const idx = Math.abs(Math.floor(seed) + offset) % DEVILS_BARGAIN_CATALOG.length;
+  return DEVILS_BARGAIN_CATALOG[idx];
+}
+
 export interface DirectorDirective {
   tier: DirectorTier;
   lockedReason?: 'abyss_hardcore' | 'disabled' | null;
@@ -126,6 +236,14 @@ export interface DirectorDirective {
     seatId: string;
     actorName: string;
     silentTurns: number;
+  } | null;
+  /** Blades-in-the-Dark inspired non-dice-cheating narrative bargain offered on key failures */
+  devilsBargainOffer?: DevilsBargainOffer | null;
+  /** Solo-play companion/inner-voice prompt nudge when a lone player stalls */
+  soloCompanionNudge?: {
+    actorName: string;
+    turnsStalled: number;
+    promptNote: string;
   } | null;
 }
 
@@ -172,7 +290,9 @@ function buildLockedDirective(lockedReason: 'abyss_hardcore' | 'disabled'): Dire
       patrolThresholdDelta: 0,
       note: lockedReason === 'abyss_hardcore' ? '深渊硬核锁定 BALANCED，无导演介入' : '动态导演已关闭'
     },
-    spotlightTarget: null
+    spotlightTarget: null,
+    devilsBargainOffer: null,
+    soloCompanionNudge: null
   };
 }
 
@@ -208,7 +328,9 @@ export function createInitialDirectorState(opts?: {
           failForwardEnabled: false,
           activeHint: null,
           pacingAdjustment: { clockDeltaMod: 0, patrolThresholdDelta: 0, note: '标准节奏' },
-          spotlightTarget: null
+          spotlightTarget: null,
+          devilsBargainOffer: null,
+          soloCompanionNudge: null
         },
     history: []
   };
@@ -328,15 +450,36 @@ export function evaluateDirectorStep(
   const turnsSinceKeyClue = hadKeyProgress ? 0 : prev.signals.turnsSinceKeyClue + 1;
 
   let recentFailStreak = prev.signals.recentFailStreak;
+  let hadCheckFailureThisTurn = false;
   for (const ev of input.eventsInTurn) {
     if (ev.eventType === 'SKILL_CHECK_RESOLVED' || ev.eventType === 'SAN_CHECK_RESOLVED') {
-      recentFailStreak = ev.payload.success === true ? 0 : recentFailStreak + 1;
+      if (ev.payload.success === true) {
+        recentFailStreak = 0;
+      } else {
+        recentFailStreak += 1;
+        hadCheckFailureThisTurn = true;
+      }
     } else if (ev.eventType === 'COC_COMBAT_RESOLVED') {
-      recentFailStreak = ev.payload.winner === 'attacker' ? 0 : recentFailStreak + 1;
+      if (ev.payload.winner === 'attacker') {
+        recentFailStreak = 0;
+      } else {
+        recentFailStreak += 1;
+        hadCheckFailureThisTurn = true;
+      }
     } else if (ev.eventType === 'DND_ATTACK_RESOLVED') {
-      recentFailStreak = ev.payload.hit === true ? 0 : recentFailStreak + 1;
+      if (ev.payload.hit === true) {
+        recentFailStreak = 0;
+      } else {
+        recentFailStreak += 1;
+        hadCheckFailureThisTurn = true;
+      }
     } else if (ev.eventType === 'SAVING_THROW_RESOLVED') {
-      recentFailStreak = ev.payload.success === true ? 0 : recentFailStreak + 1;
+      if (ev.payload.success === true) {
+        recentFailStreak = 0;
+      } else {
+        recentFailStreak += 1;
+        hadCheckFailureThisTurn = true;
+      }
     }
   }
 
@@ -390,6 +533,8 @@ export function evaluateDirectorStep(
     };
   }
 
+  const tuning = getDirectorDifficultyTuning(prev.deductionDifficulty);
+
   let targetTier: DirectorTier = 'BALANCED';
   const reasonParts: string[] = [];
   if (turnsSinceKeyClue >= 4 || recentFailStreak >= 3 || avgResourceRatio <= 0.32) {
@@ -397,13 +542,17 @@ export function evaluateDirectorStep(
     if (turnsSinceKeyClue >= 4) reasonParts.push(`连续 ${turnsSinceKeyClue} 回合未解锁关键推进`);
     if (recentFailStreak >= 3) reasonParts.push(`团队连续 ${recentFailStreak} 次检定失利`);
     if (avgResourceRatio <= 0.32) reasonParts.push(`队伍资源降至 ${(avgResourceRatio * 100).toFixed(0)}%`);
-  } else if (turnsSinceKeyClue >= 2 || recentFailStreak >= 2 || avgResourceRatio <= 0.5) {
+  } else if (
+    turnsSinceKeyClue >= tuning.stallAssistThreshold ||
+    recentFailStreak >= tuning.failStreakAssistThreshold ||
+    avgResourceRatio <= 0.5
+  ) {
     targetTier = 'ASSIST_LIGHT';
-    if (turnsSinceKeyClue >= 2) reasonParts.push(`${turnsSinceKeyClue} 回合暂无关键线索`);
-    if (recentFailStreak >= 2) reasonParts.push(`连败 ${recentFailStreak} 次`);
+    if (turnsSinceKeyClue >= tuning.stallAssistThreshold) reasonParts.push(`${turnsSinceKeyClue} 回合暂无关键线索`);
+    if (recentFailStreak >= tuning.failStreakAssistThreshold) reasonParts.push(`连败 ${recentFailStreak} 次`);
     if (avgResourceRatio <= 0.5) reasonParts.push(`资源水位 ${(avgResourceRatio * 100).toFixed(0)}%`);
   } else if (
-    prev.deductionDifficulty !== 'story_immersion' &&
+    tuning.allowPressureEscalation &&
     turnsSinceKeyClue === 0 &&
     recentFailStreak === 0 &&
     avgResourceRatio >= 0.85 &&
@@ -412,7 +561,7 @@ export function evaluateDirectorStep(
     targetTier = 'PRESSURE_HIGH';
     reasonParts.push(`全队资源充沛(${(avgResourceRatio * 100).toFixed(0)}%)且势头高涨`);
   } else if (
-    prev.deductionDifficulty !== 'story_immersion' &&
+    tuning.allowPressureEscalation &&
     turnsSinceKeyClue === 0 &&
     recentFailStreak === 0 &&
     avgResourceRatio >= 0.72 &&
@@ -465,23 +614,57 @@ export function evaluateDirectorStep(
     }
   }
 
+  let devilsBargainOffer: DevilsBargainOffer | null = null;
+  if (
+    tuning.devilsBargainMode === 'proactive' &&
+    (hadCheckFailureThisTurn || (failForwardEnabled && recentFailStreak >= 1))
+  ) {
+    devilsBargainOffer = pickDevilsBargainForBeat(input.round + recentFailStreak, input.state.rulesetPackId);
+  } else if (
+    tuning.devilsBargainMode === 'on_streak' &&
+    hadCheckFailureThisTurn &&
+    (recentFailStreak >= 2 || failForwardEnabled)
+  ) {
+    devilsBargainOffer = pickDevilsBargainForBeat(input.round + recentFailStreak, input.state.rulesetPackId);
+  }
+
+  let soloCompanionNudge: DirectorDirective['soloCompanionNudge'] = null;
+  if (
+    humanSeats.length === 1 &&
+    tuning.soloNudgeThresholdTurns > 0 &&
+    turnsSinceKeyClue >= tuning.soloNudgeThresholdTurns
+  ) {
+    const soloSeat = humanSeats[0];
+    const actor = soloSeat.actorId ? input.state.investigators[soloSeat.actorId] : undefined;
+    const actorName = actor?.name || soloSeat.claimedBy || soloSeat.name;
+    soloCompanionNudge = {
+      actorName,
+      turnsStalled: turnsSinceKeyClue,
+      promptNote: `当前为「${actorName}」单人冒险，已连续 ${turnsSinceKeyClue} 轮未触发关键突破；请让随行搭档或主角敏锐的内心直觉自然抛出一句陪伴式吐槽、环境微细节或小悬念，邀请玩家大胆尝试下一步。`
+    };
+  }
+
   const activeDirective: DirectorDirective = {
     tier: nextTier,
     lockedReason: null,
     failForwardEnabled,
     activeHint,
     pacingAdjustment,
-    spotlightTarget
+    spotlightTarget,
+    devilsBargainOffer,
+    soloCompanionNudge
   };
 
   const nextDelivered = activeHint ? [...prev.deliveredHintIds, activeHint.id] : prev.deliveredHintIds;
   const tierChanged = nextTier !== prev.tier;
-  const logNeeded = tierChanged || Boolean(activeHint) || Boolean(spotlightTarget);
+  const logNeeded = tierChanged || Boolean(activeHint) || Boolean(spotlightTarget) || Boolean(devilsBargainOffer);
   let logEntry: DirectorLogEntry | undefined;
-  if (logNeeded && (tierChanged || activeHint)) {
+  if (logNeeded && (tierChanged || activeHint || devilsBargainOffer)) {
     const levers: string[] = [];
     if (failForwardEnabled) levers.push('Fail-Forward 开启');
     if (activeHint) levers.push(`解锁 ${activeHint.tier} 提示(${activeHint.id})`);
+    if (devilsBargainOffer) levers.push(`提供魔鬼交易(${devilsBargainOffer.title})`);
+    if (soloCompanionNudge) levers.push(`单人旅伴互动(${soloCompanionNudge.actorName})`);
     if (pacingAdjustment.clockDeltaMod !== 0 || pacingAdjustment.patrolThresholdDelta !== 0) {
       levers.push(pacingAdjustment.note);
     }
@@ -528,6 +711,11 @@ export function formatDirectorPromptDirectives(directive?: DirectorDirective | n
       '[隐形导演 · Fail-Forward] 本轮若玩家关键检定失败，请配合系统已判定的代价推动局势向前，绝不冷场卡死。'
     );
   }
+  if (directive.devilsBargainOffer) {
+    lines.push(
+      `[隐形导演 · 魔鬼交易可选 (严禁改骰)] 本轮检定须严格尊重系统已判定的真实骰点，绝不篡改结果；可在旁白结尾给出一条「魔鬼交易」选择——「${directive.devilsBargainOffer.title}」：允许玩家自愿承担代价（${directive.devilsBargainOffer.costHint}），换取戏剧性进展（${directive.devilsBargainOffer.dramaticPayoff}）。`
+    );
+  }
   if (directive.pacingAdjustment.note && directive.tier !== 'BALANCED') {
     lines.push(`[隐形导演 · 节奏基调 (${directive.tier})] ${directive.pacingAdjustment.note}`);
   }
@@ -535,6 +723,9 @@ export function formatDirectorPromptDirectives(directive?: DirectorDirective | n
     lines.push(
       `[隐形导演 · 聚光灯平衡] 「${directive.spotlightTarget.actorName}」已连续 ${directive.spotlightTarget.silentTurns} 轮未发言，请在结尾将环境异常或 NPC 目光优先落向 TA 所在视角，邀请其介入。`
     );
+  }
+  if (directive.soloCompanionNudge) {
+    lines.push(`[隐形导演 · 单人旅伴互动] ${directive.soloCompanionNudge.promptNote}`);
   }
   return lines.join('\n');
 }

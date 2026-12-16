@@ -7,10 +7,30 @@ export * from './templates.js';
 export * from './diagnostics.js';
 export * from './oracle-sparks.js';
 export {
+  ALL_MODULE_DIFFICULTY_IDS,
+  CAMPAIGN_EASTER_EGGS,
+  DIFFICULTY_PACING_CURVES,
+  detectTriggeredEasterEggs,
+  getModuleDifficultyProfile,
+  listEasterEggsForModule,
+  normalizeDifficultyTier,
+  type DifficultyPacingCurve,
+  type DifficultyTierKey,
+  type EasterEggDef,
+  type EasterEggRarity,
+  type ModuleDifficultyProfile
+} from './modules/easter-eggs.js';
+export {
   DEDUCTION_DIFFICULTY_LIST,
   DEDUCTION_DIFFICULTY_MAP,
+  DEVILS_BARGAIN_CATALOG,
+  DIRECTOR_DIFFICULTY_TUNING,
   DIRECTOR_TIER_LABELS,
-  getDeductionDifficultyMeta
+  getDeductionDifficultyMeta,
+  getDirectorDifficultyTuning,
+  pickDevilsBargainForBeat,
+  type DevilsBargainOffer,
+  type DirectorDifficultyTuning
 } from './director.js';
 export {
   computeActiveContradictions,

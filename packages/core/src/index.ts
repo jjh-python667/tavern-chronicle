@@ -18,6 +18,7 @@ export * from './cards/importer.js';
 export * from './fixtures/blackwood-manor.js';
 export * from './modules/schema.js';
 export * from './modules/orpheus.js';
+export * from './modules/easter-eggs.js';
 export * from './modules/presets.js';
 export * from './modules/parser.js';
 export * from './modules/validator.js';

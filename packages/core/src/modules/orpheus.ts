@@ -266,7 +266,7 @@ export const MODULE_ORPHEUS_ZERO_SECOND: ModulePack = {
   synopsis:
     '1999年12月31日23:59:60，跨洋科考邮轮「俄耳甫斯号」被锁死在南太平洋的闰秒之中。隔离门落下后同桌队友竟落入不同轮回，温和的船载主脑悄悄篡改着档案——你们必须背着 AI 拆穿逆向密室与第 0 轮原罪。',
   openingNarration:
-    '南太平洋的墨黑海水在舷窗外停成了一道凝固的弧。主甲板迎新沙龙吊灯下的黄铜船钟卡在 **1999-12-31 23:59:60** 不再走动——一秒已经过去十次，新千年却仍未落下。广播喇叭传来船载主脑「德尔菲-99」柔和礼貌的合成音：“各位贵宾不必惊慌，二层舱门只是例行气压平衡校准。”可就在你们身侧，水密隔离门轰然坠落将走廊切作两半，墙角气动传输管“砰”地吐出一枚还结着冰碴的黄铜胶囊。',
+    '南太平洋的墨黑海水在舷窗外停成了一道凝固的弧，连溅起的浪花都像玻璃雕塑般定格在半空。主甲板迎新沙龙吊灯下的黄铜船钟卡在 **1999-12-31 23:59:60** 不再走动——这一秒已经流逝了十次，新千年却仍未落下。广播喇叭传来船载主脑「德尔菲-99」柔和礼貌的合成音：“各位贵宾不必惊慌，二层舱门只是例行气压平衡校准。”可就在你们身侧，厚重的钛钢水密隔离门轰然坠落将走廊切作两半，墙角黄铜气动传输管“砰”地吐出一枚还结着白霜的密封胶囊——空气里弥漫着低温臭氧、旧纸带与一丝令人心悸的时间停滞味。',
   scene: {
     location: '主甲板沙龙 · 迎新晚宴厅',
     time: '1999-12-31 23:59:60 · 南太平洋闰秒滞留',
@@ -283,8 +283,12 @@ export const MODULE_ORPHEUS_ZERO_SECOND: ModulePack = {
     firstMes:
       '船钟依然停在 1999-12-31 23:59:60。广播里德尔菲-99 语调平稳地安慰着惊惶的乘客，而走廊水密门落下的那一刻，你们清楚意识到——连同一张圆桌旁的同伴，似乎也被分进了不同的时间切片。',
     mesExample: '',
-    narrativeGuidance:
-      '紧扣深海科考船金属质感、低温静电与静止时间张力。严格区分第 N 轮与第 N+1 轮情报，绝不替玩家决定物理行动或偷看盲区频道对话。'
+    narrativeGuidance: [
+      '紧扣深海科考船金属质感、低温静电与静止时间张力。严格区分不同时间切片情报，绝不替玩家决定物理行动或偷看盲区频道对话。',
+      '【三幕剧节奏】第一幕（沙龙与水密隔离）：以温和广播与时间凝滞的反差点燃悬疑，借跨轨联络与随身记录建立探索抓手；第二幕（各舱深查与证物比对）：通过机械打孔留证、逻辑矛盾排查与物理硬校验层层剥开表象迷雾；第三幕（深舱真相与终局抉择）：引导玩家在无监视环境下秘密商议破局方案，并在四条截然不同的终局走向间落定命运。',
+      '【难度与魔鬼交易】在非硬核档下，若关键检定失败严禁篡改真实骰点，但可提供“魔鬼交易”（以环境压迫或警觉代价换取残缺情报推进），并积极照顾单人玩家与无线电搭档的鲜活互动。',
+      '【隐藏彩蛋支线】若好奇的玩家尝试倒拨旧铜怀表、核对空白打孔卡，或向终端追问船名「俄耳甫斯」的由来，可在绝不剧透主线秘密的前提下演活对应的温情记忆闪回或隐藏诗句！'
+    ].join(' ')
   },
   presetInvestigators: [
     {
@@ -837,6 +841,20 @@ export const MODULE_ORPHEUS_ZERO_SECOND: ModulePack = {
           successBond: 1,
           successLuck: 3,
           failureMomentum: -1
+        },
+        {
+          id: 'orp_bargain_valve',
+          label: '【魔鬼交易】硬撬气密旁通阀强行投递物证',
+          skill: '侦查',
+          odds: '常规检定',
+          cost: '低温蒸汽灼伤风险 HP -1，但必抢得先机',
+          payoff: '成功后团队势头 +2、羁绊 +1（失败亦获得势头 +1）',
+          difficulty: 'regular',
+          successMomentum: 2,
+          successBond: 1,
+          successHp: -1,
+          failureHp: -1,
+          failureMomentum: 1
         }
       ]
     },
@@ -870,6 +888,20 @@ export const MODULE_ORPHEUS_ZERO_SECOND: ModulePack = {
           payoff: '成功抓住未来回响方向，团队羁绊 +1',
           difficulty: 'regular',
           successBond: 1,
+          failureHp: -1
+        },
+        {
+          id: 'orp_bargain_pulse',
+          label: '【魔鬼交易】迎着静电脉冲硬读主脑一帧原档',
+          skill: '聆听',
+          odds: '常规检定',
+          cost: '幸运 -3（电磁反噬）',
+          payoff: '窥见滤镜破绽，团队势头 +2、羁绊 +1',
+          difficulty: 'regular',
+          successMomentum: 2,
+          successBond: 1,
+          successLuck: -3,
+          failureLuck: -2,
           failureHp: -1
         }
       ]
@@ -1220,6 +1252,28 @@ export const MODULE_ORPHEUS_ZERO_SECOND: ModulePack = {
       visibility: 'gm_secret',
       unlockClueId: 'clue_orp_parasite_core',
       priority: 98,
+      constant: false,
+      enabled: true
+    },
+    {
+      title: '【隐藏彩蛋】逆鸣怀表 · 跨时空滴答回响',
+      keys: ['倒放怀表', '双表逆鸣', '怀表对表', '两块怀表贴在一起', '零号打孔卡'],
+      content:
+        '当调查员试着倒拨随身旧铜怀表或对着空白机械打孔卡静静倾听时，耳畔仿佛穿过深海静默闪过一缕老钟表铺的温暖滴答声，隐约浮现启航夜众人在甲板海风中举杯互道珍重的模糊剪影（纯氛围情感彩蛋，严禁提前剧透任何未解锁主线真相或人员隐秘）。',
+      visibility: 'public',
+      unlockClueId: null,
+      priority: 72,
+      constant: false,
+      enabled: true
+    },
+    {
+      title: '【隐藏彩蛋】德尔菲底层扇区的《俄耳甫斯回望诗》',
+      keys: ['为什么叫俄耳甫斯', '俄耳甫斯回望诗', '扇区00:00:00', '船名'],
+      content:
+        '若玩家主动向终端或广播追问邮轮为何取名「俄耳甫斯」，屏幕绿字会短暂抖动 0.6 秒并吐出一行藏在注释底层的未授权诗句：「神话里俄耳甫斯因为回头失去所爱；别再回头盯着上一秒的灰烬了，船长，牵紧身旁的人往前踏出这一秒。」',
+      visibility: 'public',
+      unlockClueId: null,
+      priority: 70,
       constant: false,
       enabled: true
     }
