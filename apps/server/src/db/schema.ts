@@ -197,6 +197,15 @@ export function initSchema(db: DatabaseSync): void {
     );
     CREATE INDEX IF NOT EXISTS idx_roster_ruleset ON roster_characters(ruleset_pack_id, updated_at DESC);
 
+    CREATE TABLE IF NOT EXISTS flagship_sessions (
+      id TEXT PRIMARY KEY,
+      module_id TEXT NOT NULL,
+      difficulty TEXT NOT NULL,
+      state_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_flagship_module ON flagship_sessions(module_id, updated_at DESC);
+
     -- Composite & campaign-scoped indexes to keep long-running multi-branch campaigns O(log N)
     CREATE INDEX IF NOT EXISTS idx_branches_campaign ON branches(campaign_id, created_at ASC);
     CREATE INDEX IF NOT EXISTS idx_seats_campaign ON seats(campaign_id);

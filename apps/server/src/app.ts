@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -7,6 +7,7 @@ import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { registerModuleRoutes } from './moduleRoutes.js';
+import { registerFlagshipRoutes } from './flagshipRoutes.js';
 import {
   ActionTypeSchema,
   isMapAction,
@@ -344,7 +345,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
   app.get('/api/health', async () => ({
     ok: true,
-    version: '1.2.0',
+    version: '2.0.0',
     uptimeSec: Math.round((Date.now() - startedAtMs) / 1000),
     sqliteWal: true,
     rulesets: listRulesetPacks().map((r) => r.manifest)
@@ -1024,8 +1025,8 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
       caller = resolveCaller(req, id);
     } catch (err) {
       if (err instanceof AuthError &&
-          (req.body as { directCommand?: { actionType?: string } } | null)?.directCommand?.actionType === 'TOGGLE_MAP_DOOR') {
-        throw new AuthError(403, '仅已入座玩家或 GM 可操作门扇');
+          ['TOGGLE_MAP_DOOR', 'TOGGLE_MAP_LIGHT'].includes((req.body as { directCommand?: { actionType?: string } } | null)?.directCommand?.actionType ?? '')) {
+        throw new AuthError(403, '仅已入座玩家或 GM 可操作门扇或灯具');
       }
       throw err;
     }
@@ -1422,6 +1423,7 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
 
   // Preset & Custom Module Packs
   registerModuleRoutes(app, repo, assertHost, requireHost);
+  registerFlagshipRoutes(app, repo, assertHost, requireHost);
 
   app.get('/api/campaigns/:id/export-module', async (req) => {
     const { id } = req.params as { id: string };
@@ -1949,6 +1951,14 @@ export async function createServerApp(options: CreateAppOptions): Promise<{
         detail: '连接超时或无法访问该地址，请检查 Base URL、API Key 与网络环境'
       };
     }
+  });
+
+  app.get('/api/artwork-slots', async () => {
+    const root = join(options.staticDir ?? join(process.cwd(), '../web/public'), 'assets', 'artwork');
+    return ['portraits', 'npcs', 'gear', 'handouts', 'community', 'bestiary'].flatMap(kind => {
+      const folder = join(root, kind);
+      return existsSync(folder) ? readdirSync(folder).filter(f => /^[a-z0-9_-]+\.(webp|jpg)$/i.test(f)).map(f => kind + '/' + f) : [];
+    });
   });
 
   if (options.staticDir && existsSync(options.staticDir)) {

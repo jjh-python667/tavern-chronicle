@@ -1,3 +1,4 @@
+import { getRealityLayer, type BanquetGameState, type Platform4GameState } from '@tavern/core';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
@@ -907,6 +908,11 @@ export class Repository {
       }
 
       for (const d of drafts) {
+        if (d.eventType === 'CLUE_REVEALED') {
+          const config = moduleDetails(this.getCharacter(campaign.characterId));
+          const template = config.clues.find(c => c.id === d.payload.clueId)?.handoutTemplate;
+          if (template) d.payload.handoutTemplate = template;
+        }
         tagSliceIfLocal(d);
       }
 
@@ -2201,5 +2207,56 @@ export class Repository {
       modulePack: MODULE_GREYSTONE_RUINS,
       mode: 'ai_gm'
     });
+  }
+
+  saveFlagshipSession(params: { id: string; moduleId: string; difficulty: string; state: unknown }): void {
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO flagship_sessions (id, module_id, difficulty, state_json, updated_at)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(params.id, params.moduleId, params.difficulty, JSON.stringify(params.state), new Date().toISOString());
+  }
+
+  getFlagshipSession<T = unknown>(
+    id: string
+  ): { id: string; moduleId: string; difficulty: string; state: T; updatedAt: string } | null {
+    const row = this.db
+      .prepare('SELECT id, module_id, difficulty, state_json, updated_at FROM flagship_sessions WHERE id = ?')
+      .get(id) as
+      | { id: string; module_id: string; difficulty: string; state_json: string; updated_at: string }
+      | undefined;
+    if (!row) return null;
+    return {
+      id: row.id,
+      moduleId: row.module_id,
+      difficulty: row.difficulty,
+      state: JSON.parse(row.state_json) as T,
+      updatedAt: row.updated_at
+    };
+  }
+
+  listFlagshipSessions(moduleId?: string) {
+    const rows = this.db.prepare(
+      `SELECT id, module_id, difficulty, updated_at, state_json FROM flagship_sessions
+       WHERE (? IS NULL OR module_id = ?) ORDER BY updated_at DESC, rowid DESC LIMIT 30`
+    ).all(moduleId ?? null, moduleId ?? null) as Array<{
+      id: string; module_id: string; difficulty: string; updated_at: string; state_json: string
+    }>;
+    return rows.map(row => {
+      const state = JSON.parse(row.state_json) as BanquetGameState | Platform4GameState;
+      return {
+        id: row.id, sessionId: row.id, moduleId: row.module_id, difficulty: row.difficulty,
+        updatedAt: row.updated_at, turnCount: state.turnCount, ended: Boolean(state.ending),
+        ...(state.moduleId === 'module_thirteenth_lot'
+          ? { act: state.act, auctionRound: state.auctionRound, lotsResolved: state.lots.filter(l => l.ownerId !== 'UNSOLD').length }
+          : { layer: getRealityLayer(state.player.exposure), tideClock: state.tideClock })
+      };
+    });
+  }
+
+  deleteFlagshipSession(id: string): boolean {
+    const res = this.db.prepare('DELETE FROM flagship_sessions WHERE id = ?').run(id);
+    return res.changes > 0;
   }
 }

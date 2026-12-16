@@ -2,115 +2,71 @@ import { useEffect, useRef, useState } from 'react';
 import { Dices, Flame, ShieldAlert, Sparkles, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { startRollTicks, stopRollTicks } from '../utils/sfx';
+import { Stage3DViewport, type Stage3DDiceOutcome } from './Stage3DViewport';
 
-function PolyhedralDieGraphic({
+function Polyhedral3DDieStage({
+  rollId,
   isD20,
   value,
   dieLabel,
   landed,
-  strokeColor,
-  fillTop,
-  fillMid,
-  fillBot,
-  textClass
+  outcome,
+  compact,
+  reducedMotion,
+  textClass,
+  ringAccent
 }: {
+  rollId: string;
   isD20: boolean;
   value: number;
   dieLabel: string;
   landed: boolean;
-  strokeColor: string;
-  fillTop: string;
-  fillMid: string;
-  fillBot: string;
+  outcome: Stage3DDiceOutcome;
+  compact: boolean;
+  reducedMotion: boolean;
   textClass: string;
+  ringAccent: string;
 }) {
+  const isDramatic = landed && (outcome === 'critical' || outcome === 'fumble' || outcome === 'san_shock');
   return (
     <div
-      className={`relative w-20 h-20 flex items-center justify-center shrink-0 select-none ${
-        landed ? 'dice-poly-land' : 'dice-poly-tumble'
+      className={`relative ${compact ? 'w-20 h-20' : 'w-24 h-24'} flex items-center justify-center shrink-0 select-none ${
+        landed ? 'dice-poly-land' : ''
       }`}
     >
-      <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_6px_14px_rgba(0,0,0,0.48)]" aria-hidden="true">
-        {isD20 ? (
-          <>
-            {/* Outer icosahedron hexagon */}
-            <polygon
-              points="50,5 91,27 91,73 50,95 9,73 9,27"
-              fill={fillMid}
-              stroke={strokeColor}
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-            {/* Top specular facets */}
-            <polygon points="50,5 91,27 50,24 9,27" fill={fillTop} opacity="0.88" />
-            {/* Side shaded facets */}
-            <polygon points="9,27 28,66 9,73" fill={fillBot} opacity="0.72" />
-            <polygon points="91,27 72,66 91,73" fill={fillBot} opacity="0.78" />
-            <polygon points="50,95 9,73 28,66 72,66 91,73" fill={fillBot} opacity="0.92" />
-            {/* Center crisp face triangle */}
-            <polygon
-              points="50,22 76,66 24,66"
-              fill={fillTop}
-              fillOpacity="0.34"
-              stroke={strokeColor}
-              strokeWidth="1.5"
-              strokeOpacity="0.8"
-            />
-            {/* Inner facet ribs */}
-            <g stroke={strokeColor} strokeWidth="1.1" strokeOpacity="0.45">
-              <line x1="50" y1="5" x2="50" y2="22" />
-              <line x1="9" y1="27" x2="24" y2="66" />
-              <line x1="91" y1="27" x2="76" y2="66" />
-              <line x1="9" y1="73" x2="24" y2="66" />
-              <line x1="91" y1="73" x2="76" y2="66" />
-              <line x1="50" y1="95" x2="24" y2="66" />
-              <line x1="50" y1="95" x2="76" y2="66" />
-            </g>
-          </>
-        ) : (
-          <>
-            {/* Faceted decahedron / d100 gemstone emblem */}
-            <polygon
-              points="50,4 94,44 76,92 24,92 6,44"
-              fill={fillMid}
-              stroke={strokeColor}
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-            {/* Top sunlit kite facets */}
-            <polygon points="50,4 94,44 50,36 6,44" fill={fillTop} opacity="0.85" />
-            {/* Lower deep facets */}
-            <polygon points="6,44 26,64 24,92" fill={fillBot} opacity="0.78" />
-            <polygon points="94,44 74,64 76,92" fill={fillBot} opacity="0.82" />
-            <polygon points="24,92 26,64 74,64 76,92" fill={fillBot} opacity="0.95" />
-            {/* Center diamond face */}
-            <polygon
-              points="50,24 76,52 50,82 24,52"
-              fill={fillTop}
-              fillOpacity="0.3"
-              stroke={strokeColor}
-              strokeWidth="1.4"
-              strokeOpacity="0.8"
-            />
-            <g stroke={strokeColor} strokeWidth="1" strokeOpacity="0.45">
-              <line x1="50" y1="4" x2="50" y2="24" />
-              <line x1="6" y1="44" x2="24" y2="52" />
-              <line x1="94" y1="44" x2="76" y2="52" />
-              <line x1="50" y1="82" x2="24" y2="92" />
-              <line x1="50" y1="82" x2="76" y2="92" />
-            </g>
-          </>
-        )}
-      </svg>
+      {/* Expanding outer ring flare on dramatic outcomes */}
+      {isDramatic && !reducedMotion && (
+        <div
+          aria-hidden="true"
+          style={{ borderColor: ringAccent }}
+          className="intro-shockwave pointer-events-none absolute inset-2 rounded-full border-2"
+        />
+      )}
 
-      {/* Die value overlay */}
-      <div className={`absolute inset-0 flex flex-col items-center justify-center ${textClass}`}>
-        <span className="text-[8px] font-mono uppercase tracking-widest opacity-80 -mb-0.5">
-          {dieLabel}
-        </span>
-        <span className="text-2xl font-mono font-black tabular-nums leading-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]">
-          {value}
-        </span>
+      {/* Real-time 3D tumbling D20 icosahedron / D10 trapezohedron with 60ms landing hitstop & sparks */}
+      <Stage3DViewport
+        mode="dice"
+        dieKind={isD20 ? 'd20' : 'd10'}
+        diceOutcome={landed ? outcome : 'rolling'}
+        diceLanded={landed}
+        diceSeed={rollId}
+        reducedMotion={reducedMotion}
+        interactive={false}
+        className="w-full h-full"
+      />
+
+      {/* Crisp centered engraved value badge over the lit 3D polyhedron */}
+      <div
+        className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center ${textClass}`}
+      >
+        <div className="flex flex-col items-center justify-center rounded-full bg-black/38 backdrop-blur-[1px] px-2.5 py-1 shadow-[0_2px_10px_rgba(0,0,0,0.65)] border border-white/10">
+          <span className="text-[8px] font-mono uppercase tracking-widest opacity-85 -mb-0.5 leading-none">
+            {dieLabel}
+          </span>
+          <span className="text-2xl font-mono font-black tabular-nums leading-tight drop-shadow-[0_2px_6px_rgba(0,0,0,0.92)]">
+            {value}
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -129,7 +85,20 @@ export function DiceStageOverlay() {
   const shown = group.length > 0 ? group : head ? [head] : [];
   const [step, setStep] = useState(0);
   const [landed, setLanded] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false
+  );
   const settled = useRef('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     if (!head) return;
@@ -198,81 +167,84 @@ export function DiceStageOverlay() {
   const palette = isCrit
     ? {
         stroke: '#fbbf24',
-        top: '#f59e0b',
-        mid: '#451a03',
-        bot: '#271104',
-        text: 'text-amber-200',
-        card: 'border-amber-400 bg-[var(--bg-panel)]/96 shadow-[0_0_48px_rgba(245,158,11,0.42)]',
+        text: 'text-amber-100',
+        card: 'border-amber-400 bg-[var(--bg-panel)]/96 shadow-[0_0_54px_rgba(245,158,11,0.48)]',
         badge: 'bg-amber-400/20 text-amber-300 border-amber-400/60',
+        accentLine: 'from-transparent via-amber-400/90 to-transparent',
         moodLine: '✨ 命运眷顾，惊艳全场！'
       }
     : isFumble
       ? {
           stroke: '#f87171',
-          top: '#dc2626',
-          mid: '#450a0a',
-          bot: '#260606',
-          text: 'text-rose-200',
-          card: 'border-[var(--danger)] bg-[var(--bg-panel)]/96 shadow-[0_0_42px_rgba(239,68,68,0.4)] dice-stage-shake',
+          text: 'text-rose-100',
+          card: 'border-[var(--danger)] bg-[var(--bg-panel)]/96 shadow-[0_0_48px_rgba(239,68,68,0.44)] dice-stage-shake',
           badge: 'bg-[var(--danger)]/20 text-[var(--danger)] border-[var(--danger)]/60',
+          accentLine: 'from-transparent via-rose-500/90 to-transparent',
           moodLine: '💀 厄运降临，小心意外变故！'
         }
       : isSanShock
         ? {
             stroke: '#c084fc',
-            top: '#9333ea',
-            mid: '#2e1065',
-            bot: '#1a083a',
-            text: 'text-purple-200',
-            card: 'border-purple-400 bg-[var(--bg-panel)]/96 shadow-[0_0_44px_rgba(168,85,247,0.45)] dice-stage-shake',
+            text: 'text-purple-100',
+            card: 'border-purple-400 bg-[var(--bg-panel)]/96 shadow-[0_0_48px_rgba(168,85,247,0.48)] dice-stage-shake',
             badge: 'bg-purple-500/20 text-purple-300 border-purple-400/60',
+            accentLine: 'from-transparent via-purple-400/90 to-transparent',
             moodLine: '👁️ 寒意浸透脊背，理智剧烈震颤！'
           }
         : isSuccess
           ? {
               stroke: '#4ade80',
-              top: '#16a34a',
-              mid: '#052e16',
-              bot: '#031d0e',
-              text: 'text-emerald-200',
-              card: 'border-[var(--success)]/75 bg-[var(--bg-panel)]/96 shadow-2xl',
+              text: 'text-emerald-100',
+              card: 'border-[var(--success)]/80 bg-[var(--bg-panel)]/96 shadow-[0_14px_38px_rgba(16,185,129,0.22)]',
               badge: 'bg-[var(--success)]/20 text-[var(--success)] border-[var(--success)]/50',
+              accentLine: 'from-transparent via-emerald-400/80 to-transparent',
               moodLine: '🎯 漂亮！稳稳拿下这一步'
             }
           : landed
             ? {
                 stroke: '#94a3b8',
-                top: '#475569',
-                mid: '#1e293b',
-                bot: '#0f172a',
                 text: 'text-slate-100',
                 card: 'border-[var(--border-strong)] bg-[var(--bg-panel)]/96 shadow-2xl',
                 badge: 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border)]',
+                accentLine: 'from-transparent via-slate-400/50 to-transparent',
                 moodLine: isD20 ? '💨 差之毫厘，换个思路试试看' : '💨 差了一点，下方可看能否烧幸运翻盘'
               }
             : {
                 stroke: '#e2ab53',
-                top: '#b45309',
-                mid: '#1c1917',
-                bot: '#0c0a09',
                 text: 'text-amber-100',
-                card: 'border-[var(--accent)]/70 bg-[var(--bg-panel)]/96 shadow-2xl',
+                card: 'border-[var(--accent)]/75 bg-[var(--bg-panel)]/96 shadow-[0_16px_42px_rgba(0,0,0,0.52)]',
                 badge: 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/50',
-                moodLine: '🎲 命运的骰子在木桌上翻滚...'
+                accentLine: 'from-transparent via-amber-400/70 to-transparent',
+                moodLine: '🎲 3D 多面体骰正在木桌上翻滚...'
               };
 
   return (
     <div className="pointer-events-none fixed inset-0 z-40 flex items-start justify-center pt-16 px-4">
       {isSanShock && <div aria-hidden="true" className="fixed inset-0 pointer-events-none dice-san-vignette" />}
       {isCrit && <div aria-hidden="true" className="fixed inset-0 pointer-events-none dice-crit-glow" />}
+      {isFumble && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 pointer-events-none"
+          style={{
+            background: 'radial-gradient(circle at 50% 20%, rgba(220, 38, 38, 0.22), transparent 58%)'
+          }}
+        />
+      )}
 
       <div
         role="status"
         aria-live="polite"
         onClick={skip}
-        className={`pointer-events-auto relative w-full max-w-md rounded-2xl border-2 px-4 py-3.5 backdrop-blur-md transition-all cursor-pointer select-none ${palette.card} ${landed && (stage.band === 'narrow_win' || stage.band === 'narrow_loss') ? 'dice-breath' : ''}`}
+        className={`pointer-events-auto relative overflow-hidden w-full max-w-md rounded-2xl border-2 px-4 py-3.5 backdrop-blur-md transition-all cursor-pointer select-none ${palette.card} ${landed && (stage.band === 'narrow_win' || stage.band === 'narrow_loss') ? 'dice-breath' : ''}`}
         title="点击跳过动画"
       >
+        {/* Top gilded specular edge hairline */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-0 inset-x-8 h-[1.5px] bg-gradient-to-r ${palette.accentLine}`}
+        />
+
         <button
           type="button"
           onClick={(e) => {
@@ -280,32 +252,37 @@ export function DiceStageOverlay() {
             dismissDiceStage();
           }}
           aria-label="收起掷骰动效"
-          className="absolute right-2.5 top-2.5 p-1 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-pointer"
+          className="absolute right-2.5 top-2.5 z-10 p-1 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>
 
         <button
           type="button"
-          onClick={(e) => { e.stopPropagation(); toggleDiceFast(); }}
-          className="absolute left-2.5 top-2.5 px-1.5 py-0.5 rounded text-[10px] border border-[var(--border)] text-[var(--text-muted)]"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleDiceFast();
+          }}
+          className="absolute left-2.5 top-2.5 z-10 px-1.5 py-0.5 rounded text-[10px] border border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--accent)]"
         >
           {diceFastMotion ? '快' : '常速'}
         </button>
-        <div className="flex items-center gap-3.5 pt-3">
-          <div className="flex items-center gap-1.5 shrink-0">
+
+        <div className="flex items-center gap-3 pt-3">
+          <div className="flex items-center gap-1 shrink-0">
             {shown.slice(0, 2).map((roll) => (
-              <PolyhedralDieGraphic
+              <Polyhedral3DDieStage
                 key={roll.id}
+                rollId={roll.id}
                 isD20={roll.dieLabel.toLowerCase().includes('20') || roll.maxFace === 20}
                 value={faceValue(roll, step, landed)}
                 dieLabel={roll.dieLabel}
                 landed={landed}
-                strokeColor={palette.stroke}
-                fillTop={palette.top}
-                fillMid={palette.mid}
-                fillBot={palette.bot}
+                outcome={roll.outcome}
+                compact={shown.length > 1}
+                reducedMotion={reducedMotion}
                 textClass={palette.text}
+                ringAccent={palette.stroke}
               />
             ))}
           </div>
@@ -331,14 +308,21 @@ export function DiceStageOverlay() {
                 {landed ? stage.badgeText : '命运落定中...'}
               </span>
               <span className="text-[11px] font-mono text-[var(--text-muted)] truncate">
-                {landed ? stage.formula : '骰面落定中…'}
+                {landed ? stage.formula : '多面体落定中…'}
               </span>
             </div>
             {landed && stage.faces?.tens && stage.faces.tens.length > 1 && (
               <div className="flex flex-wrap gap-1 text-[10px] font-mono">
                 {stage.faces.tens.map((tens, i) => {
                   const kept = tens === stage.faces?.chosenTens;
-                  return <span key={`${tens}-${i}`} className={kept ? 'text-[var(--accent)] font-semibold' : 'line-through opacity-50'}>十位 {tens}</span>;
+                  return (
+                    <span
+                      key={`${tens}-${i}`}
+                      className={kept ? 'text-[var(--accent)] font-semibold' : 'line-through opacity-50'}
+                    >
+                      十位 {tens}
+                    </span>
+                  );
                 })}
                 <span>个位 {stage.faces.units}</span>
               </div>
@@ -347,7 +331,14 @@ export function DiceStageOverlay() {
               <div className="flex flex-wrap gap-1 text-[10px] font-mono">
                 {stage.faces.d20s.map((face, i) => {
                   const kept = face === stage.faces?.kept;
-                  return <span key={`${face}-${i}`} className={kept ? 'text-[var(--accent)] font-semibold' : 'line-through opacity-50'}>d20 {face}</span>;
+                  return (
+                    <span
+                      key={`${face}-${i}`}
+                      className={kept ? 'text-[var(--accent)] font-semibold' : 'line-through opacity-50'}
+                    >
+                      d20 {face}
+                    </span>
+                  );
                 })}
               </div>
             )}

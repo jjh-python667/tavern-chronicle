@@ -1,3 +1,4 @@
+import { zones, type RoomZone } from './battleZones';
 import type { MapLight, MapPoint, MapWall } from '@tavern/core';
 import type { SceneArtTheme } from './sceneTheme';
 
@@ -32,6 +33,7 @@ export interface BattlemapPreset {
     offsetY: number;
     color: string;
   };
+  zones: RoomZone[];
   walls: MapWall[];
   lights: MapLight[];
   hotspots: BattlemapHotspot[];
@@ -47,6 +49,7 @@ function mapAssetUrl(rel: string): string {
 export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
   {
     id: 'map_orpheus_liner',
+    zones: zones.map_orpheus_liner,
     title: '俄耳甫斯号 · 主甲板与天球观测厅',
     subtitle: '1999 闰秒封锁 · 头等舱沙龙 / 气动走廊 / 医务室 / 天球观测厅 / 配电室',
     rulesetHint: 'coc7e-subset',
@@ -70,10 +73,10 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'orp_brk_r', points: [{ x: 1040, y: 500 }, { x: 1210, y: 500 }] }
     ],
     lights: [
-      { id: 'orp_l1', x: 240, y: 320, range: 300, color: '#fbbf24', intensity: 1.1 },
-      { id: 'orp_l2', x: 620, y: 230, range: 260, color: '#f8fafc', intensity: 0.95 },
-      { id: 'orp_l3', x: 1015, y: 280, range: 280, color: '#7dd3fc', intensity: 1.0 },
-      { id: 'orp_l4', x: 1020, y: 605, range: 220, color: '#38bdf8', intensity: 1.15 }
+      { id: 'orp_l1', x: 240, y: 320, label: '沙龙主灯', range: 300, color: '#fbbf24', intensity: 1.1 },
+      { id: 'orp_l2', x: 620, y: 230, label: '走廊壁灯', range: 260, color: '#f8fafc', intensity: 0.95 },
+      { id: 'orp_l3', x: 1015, y: 280, label: '观测厅星光', range: 280, color: '#7dd3fc', intensity: 1.0 },
+      { id: 'orp_l4', x: 1020, y: 605, label: '配电箱断路器', range: 220, color: '#38bdf8', intensity: 1.15 }
     ],
     hotspots: [
       {
@@ -122,8 +125,8 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
         y: 555,
         title: '医务室不锈钢验尸台',
         icon: '🩺',
-        desc: '尸检报告标明死者已死六小时，但胸腔弹壳表面依然烫得惊人。',
-        suggestedAction: '我戴上手套重新检查尸体后背的入创角与旁边托盘上的滚烫弹壳。',
+        desc: '台面泛着冷光，一旁摆着盖布和金属托盘。',
+        suggestedAction: '我戴上手套检查冷检台和托盘上的痕迹。',
         checkHint: '医学 / 侦查'
       }
     ],
@@ -136,6 +139,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
   },
   {
     id: 'map_blackwood_manor',
+    zones: zones.map_blackwood_manor,
     title: '布莱克伍德庄园 · 底层大厅与植物暖房',
     subtitle: '维多利亚暴雨古宅 · 大理石门厅 / 壁炉书房 / 烛火宴会厅 / 玻璃温室',
     rulesetHint: 'coc7e-subset',
@@ -156,12 +160,14 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'bm_glass_s', points: [{ x: 860, y: 590 }, { x: 860, y: 710 }] }
     ],
     lights: [
-      { id: 'bm_l1', x: 240, y: 380, range: 280, color: '#fbbf24', intensity: 1.1 },
-      { id: 'bm_l2', x: 630, y: 230, range: 260, color: '#fb923c', intensity: 1.05 },
-      { id: 'bm_l3', x: 635, y: 550, range: 290, color: '#fde68a', intensity: 1.1 },
-      { id: 'bm_l4', x: 1035, y: 380, range: 280, color: '#93c5fd', intensity: 0.85 }
+      { id: 'bm_l1', x: 240, y: 380, label: '门厅吊灯', range: 280, color: '#fbbf24', intensity: 1.1 },
+      { id: 'bm_l2', x: 630, y: 230, label: '书房壁炉', range: 260, color: '#fb923c', intensity: 1.05 },
+      { id: 'bm_l3', x: 635, y: 550, label: '宴会厅烛台', range: 290, color: '#fde68a', intensity: 1.1 },
+      { id: 'bm_l4', x: 1035, y: 380, label: '暖房月灯', range: 280, color: '#93c5fd', intensity: 0.85 }
     ],
     hotspots: [
+      { id: 'detail_1_0', x: 630, y: 585, title: '宴会长桌', icon: '✧',
+        desc: '侧光掠过宴会长桌，边缘的纹理格外清晰。', suggestedAction: '我靠近宴会长桌，仔细寻找近期使用留下的痕迹。' },
       {
         id: 'bm_hs_stair',
         x: 215,
@@ -178,7 +184,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
         y: 175,
         title: '书房熄灭壁炉与焦纸灰',
         icon: '🕯️',
-        desc: '壁炉铁栅旁还留着半张烧焦的遗嘱纸角，壁炉雕花似乎连着某种隐藏机关。',
+        desc: '铁栅外积着灰白的纸屑。',
         suggestedAction: '我用火钳挑起壁炉里未烧尽的纸灰，同时按压壁炉大理石雕花寻找机关。',
         checkHint: '侦查 / 神秘学'
       },
@@ -202,6 +208,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
   },
   {
     id: 'map_starfall_academy',
+    zones: zones.map_starfall_academy,
     title: '星坠学院 · 星盘钟楼与秘法藏书室',
     subtitle: '星辉广场喷泉 / 旋转镀金星盘钟楼 / 封印藏书室 / 草药玻璃温室',
     rulesetHint: 'dnd5e-subset',
@@ -224,12 +231,14 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'sa2_alcove_r', points: [{ x: 685, y: 175 }, { x: 760, y: 175 }, { x: 760, y: 90 }] }
     ],
     lights: [
-      { id: 'sa2_l1', x: 245, y: 390, range: 300, color: '#60a5fa', intensity: 1.15 },
-      { id: 'sa2_l2', x: 630, y: 400, range: 320, color: '#fcd34d', intensity: 1.2 },
-      { id: 'sa2_l3', x: 1020, y: 245, range: 250, color: '#c084fc', intensity: 1.05 },
-      { id: 'sa2_l4', x: 1020, y: 560, range: 250, color: '#4ade80', intensity: 1.0 }
+      { id: 'sa2_l1', x: 245, y: 390, label: '星泉荧光', range: 300, color: '#60a5fa', intensity: 1.15 },
+      { id: 'sa2_l2', x: 630, y: 400, label: '星盘晶核', range: 320, color: '#fcd34d', intensity: 1.2 },
+      { id: 'sa2_l3', x: 1020, y: 245, label: '书库符灯', range: 250, color: '#c084fc', intensity: 1.05 },
+      { id: 'sa2_l4', x: 1020, y: 560, label: '温室叶灯', range: 250, color: '#4ade80', intensity: 1.0 }
     ],
     hotspots: [
+      { id: 'detail_2_0', x: 1020, y: 577, title: '温室药圃', icon: '✧',
+        desc: '侧光掠过温室药圃，边缘的纹理格外清晰。', suggestedAction: '我靠近温室药圃，仔细寻找近期使用留下的痕迹。' },
       {
         id: 'sa2_hs_fountain',
         x: 245,
@@ -246,7 +255,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
         y: 400,
         title: '黄铜星盘大钟主轴',
         icon: '🔭',
-        desc: '三圈黄金星轨正逆时针空转，其中一处刻槽明显缺失了某种楔形魔导晶核。',
+        desc: '三圈黄金星轨正逆时针空转，金属刻度在光线下泛着冷光。',
         suggestedAction: '我检查黄铜星盘中轴上空缺的镶嵌槽，辨认其法阵序列并尝试校准刻环。',
         checkHint: '奥秘 / 调查'
       },
@@ -270,6 +279,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
   },
   {
     id: 'map_watchmaker_shop',
+    zones: zones.map_watchmaker_shop,
     title: '老钟表匠的店铺 · 星铜怀表案发现场',
     subtitle: '新手首案现场 · 钟表工作台 / 碎裂星铜展柜 / 后仓木箱与雨夜后窗',
     rulesetHint: 'coc7e-subset',
@@ -287,11 +297,13 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'ws_hatch', points: [{ x: 500, y: 565 }, { x: 470, y: 565 }, { x: 470, y: 650 }, { x: 605, y: 650 }, { x: 605, y: 565 }, { x: 575, y: 565 }] }
     ],
     lights: [
-      { id: 'ws_l1', x: 310, y: 340, range: 320, color: '#fbbf24', intensity: 1.2 },
-      { id: 'ws_l2', x: 520, y: 430, range: 240, color: '#fde68a', intensity: 0.95 },
-      { id: 'ws_l3', x: 960, y: 390, range: 230, color: '#94a3b8', intensity: 0.8 }
+      { id: 'ws_l1', x: 310, y: 340, label: '柜台吊灯', range: 320, color: '#fbbf24', intensity: 1.2 },
+      { id: 'ws_l2', x: 520, y: 430, label: '工作台绿灯', range: 240, color: '#fde68a', intensity: 0.95 },
+      { id: 'ws_l3', x: 960, y: 390, label: '后仓油灯', range: 230, color: '#94a3b8', intensity: 0.8 }
     ],
     hotspots: [
+      { id: 'detail_3_0', x: 963, y: 252, title: '木箱封签', icon: '✧',
+        desc: '侧光掠过木箱封签，边缘的纹理格外清晰。', suggestedAction: '我靠近木箱封签，仔细寻找近期使用留下的痕迹。' },
       {
         id: 'ws_hs_showcase',
         x: 430,
@@ -332,6 +344,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
   },
   {
     id: 'map_dorm_404',
+    zones: zones.map_dorm_404,
     title: '旧实验楼四楼 · 声学实验室与配电间',
     subtitle: '暴雨停电夜 · 红灯走廊 / 棋盘地砖实验室 / 跳闸配电箱',
     rulesetHint: 'coc7e-subset',
@@ -344,7 +357,8 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
     walls: [
       { id: 'd4_outer_top', points: [{ x: 34, y: 24 }, { x: 1246, y: 24 }, { x: 1246, y: 774 }, { x: 34, y: 774 }, { x: 34, y: 24 }] },
       { id: 'd4_corr_top_l', points: [{ x: 340, y: 312 }, { x: 706, y: 312 }] },
-      { id: 'd4_corr_top_r', points: [{ x: 766, y: 312 }, { x: 1138, y: 312 }] },
+      { id: 'd4_corr_top_r', points: [{ x: 766, y: 312 }, { x: 940, y: 312 }] },
+      { id: 'd4_corr_top_r_end', points: [{ x: 1010, y: 312 }, { x: 1138, y: 312 }] },
       { id: 'd4_corr_bot_l', points: [{ x: 342, y: 492 }, { x: 694, y: 492 }] },
       { id: 'd4_corr_bot_r', points: [{ x: 758, y: 492 }, { x: 1132, y: 492 }] },
       { id: 'd4_stair_div', points: [{ x: 856, y: 24 }, { x: 856, y: 274 }] },
@@ -352,15 +366,17 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'd4_bot_div', points: [{ x: 648, y: 500 }, { x: 648, y: 774 }] }
     ],
     lights: [
-      { id: 'd4_l1', x: 822, y: 368, range: 260, color: '#f87171', intensity: 1.15 },
-      { id: 'd4_l2', x: 1164, y: 632, range: 200, color: '#93c5fd', intensity: 1.0 },
-      { id: 'd4_l3', x: 240, y: 180, range: 220, color: '#94a3b8', intensity: 0.75 }
+      { id: 'd4_l1', x: 822, y: 368, label: '四楼配电闸·应急红灯', range: 260, color: '#f87171', intensity: 1.15 },
+      { id: 'd4_l2', x: 1164, y: 632, label: '配电间照明', range: 200, color: '#93c5fd', intensity: 1.0 },
+      { id: 'd4_l3', x: 240, y: 180, label: '值班台灯', range: 220, color: '#94a3b8', intensity: 0.75 }
     ],
     hotspots: [
+      { id: 'detail_4_0', x: 933, y: 420, title: '走廊红灯', icon: '✧',
+        desc: '侧光掠过走廊红灯，边缘的纹理格外清晰。', suggestedAction: '我靠近走廊红灯，仔细寻找近期使用留下的痕迹。' },
       {
         id: 'd4_hs_door',
         x: 640,
-        y: 312,
+        y: 363,
         title: '404 实验室反锁铁门',
         icon: '🚪',
         desc: '门后隐约传来低频共振嗡鸣，门锁孔边留有一圈刚被擦拭过的水渍。',
@@ -383,7 +399,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
         y: 175,
         title: '值班室登记薄与半杯热茶',
         icon: '📒',
-        desc: '宿管大爷不知去向，桌上登记簿停在晚上十一点四十，纸页夹着一把黄铜钥匙。',
+        desc: '台灯照着一本摊开的值班登记簿。',
         suggestedAction: '我快速翻阅值班室夜班登记簿，查看今晚最后签进四楼的人名并检查钥匙编号。',
         checkHint: '侦查 / 图书馆使用'
       }
@@ -397,8 +413,9 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
   },
   {
     id: 'map_celadon_pawnshop',
+    zones: zones.map_celadon_pawnshop,
     title: '永安典当铺合院 · 正厅与樟木地库',
-    subtitle: '1933 江南雨夜 · 高柜当铺 / 青石天井 / 暗格地库',
+    subtitle: '1933 江南雨夜 · 高柜当铺 / 青石天井 / 樟木库房',
     rulesetHint: 'coc7e-subset',
     themes: ['celadon_town'],
     webp: mapAssetUrl('assets/battlemaps/map_celadon_pawnshop.webp'),
@@ -418,11 +435,13 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'cp_vault_end', points: [{ x: 1210, y: 536 }, { x: 1246, y: 536 }] }
     ],
     lights: [
-      { id: 'cp_l1', x: 196, y: 300, range: 260, color: '#fbbf24', intensity: 1.1 },
-      { id: 'cp_l2', x: 196, y: 492, range: 240, color: '#f59e0b', intensity: 1.05 },
-      { id: 'cp_l3', x: 1104, y: 658, range: 220, color: '#fbbf24', intensity: 1.0 }
+      { id: 'cp_l1', x: 196, y: 300, label: '当铺灯笼', range: 260, color: '#fbbf24', intensity: 1.1 },
+      { id: 'cp_l2', x: 196, y: 492, label: '账房灯', range: 240, color: '#f59e0b', intensity: 1.05 },
+      { id: 'cp_l3', x: 1104, y: 658, label: '地库油灯', range: 220, color: '#fbbf24', intensity: 1.0 }
     ],
     hotspots: [
+      { id: 'detail_5_0', x: 1030, y: 203, title: '东厢戏服', icon: '✧',
+        desc: '侧光掠过东厢戏服，边缘的纹理格外清晰。', suggestedAction: '我靠近东厢戏服，仔细寻找近期使用留下的痕迹。' },
       {
         id: 'cp_hs_counter',
         x: 215,
@@ -463,6 +482,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
   },
   {
     id: 'map_greystone_ruins',
+    zones: zones.map_greystone_ruins,
     title: '灰岩哨站 · 矮人太阳石遗迹',
     subtitle: '暮色松林 / 断柱中庭 / 哥布林营火与祭坛',
     rulesetHint: 'dnd5e-subset',
@@ -482,10 +502,14 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'gs_altar_s', points: [{ x: 896, y: 618 }, { x: 896, y: 736 }] }
     ],
     lights: [
-      { id: 'gs_l1', x: 826, y: 620, range: 320, color: '#fb923c', intensity: 1.25 },
-      { id: 'gs_l2', x: 1084, y: 400, range: 230, color: '#fde68a', intensity: 0.85 }
+      { id: 'gs_l1', x: 826, y: 620, label: '哥布林营火', range: 320, color: '#fb923c', intensity: 1.25 },
+      { id: 'gs_l2', x: 1084, y: 400, label: '太阳石棱镜', range: 230, color: '#fde68a', intensity: 0.85 }
     ],
     hotspots: [
+      { id: 'detail_6_0', x: 302, y: 240, title: '林间路标', icon: '✧',
+        desc: '侧光掠过林间路标，边缘的纹理格外清晰。', suggestedAction: '我靠近林间路标，仔细寻找近期使用留下的痕迹。' },
+      { id: 'detail_6_1', x: 638, y: 345, title: '断柱铭文', icon: '✧',
+        desc: '侧光掠过断柱铭文，边缘的纹理格外清晰。', suggestedAction: '我靠近断柱铭文，仔细寻找近期使用留下的痕迹。' },
       {
         id: 'gs_hs_campfire',
         x: 785,
@@ -516,6 +540,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
   },
   {
     id: 'map_mist_train',
+    zones: zones.map_mist_train,
     title: '雾港末班车 · 餐车与一等卧铺车厢',
     subtitle: '1928 暴雪海岸铁轨 / 连廊风挡 / 包厢窄道',
     rulesetHint: 'coc7e-subset',
@@ -533,16 +558,21 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'mt_r_bot', points: [{ x: 722, y: 446 }, { x: 722, y: 542 }, { x: 1268, y: 542 }] },
       { id: 'mt_c1', points: [{ x: 868, y: 356 }, { x: 868, y: 542 }] },
       { id: 'mt_c2', points: [{ x: 966, y: 356 }, { x: 966, y: 542 }] },
-      { id: 'mt_c3', points: [{ x: 1084, y: 356 }, { x: 1084, y: 542 }] },
+      { id: 'mt_c3', points: [{ x: 1084, y: 356 }, { x: 1084, y: 390 }] },
+      { id: 'mt_c3_end', points: [{ x: 1084, y: 462 }, { x: 1084, y: 542 }] },
       { id: 'mt_c4', points: [{ x: 1188, y: 356 }, { x: 1188, y: 542 }] }
     ],
     lights: [
-      { id: 'mt_l1', x: 210, y: 406, range: 260, color: '#fbbf24', intensity: 1.1 },
-      { id: 'mt_l2', x: 430, y: 406, range: 260, color: '#fbbf24', intensity: 1.1 },
-      { id: 'mt_l3', x: 954, y: 420, range: 230, color: '#f59e0b', intensity: 1.0 },
-      { id: 'mt_l4', x: 1140, y: 420, range: 220, color: '#f59e0b', intensity: 1.0 }
+      { id: 'mt_l1', x: 210, y: 406, label: '餐桌煤气灯', range: 260, color: '#fbbf24', intensity: 1.1 },
+      { id: 'mt_l2', x: 430, y: 406, label: '风挡灯', range: 260, color: '#fbbf24', intensity: 1.1 },
+      { id: 'mt_l3', x: 954, y: 420, label: '卧铺阅读灯', range: 230, color: '#f59e0b', intensity: 1.0 },
+      { id: 'mt_l4', x: 1140, y: 420, label: '车尾信号灯', range: 220, color: '#f59e0b', intensity: 1.0 }
     ],
     hotspots: [
+      { id: 'detail_7_0', x: 205, y: 308, title: '餐车暖气', icon: '✧',
+        desc: '侧光掠过餐车暖气，边缘的纹理格外清晰。', suggestedAction: '我靠近餐车暖气，仔细寻找近期使用留下的痕迹。' },
+      { id: 'detail_7_1', x: 1146, y: 453, title: '尾车行李架', icon: '✧',
+        desc: '侧光掠过尾车行李架，边缘的纹理格外清晰。', suggestedAction: '我靠近尾车行李架，仔细寻找近期使用留下的痕迹。' },
       {
         id: 'mt_hs_tea',
         x: 345,
@@ -555,8 +585,8 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       },
       {
         id: 'mt_hs_sleeper',
-        x: 1025,
-        y: 445,
+        x: 1012,
+        y: 465,
         title: '四号一等卧铺铜铃门',
         icon: '🛎️',
         desc: '门把手系着一枚涂抹黑漆的铜铃，即使列车急刹也丝毫不见摆动。',
@@ -573,6 +603,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
   },
   {
     id: 'map_fog_lighthouse',
+    zones: zones.map_fog_lighthouse,
     title: '雾灯守望塔 · 栈桥与海蚀潮洞',
     subtitle: '1928 灰岬孤岛 · 螺旋楼梯塔室 / 木栈桥 / 藏船海洞',
     rulesetHint: 'coc7e-subset',
@@ -584,21 +615,21 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
     grid: { enabled: true, size: 64, unitLabel: '米', unitScale: 1.5, offsetX: 0, offsetY: 0, color: '#7dd3fc' },
     walls: [
       {
-        id: 'fl_tower_n',
-        points: [
-          { x: 424, y: 360 }, { x: 402, y: 278 }, { x: 332, y: 222 }, { x: 238, y: 218 },
-          { x: 152, y: 274 }, { x: 118, y: 368 }, { x: 138, y: 472 }, { x: 214, y: 546 },
-          { x: 318, y: 556 }, { x: 400, y: 500 }, { x: 424, y: 432 }
-        ]
+        id: 'fl_tower_n', points: [{ x: 424, y: 360 }, { x: 402, y: 278 }, { x: 332, y: 222 }, { x: 238, y: 218 }, { x: 152, y: 274 }] },
+      { id: 'fl_tower_n_end', points: [{ x: 118, y: 368 }, { x: 138, y: 472 }, { x: 214, y: 546 }, { x: 318, y: 556 }, { x: 400, y: 500 }, { x: 424, y: 432 }]
       },
       { id: 'fl_cave_top', points: [{ x: 1014, y: 360 }, { x: 1084, y: 170 }, { x: 1244, y: 158 }] },
       { id: 'fl_cave_bot', points: [{ x: 1004, y: 540 }, { x: 1160, y: 632 }, { x: 1266, y: 632 }] }
     ],
     lights: [
-      { id: 'fl_l1', x: 276, y: 408, range: 320, color: '#fbbf24', intensity: 1.2 },
-      { id: 'fl_l2', x: 1204, y: 256, range: 260, color: '#f59e0b', intensity: 1.1 }
+      { id: 'fl_l1', x: 276, y: 408, label: '菲涅耳灯室主光束', range: 320, color: '#fbbf24', intensity: 1.2 },
+      { id: 'fl_l2', x: 1204, y: 256, label: '潮洞马灯', range: 260, color: '#f59e0b', intensity: 1.1 }
     ],
     hotspots: [
+      { id: 'detail_8_0', x: 635, y: 391, title: '栈桥系缆桩', icon: '✧',
+        desc: '侧光掠过栈桥系缆桩，边缘的纹理格外清晰。', suggestedAction: '我靠近栈桥系缆桩，仔细寻找近期使用留下的痕迹。' },
+      { id: 'detail_8_1', x: 282, y: 249, title: '塔室旋梯', icon: '✧',
+        desc: '侧光掠过塔室旋梯，边缘的纹理格外清晰。', suggestedAction: '我靠近塔室旋梯，仔细寻找近期使用留下的痕迹。' },
       {
         id: 'fl_hs_lens',
         x: 275,
@@ -629,6 +660,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
   },
   {
     id: 'map_acorn_bell',
+    zones: zones.map_acorn_bell,
     title: '微光鼠堡 · 苔原水车磨坊与树根集市',
     subtitle: '微缩绘本奇幻 · 溪流木桥 / 齿轮水磨坊 / 蘑菇集市摊位',
     rulesetHint: 'dnd5e-subset',
@@ -640,29 +672,29 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
     grid: { enabled: true, size: 64, unitLabel: '英尺', unitScale: 5, offsetX: 0, offsetY: 0, color: '#bef264' },
     walls: [
       {
-        id: 'ab_mill_arc',
-        points: [
-          { x: 416, y: 278 }, { x: 362, y: 204 }, { x: 268, y: 176 }, { x: 162, y: 208 },
-          { x: 110, y: 300 }, { x: 118, y: 418 }, { x: 196, y: 502 }, { x: 312, y: 508 },
-          { x: 404, y: 446 }, { x: 432, y: 356 }
-        ]
+        id: 'ab_mill_arc', points: [{ x: 416, y: 278 }, { x: 362, y: 204 }, { x: 268, y: 176 }, { x: 162, y: 208 }, { x: 110, y: 300 }, { x: 118, y: 418 }, { x: 196, y: 502 }] },
+      { id: 'ab_mill_arc_end', points: [{ x: 312, y: 508 }, { x: 404, y: 446 }, { x: 432, y: 356 }]
       }
     ],
     lights: [
-      { id: 'ab_l1', x: 280, y: 344, range: 280, color: '#fde047', intensity: 1.15 },
-      { id: 'ab_l2', x: 646, y: 210, range: 240, color: '#fef08a', intensity: 1.0 },
-      { id: 'ab_l3', x: 836, y: 468, range: 260, color: '#fde047', intensity: 1.1 },
-      { id: 'ab_l4', x: 1020, y: 418, range: 250, color: '#facc15', intensity: 1.05 }
+      { id: 'ab_l1', x: 280, y: 344, label: '水车灯', range: 280, color: '#fde047', intensity: 1.15 },
+      { id: 'ab_l2', x: 646, y: 210, label: '集市荧果', range: 240, color: '#fef08a', intensity: 1.0 },
+      { id: 'ab_l3', x: 836, y: 468, label: '摊位提灯', range: 260, color: '#fde047', intensity: 1.1 },
+      { id: 'ab_l4', x: 1020, y: 418, label: '树根琥珀灯', range: 250, color: '#facc15', intensity: 1.05 }
     ],
     hotspots: [
+      { id: 'detail_9_0', x: 580, y: 260, title: '木桥绳结', icon: '✧',
+        desc: '侧光掠过木桥绳结，边缘的纹理格外清晰。', suggestedAction: '我靠近木桥绳结，仔细寻找近期使用留下的痕迹。' },
+      { id: 'detail_9_1', x: 1050, y: 324, title: '橡果货架', icon: '✧',
+        desc: '侧光掠过橡果货架，边缘的纹理格外清晰。', suggestedAction: '我靠近橡果货架，仔细寻找近期使用留下的痕迹。' },
       {
         id: 'ab_hs_gear',
         x: 270,
         y: 345,
         title: '卡住的黄铜水磨大齿轮',
         icon: '⚙️',
-        desc: '齿轮咬合缝里卡着一根沾满松脂的夜枭灰羽，整个磨坊发出咯吱喘息。',
-        suggestedAction: '我仔细测量大齿轮间的卡顿位置，拔出那根灰羽查看是否系有偷窃者的记号。',
+        desc: '齿轮咬合缝里卡着几片不明碎屑，整个磨坊发出咯吱喘息。',
+        suggestedAction: '我仔细测量大齿轮间的卡顿位置，观察卡住的碎屑来自何处。',
         checkHint: '巧手 / 自然'
       },
       {
@@ -671,7 +703,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
         y: 445,
         title: '树根蘑菇集市琥珀货摊',
         icon: '🍄',
-        desc: '松果账本下压着一张用蜂蜜墨水写的交货收据，直指溪流下游猫头鹰旧巢。',
+        desc: '松果账本上还留有蜂蜜墨水的香气。',
         suggestedAction: '我礼貌询问蘑菇摊主的目击经历，同时核对台面上散落的松果账单。',
         checkHint: '游说 / 察觉'
       }
@@ -685,6 +717,7 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
   },
   {
     id: 'map_sky_ark',
+    zones: zones.map_sky_ark,
     title: '云海方舟 · 信风号星象与引擎甲板',
     subtitle: '浮空飞艇甲板 · 黄铜星盘艏楼 / 以太水晶核心舱 / 双舵艉楼',
     rulesetHint: 'dnd5e-subset',
@@ -701,19 +734,23 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'sa_stern_bulk_b', points: [{ x: 1022, y: 486 }, { x: 1022, y: 626 }] }
     ],
     lights: [
-      { id: 'sa_l1', x: 664, y: 394, range: 360, color: '#67e8f9', intensity: 1.3 },
-      { id: 'sa_l2', x: 222, y: 394, range: 290, color: '#fcd34d', intensity: 1.15 },
-      { id: 'sa_l3', x: 1124, y: 394, range: 240, color: '#fbbf24', intensity: 1.0 }
+      { id: 'sa_l1', x: 664, y: 394, label: '以太水晶炉心稳压光', range: 360, color: '#67e8f9', intensity: 1.3 },
+      { id: 'sa_l2', x: 222, y: 394, label: '星盘投射灯', range: 290, color: '#fcd34d', intensity: 1.15 },
+      { id: 'sa_l3', x: 1124, y: 394, label: '舵楼照明', range: 240, color: '#fbbf24', intensity: 1.0 }
     ],
     hotspots: [
+      { id: 'detail_10_0', x: 172, y: 370, title: '艏楼星盘', icon: '✧',
+        desc: '侧光掠过艏楼星盘，边缘的纹理格外清晰。', suggestedAction: '我靠近艏楼星盘，仔细寻找近期使用留下的痕迹。' },
+      { id: 'detail_10_1', x: 890, y: 390, title: '甲板锚索', icon: '✧',
+        desc: '侧光掠过甲板锚索，边缘的纹理格外清晰。', suggestedAction: '我靠近甲板锚索，仔细寻找近期使用留下的痕迹。' },
       {
         id: 'sa_hs_crystal',
         x: 664,
         y: 394,
         title: '共鸣过载的以太水晶炉心',
         icon: '💎',
-        desc: '蓝绿色以太闪电顺着铜缆跳动，调压阀上被人塞了一枚逆转风向的青铜符石。',
-        suggestedAction: '我谨慎靠近以太炉心外栅，观察调压阀上青铜符石的卡死角度与能量脉冲频率。',
+        desc: '蓝绿色以太闪电顺着铜缆跳动，调压阀发出刺耳的声响。',
+        suggestedAction: '我谨慎靠近以太炉心外栅，观察调压阀的开合角度与能量脉冲频率。',
         checkHint: '奥秘 / 工具熟练'
       },
       {
@@ -736,8 +773,9 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
   },
   {
     id: 'map_tavern_crossroads',
+    zones: zones.map_tavern_crossroads,
     title: '提灯者十字路口酒馆 · 炉火大厅与密窖',
-    subtitle: '通用奇幻 / 自由跑团 · 吧台酒桶 / 丝绒包厢 / 地下密道台阶',
+    subtitle: '通用奇幻 / 自由跑团 · 吧台酒桶 / 丝绒包厢 / 地下酒窖台阶',
     rulesetHint: 'dnd5e-subset',
     themes: [],
     webp: mapAssetUrl('assets/battlemaps/map_tavern_crossroads.webp'),
@@ -756,12 +794,16 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
       { id: 'tc_booth_left', points: [{ x: 804, y: 472 }, { x: 804, y: 654 }] }
     ],
     lights: [
-      { id: 'tc_l1', x: 280, y: 408, range: 320, color: '#fb923c', intensity: 1.25 },
-      { id: 'tc_l2', x: 642, y: 354, range: 290, color: '#fde68a', intensity: 1.0 },
-      { id: 'tc_l3', x: 924, y: 562, range: 220, color: '#fbbf24', intensity: 0.95 },
-      { id: 'tc_l4', x: 336, y: 180, range: 200, color: '#fcd34d', intensity: 0.95 }
+      { id: 'tc_l1', x: 280, y: 408, label: '大厅炉火', range: 320, color: '#fb923c', intensity: 1.25 },
+      { id: 'tc_l2', x: 642, y: 354, label: '吧台提灯', range: 290, color: '#fde68a', intensity: 1.0 },
+      { id: 'tc_l3', x: 924, y: 562, label: '窖藏油灯', range: 220, color: '#fbbf24', intensity: 0.95 },
+      { id: 'tc_l4', x: 336, y: 180, label: '玄关灯', range: 200, color: '#fcd34d', intensity: 0.95 }
     ],
     hotspots: [
+      { id: 'detail_11_0', x: 686, y: 315, title: '委托木板', icon: '✧',
+        desc: '侧光掠过委托木板，边缘的纹理格外清晰。', suggestedAction: '我靠近委托木板，仔细寻找近期使用留下的痕迹。' },
+      { id: 'detail_11_1', x: 935, y: 310, title: '包厢账单', icon: '✧',
+        desc: '侧光掠过包厢账单，边缘的纹理格外清晰。', suggestedAction: '我靠近包厢账单，仔细寻找近期使用留下的痕迹。' },
       {
         id: 'tc_hs_bar',
         x: 420,
@@ -778,8 +820,8 @@ export const BATTLEMAP_PRESETS: BattlemapPreset[] = [
         y: 620,
         title: '地下密窖空酒桶与石阶',
         icon: '🪜',
-        desc: '最深处一只假橡木酒桶后方透出潮湿冷风，石砖上留有新鲜的靴跟擦痕。',
-        suggestedAction: '我轻轻敲击酒窖最内侧几只橡木桶分辨哪一只是空心的活动机关。',
+        desc: '旧橡木桶整齐地排在潮湿的石阶旁。',
+        suggestedAction: '我轻轻敲击酒窖最内侧几只橡木桶，辨认回音。',
         checkHint: '调查'
       }
     ],

@@ -418,7 +418,7 @@ export function PublicDisplayView() {
           </div>
         ) : layout === 'split' ? (
           <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-4">
-            <div className="min-h-[260px] rounded-2xl border border-white/15 overflow-hidden bg-[#0c1018] shadow-2xl relative flex flex-col">
+            <div className="min-h-[260px] rounded-2xl border border-amber-300/20 overflow-hidden bg-[#140d08] shadow-2xl relative flex flex-col">
               {board ? (
                 <MapCanvas
                   key={`split_${board.assetId ?? board.presetId ?? 'grid'}`}
@@ -501,7 +501,7 @@ export function PublicDisplayView() {
               </div>
             )}
 
-            <div className="rounded-3xl border border-amber-200/20 bg-black/58 backdrop-blur-lg p-6 sm:p-8 shadow-2xl">
+            <div className="rounded-3xl border border-amber-300/30 bg-[#160e08]/72 backdrop-blur-lg p-6 sm:p-8 shadow-2xl">
               <div className="text-[11px] uppercase tracking-[0.24em] text-amber-300/85 mb-3 flex items-center gap-2">
                 <BookOpen className="w-4 h-4" />
                 当前剧场实况

@@ -15,6 +15,7 @@ import {
   Ear,
   Edit3,
   Flame,
+  Gamepad2,
   GitBranch,
   HeartPulse,
   HelpCircle,
@@ -44,10 +45,11 @@ import {
 import { useAppStore } from '../store/useAppStore';
 import { AmbientControl } from './AmbientControl';
 import { ClockDial } from './ClockDial';
-import { DiceStageOverlay } from './DiceStageOverlay';
 import { SceneStageBanner } from './SceneStageBanner';
 import { ChronicleProse } from './ChronicleProse';
 import { EventBadgeCard } from './TimelineEventCard';
+
+const DiceStageOverlay = lazy(() => import('./DiceStageOverlay').then((m) => ({ default: m.DiceStageOverlay })));
 
 const PartyPollBar = lazy(() => import('./PartyPollBar').then((m) => ({ default: m.PartyPollBar })));
 const KpCopilotPanel = lazy(() => import('./KpCopilotPanel'));
@@ -56,19 +58,22 @@ const TutorialQuestHud = lazy(() => import('./TutorialQuestHud').then((m) => ({ 
 const ExplorationMap = lazy(() => import('./ExplorationMap').then((m) => ({ default: m.ExplorationMap })));
 const TacticalTable = lazy(() => import('./TacticalTable').then((m) => ({ default: m.TacticalTable })));
 import {
+  ACTION_STANCE_TABS,
   buildBeginnerActionOptions,
   buildBeginnerCompassTip,
+  buildMicroBranchOptions,
   buildRoleplayStarters,
   type BeginnerActionOption
 } from '../utils/beginnerGuide';
 import { getEpicBgSettings, subscribeEpicBgSettings } from '../utils/epicBgPrefs';
 import { detectSceneArtTheme } from '../utils/sceneTheme';
 import { playUiSoftTapSfx } from '../utils/sfx';
+import { useRoomPoints } from '../utils/useRoomPoints';
 
 const DynamicStageBackdrop = lazy(() => import('./DynamicStageBackdrop'));
 
 export function TimelinePane({
-  shortcutsBlocked = false,
+  onSheet, shortcutsBlocked = false,
   leftRailOpen = false,
   rightRailOpen = false,
   zenMode = false,
@@ -78,8 +83,10 @@ export function TimelinePane({
   onOpenRightBranchTab,
   onOpenRecap,
   onOpenModules,
-  onOpenSettings
+  onOpenSettings,
+  onOpenMiniGames
 }: {
+  onSheet?: (id: string) => void;
   shortcutsBlocked?: boolean;
   leftRailOpen?: boolean;
   rightRailOpen?: boolean;
@@ -91,6 +98,7 @@ export function TimelinePane({
   onOpenRecap?: () => void;
   onOpenModules?: () => void;
   onOpenSettings?: () => void;
+  onOpenMiniGames?: () => void;
 } = {}) {
   const {
     campaignState,
@@ -133,6 +141,17 @@ export function TimelinePane({
     editNarration,
     editEventText
   } = useAppStore();
+  useEffect(() => {
+    const show = () => locateRoom();
+    window.addEventListener('chronicle:show-board', show);
+    return () => window.removeEventListener('chronicle:show-board', show);
+  }, []);
+  const [mapRoom, setMapRoom] = useState<string>();
+  function locateRoom(id?: string) {
+    setExploreOpen(false);
+    setMapRoom(id);
+    setMapOpen(true);
+  }
   const [mapOpen, setMapOpen] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
   const [pollComposerOpen, setPollComposerOpen] = useState(false);
@@ -165,6 +184,7 @@ export function TimelinePane({
   const [choicesExpanded, setChoicesExpanded] = useState(true);
   const [helpPanel, setHelpPanel] = useState<string | null>(null);
   const [actionVariant, setActionVariant] = useState(0);
+  const [aiChoiceDeckActive, setAiChoiceDeckActive] = useState(false);
   const startersOpen = helpPanel === 'starters';
   const cheatSheetOpen = helpPanel === 'cheat';
   useEffect(() => {
@@ -181,7 +201,7 @@ export function TimelinePane({
   const [bgSettings, setBgSettings] = useState(() => getEpicBgSettings());
   useEffect(() => subscribeEpicBgSettings(setBgSettings), []);
   const [signalTearTick, setSignalTearTick] = useState(0);
-  const [edgeHalo, setEdgeHalo] = useState<{ kind: 'critical' | 'fumble' | 'madness' | null; tick: number }>({
+  const [edgeHalo, setEdgeHalo] = useState<{ kind: 'critical' | 'fumble' | 'madness' | 'discovery' | null; tick: number }>({
     kind: null,
     tick: 0
   });
@@ -213,6 +233,10 @@ export function TimelinePane({
   const artThemeNow = campaignState
     ? detectSceneArtTheme(campaignState.campaign.name, campaignState.projectedState.scene.location, campaignState.campaign.rulesetPackId)
     : 'manor';
+  const { points: roomHotspots, visited: visitedHotspots } = useRoomPoints(
+    campaignState?.projectedState.scene.location ?? '',
+    artThemeNow
+  );
   const modulePresetNow =
     typeof campaignState?.character?.rawExtensions?.atmospherePreset === 'string'
       ? campaignState.character.rawExtensions.atmospherePreset
@@ -229,7 +253,9 @@ export function TimelinePane({
           ? 'fumble'
           : newest.kind === 'san_glitch'
             ? 'madness'
-            : null;
+            : newest.kind === 'clue_starburst'
+              ? 'discovery'
+              : null;
     if (mapped) {
       setEdgeHalo((prev) => ({ kind: mapped, tick: prev.tick + 1 }));
     }
@@ -436,8 +462,28 @@ export function TimelinePane({
   };
 
   const isDnd = campaign.rulesetPackId === 'dnd5e-subset';
-  const beginnerOptions = beginnerMode && (!seatSession || seatSession.seat.actorId) ? buildBeginnerActionOptions(campaignState, selfActorId, actionVariant) : [];
-  const compassTip = beginnerMode ? buildBeginnerCompassTip(campaignState, selfActorId) : null;
+  const liveAiChoices = !whisperTargetSeatId ? (campaignState.suggestedChoices ?? []) : [];
+  const baseBeginnerOptions = beginnerMode && (!seatSession || seatSession.seat.actorId) ? buildBeginnerActionOptions(campaignState, selfActorId, actionVariant, roomHotspots, seatSession?.seat.id) : [];
+  const aiMappedOptions: BeginnerActionOption[] = liveAiChoices.slice(0, 4).map((c) => ({
+    id: `live_${c.id}`,
+    iconKind: c.tag.includes('交') || c.tag.includes('试') ? 'talk' : c.tag.includes('战') || c.tag.includes('果') || c.tag.includes('激') ? 'combat' : c.tag.includes('听') ? 'listen' : c.tag.includes('照') ? 'lamp' : 'search',
+    label: c.label,
+    branchTag: c.tag,
+    highlightTag: 'AI 实时',
+    shortPitch: c.actionText,
+    actionText: c.actionText,
+    skillBadge: c.skillHint ? `${c.skillHint} · AI 实时` : 'AI 实时剧情分支',
+    oddsPercent: c.risk === 'safe' ? 80 : c.risk === 'risky' ? 45 : 65,
+    oddsLabel: c.risk === 'safe' ? '稳妥' : c.risk === 'risky' ? '险招' : '适中',
+    risk: c.risk === 'safe' ? 'safe' : c.risk === 'risky' ? 'risky' : 'check',
+    riskLabel: c.risk === 'safe' ? '低风险' : c.risk === 'risky' ? '高风险' : '中风险',
+    howItWorks: `由主持人结合本轮刚刚发生的剧情实时生成的单拍分支（标签：${c.tag}），点击后仍由服务端公平规则引擎裁决。`,
+    consequence: c.risk === 'risky' ? '回报更高但可能惊动隐患或触发关键检定。' : c.risk === 'safe' ? '推进稳健，适合先摸清局势与细节。' : '紧扣当前悬念推进下一拍剧情。'
+  }));
+  const showAiDeck = aiChoiceDeckActive && aiMappedOptions.length >= 2;
+  const beginnerOptions = showAiDeck ? aiMappedOptions : baseBeginnerOptions;
+  const microBranchOptions = beginnerMode && (!seatSession || seatSession.seat.actorId) ? buildMicroBranchOptions(campaignState, selfActorId, roomHotspots, visitedHotspots, seatSession?.seat.id) : [];
+  const compassTip = beginnerMode ? buildBeginnerCompassTip(campaignState, selfActorId, seatSession?.seat.id) : null;
   const roleplayStarters = beginnerMode && startersOpen ? buildRoleplayStarters(campaignState) : [];
   const selectedBeginnerOpt = helpPanel
     ? beginnerOptions.find((o) => o.id === helpPanel) ?? null
@@ -602,6 +648,7 @@ export function TimelinePane({
                 type="button"
                 aria-expanded={mapOpen}
                 onClick={() => {
+                  setMapRoom(undefined);
                   setMapOpen((v) => !v);
                   if (!mapOpen) setExploreOpen(false);
                 }}
@@ -612,6 +659,18 @@ export function TimelinePane({
                 <span className="hidden sm:inline">战术图</span>
                 {!mapOpen && projectedState.tacticalMap && <span className="rounded-full size-1.5 bg-[var(--success)]" />}
               </button>
+              {onOpenMiniGames && (
+                <button
+                  type="button"
+                  onClick={onOpenMiniGames}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] cursor-pointer text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                  title="打开桌边小游戏（拨针开锁 / 共振调谐 / 黄铜塔罗 / 符文星阵 / 吹牛骰盅 / 密文转轮）"
+                  aria-label="桌边小游戏"
+                >
+                  <Gamepad2 size={13} />
+                  <span className="hidden xl:inline">仪式</span>
+                </button>
+              )}
             </div>
             {reader.button}
             <AmbientControl
@@ -779,16 +838,13 @@ export function TimelinePane({
 
       <Suspense fallback={null}>
         {exploreOpen && (
-          <ExplorationMap
+          <ExplorationMap initialId={mapRoom}
             onClose={() => setExploreOpen(false)}
-            onOpenTacticalMap={() => {
-              setExploreOpen(false);
-              setMapOpen(true);
-            }}
+            onOpenTacticalMap={locateRoom}
             onInvestigateLocation={(action) => {
               if (submitGuardRef.current || isStreaming) return;
               submitGuardRef.current = true;
-              void sendTurn({ input: action }).finally(() => {
+              void sendTurn({ input: action, actingActorId }).finally(() => {
                 submitGuardRef.current = false;
               });
             }}
@@ -796,12 +852,15 @@ export function TimelinePane({
         )}
         {mapOpen && (
           <TacticalTable
+            onSheet={onSheet}
+            roomId={mapRoom}
+            onExplore={(id) => { setMapRoom(id); setMapOpen(false); setExploreOpen(true); }}
             key={activeBranch.id}
             state={campaignState}
             onInvestigateHotspot={(action) => {
               if (submitGuardRef.current || isStreaming) return;
               submitGuardRef.current = true;
-              void sendTurn({ input: action }).finally(() => {
+              void sendTurn({ input: action, actingActorId }).finally(() => {
                 submitGuardRef.current = false;
               });
             }}
@@ -813,7 +872,9 @@ export function TimelinePane({
           />
         )}
       </Suspense>
-      <DiceStageOverlay />
+      <Suspense fallback={null}>
+        <DiceStageOverlay />
+      </Suspense>
 
       {/* Restrained Non-Blocking Sync & Reconnect Strip */}
       {(wsStatus === 'reconnecting' || wsSyncStatus !== 'idle') && (
@@ -944,6 +1005,7 @@ export function TimelinePane({
           className="chronicle-stage-bg relative z-10 flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-5"
         >
         <SceneStageBanner
+          locate={locateRoom}
           campaignName={campaign.name}
           rulesetPackId={campaign.rulesetPackId}
           location={projectedState.scene.location}
@@ -954,7 +1016,7 @@ export function TimelinePane({
           onInvestigateHotspot={(action) => {
             if (submitGuardRef.current || isStreaming) return;
             submitGuardRef.current = true;
-            void sendTurn({ input: action }).finally(() => {
+            void sendTurn({ input: action, actingActorId }).finally(() => {
               submitGuardRef.current = false;
             });
           }}
@@ -1429,7 +1491,7 @@ export function TimelinePane({
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-[11px] font-semibold text-[var(--accent)] inline-flex items-center gap-1 shrink-0">
                     <Sparkles className="w-3 h-3" />
-                    <span>{actionVariant % 2 === 1 ? '换个思路' : '建议行动'}</span>
+                    <span>{showAiDeck ? 'AI 实时分支' : actionVariant % 4 === 0 ? '建议行动' : ACTION_STANCE_TABS[actionVariant % ACTION_STANCE_TABS.length]}</span>
                     {actingActorId && <span className="hidden sm:inline truncate max-w-20">· {selected.name}</span>}
                   </span>
                   {compassTip && (
@@ -1450,15 +1512,60 @@ export function TimelinePane({
                 <div className="flex items-center gap-1.5 shrink-0">
                   {choicesExpanded && (
                     <>
+                      <div className="stance-tabs-strip hidden md:inline-flex items-center gap-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] p-0.5">
+                        {aiMappedOptions.length >= 2 && (
+                          <button
+                            type="button"
+                            aria-pressed={showAiDeck}
+                            onClick={() => {
+                              playUiSoftTapSfx();
+                              setAiChoiceDeckActive((v) => !v);
+                              setHelpPanel(null);
+                            }}
+                            className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer transition-colors ${
+                              showAiDeck
+                                ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
+                                : 'text-[var(--accent)] hover:bg-[var(--accent-soft)] font-medium'
+                            }`}
+                            title="切换为本轮 AI 结合最新旁白实时生成的专属剧情选项"
+                          >
+                            ✨ AI 实时
+                          </button>
+                        )}
+                        {ACTION_STANCE_TABS.map((stanceLabel, idx) => {
+                          const activeStance = !showAiDeck && actionVariant % ACTION_STANCE_TABS.length === idx;
+                          return (
+                            <button
+                              key={stanceLabel}
+                              type="button"
+                              aria-pressed={activeStance}
+                              onClick={() => {
+                                playUiSoftTapSfx();
+                                setAiChoiceDeckActive(false);
+                                setActionVariant(idx);
+                                setHelpPanel(null);
+                              }}
+                              className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer transition-colors ${
+                                activeStance
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                              }`}
+                            >
+                              {stanceLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
                       <button
                         type="button"
                         onClick={() => {
                           playUiSoftTapSfx();
-                          setActionVariant((v) => (v + 1) % 2);
+                          setAiChoiceDeckActive(false);
+                          setActionVariant((v) => (v + 1) % 4);
                           setHelpPanel(null);
                         }}
                         className="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-[10px] text-[var(--text-muted)] inline-flex items-center gap-0.5 cursor-pointer"
-                        title="切换另一组创意扮演或道具思路"
+                        title="切换下一组剧情走向与行动思路（共 4 组 16 项）"
                       >
                         <RefreshCw className="w-2.5 h-2.5" />
                         <span>换一批</span>
@@ -1638,6 +1745,8 @@ export function TimelinePane({
                       <div
                         key={opt.id}
                         className={`choice-card-lift group relative rounded-xl border bg-[var(--bg-elevated)]/90 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/35 flex items-stretch overflow-hidden ${
+                          showAiDeck ? 'ai-choice-card ' : ''
+                        }${
                           inspecting
                             ? 'border-[var(--accent)]'
                             : opt.highlightTag
@@ -1663,6 +1772,11 @@ export function TimelinePane({
                               {opt.highlightTag && (
                                 <span className="hidden md:inline px-1.5 py-0.2 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] text-[9px] font-semibold">
                                   {opt.highlightTag}
+                                </span>
+                              )}
+                              {!opt.highlightTag && opt.branchTag && (
+                                <span className="hidden lg:inline px-1.5 py-0.2 rounded-full border border-[var(--border)] bg-[var(--bg-panel)]/70 text-[var(--text-muted)] text-[9px]">
+                                  {opt.branchTag}
                                 </span>
                               )}
                               <span className={`px-1.5 py-0.2 rounded-full border text-[10px] font-medium shrink-0 ${oddsTone}`}>
@@ -1705,6 +1819,73 @@ export function TimelinePane({
                   })}
                 </div>
               )}
+
+              {choicesExpanded && (liveAiChoices.length > 0 || microBranchOptions.length > 0) && (
+                <div className="micro-branch-strip flex items-center gap-1.5 overflow-x-auto pt-0.5 pb-0.5 text-[10px]">
+                  <span className="text-[var(--accent)] shrink-0 font-semibold">
+                    {liveAiChoices.length > 0 ? '✨ AI 实时：' : '细化走向：'}
+                  </span>
+                  {liveAiChoices.map((choice, cIdx) => (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      aria-label={`AI 实时选项 ${cIdx + 1} · ${choice.tag}`}
+                      disabled={isStreaming}
+                      onClick={() => {
+                        playUiSoftTapSfx();
+                        setHelpPanel(null);
+                        void sendAction(choice.actionText);
+                      }}
+                      title={`${choice.tag} · ${choice.actionText}`}
+                      className="micro-branch-chip shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--accent)]/45 bg-[var(--accent-soft)]/60 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] text-[var(--text-main)] cursor-pointer disabled:opacity-45 transition-colors"
+                    >
+                      <span aria-hidden="true">✦</span>
+                      <span>{choice.label}</span>
+                      <span className="hidden lg:inline text-[9px] text-[var(--accent)]">· {choice.tag}</span>
+                    </button>
+                  ))}
+                  {microBranchOptions.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      disabled={isStreaming}
+                      onClick={() => {
+                        playUiSoftTapSfx();
+                        setHelpPanel(null);
+                        void sendAction(chip.actionText);
+                      }}
+                      title={`${chip.branchTag} · 点击发送单拍微步行动`}
+                      className="micro-branch-chip shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)]/80 hover:border-[var(--accent)] hover:text-[var(--accent)] text-[var(--text-main)] cursor-pointer disabled:opacity-45 transition-colors"
+                    >
+                      <span aria-hidden="true">{chip.icon}</span>
+                      <span>{chip.label}</span>
+                      <span className="hidden lg:inline text-[9px] text-[var(--text-muted)]">· {chip.branchTag}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {!beginnerMode && !whisperTargetSeatId && !isStreaming && liveAiChoices.length > 0 && (
+            <div className="micro-branch-strip flex items-center gap-1.5 overflow-x-auto pt-0.5 pb-0.5 text-[10px]">
+              <span className="text-[var(--accent)] shrink-0 font-semibold">✨ AI 实时分支：</span>
+              {liveAiChoices.map((choice, cIdx) => (
+                <button
+                  key={choice.id}
+                  type="button"
+                  aria-label={`AI 实时选项 ${cIdx + 1} · ${choice.tag}`}
+                  onClick={() => {
+                    playUiSoftTapSfx();
+                    void sendAction(choice.actionText);
+                  }}
+                  title={`${choice.tag} · ${choice.actionText}`}
+                  className="micro-branch-chip shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 hover:border-[var(--accent)] text-[var(--text-main)] cursor-pointer transition-colors"
+                >
+                  <span aria-hidden="true">✦</span>
+                  <span>{choice.label}</span>
+                </button>
+              ))}
             </div>
           )}
 

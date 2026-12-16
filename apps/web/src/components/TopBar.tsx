@@ -9,6 +9,7 @@ import {
   Download,
   Edit3,
   Film,
+  Gamepad2,
   GraduationCap,
   HelpCircle,
   Image as ImageIcon,
@@ -30,17 +31,23 @@ import { useAppStore } from '../store/useAppStore';
 import type { UiViewMode } from '../types/api';
 import { APP_ICON_URL } from '../utils/artworkManifest';
 import { getEpicBgSettings, setMotionQuality, subscribeEpicBgSettings, type MotionQuality } from '../utils/epicBgPrefs';
+import { safeLocalGet, safeLocalSet } from '../utils/safeStorage';
+
+type DarkTone = 'hearth' | 'obsidian';
+const DARK_TONE_KEY = 'tavern_dark_tone';
 
 interface TopBarProps {
   onOpenWelcome?: () => void;
   onOpenSettings: () => void;
   onOpenNewCampaign: () => void;
   onOpenModules: () => void;
+  onOpenFlagships?: () => void;
   onOpenRoom: () => void;
   onOpenRoster: () => void;
   onOpenRecap: () => void;
   onOpenGallery?: () => void;
   onOpenCompendium?: () => void;
+  onOpenMiniGames?: () => void;
   onOpenPublicDisplay?: () => void;
   onReplayIntro?: () => void;
   onOpenGuide: () => void;
@@ -51,11 +58,13 @@ export function TopBar({
   onOpenSettings,
   onOpenNewCampaign,
   onOpenModules,
+  onOpenFlagships,
   onOpenRoom,
   onOpenRoster,
   onOpenRecap,
   onOpenGallery,
   onOpenCompendium,
+  onOpenMiniGames,
   onOpenPublicDisplay,
   onReplayIntro,
   onOpenGuide
@@ -92,6 +101,22 @@ export function TopBar({
   const [menuBusy, setMenuBusy] = useState(false);
   const [motionPrefs, setMotionPrefs] = useState(() => getEpicBgSettings());
   useEffect(() => subscribeEpicBgSettings(setMotionPrefs), []);
+  const [darkTone, setDarkTone] = useState<DarkTone>(() =>
+    safeLocalGet(DARK_TONE_KEY) === 'obsidian' ? 'obsidian' : 'hearth'
+  );
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.darkTone = darkTone;
+    }
+  }, [darkTone]);
+  const applyDarkTone = (tone: DarkTone) => {
+    setDarkTone(tone);
+    safeLocalSet(DARK_TONE_KEY, tone);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.darkTone = tone;
+    }
+    if (theme !== 'dark') setTheme('dark');
+  };
   const moreRef = useRef<HTMLDivElement | null>(null);
   const archiveInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -145,7 +170,7 @@ export function TopBar({
           className="hidden sm:flex items-center gap-2 shrink-0 rounded-lg px-1 py-0.5 hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer text-left"
           title="打开故事启程大厅（挑剧本 / 切新手或老手模式）"
         >
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg overflow-hidden border border-[var(--accent)]/40 bg-[#0f172a] shadow-sm shrink-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg overflow-hidden border border-[var(--accent)]/50 bg-[#1a1008] shadow-sm shrink-0">
             <img
               src={APP_ICON_URL}
               alt="跑团编年史"
@@ -208,6 +233,18 @@ export function TopBar({
               <BookOpenCheck className="w-3.5 h-3.5" />
               <span className="hidden md:inline">模组库</span>
             </button>
+
+            {onOpenFlagships && (
+              <button
+                type="button"
+                onClick={onOpenFlagships}
+                className="hidden lg:inline-flex items-center gap-1 rounded-lg border border-rose-400/50 bg-rose-500/12 text-rose-300 hover:border-rose-300 px-2.5 py-1 text-xs font-semibold cursor-pointer shrink-0"
+                title="AI 专属交互旗舰剧场：《第十三件拍品》与《白昼溺亡于第四站台》"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>AI 旗舰剧场</span>
+              </button>
+            )}
 
             {!beginnerMode && (
               <button
@@ -397,30 +434,21 @@ export function TopBar({
                     <BookOpenCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
                     模组库 / 剧本导入
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      onOpenNewCampaign();
-                    }}
-                    className={`${beginnerMode ? '' : 'sm:hidden '}w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer`}
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    新建空白战役
-                  </button>
+                  {onOpenFlagships && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        onOpenFlagships();
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer font-medium text-rose-400"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-rose-400" />
+                      AI 专属旗舰剧场（2 部）
+                    </button>
+                  )}
                   {campaignState && (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMoreOpen(false);
-                          onOpenRoster();
-                        }}
-                        className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
-                      >
-                        <Archive className="w-3.5 h-3.5 text-[var(--accent)]" />
-                        跨团人物卡档案库
-                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -454,29 +482,17 @@ export function TopBar({
                         <Download className="w-3.5 h-3.5" />
                         导出 Markdown 战报
                       </button>
-                      {!seatSession && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMoreOpen(false);
-                              void exportCampaignArchive();
-                            }}
-                            className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
-                          >
-                            <Download className="w-3.5 h-3.5 text-[var(--accent)]" />
-                            导出完整存档 (.trpgarchive)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => archiveInputRef.current?.click()}
-                            className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
-                          >
-                            <Upload className="w-3.5 h-3.5" />
-                            从存档恢复战役
-                          </button>
-                        </>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          onOpenRoster();
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                      >
+                        <Archive className="w-3.5 h-3.5 text-[var(--accent)]" />
+                        跨团人物卡档案库
+                      </button>
                     </>
                   )}
                   <input
@@ -492,114 +508,151 @@ export function TopBar({
                       await importCampaignArchiveFile(file);
                     }}
                   />
-                  <div className="my-1 border-t border-[var(--border)]" />
                   {!seatSession && campaignState && (
-                    <div className="px-2 py-1 space-y-1">
-                      {renaming ? (
-                        <form
-                          onSubmit={async (e) => {
-                            e.preventDefault();
-                            const clean = draftName.trim();
-                            if (!clean || menuBusy) return;
-                            setMenuBusy(true);
-                            try {
-                              const ok = await renameCampaign(clean);
-                              if (ok) {
-                                setRenaming(false);
-                                setMoreOpen(false);
-                              }
-                            } finally {
-                              setMenuBusy(false);
-                            }
-                          }}
-                          className="flex items-center gap-1 px-1 py-1"
-                        >
-                          <input
-                            value={draftName}
-                            onChange={(e) => setDraftName(e.target.value)}
-                            placeholder="战役名称"
-                            autoFocus
-                            className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-xs outline-none focus:border-[var(--accent)]"
-                          />
-                          <button
-                            type="submit"
-                            disabled={menuBusy || !draftName.trim()}
-                            className="p-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] disabled:opacity-50 cursor-pointer"
-                            title="保存名称"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setRenaming(false)}
-                            className="p-1 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-pointer"
-                            title="取消"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </form>
-                      ) : (
+                    <details open={!beginnerMode} className="group border-t border-[var(--border)] mt-1 pt-1">
+                      <summary className="list-none px-3 py-1.5 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center justify-between cursor-pointer select-none">
+                        <span>{beginnerMode ? '高阶战役管理（存档 / 删改）' : '战役存档与管理'}</span>
+                        <ChevronDown className="w-3 h-3 transition-transform group-open:rotate-180" />
+                      </summary>
+                      <div className="pb-1">
                         <button
                           type="button"
                           onClick={() => {
-                            setDraftName(campaignState.campaign.name);
-                            setConfirmDelete(false);
-                            setRenaming(true);
+                            setMoreOpen(false);
+                            onOpenNewCampaign();
                           }}
-                          className="w-full text-left px-2 py-1.5 rounded hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                          className="w-full text-left px-3 py-1.5 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
                         >
-                          <Edit3 className="w-3.5 h-3.5 text-[var(--accent)]" />
-                          重命名当前战役
+                          <Plus className="w-3.5 h-3.5" />
+                          新建空白战役
                         </button>
-                      )}
-
-                      {confirmDelete ? (
-                        <div className="flex items-center justify-between gap-1.5 rounded border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-2 py-1.5">
-                          <span className="text-[11px] text-[var(--danger)] truncate">确认永久删除（不可恢复）？</span>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              disabled={menuBusy}
-                              onClick={async () => {
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMoreOpen(false);
+                            void exportCampaignArchive();
+                          }}
+                          className="w-full text-left px-3 py-1.5 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5 text-[var(--accent)]" />
+                          导出完整存档 (.trpgarchive)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => archiveInputRef.current?.click()}
+                          className="w-full text-left px-3 py-1.5 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          从存档恢复战役
+                        </button>
+                        <div className="px-2 py-1 space-y-1">
+                          {renaming ? (
+                            <form
+                              onSubmit={async (e) => {
+                                e.preventDefault();
+                                const clean = draftName.trim();
+                                if (!clean || menuBusy) return;
                                 setMenuBusy(true);
                                 try {
-                                  const ok = await deleteCampaign(campaignState.campaign.id);
+                                  const ok = await renameCampaign(clean);
                                   if (ok) {
-                                    setConfirmDelete(false);
+                                    setRenaming(false);
                                     setMoreOpen(false);
                                   }
                                 } finally {
                                   setMenuBusy(false);
                                 }
                               }}
-                              className="rounded bg-[var(--danger)] text-white px-2 py-0.5 text-[11px] font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                              className="flex items-center gap-1 px-1 py-1"
                             >
-                              删除
-                            </button>
+                              <input
+                                value={draftName}
+                                onChange={(e) => setDraftName(e.target.value)}
+                                placeholder="战役名称"
+                                autoFocus
+                                className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--bg-input)] px-2 py-1 text-xs outline-none focus:border-[var(--accent)]"
+                              />
+                              <button
+                                type="submit"
+                                disabled={menuBusy || !draftName.trim()}
+                                className="p-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] disabled:opacity-50 cursor-pointer"
+                                title="保存名称"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setRenaming(false)}
+                                className="p-1 rounded hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-pointer"
+                                title="取消"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </form>
+                          ) : (
                             <button
                               type="button"
-                              disabled={menuBusy}
-                              onClick={() => setConfirmDelete(false)}
-                              className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                              onClick={() => {
+                                setDraftName(campaignState.campaign.name);
+                                setConfirmDelete(false);
+                                setRenaming(true);
+                              }}
+                              className="w-full text-left px-2 py-1.5 rounded hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
                             >
-                              取消
+                              <Edit3 className="w-3.5 h-3.5 text-[var(--accent)]" />
+                              重命名当前战役
                             </button>
-                          </div>
+                          )}
+
+                          {confirmDelete ? (
+                            <div className="flex items-center justify-between gap-1.5 rounded border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-2 py-1.5">
+                              <span className="text-[11px] text-[var(--danger)] truncate">确认永久删除（不可恢复）？</span>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={menuBusy}
+                                  onClick={async () => {
+                                    setMenuBusy(true);
+                                    try {
+                                      const ok = await deleteCampaign(campaignState.campaign.id);
+                                      if (ok) {
+                                        setConfirmDelete(false);
+                                        setMoreOpen(false);
+                                      }
+                                    } finally {
+                                      setMenuBusy(false);
+                                    }
+                                  }}
+                                  className="rounded bg-[var(--danger)] text-white px-2 py-0.5 text-[11px] font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                                >
+                                  删除
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={menuBusy}
+                                  onClick={() => setConfirmDelete(false)}
+                                  className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                                >
+                                  取消
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRenaming(false);
+                                setConfirmDelete(true);
+                              }}
+                              className="w-full text-left px-2 py-1.5 rounded hover:bg-[var(--danger)]/10 text-[var(--danger)] flex items-center gap-2 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              删除当前战役
+                            </button>
+                          )}
                         </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRenaming(false);
-                            setConfirmDelete(true);
-                          }}
-                          className="w-full text-left px-2 py-1.5 rounded hover:bg-[var(--danger)]/10 text-[var(--danger)] flex items-center gap-2 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          删除当前战役
-                        </button>
-                      )}
-                    </div>
+                      </div>
+                    </details>
                   )}
                   <div className="my-1 border-t border-[var(--border)]" />
                   <button
@@ -619,6 +672,19 @@ export function TopBar({
                     <GraduationCap className="w-3.5 h-3.5 text-[var(--accent)]" />
                     2 分钟交互式新手实训
                   </button>
+                  {onOpenMiniGames && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        onOpenMiniGames();
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer text-[var(--accent)] font-medium"
+                    >
+                      <Gamepad2 className="w-3.5 h-3.5 text-[var(--accent)]" />
+                      桌边小游戏与互动仪式
+                    </button>
+                  )}
                   {onOpenGallery && (
                     <button
                       type="button"
@@ -683,6 +749,31 @@ export function TopBar({
                     新手教程与联机指南
                   </button>
                   <div className="px-3 py-1.5 space-y-1 border-t border-[var(--border)] mt-1">
+                    <div className="text-[10px] text-[var(--text-muted)] font-medium">深色氛围色调</div>
+                    <div className="grid grid-cols-2 gap-1" role="group" aria-label="深色氛围色调切换">
+                      {(
+                        [
+                          { id: 'hearth', label: '🕯️ 暖烛古馆' },
+                          { id: 'obsidian', label: '🌑 暗夜黑曜' }
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={darkTone === opt.id}
+                          onClick={() => applyDarkTone(opt.id)}
+                          className={`py-1 rounded border text-[10px] font-medium cursor-pointer ${
+                            darkTone === opt.id
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                              : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="px-3 py-1.5 space-y-1 border-t border-[var(--border)]">
                     <div className="text-[10px] text-[var(--text-muted)] font-medium">画面动效</div>
                     <div className="grid grid-cols-3 gap-1" role="group" aria-label="快捷画面动效切换">
                       {(

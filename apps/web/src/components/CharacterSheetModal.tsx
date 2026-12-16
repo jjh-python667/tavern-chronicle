@@ -1,3 +1,4 @@
+import { Plate } from './Plate';
 import { toast } from '../components/Feedback';
 import { useEffect, useState } from 'react';
 import { parseSlashCommand } from '@tavern/core/commands/slash';
@@ -515,7 +516,7 @@ export function CharacterSheetModal({
                   key={`${item}-${idx}`}
                   className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px]"
                 >
-                  {item}
+                  <Plate inspect name={item} family="gear" className="size-7 rounded"/>{item}
                   <button
                     type="button"
                     onClick={() =>

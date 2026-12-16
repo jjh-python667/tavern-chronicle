@@ -1,17 +1,30 @@
+import { AvatarBadge } from './AvatarBadge';
+import { useRoomPoints } from '../utils/useRoomPoints';
 import { useMemo, useState } from 'react';
 import { Compass, Footprints, Lock, Map as MapIcon, MapPin, ShieldOff, Users, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { PublicLocationNode } from '../types/api';
 
+function NodeProgress({ id }: { id: string }) {
+  const { visited, points, roomId } = useRoomPoints(id);
+  if (!roomId) return null;
+  return <g transform="translate(47 18)" pointerEvents="none">
+    <title>已勘察 {visited.length}/{points.length}</title>
+    <rect x="-12" y="-7" width="24" height="14" rx="7" fill="var(--bg-panel)" stroke="var(--border-strong)"/>
+    <text y="3" fontSize="9" textAnchor="middle" fill="var(--text-main)">{visited.length}/{points.length}</text>
+  </g>;
+}
+
 interface ExplorationMapProps {
   onClose?: () => void;
-  onOpenTacticalMap?: () => void;
+  initialId?: string;
+  onOpenTacticalMap?: (id?: string) => void;
   onInvestigateLocation?: (action: string) => void;
 }
 
-export function ExplorationMap({ onClose, onOpenTacticalMap, onInvestigateLocation }: ExplorationMapProps) {
+export function ExplorationMap({ initialId, onClose, onOpenTacticalMap, onInvestigateLocation }: ExplorationMapProps) {
   const { campaignState, seatSession, viewMode, isStreaming, sendTurn, changeScene } = useAppStore();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialId ?? null);
 
   const locations = campaignState?.explorationLocations ?? [];
   const currentLoc = locations.find((l) => l.current) ?? locations[0] ?? null;
@@ -46,6 +59,7 @@ export function ExplorationMap({ onClose, onOpenTacticalMap, onInvestigateLocati
     return { width, height, coords };
   }, [locations]);
 
+  const { visited, points, roomId } = useRoomPoints(selectedId ?? currentLoc?.id ?? '');
   const npcsByLocation = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const npc of campaignState?.projectedState.npcTracks ?? []) {
@@ -212,6 +226,7 @@ export function ExplorationMap({ onClose, onOpenTacticalMap, onInvestigateLocati
                     strokeWidth={isSelected || loc.current ? 2.4 : 1.5}
                     strokeDasharray={loc.locked ? '4 3' : undefined}
                   />
+                  {!loc.locked && <NodeProgress id={loc.id}/> }
                   {locNpcs.length > 0 && !loc.locked && (
                     <g transform="translate(51, -18)">
                       <circle r="7.5" fill="var(--accent)" />
@@ -278,6 +293,7 @@ export function ExplorationMap({ onClose, onOpenTacticalMap, onInvestigateLocati
               {!selected.locked && (npcsByLocation.get(selected.id)?.length ?? 0) > 0 && (
                 <div className="pt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--accent)]">
                   <Users className="w-3 h-3 shrink-0" />
+                  {npcsByLocation.get(selected.id)?.map(name => <AvatarBadge key={name} name={name} size="sm"/>)}
                   <span>在场人物：{(npcsByLocation.get(selected.id) ?? []).join('、')}</span>
                 </div>
               )}
@@ -297,10 +313,11 @@ export function ExplorationMap({ onClose, onOpenTacticalMap, onInvestigateLocati
                   🔍 勘察此处
                 </button>
               )}
+              {(isGm || !selected.locked) && roomId && <button className="text-xs text-[var(--accent)] cursor-pointer" onClick={() => onOpenTacticalMap?.(roomId)}>🗺️ 定位至战图房间 · 已勘察 {visited.length}/{points.length}</button>}
               {onOpenTacticalMap && (
                 <button
                   type="button"
-                  onClick={onOpenTacticalMap}
+                  onClick={() => onOpenTacticalMap()}
                   className="px-2.5 py-1.5 rounded-lg border border-[var(--accent)]/45 bg-[var(--accent-soft)] text-[var(--accent)] font-medium text-xs inline-flex items-center gap-1 cursor-pointer hover:brightness-110"
                 >
                   <MapIcon className="w-3.5 h-3.5" />

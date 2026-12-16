@@ -1,3 +1,5 @@
+import type { DestinyChoice } from '../destiny-deck.js';
+import type { DirectorHintEntry } from '../director.js';
 import { DEMO_COC_CHARACTER, DEMO_COC_INVESTIGATOR, DEMO_COC_LORE } from '../fixtures/blackwood-manor.js';
 import { starterGearFor } from '../gameplay-depth.js';
 import type { DeductionDef } from '../types.js';
@@ -1246,7 +1248,7 @@ export const TUTORIAL_MODULE_PACK: ModulePack = {
     firstMes:
       '黄昏细雨敲打着老钟表铺的玻璃窗，柜台后的玻璃罩已经被砸开了一道缺口。老钟表匠陈伯急得直搓手：“那枚祖传的星铜怀表刚刚还在！我听见后门储藏室方向有急促的脚步声，地上还撒落了一串发亮的铜粉——调查员，快帮我看看现场！”',
     mesExample: '',
-    narrativeGuidance: '保持轻快有代入感的电影化描写，顺着玩家行动肯定其判断并引导前往储藏室擒拿偷表贼。'
+    narrativeGuidance: '保持轻快有代入感的电影化描写，每轮只回应玩家刚刚这一步的即时画面与陈伯的反应，严格停留在当前房间并把下一步选择权留给玩家；绝不替玩家自动进入储藏室、跳过检定或直接擒获窃贼。'
   },
   presetInvestigators: [
     {
@@ -2686,6 +2688,31 @@ const NPC_DEPTH: Record<string, { personality: string; favoredSkills: string[]; 
     personality: '嘴上不饶人却极重江湖信用，看重有胆识且讲道理的对手。',
     favoredSkills: ['游说', '洞悉'],
     secretHint: '她手里有半幅星盘折光角度图，若提议共抗风暴就会慷慨相借。'
+  },
+  npc_lady_evelyn: {
+    personality: '外表镇定矜持、实则满怀焦虑的庄园表小姐，对诚恳的调查员愿意松口。',
+    favoredSkills: ['心理学', '话术', '侦查'],
+    secretHint: '昨晚雷雨夜她亲眼看见老管家从玻璃暖房抬出一口沾满墓土的青铜匣。'
+  },
+  npc_goblin_snik: {
+    personality: '贪生怕死但嘴快话多的小哥布林斥候，吃软不吃硬，给点口粮或讲理就倒豆子。',
+    favoredSkills: ['游说', '察觉'],
+    secretHint: '他供出一名穿着沉重铁靴的人类军官许诺给他们三箱麦酒来劫走符文匣。'
+  },
+  npc_watchman_zhou: {
+    personality: '吓破了胆躲在配电间门后的老门卫，一听学生名字就忍不住良心不安。',
+    favoredSkills: ['侦查', '话术', '心理学'],
+    secretHint: '断电前五分钟，除了周屿还有个撑黑伞的高瘦身影刷了废弃工作卡上四楼。'
+  },
+  npc_apprentice_mira: {
+    personality: '热爱星象却爱打抱不平的占星社实习生，说话语速极快、记性惊人。',
+    favoredSkills: ['察觉', '游说', '奥秘'],
+    secretHint: '她在钟楼顶层石柱暗刻了星盘逆转前的最后一组校准口诀。'
+  },
+  npc_fireman_chen: {
+    personality: '满脸煤灰却极讲义气的年轻副司炉，对十年前师父失踪那班夜车耿耿于怀。',
+    favoredSkills: ['聆听', '侦查', '说服'],
+    secretHint: '他藏着一把备用紧急脱钩阀铜钥匙，如果你们想让列车体面进站，他愿意配合。'
   }
 };
 
@@ -2702,13 +2729,714 @@ function secretLore(clueId: string, title: string, content: string) {
   };
 }
 
+const MODULE_DRAMATIC_GUIDANCE: Record<string, string> = {
+  mod_tutorial_watch:
+    '【v4.0三幕剧与多结局】第一幕（前厅搜证与表匠心事）建立轻松暖黄的雨夜钟表铺代入感；第二幕（储藏室对峙）自然呈现强硬追捕与细致查证两条思路；终幕依据玩家实际查明与抉择收束为多条结局（温情和解 / 智擒破案 / 追查余波）。非硬核档检定失利时绝不改骰，但可抛出魔鬼交易（以危机推进或时间压力换取戏剧进展）。若玩家探索怀表表冠或热茶等好奇细节，大方演活隐藏彩蛋！',
+  mod_midnight_dorm_404:
+    '【v4.0三幕剧与多结局】第一幕（门厅与值班室）以校园日常吐槽与潮湿低频震动制造强烈反差；第二幕（楼梯间与楼层探索）随线索推进层层揭开五年前的校园旧事与情感张力；第三幕（404声学实验室）按玩家真正掌握的证物与决策收束为多条结局（完美真结局 / 惊险逃生 / 温情彩蛋 / 共振失控）。单人游玩时让随行学姐积极互动；关键失利绝不改骰，但可在非硬核档提供魔鬼交易推动剧情。',
+  mod_blackwood_manor:
+    '【v4.0三幕剧与多结局】第一幕（门厅与宴会厅）营造暴雨悬崖古宅与老管家皮笑肉不笑的哥特压迫感；第二幕（楼上与庭院调查）通过人物神色反差与密室探索展开暗线博弈；第三幕（午夜高潮）依据玩家实际找到的秘档与抉择落定多条结局（保全古宅真结局 / 苦甜继承 / 险中求生 / 午夜异变）。切忌改骰，关键失手可用魔鬼交易（风暴压迫或惊动庄园换取险中突破）保持电影张力！',
+  mod_greystone_ruins:
+    '【v4.0三幕剧与多结局】第一幕（门楼前哨）鼓励隐匿奇袭、战术走位与环境互动；第二幕（遗迹深处）兼顾巧妙交涉喜剧与步步紧逼的地城悬念；第三幕（先祖锻炉高潮）按小队抉择通往多条结局（揭破幕后真结局 / 矮人同盟满载而归 / 外交奇谋 / 浴血突围）。若玩家好奇与向导聊起矮人麦酒或善待掉队斥候，大胆上演爆笑又暖心的隐藏彩蛋！',
+  mod_mist_harbor_express:
+    '【v4.0三幕剧与多结局】第一幕（餐车急停与列车长警觉）塑造暴风雪封闭空间的古典推理气场；第二幕（车厢串联搜证）通过乘客回忆、调度记录与道德两难不断拉升张力；第三幕（尾厢高潮）依据玩家查明与抉择收束为多条结局（体面入站救赎 / 险中自保 / 温柔彩蛋 / 风雪迷失）。非硬核档失手绝不改骰，可抛出魔鬼交易（锅炉压力或寒雾逼近换取关键察觉）。',
+  mod_starfall_academy:
+    '【v4.0三幕剧与多结局】第一幕（星辉广场启程）用明快轻奇幻节奏展现浮空学院奇观；第二幕（双馆分线探索）鼓励小队发挥各自职业高光、智取机关并留心学院暗线；第三幕（秘法钟楼顶层）迎来多条结局（星辉庆典真结局 / 紧急封印 / 极光彩蛋礼赞 / 魔像失控危机）。多让发条猫头鹰皮普俏皮插科打诨，单人开团也绝不冷场！',
+  mod_fog_lighthouse:
+    '【v4.0三幕剧与多结局】第一幕（灰岬栈桥）突出海风盐味、老船夫惊恐与大潮逼近的孤岛窒息感；第二幕（塔内与孤礁深探）让克苏鲁海雾悬疑与尘封旧债交织升级；第三幕（大潮高潮）依据玩家实际揭开的线索与抉择收束为多条结局（宿命引渡真结局 / 重燃巨灯破雾 / 涨潮强行撤离 / 浓雾吞没黑礁）。切忌修改真实检定，失手时可通过大潮压力等魔鬼交易化险为奇！',
+  mod_acorn_bell:
+    '【v4.0三幕剧与多结局】第一幕（树根集市）以绘本微缩视角（纽扣盾、肉桂香、蘑菇灯）瞬间抓住玩家童心；第二幕（磨坊与高空阁楼）交织精巧潜行准备与温暖童话伏笔；第三幕（高塔旧巢）走向多条结局（霜叶和平真结局 / 精妙无声智取 / 美食彩蛋破冰 / 高空惊险突围）。单人时让松鼠斥候阿栗活跃带路，充满欢笑与惊喜！',
+  mod_celadon_pawnshop:
+    '【v4.0三幕剧与多结局】第一幕（青石码头与当铺大堂）渲染江南烟雨、紫檀高柜、黄铜算盘与水磨调戏腔的东方雅致志怪美感；第二幕（后院回廊与人物深谈）层层剥开尘封旧约与误解；第三幕（深处密室高潮）收束多条结局（圆满安澜真结局 / 留憾封存 / 江南民俗彩蛋 / 雨夜异变危机）。严格遵循已解锁线索推进，绝不提前剧透未揭开的秘密。',
+  mod_sky_ark:
+    '【v4.0三幕剧与多结局】第一幕（信风号栈桥）拉满赤霞云海与螺旋桨轰鸣的天空之城浪漫史诗感；第二幕（悬桥集市与高空天文台）演活发条守望偶的古礼反差，并留出外交谈判与探索暗线；第三幕（风暴高潮）依据玩家抉择达成多条结局（大团圆共明真结局 / 化敌为友结盟 / 险胜夺宝 / 雷暴迫降险境）。非硬核档失手绝不改骰，善用魔鬼交易制造高空绝境翻盘感！'
+};
+
+const MODULE_OPENING_ENHANCEMENTS: Record<string, string> = {
+  mod_tutorial_watch:
+    ' 柜台边缘那枚尚未合拢的星铜怀表盖似乎隐约刻着极细微的铭文，而工作台底下的老茶壶还冒着最后一缕白气。',
+  mod_midnight_dorm_404:
+    ' 墙角冰冷的铸铁暖气管正随着 19Hz 低频声波发出极其细微的颤鸣，仿佛大楼深处有什么人正等待你们叩响回应。',
+  mod_greystone_ruins:
+    ' 矮人向导博林摩挲着腰间那只散发隐约麦芽香的旧锡酒壶，朝北郊雨雾努了努下巴：“别光盯着正面石门，矮人修的要塞向来留着巧门。”',
+  mod_mist_harbor_express:
+    ' 餐车角落里，一只多出来的骨瓷空茶杯在暖气白雾里轻轻震颤，窗外暴风雪间隐约夹杂着一道诡异低沉的汽笛余音。',
+  mod_starfall_academy:
+    ' 发条猫头鹰皮普扑棱着黄铜羽翼落在广场日晷上歪头打量着你们，眼里闪烁着迫不及待带路抄近道的俏皮光点。',
+  mod_fog_lighthouse:
+    ' 灰岬栈桥最老那根长满白壳藤壶的木桩旁，海浪退去时露出一丝暗淡的黄铜反光，仿佛半个世纪前的守望者仍在注视登岛的来客。',
+  mod_acorn_bell:
+    ' 面包师皮普往你们行囊边顺手塞了两块刚出炉的暖呼呼肉桂脆饼：“路上垫垫肚子——听说连高塔上最威严的大人物也抵挡不了这股香气呢！”',
+  mod_celadon_pawnshop:
+    ' 细雨落在青瓦檐角发出轻脆回响，永安典紫檀高柜正中的黄铜算盘珠在灯笼红影里泛着温润幽光，仿佛在静候有心人拨响旧日暗码。',
+  mod_sky_ark:
+    ' 晚霞深处隐约传来悠长低沉的云海回响，发条守望偶的黄铜剪影已在悬桥另一端恭敬肃立，等待通晓古礼的领航者踏上空岛。'
+};
+
+const MODULE_DIRECTOR_HINTS: Record<string, DirectorHintEntry[]> = {
+  mod_tutorial_watch: [
+    {
+      id: 'hint_tut_l1',
+      clueId: 'clue_watch_powder',
+      tier: 'L1',
+      text: '被砸裂的展柜边缘闪着细碎金光，似乎有一串新鲜痕迹一直拖向后门方向。',
+      suppressIfClueIds: ['clue_watch_powder']
+    },
+    {
+      id: 'hint_tut_l2',
+      clueId: 'clue_watch_breath',
+      tier: 'L2',
+      text: '进入老旧储藏室后先别急着动手，压低脚步静静听一听木箱后方的动静。',
+      requiresClueIds: ['clue_watch_powder'],
+      suppressIfClueIds: ['clue_watch_breath']
+    },
+    {
+      id: 'hint_tut_l3',
+      clueId: 'clue_watch_receipt',
+      tier: 'L3',
+      text: '助手小墨悄悄指着货箱缝里露出的揉皱纸角：“快看那张药铺单子！他或许不是普通窃贼，试着劝劝他？”',
+      requiresClueIds: ['clue_watch_powder'],
+      suppressIfClueIds: ['clue_watch_receipt']
+    }
+  ],
+  mod_midnight_dorm_404: [
+    {
+      id: 'hint_dorm_l1',
+      clueId: 'clue_guard_log',
+      tier: 'L1',
+      text: '一楼值班室的浓茶还温着，桌上那本值班登记簿末尾似乎少了半页，留着清晰的圆珠笔压痕。',
+      suppressIfClueIds: ['clue_guard_log']
+    },
+    {
+      id: 'hint_dorm_l2',
+      clueId: 'clue_dorm_fuse',
+      tier: 'L2',
+      text: '老旧实验楼的配电声是从地下配电间传来的，先摸清四楼回路和红灯走廊铁皮柜，再进 404 更有胜算。',
+      requiresClueIds: ['clue_guard_log'],
+      suppressIfClueIds: ['clue_dorm_fuse', 'clue_inverse_freq']
+    },
+    {
+      id: 'hint_dorm_l3',
+      clueId: 'clue_inverse_freq',
+      tier: 'L3',
+      text: '学姐苏晴压低声音提醒：“千万别直接砸示波器或硬拉总闸！周屿笔记本里一定写着能抵消 19Hz 的反相频率！”',
+      requiresClueIds: ['clue_guard_log'],
+      suppressIfClueIds: ['clue_inverse_freq']
+    }
+  ],
+  mod_blackwood_manor: [
+    {
+      id: 'hint_manor_l1',
+      clueId: 'clue_cellar_ash',
+      tier: 'L1',
+      text: '门厅地毯边缘残留着一串极细的潮灰鞋印，而宴会厅烛光下似乎还有另一位焦虑的家族成员。',
+      suppressIfClueIds: ['clue_cellar_ash', 'clue_manor_portrait']
+    },
+    {
+      id: 'hint_manor_l2',
+      clueId: 'clue_cult_letter',
+      tier: 'L2',
+      text: '二楼红木书房的书桌暗格与宴会厅巨幅油画背面，似乎分别藏着老管家最怕被人看到的旧纸页。',
+      suppressIfClueIds: ['clue_cult_letter']
+    },
+    {
+      id: 'hint_manor_l3',
+      clueId: 'clue_manor_orchid',
+      tier: 'L3',
+      text: '表小姐伊芙琳颤声低语：“昨晚我看见艾德华从玻璃暖房抬出一口匣子——花坛那把沾着白灰的铁铲下面一定藏着地窖入口！”',
+      suppressIfClueIds: ['clue_manor_orchid']
+    }
+  ],
+  mod_greystone_ruins: [
+    {
+      id: 'hint_grey_l1',
+      clueId: 'clue_goblin_trail',
+      tier: 'L1',
+      text: '碎石门楼外的泥地上不止有哥布林赤脚印，似乎还混着一双分量极沉的铁靴脚印绕向了西侧。',
+      suppressIfClueIds: ['clue_goblin_trail']
+    },
+    {
+      id: 'hint_grey_l2',
+      clueId: 'clue_grey_banner',
+      tier: 'L2',
+      text: '断柱中庭石缝后面瑟瑟发抖的哥布林并不想拼命，递一点食物或讲道理或许能套出真正幕后雇主！',
+      suppressIfClueIds: ['clue_grey_banner']
+    },
+    {
+      id: 'hint_grey_l3',
+      clueId: 'clue_rune_order',
+      tier: 'L3',
+      text: '矮人博林敲了敲锻炉壁画：“别拿斧头硬砸祭坛！顺着先祖「铁、火、泉」的石盆顺序点亮，风箱底下还藏着一条免挨埋伏的秘银密道。”',
+      suppressIfClueIds: ['clue_rune_order']
+    }
+  ],
+  mod_mist_harbor_express: [
+    {
+      id: 'hint_exp_l1',
+      clueId: 'clue_dispatch_log',
+      tier: 'L1',
+      text: '餐车角落无人认领的铜扣行李箱，以及列车长调度室摊开的行车日志，似乎都记录着多出来的那一节编组。',
+      suppressIfClueIds: ['clue_dispatch_log']
+    },
+    {
+      id: 'hint_exp_l2',
+      clueId: 'clue_brass_watch',
+      tier: 'L2',
+      text: '六号卧铺车厢的林太太一直摩挲着一枚停摆的铜怀表，跟她温和聊聊或许能对上第七节车厢座钟的真实时刻。',
+      requiresClueIds: ['clue_dispatch_log'],
+      suppressIfClueIds: ['clue_brass_watch']
+    },
+    {
+      id: 'hint_exp_l3',
+      clueId: 'clue_express_finale',
+      tier: 'L3',
+      text: '副司炉小陈擦了把煤灰喊道：“记住老票根的警告，千万别在隧道乱拉急刹！进第七节车厢把座钟拨回怀表上的 23:40 就能平安进站！”',
+      requiresClueIds: ['clue_dispatch_log', 'clue_brass_watch'],
+      suppressIfClueIds: ['clue_express_finale']
+    }
+  ],
+  mod_starfall_academy: [
+    {
+      id: 'hint_star_l1',
+      clueId: 'clue_mercury_rune',
+      tier: 'L1',
+      text: '月光炼金温室花台上漂浮着淡蓝色的水银稳定符石，教导主任似乎知道不用硬拼也能让园丁魔像停机的办法。',
+      suppressIfClueIds: ['clue_mercury_rune']
+    },
+    {
+      id: 'hint_star_l2',
+      clueId: 'clue_amber_rune',
+      tier: 'L2',
+      text: '星象禁书廊的黄铜讲台锁着第二块琥珀符石，旁边的借阅簿在悬浮烛火下似乎浮现着隐形墨水。',
+      suppressIfClueIds: ['clue_amber_rune']
+    },
+    {
+      id: 'hint_star_l3',
+      clueId: 'clue_starfall_finale',
+      tier: 'L3',
+      text: '发条猫头鹰皮普扑棱着翅膀鸣叫：“水银居左、琥珀居右！拿到两块符石就快上秘法钟楼顶层校准旋转星盘吧！”',
+      requiresClueIds: ['clue_mercury_rune', 'clue_amber_rune'],
+      suppressIfClueIds: ['clue_starfall_finale']
+    }
+  ],
+  mod_fog_lighthouse: [
+    {
+      id: 'hint_lh_l1',
+      clueId: 'clue_lh_logbook',
+      tier: 'L1',
+      text: '灯塔底层值班室桌上那本浸满咸水的值班日志还翻在最后一页，北墙铁门边似乎留有湿滑手印。',
+      suppressIfClueIds: ['clue_lh_logbook']
+    },
+    {
+      id: 'hint_lh_l2',
+      clueId: 'clue_lh_lens',
+      tier: 'L2',
+      text: '爬上塔顶菲涅耳灯室看看是什么卡死了主灯传动轴，另外驳船屋油布下还压着老守塔人的私密航海日记。',
+      suppressIfClueIds: ['clue_lh_lens']
+    },
+    {
+      id: 'hint_lh_l3',
+      clueId: 'clue_lh_finale',
+      tier: 'L3',
+      text: '海员阿铭大喊：“大潮要漫礁了！把海蚀洞共鸣腔气孔堵上再联动塔顶菲涅耳灯柱，就能护着老守塔人安全返航！”',
+      requiresClueIds: ['clue_lh_logbook', 'clue_lh_lens'],
+      suppressIfClueIds: ['clue_lh_finale']
+    }
+  ],
+  mod_acorn_bell: [
+    {
+      id: 'hint_mb_l1',
+      clueId: 'clue_mb_crumbs',
+      tier: 'L1',
+      text: '广场钟架下方沾着一串雪白肉桂面粉印，仔细看还能找到一根不属于猫头鹰的亮蓝色羽毛。',
+      suppressIfClueIds: ['clue_mb_crumbs']
+    },
+    {
+      id: 'hint_mb_l2',
+      clueId: 'clue_mb_chime',
+      tier: 'L2',
+      text: '顺着磨坊滑轮爬上发条齿轮阁楼吧！老铜甲虫匠人手里有让铜钟噤声的妙招，齿轮箱角落也藏着件怀旧银饰。',
+      requiresClueIds: ['clue_mb_feather'],
+      suppressIfClueIds: ['clue_mb_chime']
+    },
+    {
+      id: 'hint_mb_l3',
+      clueId: 'clue_mb_finale',
+      tier: 'L3',
+      text: '松鼠阿栗压低声音晃着尾巴：“要么用蜂蜡堵住钟舌悄声抱走橡果钟，要么把旧银坠或肉桂脆饼献给猫头鹰领主谈场和平交易！”',
+      requiresClueIds: ['clue_mb_feather', 'clue_mb_chime'],
+      suppressIfClueIds: ['clue_mb_finale']
+    }
+  ],
+  mod_celadon_pawnshop: [
+    {
+      id: 'hint_cp_l1',
+      clueId: 'clue_cp_tally',
+      tier: 'L1',
+      text: '永安典紫檀高柜上的黄铜算盘莫名停在一组三位数字上，高柜暗格与旧当票里似乎藏着打开西侧地库的线索。',
+      suppressIfClueIds: ['clue_cp_tally']
+    },
+    {
+      id: 'hint_cp_l2',
+      clueId: 'clue_cp_opera',
+      tier: 'L2',
+      text: '去后院戏台回廊瞧瞧青瓷香炉压着的旧戏折，再以礼相待那位抱三弦的评弹娘子吧。',
+      suppressIfClueIds: ['clue_cp_opera']
+    },
+    {
+      id: 'hint_cp_l3',
+      clueId: 'clue_cp_seal',
+      tier: 'L3',
+      text: '更夫老宋在廊下敲了半声轻锣：“切莫砸坏那只青瓷匣！结合大堂旧契与戏台唱词，进樟木地库把错位机括旋正归位，冷雨自会停歇。”',
+      requiresClueIds: ['clue_cp_tally', 'clue_cp_opera'],
+      suppressIfClueIds: ['clue_cp_seal']
+    }
+  ],
+  mod_sky_ark: [
+    {
+      id: 'hint_sa_l1',
+      clueId: 'clue_sa_log',
+      tier: 'L1',
+      text: '信风号栈桥旁那座古青铜风标刻着航道倾角，往前走上风车悬桥还能遇到彬彬有礼的发条守望偶。',
+      suppressIfClueIds: ['clue_sa_log']
+    },
+    {
+      id: 'hint_sa_l2',
+      clueId: 'clue_sa_gear',
+      tier: 'L2',
+      text: '风车悬桥的发条守望偶·七号胸口刻着通往核心锚室的声纹口令，布告栏夹缝里也藏着红隼云盗的真实苦衷！',
+      suppressIfClueIds: ['clue_sa_gear']
+    },
+    {
+      id: 'hint_sa_l3',
+      clueId: 'clue_sa_compass',
+      tier: 'L3',
+      text: '瞭望手小豆挥舞信号旗高喊：“先在日晷天文台校准折光星盘、拿到风标坐标与守望偶口令，再去风暴核心锚室启动星帆罗盘！”',
+      requiresClueIds: ['clue_sa_log', 'clue_sa_gear'],
+      suppressIfClueIds: ['clue_sa_compass']
+    }
+  ]
+};
+
+const CRITICAL_FAIL_FORWARD_CLUES: Record<
+  string,
+  { clockId?: string; clockDelta?: number; stat?: 'hp' | 'san' | 'luck'; amount?: number }
+> = {
+  clue_watch_powder: { clockId: 'clk_thief_escape', clockDelta: 1 },
+  clue_guard_log: { clockId: 'clk_resonance', clockDelta: 1 },
+  clue_inverse_freq: { stat: 'san', amount: 1 },
+  clue_cult_letter: { clockId: 'clk_storm_flood', clockDelta: 1 },
+  clue_goblin_trail: { clockId: 'clk_goblin_alarm', clockDelta: 1 },
+  clue_dispatch_log: { clockId: 'clk_blizzard_freeze', clockDelta: 1 },
+  clue_mercury_rune: { clockId: 'clk_arcane_rift', clockDelta: 1 },
+  clue_lh_logbook: { clockId: 'clk_spring_tide', clockDelta: 1 },
+  clue_lh_lens: { stat: 'san', amount: 1 },
+  clue_mb_feather: { clockId: 'clk_owl_wakes', clockDelta: 1 },
+  clue_mb_chime: { stat: 'hp', amount: 1 },
+  clue_cp_tally: { clockId: 'clk_cp_flood', clockDelta: 1 },
+  clue_cp_opera: { stat: 'san', amount: 1 },
+  clue_sa_log: { clockId: 'clk_sa_storm', clockDelta: 1 },
+  clue_sa_gear: { stat: 'hp', amount: 1 }
+};
+
+const DESTINY_THIRD_CHOICES: Record<string, DestinyChoice> = {
+  coc_tutorial_bell: {
+    id: 'bargain_clock_distract',
+    label: '【魔鬼交易】敲响柜台大座钟制造声东击西',
+    skill: '侦查',
+    odds: '侦查 ≤ 技能',
+    cost: '幸运 -2（喧哗惊动全街）',
+    payoff: '贼影彻底暴露，势头 +2',
+    successMomentum: 2,
+    successLuck: -2,
+    failureLuck: -2,
+    failureMomentum: 1
+  },
+  coc_midnight_tape: {
+    id: 'bargain_record_echo',
+    label: '【魔鬼交易】打开手机录音硬扛低频录下声纹',
+    skill: '心理学',
+    odds: '心理学 ≤ 技能',
+    cost: '耳鸣剧痛 HP -1',
+    payoff: '完整录下声纹反推频率，势头 +2、羁绊 +1',
+    successMomentum: 2,
+    successBond: 1,
+    successHp: -1,
+    failureHp: -1,
+    failureMomentum: 1
+  },
+  coc_midnight_rest: {
+    id: 'bargain_overdrive_beam',
+    label: '【魔鬼交易】把两节电池串联超频扫遍整条走廊',
+    skill: '机械维修',
+    odds: '机械维修 ≤ 技能',
+    cost: '灯泡可能烧毁，幸运 -2',
+    payoff: '一瞬间看穿所有暗处脚印，势头 +2',
+    successMomentum: 2,
+    successLuck: -2,
+    failureLuck: -2
+  },
+  coc_manor_chime: {
+    id: 'bargain_grab_key',
+    label: '【魔鬼交易】趁吊灯砸落混乱顺手摸走管家手记角',
+    skill: '侦查',
+    odds: '侦查 ≤ 技能',
+    cost: '被玻璃划伤 HP -1',
+    payoff: '惊险夺取先机，势头 +2、幸运 +2',
+    successMomentum: 2,
+    successLuck: 2,
+    successHp: -1,
+    failureHp: -1
+  },
+  coc_manor_whisper: {
+    id: 'bargain_spin_reverse',
+    label: '【魔鬼交易】反手倒转留声机唱盘听清藏音',
+    skill: '侦查',
+    odds: '侦查 ≤ 技能',
+    cost: '刺耳刮擦引来警觉，幸运 -2',
+    payoff: '截获老主人秘语，势头 +2、羁绊 +1',
+    successMomentum: 2,
+    successBond: 1,
+    successLuck: -2,
+    failureLuck: -2
+  },
+  dnd_greystone_watchfire: {
+    id: 'bargain_scout_alone',
+    label: '【魔鬼交易】只身摸近废墟偷听哥布林口令',
+    skill: '隐匿',
+    odds: '隐匿 DC 13',
+    cost: '孤军深入容易擦伤',
+    payoff: '满载情报归队，势头 +2',
+    difficulty: 'regular',
+    successMomentum: 2,
+    failureHp: -2
+  },
+  dnd_greystone_glyph: {
+    id: 'bargain_touch_rune',
+    label: '【魔鬼交易】徒手按住发光矮人符强行共鸣',
+    skill: '察觉',
+    odds: '察觉 DC 13',
+    cost: '灼伤掌心 HP -1',
+    payoff: '强光洞穿机关暗纹，势头 +2、羁绊 +1',
+    difficulty: 'regular',
+    successMomentum: 2,
+    successBond: 1,
+    successHp: -1,
+    failureHp: -2
+  },
+  dnd_greystone_pillar: {
+    id: 'bargain_taunt_goblins',
+    label: '【魔鬼交易】现身吹哨引敌入伏击圈',
+    skill: '游说',
+    odds: '游说 DC 12',
+    cost: '先吃一记流箭风险',
+    payoff: '全队打出华丽伏击，势头 +2、羁绊 +1',
+    difficulty: 'regular',
+    successMomentum: 2,
+    successBond: 1,
+    failureHp: -2
+  },
+  coc_harbor_whistle: {
+    id: 'bargain_lean_window',
+    label: '【魔鬼交易】冒险推开车窗半寸辨认风雪里的幽灵月台',
+    skill: '侦查',
+    odds: '侦查 ≤ 技能',
+    cost: '寒风刺骨 HP -1',
+    payoff: '看清十年前沉雾站牌，势头 +2',
+    successMomentum: 2,
+    successHp: -1,
+    failureHp: -1,
+    failureMomentum: 1
+  },
+  coc_harbor_berth: {
+    id: 'bargain_pour_seventh',
+    label: '【魔鬼交易】郑重为那只空茶杯斟满温热红茶',
+    skill: '心理学',
+    odds: '心理学 ≤ 技能',
+    cost: '触碰禁忌礼仪，幸运 -2',
+    payoff: '换来第七位乘客的善意指引，势头 +2、羁绊 +1',
+    successMomentum: 2,
+    successBond: 1,
+    successLuck: -2,
+    failureLuck: -2
+  },
+  dnd_starfall_meteor: {
+    id: 'bargain_drink_stardust',
+    label: '【魔鬼交易】直接以魔力吸收逸散星尘强化全队',
+    skill: '奥秘',
+    odds: '奥秘 DC 14',
+    cost: '星尘反震 HP -1',
+    payoff: '星辉加身，势头 +2、羁绊 +1',
+    difficulty: 'hard',
+    successMomentum: 2,
+    successBond: 1,
+    successHp: -1,
+    failureHp: -2
+  },
+  dnd_starfall_bell: {
+    id: 'bargain_chime_back',
+    label: '【魔鬼交易】顺势敲击星辉喷泉栏杆回敬钟声',
+    skill: '奥秘',
+    odds: '奥秘 DC 13',
+    cost: '引来短暂魔力乱流',
+    payoff: '震开隐藏星轨提示，势头 +2',
+    difficulty: 'regular',
+    successMomentum: 2,
+    failureHp: -1
+  },
+  coc_lh_blackout: {
+    id: 'bargain_strike_flare',
+    label: '【魔鬼交易】强行划燃最后一把应急火柴照亮螺旋梯',
+    skill: '机械维修',
+    odds: '机械维修 ≤ 技能',
+    cost: '灼手且暴露位置，HP -1',
+    payoff: '刹那间看清暗门与海图全貌，势头 +2',
+    successMomentum: 2,
+    successHp: -1,
+    failureHp: -1,
+    failureMomentum: 1
+  },
+  coc_lh_bellbuoy: {
+    id: 'bargain_flash_reply',
+    label: '【魔鬼交易】举灯向浓雾海面打出一组归航试探灯语',
+    skill: '侦查',
+    odds: '侦查 ≤ 技能',
+    cost: '暴露岛上方位，幸运 -2',
+    payoff: '浓雾深处传回温暖船钟，势头 +2、羁绊 +1',
+    successMomentum: 2,
+    successBond: 1,
+    successLuck: -2,
+    failureLuck: -2
+  },
+  dnd_mb_lantern: {
+    id: 'bargain_fast_sprint',
+    label: '【魔鬼交易】请萤火虫全速领跑抄一条高空细枝近道',
+    skill: '隐匿',
+    odds: '1d20 + 隐匿 ≥ DC 13',
+    cost: '树枝摇晃惊动落叶',
+    payoff: '直抵磨坊上层抢占先机，势头 +2',
+    difficulty: 'regular',
+    successMomentum: 2,
+    failureHp: -1
+  },
+  dnd_mb_gust: {
+    id: 'bargain_ride_leaf',
+    label: '【魔鬼交易】张开斗篷借穿堂秋风强行滑翔过梁',
+    skill: '察觉',
+    odds: '1d20 + 察觉 ≥ DC 13',
+    cost: '落地翻滚擦伤 HP -1',
+    payoff: '惊艳全场的鼠侠飞跃，势头 +2、羁绊 +1',
+    difficulty: 'regular',
+    successMomentum: 2,
+    successBond: 1,
+    successHp: -1,
+    failureHp: -1
+  },
+  coc_cp_lantern_out: {
+    id: 'bargain_strike_abacus',
+    label: '【魔鬼交易】在漆黑中盲拨黄铜算盘以清响镇场',
+    skill: '机械维修',
+    odds: '机械维修 ≤ 技能',
+    cost: '算盘响动暴露方位，幸运 -2',
+    payoff: '清脆珠响压过阴风戏腔，势头 +2、羁绊 +1',
+    successMomentum: 2,
+    successBond: 1,
+    successLuck: -2,
+    failureLuck: -2
+  },
+  coc_cp_opera_echo: {
+    id: 'bargain_hum_tune',
+    label: '【魔鬼交易】轻哼半句旧戏曲试探天井暗处回音',
+    skill: '心理学',
+    odds: '心理学 ≤ 技能',
+    cost: '寒意骤近，幸运 -2',
+    payoff: '竟引得白疏影与暗渠同时回应，势头 +2',
+    successMomentum: 2,
+    successLuck: -2,
+    failureLuck: -2
+  },
+  dnd_sa_updraft: {
+    id: 'bargain_grapple_vane',
+    label: '【魔鬼交易】甩出钩爪借风车叶片旋力弹射登高',
+    skill: '隐匿',
+    odds: '1d20 + 隐匿 ≥ DC 13',
+    cost: '高空急风擦伤 HP -1',
+    payoff: '一步跨过险桥直逼天文台，势头 +2',
+    difficulty: 'regular',
+    successMomentum: 2,
+    successHp: -1,
+    failureHp: -2
+  },
+  dnd_sa_cloud_pirate: {
+    id: 'bargain_hook_glider',
+    label: '【魔鬼交易】趁滑翔翼掠近强行勾住翼绳借力威慑',
+    skill: '运动',
+    odds: '1d20 + 运动 ≥ DC 14',
+    cost: '凌空惊险擦伤 HP -1',
+    payoff: '红隼拍案叫绝，势头 +2、羁绊 +1',
+    difficulty: 'hard',
+    successMomentum: 2,
+    successBond: 1,
+    successHp: -1,
+    failureHp: -2
+  }
+};
+
+const MODULE_EASTER_EGG_LORE: Record<
+  string,
+  Array<{ title: string; keys: string[]; content: string }>
+> = {
+  mod_tutorial_watch: [
+    {
+      title: '【隐藏彩蛋】星铜倒鸣三声与表盖暗铭',
+      keys: ['星铜倒鸣', '倒拨怀表', '逆时针', '表盖内侧'],
+      content: '若玩家逆时针轻旋星铜怀表表冠或检查表盖内侧，会听见三声清越倒鸣，并发现老表匠微雕的暖心赠言：“致每一位推开酒馆木门的新人旅者——别忘却你掷出的第一颗命运之骰。”'
+    },
+    {
+      title: '【隐藏彩蛋】修表台暗屉与歪齿轮',
+      keys: ['热茶', '茶壶', '工作台', '暗屉', '歪齿轮'],
+      content: '若玩家给焦急的陈伯倒杯热茶或留意修表台抽屉，会发现老人一直用红绒布珍藏着多年前某位笨手笨脚的小学徒亲手车歪的第一枚铜齿轮，证明陈伯内心一直念旧心软。'
+    }
+  ],
+  mod_midnight_dorm_404: [
+    {
+      title: '【隐藏彩蛋】暖气片三下敲击回叩',
+      keys: ['暖气片', '暖气管', '敲三下', '老周的保温杯'],
+      content: '若玩家对着老理学楼铸铁暖气片轻敲三下，铁管深处会清晰敲回「三短—一短—七短」的金属回叩暗号，管夹缝里还滑出一张写着周屿物理冷笑话的便利贴，充满校园默契与微恐惊喜（绝不提前剧透未解锁的实验室数值）！'
+    },
+    {
+      title: '【隐藏彩蛋】磁带 B 面的旧毕业合唱',
+      keys: ['磁带B面', '磁带b面', '翻面', '毕业歌'],
+      content: '若玩家将旧声学磁带翻到 B 面播放，诡异电流声骤然退散，流淌出一段温暖的木吉他天台毕业合唱，令苏晴眼眶微红、有效安抚全场神经。'
+    }
+  ],
+  mod_blackwood_manor: [
+    {
+      title: '【隐藏彩蛋】留声机底盘的老主人银戒',
+      keys: ['留声机', '倒放', '黑胶底盘', '反转唱盘', '锡兰红茶'],
+      content: '若玩家反转宴会厅黄铜留声机唱盘或掀开绒布底盘，会摸到一枚用封蜡粘住的老布莱克伍德家族银戒与古老家训，成为极具维多利亚氛围的珍藏彩蛋。'
+    },
+    {
+      title: '【隐藏彩蛋】夜绽兰银露安神秘闻',
+      keys: ['夜绽兰', '花露', '兰花露', '采集露水'],
+      content: '若玩家在暴雨中的玻璃暖房小心收集夜绽兰花瓣上的淡银露珠，清冽香气能驱散满室福尔马林寒意，令小队士气格外沉稳。'
+    }
+  ],
+  mod_greystone_ruins: [
+    {
+      title: '【隐藏彩蛋】博林的失落太阳石麦酒',
+      keys: ['太阳石麦酒', '矮人麦酒', '矮人酒歌', '先祖锤印', '讨酒'],
+      content: '若玩家向矮人博林打听「失落的太阳石麦酒」，平时闷头赶路的老铁匠立刻哈哈大笑掏出祖传蜂蜜麦酒与小队共饮，并唱出一段帮大家避开陷阱的古老矿工祝酒歌！'
+    },
+    {
+      title: '【隐藏彩蛋】斯尼克的锡勺外交王冠',
+      keys: ['斯尼克', '锡勺', '王冠', '肉干', '干粮'],
+      content: '若玩家分给胆小哥布林斯尼克干粮或亮晶晶小物，他会骄傲地把弯柄锡勺顶在头上自封“灰岩外交官”，手舞足蹈地在地上画出所有白骨绊索位置！'
+    }
+  ],
+  mod_mist_harbor_express: [
+    {
+      title: '【跨界隐藏彩蛋】19Hz 跨频汽笛回响',
+      keys: ['19Hz', '19hz', '十九赫兹', '铜铃三响'],
+      content: '若玩家在风雪列车上试探 19Hz 低频或辨听铜铃三响，窗霜瞬间凝出细密几何涟漪——极远处的无线电噪点里仿佛闪过某座雨夜高校实验楼的跨世界共鸣！'
+    },
+    {
+      title: '【隐藏彩蛋】给空座斟满的第七杯红茶',
+      keys: ['第七杯红茶', '空杯', '空座', '餐车红茶'],
+      content: '若玩家礼貌地为餐车或卧铺那只多出来的空茶杯斟满热红茶，袅袅茶雾宛如老派绅士脱帽致意，一枚十年前的纯银行李牌悄然滑落在茶碟旁。'
+    }
+  ],
+  mod_starfall_academy: [
+    {
+      title: '【隐藏彩蛋】皮普的星糖饼干与日晷密格',
+      keys: ['星糖饼干', '喂皮普', '给皮普上油', '银杏书签', '星露茶'],
+      content: '若玩家给发条猫头鹰皮普一点星糖饼干或精炼发条油，它会兴奋地把铜脑袋转满 360 度，振翅指向日晷底座下教导主任偷偷藏的星辉提神粉！'
+    },
+    {
+      title: '【隐藏彩蛋】第八重星象极光谐音',
+      keys: ['第八星座', '第八星轨', '星象谐音', '极光'],
+      content: '若玩家在禁书廊或广场星图轻触隐藏的第八星位，整座浮空城上空骤然铺开漫天翡翠与琥珀交织的极光幕布，连园丁魔像都停下铜剪仰望星海！'
+    }
+  ],
+  mod_fog_lighthouse: [
+    {
+      title: '【隐藏彩蛋】向雾海回敬的三短一长灯语',
+      keys: ['三短一长', '归航灯语', '打灯语', '莫尔斯'],
+      content: '若玩家举起手电或煤油灯朝灰岬雾海打出三短一长的古老归航灯语，黑礁远海深处会传回三声温暖浑厚的古帆船铜钟，仿佛迷航已久的旧日水手隔雾致敬。'
+    },
+    {
+      title: '【隐藏彩蛋】藤壶木桩里的 1874 建塔纪念币',
+      keys: ['1874', '建塔纪念币', '藤壶', '漂流瓶', '老船夫烟斗'],
+      content: '若玩家细查灰岬栈桥最老木桩的藤壶缝隙或漂流瓶，会摸到一枚 1874 年建塔纪念黄铜币与幽默潮汐短诗，令老船夫老陈眼神一亮、士气大振！'
+    }
+  ],
+  mod_acorn_bell: [
+    {
+      title: '【隐藏彩蛋】献给猫头鹰领主的肉桂脆饼',
+      keys: ['肉桂饼干', '肉桂脆饼', '肉桂卷', '松果蜜', '蓝莓派'],
+      content: '若鼠族小侠勇敢地把暖呼呼的肉桂脆饼或松果蜜递向猫头鹰领主，庞大威严的雪白猛禽会惬意地蓬松羽冠、眯眼细嚼，并对这群勇敢小骑士优雅鞠躬！'
+    },
+    {
+      title: '【隐藏彩蛋】老铜甲虫的霜叶八音盒曲',
+      keys: ['音乐盒', '八音盒', '铜甲虫', '上弦'],
+      content: '若玩家诚心夸赞老铜甲虫的齿轮手艺并帮他轻旋发条，音乐盒会流淌出叮咚清澈的《霜叶圆舞曲》，老匠人还会偷偷别一枚金橡果徽针在你的纽扣盾上！'
+    }
+  ],
+  mod_celadon_pawnshop: [
+    {
+      title: '【隐藏彩蛋】紫檀高柜算盘「七三九」三清诀',
+      keys: ['算盘三清', '清零算盘', '三叩紫檀', '739'],
+      content: '若玩家按古法将黄铜算盘归位拨珠并三叩紫檀柜沿，高柜侧缘悄然弹开香木小暗格，藏着一张光绪年间戏票存根与百年朱砂平安扣，令人拍案叫绝！'
+    },
+    {
+      title: '【隐藏彩蛋】天井烟雨《青溪安澜》清唱',
+      keys: ['青溪安澜', '三弦调音', '桂花酿', '请白疏影清唱'],
+      content: '若玩家以礼相邀白疏影拨响三弦清唱安澜尾声，清雅水磨调瞬间化去天井寒意，整座雨夜古镇宛若流动的宋元青瓷画卷。'
+    }
+  ],
+  mod_sky_ark: [
+    {
+      title: '【隐藏彩蛋】巴纳比船长的云鲸迁徙星图',
+      keys: ['云鲸', '船长烟斗', '巴纳比旧航图', '旧航图'],
+      content: '若玩家向老船长巴纳比举杯致敬并追问他父亲的云海旧闻，老人会笑着弹开罗盘暗盖展现蓝晶云鲸迁徙星图，恰逢远方晚霞中掠过一尾巨大云鲸剪影！'
+    },
+    {
+      title: '【隐藏彩蛋】发条守望偶七号的百年迎宾礼',
+      keys: ['向七号敬礼', '向七号行礼', '发条礼节', '结晶云糖'],
+      content: '若玩家依古礼向发条守望偶·七号郑重行礼，它胸口星晶闪亮如星，咔哒敬礼并端出两颗百年不化的结晶云糖，奏响一段轻快的高空八音盒船歌！'
+    }
+  ]
+};
+
+const SHARED_META_EASTER_EGG_LORE = {
+  title: '【跨界彩蛋】酒馆编年史·零号羊皮卷与琥珀眼黑猫',
+  keys: ['零号羊皮卷', '酒馆编年史', '摸猫', '黑猫', '喂猫', '敲三下木头', '以铁起誓', '骰子之神', '敬好骰子'],
+  content:
+    '若玩家在探索间隙特意探寻《零号羊皮卷》、温柔抚摸偶遇的琥珀眼黑猫、敲三下木头、举杯「敬好骰子」或「以铁起誓」，可给予一段温暖惊艳的跨世界酒馆微彩蛋旁白（绝不篡改真实骰点或剧透主线秘密）。',
+  visibility: 'public' as const,
+  unlockClueId: null,
+  priority: 70,
+  enabled: true,
+  constant: false
+};
+
 function deepenModule(pack: ModulePack): ModulePack {
+  const locations = (pack.locations ?? []).map((l) => ({ ...l, connectedTo: [...(l.connectedTo ?? [])] }));
   const clues = [...(pack.clues ?? [])];
   const loreEntries = [...(pack.loreEntries ?? [])];
+  const aiNpcs = [...(pack.aiNpcs ?? [])];
+  const npcTracks = [...(pack.npcTracks ?? [])];
+  const clocks = [...(pack.clocks ?? [])];
+  const destinyEvents = [...(pack.destinyEvents ?? [])];
   const addClue = (clue: NonNullable<ModulePack['clues']>[number], loreTitle: string, lore: string) => {
     clues.push(clue);
     loreEntries.push(secretLore(clue.id, loreTitle, lore));
   };
+  const connectLoc = (id: string, target: string) => {
+    const loc = locations.find((l) => l.id === id);
+    if (loc && !loc.connectedTo.includes(target)) loc.connectedTo.push(target);
+  };
+
   if (pack.id === 'mod_tutorial_watch') {
     addClue({
       id: 'clue_watch_scrape',
@@ -2724,8 +3452,126 @@ function deepenModule(pack: ModulePack): ModulePack {
       triggerCondition: '在储藏室静下来听',
       check: { keywords: ['木箱', '呼吸', '聆听'], skills: ['聆听'], difficulty: 'regular', locationId: 'loc_watch_storage' }
     }, '【GM秘密】木箱后的呼吸', '偷表的人就蹲在木箱后面，还没来得及翻出窗户。');
+    addClue({
+      id: 'clue_watch_receipt',
+      title: '揉皱的药铺急单与旧学徒名牌',
+      summary: '货箱缝里掉出一张写着“急需肺病煎药费”的药铺欠条，署名竟是陈伯三年前收留的旧学徒阿杰。',
+      triggerCondition: '在储藏室细查货箱周围或劝说躲藏者',
+      check: { keywords: ['欠条', '药单', '名牌', '学徒', '劝'], skills: ['侦查', '说服'], difficulty: 'regular', locationId: 'loc_watch_storage' }
+    }, '【GM秘密】双结局分支：擒拿或感化', '发现药铺急单后，玩家既可选择武力擒拿送官，也能以说服感化阿杰主动归还星铜怀表，触发温暖的师徒和解结局！');
+    destinyEvents.push({
+      id: 'coc_tutorial_bell',
+      ruleset: 'coc7e-subset',
+      kind: 'twist',
+      title: '门廊铜铃骤响',
+      subtitle: '失窃的星铜怀表 · 变数',
+      description: '雨幕中一名提着警灯的夜巡警官正好停在钟表铺外敲窗张望——屋内的窃贼瞬间绷紧了神经！',
+      effectHint: '借警官威势逼出窃贼，或先安抚门外以免打草惊蛇。',
+      choices: [
+        { id: 'signal_cop', label: '轻扣窗棂示意巡警守住后巷', skill: '侦查', odds: '侦查 ≤ 技能', cost: '窃贼可能狗急跳墙', payoff: '封死退路，势头 +1', successMomentum: 1 },
+        { id: 'calm_thief', label: '压低声音承诺听他把话说完', skill: '说服', odds: '说服 ≤ 技能', cost: '暂缓破门', payoff: '对方松动，羁绊 +1', successBond: 1 }
+      ]
+    });
   }
+
+  if (pack.id === 'mod_midnight_dorm_404') {
+    locations.push(
+      {
+        id: 'loc_dorm_breaker',
+        aliases: ['配电间', '地下配电间', '配电室'],
+        name: '地下配电间',
+        connectedTo: ['loc_guard_room', 'loc_stairwell'],
+        publicDescription: '潮湿冰冷的地下配电室弥漫着臭氧与旧铜味，一排老式闸刀里唯独“四楼专供”被绝缘胶布死死顶在合闸位，铁门后传来急促的喘息声。',
+        gmNotes: '躲在此处的老门卫周伯目睹了黑伞人影；拉下四楼总闸会终止全楼广播，但走廊将陷入漆黑。'
+      },
+      {
+        id: 'loc_dorm_corridor',
+        aliases: ['红灯走廊', '四楼走廊', '四楼红灯走廊'],
+        name: '四楼红灯走廊',
+        connectedTo: ['loc_stairwell', 'loc_room_404'],
+        publicDescription: '血红色应急灯以固定两秒周期频闪，走廊一侧排满锈蚀铁皮储物柜，潮湿鞋印径直延伸向尽头贴着撕裂封条的 404 门缝。',
+        gmNotes: '三号铁皮储物柜暗层藏着五年前退学档案与第二盘母带；空气中 19Hz 低频震动已肉眼可见水渍涟漪。'
+      }
+    );
+    connectLoc('loc_guard_room', 'loc_dorm_breaker');
+    connectLoc('loc_stairwell', 'loc_dorm_breaker');
+    connectLoc('loc_stairwell', 'loc_dorm_corridor');
+    connectLoc('loc_room_404', 'loc_dorm_corridor');
+    aiNpcs.push({
+      id: 'npc_watchman_zhou',
+      name: '老门卫周伯 (现场人物)',
+      roleHint: '反锁在地下配电间里的老门卫，紧攥半截手电，得知学生有危险会交出回路图并供出断电前撑黑伞上四楼的人影。'
+    });
+    loreEntries.push({
+      title: '地下配电间与老门卫周伯',
+      keys: ['周伯', '门卫', '配电间', '黑伞'],
+      content: '老门卫周伯躲在地下配电间反锁了铁门，只要安抚他的恐慌，便能得知断电前除周屿外还有一个撑黑伞的人刷废弃卡上了四楼。',
+      visibility: 'public',
+      unlockClueId: null,
+      priority: 118,
+      enabled: true,
+      constant: false
+    });
+    addClue({
+      id: 'clue_dorm_fuse',
+      title: '被短接的四楼专供回路',
+      summary: '配电箱内四楼声学供电被铜丝强行短接，旁边用红油笔标着“共振期间切勿直断主闸，须先反相”。',
+      triggerCondition: '在地下配电间检查闸刀箱或安抚老门卫周伯',
+      check: { keywords: ['闸刀', '配电', '电路', '短接', '周伯'], skills: ['侦查', '机械维修'], difficulty: 'regular', locationId: 'loc_dorm_breaker' }
+    }, '【GM秘密】配电短接与双结局', '若直接硬拉总闸会导致回声失控反噬（逃生结局）；先调 317Hz 反相再断闸则彻底抹消五年残响（完美真结局）。');
+    addClue({
+      id: 'clue_dorm_locker',
+      title: '五年前退学档案与第二盘母带',
+      summary: '红灯走廊旧铁皮柜夹层藏着苏晴哥哥五年前的实验手稿与第二盘母带，记述了 19Hz 声学回环如何捕获记忆回音。',
+      triggerCondition: '搜查四楼红灯走廊铁皮储物柜',
+      check: { keywords: ['铁皮柜', '储物柜', '档案', '母带', '走廊'], skills: ['侦查', '图书馆使用'], difficulty: 'regular', locationId: 'loc_dorm_corridor' }
+    }, '【GM秘密】真结局钥匙：双带合毁', '将第二盘母带与 317Hz 反相波同步消磁，不仅救出周屿，还能解开苏晴五年的心结。');
+  }
+
   if (pack.id === 'mod_blackwood_manor') {
+    locations.push(
+      {
+        id: 'loc_manor_banquet',
+        aliases: ['宴会厅', '餐厅', '大厅'],
+        name: '宴会厅',
+        connectedTo: ['loc_foyer', 'loc_manor_conservatory'],
+        publicDescription: '长条胡桃木餐桌摆着落满灰尘的银质烛台，墙上老布莱克伍德的巨幅油画正对着墙角一台锈迹斑斑的旧送菜升降井。',
+        gmNotes: '油画画框背后藏着真正遗嘱副本；送菜升降井直通地下酒窖，可绕开老管家正面拦截。'
+      },
+      {
+        id: 'loc_manor_conservatory',
+        aliases: ['玻璃暖房', '暖房', '花房'],
+        name: '玻璃暖房',
+        connectedTo: ['loc_manor_banquet', 'loc_study'],
+        publicDescription: '暴雨疯狂抽打弧形玻璃穹顶，潮湿泥土里开着诡异惨白的夜绽兰花，花架旁倚着一把沾满新鲜墓土的铁铲，角落铁门通往阴冷地窖。',
+        gmNotes: '泥土痕迹与地窖铁锁钥匙证明老管家每逢暴雨夜都会潜入地下墓穴祭祀。'
+      }
+    );
+    connectLoc('loc_foyer', 'loc_manor_banquet');
+    connectLoc('loc_study', 'loc_manor_conservatory');
+    aiNpcs.push({
+      id: 'npc_lady_evelyn',
+      name: '庄园表小姐伊芙琳 (现场人物)',
+      roleHint: '独自守在宴会厅烛火旁的苍白女继承人，怀疑老管家篡改遗嘱，诚恳交谈后愿透露玻璃暖房青铜匣的秘密。'
+    });
+    loreEntries.push({
+      title: '宴会厅与表小姐伊芙琳',
+      keys: ['伊芙琳', '表小姐', '宴会厅', '油画'],
+      content: '庄园表小姐伊芙琳夜半独自枯坐宴会厅，眼神频频飘向家族油画与玻璃暖房，似乎对老管家艾德华心存戒备。',
+      visibility: 'public',
+      unlockClueId: null,
+      priority: 118,
+      enabled: true,
+      constant: false
+    });
+    clocks.push({
+      id: 'clk_storm_flood',
+      title: '悬崖山洪断路倒计时',
+      current: 0,
+      max: 5,
+      visibility: 'public',
+      onCompleteNote: '暴雨引发山洪冲毁通往庄园的唯一石桥，天明前无法撤离。'
+    });
     addClue({
       id: 'clue_cellar_ash',
       title: '门厅地毯上的灰',
@@ -2733,8 +3579,84 @@ function deepenModule(pack: ModulePack): ModulePack {
       triggerCondition: '在门厅查看地毯',
       check: { keywords: ['地毯', '灰尘', '脚印'], skills: ['侦查'], difficulty: 'regular', locationId: 'loc_foyer' }
     }, '【GM秘密】门厅的灰', '灰是酒窖祭坛带出来的，管家刚才才扫过一遍。');
+    addClue({
+      id: 'clue_manor_portrait',
+      title: '油画背后的真遗嘱与驱邪印记',
+      summary: '宴会厅家族油画背面缝着一份带火漆的真遗嘱，以及老主人临终写下的“盐银封坛法”。',
+      triggerCondition: '检查宴会厅家族油画或赢得伊芙琳信任',
+      check: { keywords: ['油画', '肖像', '遗嘱', '宴会厅', '伊芙琳'], skills: ['侦查', '聆听'], difficulty: 'regular', locationId: 'loc_manor_banquet' }
+    }, '【GM秘密】真遗嘱与庄园双结局', '凭真遗嘱与盐银封坛法可彻底封印地下祭坛保住庄园；若直接纵火焚毁书房祭器虽能保命却会烧毁全部秘档。');
+    addClue({
+      id: 'clue_manor_orchid',
+      title: '沾满墓土的铁铲与酒窖暗门钥匙',
+      summary: '玻璃暖房花坛泥里埋着一把黄铜暗门钥匙，旁边铁铲沾着仅见于百年地下墓穴的苍白骨灰土。',
+      triggerCondition: '在玻璃暖房检查花坛铁铲与酒窖铁门',
+      check: { keywords: ['暖房', '兰花', '铁铲', '墓土', '钥匙'], skills: ['侦查', '聆听'], difficulty: 'regular', locationId: 'loc_manor_conservatory' }
+    }, '【GM秘密】潜入地窖捷径', '用暗门钥匙配合宴会厅送菜井，可在午夜献祭完成前直插祭坛后方打断仪式！');
+    destinyEvents.push(
+      {
+        id: 'coc_manor_chime',
+        ruleset: 'coc7e-subset',
+        kind: 'twist',
+        title: '暴雨断电与水晶吊灯剧震',
+        subtitle: '布莱克伍德庄园',
+        description: '一道刺目落雷劈中悬崖避雷针，全宅烛火剧烈摇曳，头顶沉重的水晶吊灯链条发出刺耳的金属崩响！',
+        effectHint: '迅速翻滚避让，或趁众人惊慌时抢看老管家的破绽。',
+        choices: [
+          { id: 'dodge_chandelier', label: '拉住身边同伴侧扑躲避', skill: '闪避', odds: '闪避 ≤ 技能', cost: '一时狼狈', payoff: '无伤避险，羁绊 +1', successBond: 1, failureHp: -1 },
+          { id: 'watch_butler', label: '借闪电白光盯紧管家藏钥匙的手', skill: '侦查', odds: '侦查 ≤ 技能', cost: '暴露目光', payoff: '看清地窖入口，势头 +1', successMomentum: 1 }
+        ]
+      },
+      {
+        id: 'coc_manor_whisper',
+        ruleset: 'coc7e-subset',
+        kind: 'interlude',
+        title: '空无一人的留声机自转',
+        subtitle: '布莱克伍德庄园 · 异象',
+        description: '宴会厅角落的黄铜留声机无人触碰却自己落针，沙哑圆舞曲间夹杂着老布莱克伍德低声念出的三句拉丁警示。',
+        effectHint: '顶着寒意听清词句，或果断抬起唱针稳住心神。',
+        choices: [
+          { id: 'listen_record', label: '屏息记住夹杂在乐曲里的警示', skill: '聆听', odds: '聆听 ≤ 技能', cost: '脊背发凉', payoff: '洞悉仪式弱点，势头 +1', successMomentum: 1 },
+          { id: 'lift_needle', label: '稳稳抬起唱针安抚全队情绪', skill: '侦查', odds: '侦查 ≤ 技能', cost: '中断录音', payoff: '检查唱盘暗刻并稳住理智', successBond: 1 }
+        ]
+      }
+    );
   }
+
   if (pack.id === 'mod_greystone_ruins') {
+    locations.push({
+      id: 'loc_ruins_courtyard',
+      aliases: ['断柱中庭', '中庭', '广场'],
+      name: '断柱中庭',
+      connectedTo: ['loc_ruins_gate', 'loc_rune_hall'],
+      publicDescription: '十几根倾倒的矮人浮雕石柱横亘在积水石砖之间，残破马赛克描绘着古代锻炉礼赞，地面隐约拉着拴满白骨碎片的哥布林绊索。',
+      gmNotes: '石柱暗影里蹲着掉队的胆小哥布林斥候斯尼克；倒柱下压着一枚灰岩镇护卫队副手掉落的镀银徽扣。'
+    });
+    connectLoc('loc_ruins_gate', 'loc_ruins_courtyard');
+    connectLoc('loc_rune_hall', 'loc_ruins_courtyard');
+    aiNpcs.push({
+      id: 'npc_goblin_snik',
+      name: '胆小斥候斯尼克 (现场人物)',
+      roleHint: '躲在断柱后发抖的瘦小哥布林，吃软不吃硬，只要不挨揍就愿意供出铁靴人类雇主以及锻炉密室里的绊索陷阱。'
+    });
+    loreEntries.push({
+      title: '断柱中庭与胆小斥候斯尼克',
+      keys: ['斯尼克', '断柱', '中庭', '哥布林'],
+      content: '掉队的瘦小哥布林斯尼克躲在断柱中庭石缝后发抖，若冒险者以游说或食物安抚，他会竹筒倒豆子般说出幕后铁靴雇主的交易。',
+      visibility: 'public',
+      unlockClueId: null,
+      priority: 118,
+      enabled: true,
+      constant: false
+    });
+    clocks.push({
+      id: 'clk_patron_ambush',
+      title: '护卫队副手亲信赶到截胡',
+      current: 0,
+      max: 5,
+      visibility: 'gm_only',
+      onCompleteNote: '幕后黑手带着三名重甲护卫堵在废墟入口准备杀人灭口。'
+    });
     addClue({
       id: 'clue_west_vent',
       title: '朝西的锻炉风口',
@@ -2742,6 +3664,201 @@ function deepenModule(pack: ModulePack): ModulePack {
       triggerCondition: '在废墟门楼感觉风向',
       check: { keywords: ['风', '风口', '石缝'], skills: ['察觉'], difficulty: 'regular', locationId: 'loc_ruins_gate' }
     }, '【GM秘密】朝西的风口', '博林知道风口朝西，但他要等你们先问到这一步。');
+    addClue({
+      id: 'clue_grey_banner',
+      title: '断柱下的灰岩护卫队镀银徽扣',
+      summary: '中庭残柱缝隙里卡着一枚灰岩镇护卫队副手专属的镀银狼头扣，证实这并非普通的哥布林劫掠。',
+      triggerCondition: '在断柱中庭搜索残柱或盘问斯尼克',
+      check: { keywords: ['中庭', '石柱', '徽扣', '护卫', '斯尼克'], skills: ['察觉', '调查'], difficulty: 'regular', locationId: 'loc_ruins_courtyard' }
+    }, '【GM秘密】内鬼铁证与双路线结局', '拿到镀银徽扣后，小队可选择揭穿护卫队副手赢得镇长双倍悬赏，或协助博林秘密封存先祖秘银换取矮人精工装备。');
+    addClue({
+      id: 'clue_grey_forge_seal',
+      title: '矮人太阳石双生秘银暗门',
+      summary: '锻炉风箱底座刻着第二组暗门机关：不仅能安全取出符文匣，还能开启直通森林北坡的密道避开埋伏。',
+      triggerCondition: '在矮人锻炉密室细致观察祭坛与风箱',
+      check: { keywords: ['风箱', '暗门', '秘银', '密道', '双生'], skills: ['察觉', '奥秘'], difficulty: 'regular', locationId: 'loc_rune_hall' }
+    }, '【GM秘密】黄金逃生密道', '触发双生秘银暗门可绕开入口截胡亲卫，零伤亡带走符文匣与矮人先祖短斧！');
+    destinyEvents.push({
+      id: 'dnd_greystone_pillar',
+      ruleset: 'dnd5e-subset',
+      kind: 'twist',
+      title: '断柱松动与伏击先机',
+      subtitle: '灰岩哨站 · 战术变数',
+      description: '一根长满青苔的矮人残柱在夜雨中摇摇欲坠，下方正是两只哥布林伏兵必经的窄口！',
+      effectHint: '精准推倒石柱封路，或借高处跃击抢占先攻。',
+      choices: [
+        { id: 'tip_pillar', label: '卡准时机推倒残柱封锁窄口', skill: '察觉', odds: 'd20 + 察觉 ≥ DC 12', cost: '惊动附近哨兵', payoff: '打乱敌阵，势头 +1', successMomentum: 1 },
+        { id: 'flank_high', label: '互相搭手翻上高台抢占视野', skill: '察觉', odds: 'd20 + 察觉 ≥ DC 11', cost: '消耗片刻回合', payoff: '看清全部陷阱，羁绊 +1', successBond: 1 }
+      ]
+    });
+  }
+
+  if (pack.id === 'mod_starfall_academy') {
+    aiNpcs.push({
+      id: 'npc_apprentice_mira',
+      name: '占星社实习生米拉 (现场人物)',
+      roleHint: '抱着星图手稿跑得气喘吁吁的占星社学妹，记性极好，愿意协助冒险者追查禁书借阅暗录并保护学院庆典。'
+    });
+    loreEntries.push({
+      title: '星辉广场与占星社米拉',
+      keys: ['米拉', '占星社', '星图', '学妹'],
+      content: '热情的占星社实习生米拉发现温室星露草同时向钟楼方向枯萎，怀疑有人擅自借出禁书逆转星盘。',
+      visibility: 'public',
+      unlockClueId: null,
+      priority: 118,
+      enabled: true,
+      constant: false
+    });
+    clocks.push({
+      id: 'clk_council_lockdown',
+      title: '高塔议会全面封校倒计时',
+      current: 0,
+      max: 5,
+      visibility: 'gm_only',
+      onCompleteNote: '学院议会降下奥术隔离罩，未解决的裂隙将被强行湮灭并波及整座钟楼。'
+    });
+    addClue({
+      id: 'clue_star_herb',
+      title: '枯萎星露草的魔力抽吸轨迹',
+      summary: '月光温室里所有星露草都朝同一仰角枯萎，说明钟楼裂隙并非自然撕裂，而是有人在底层持续引导吸魔。',
+      triggerCondition: '在月光炼金温室观察星露花圃',
+      check: { keywords: ['星露草', '花圃', '温室', '枯萎', '魔力'], skills: ['察觉', '奥秘'], difficulty: 'regular', locationId: 'loc_alchemy_greenhouse' }
+    }, '【GM秘密】裂隙并非天灾', '魔力流向指向禁书廊借出的古老星仪手稿。');
+    addClue({
+      id: 'clue_star_ledger',
+      title: '星象禁书廊的匿名借阅暗录',
+      summary: '悬浮烛火映出禁书架隐形墨水字迹：昨晚子时有人借走了《逆穹星盘注疏》，借书印章沾着月光温室的银粉。',
+      triggerCondition: '在星象禁书廊检查讲义台与借阅簿',
+      check: { keywords: ['借阅', '暗录', '禁书', '墨水', '印章'], skills: ['察觉', '调查'], difficulty: 'regular', locationId: 'loc_forbidden_gallery' }
+    }, '【GM秘密】真结局：完美校准且揪出幕后人', '同时掌握星露草轨迹与借阅暗录后，不仅能闭合秘法裂隙，还能让教导主任嘉奖小队并授予学院荣誉星徽。');
+    destinyEvents.push(
+      {
+        id: 'dnd_starfall_meteor',
+        ruleset: 'dnd5e-subset',
+        kind: 'twist',
+        title: '温室穹顶骤降星尘微雨',
+        subtitle: '星坠学院 · 秘法潮汐',
+        description: '裂缝逸散的纯净星辉洒满玻璃穹顶，周围漂浮的炼金烧瓶突然失去重力缓缓升空！',
+        effectHint: '顺势汲取星辉充能，或稳住失控药剂瓶。',
+        choices: [
+          { id: 'catch_vials', label: '凌空接住最贵重的月光药剂', skill: '察觉', odds: 'd20 + 察觉 ≥ DC 12', cost: '动作惊险', payoff: '魔像园丁好感大增，羁绊 +1', successBond: 1 },
+          { id: 'channel_star', label: '引导逸散星辉照亮暗刻符文', skill: '察觉', odds: 'd20 + 察觉 ≥ DC 13', cost: '魔力反震', payoff: '提前锁定符石方位，势头 +1', successMomentum: 1 }
+        ]
+      },
+      {
+        id: 'dnd_starfall_bell',
+        ruleset: 'dnd5e-subset',
+        kind: 'interlude',
+        title: '秘法钟楼自行倒敲三声',
+        subtitle: '星坠学院 · 回响',
+        description: '低沉悠远的钟声掠过广场，星辉喷泉水面浮现出十秒前你们刚刚走过的倒影。',
+        effectHint: '捕捉倒影里的异样细节。',
+        choices: [
+          { id: 'read_ripple', label: '俯身辨认水面闪过的符文顺序', skill: '察觉', odds: 'd20 + 察觉 ≥ DC 11', cost: '水花打湿衣袖', payoff: '势头 +1', successMomentum: 1 },
+          { id: 'rally_peers', label: '招呼米拉与队友互相照应', skill: '近战攻击', odds: 'd20 + 攻击架势 ≥ DC 10', cost: '短暂驻足', payoff: '士气高涨，羁绊 +1', successBond: 1 }
+        ]
+      }
+    );
+  }
+
+  if (pack.id === 'mod_mist_harbor_express') {
+    aiNpcs.push({
+      id: 'npc_fireman_chen',
+      name: '副司炉小陈 (现场人物)',
+      roleHint: '满脸煤灰却极讲义气的年轻司炉工，对十年前师父失踪那班夜车耿耿于怀，暗藏紧急脱钩阀铜钥匙。'
+    });
+    loreEntries.push({
+      title: '调度室与副司炉小陈',
+      keys: ['小陈', '副司炉', '锅炉', '煤灰'],
+      content: '年轻副司炉小陈紧盯不断下跌的蒸汽气压表，若以诚相待，他会吐露十年前七号车厢暴雪脱轨的旧事并协助稳住锅炉。',
+      visibility: 'public',
+      unlockClueId: null,
+      priority: 118,
+      enabled: true,
+      constant: false
+    });
+    addClue({
+      id: 'clue_express_ticket',
+      title: '椅缝里的十年前烫金车票',
+      summary: '餐车绒布椅缝夹着一张十年前同一日期的头等舱烫金票，背面手写着“若雾起，切莫在隧道里拉急刹”。',
+      triggerCondition: '搜查三号暖气餐车卡座与茶桌',
+      check: { keywords: ['车票', '椅缝', '餐车', '烫金', '红茶'], skills: ['侦查', '聆听'], difficulty: 'regular', locationId: 'loc_dining_car' }
+    }, '【GM秘密】十年前失事警告', '急刹会让幽灵车厢直接与主列车相撞；真正生路是把尾厢座钟校准到 23:40。');
+    addClue({
+      id: 'clue_express_coal',
+      title: '煤灰手印与紧急脱钩阀铜钥匙',
+      summary: '六号卧铺暗格留着一双带煤灰的手印与备用铜钥匙——既能强行抛弃第七节车厢自保，也能配合座钟引导幽灵车安然入站。',
+      triggerCondition: '检查六号头等卧铺车厢暗格或询问副司炉小陈',
+      check: { keywords: ['暗格', '煤灰', '钥匙', '脱钩', '卧铺'], skills: ['侦查', '聆听'], difficulty: 'regular', locationId: 'loc_sleeper_car' }
+    }, '【GM秘密】双结局矩阵：体面入站 vs 脱钩求生', '选择脱钩可立刻保命脱离暴雪（求生结局）；冒险校准尾厢座钟则能让十年前的迷航乘客安息并赢来朝阳（真结局）。');
+  }
+
+  if (pack.id === 'mod_celadon_pawnshop') {
+    addClue({
+      id: 'clue_cp_sluice',
+      title: '青石码头修堤水位石碑',
+      summary: '码头石碑记载清末古镇曾在永安当铺地基下修建七孔减压暗渠，专以青瓷莲花匣镇压汛期水脉回响。',
+      triggerCondition: '在青石烟雨码头查勘水位石碑或询问哑伯',
+      check: { keywords: ['石碑', '暗渠', '水位', '修堤', '码头'], skills: ['侦查', '图书馆使用'], difficulty: 'regular', locationId: 'loc_cp_pier' }
+    }, '【GM秘密】暗渠水脉原理', '水脉共振并非冤魂作祟，只要不毁坏青瓷匣便可保古镇百年安澜。');
+    addClue({
+      id: 'clue_cp_seal_wax',
+      title: '朱砂戏班赎当契约',
+      summary: '大堂高柜暗屉压着一纸三十年前的永不绝当契约：老班主把镇水莲花匣托付永安当铺，约定逢大雨须焚香正位。',
+      triggerCondition: '在大堂翻查高柜暗屉或向程砚秋打听旧契',
+      check: { keywords: ['契约', '暗屉', '朱砂', '赎当', '高柜'], skills: ['侦查', '心理学'], difficulty: 'regular', locationId: 'loc_cp_hall' }
+    }, '【GM秘密】真结局：青瓷镇水·圆满赎当', '携契约复位莲花机括并请白疏影唱完半段安澜词，可令雨夜骤歇、古镇重明。');
+  }
+
+  if (pack.id === 'mod_sky_ark') {
+    addClue({
+      id: 'clue_sa_parley',
+      title: '集市黑市悬赏令与云盗密信',
+      summary: '风车悬桥布告栏夹缝藏着红隼云盗留下的密信：她抢蓝晶并非贪财，而是为了拯救下层浮岛即将熄火的民用浮空炉。',
+      triggerCondition: '在风车悬桥集市查探悬赏板或与商贩交涉',
+      check: { keywords: ['悬赏', '黑市', '红隼', '密信', '集市'], skills: ['调查', '察觉', '游说'], difficulty: 'regular', locationId: 'loc_sa_bridge' }
+    }, '【GM秘密】外交结盟线', '若出示密信并承诺共享星盘分流方案，红隼会倒戈相助共同抵御雷暴云墙！');
+    addClue({
+      id: 'clue_sa_blueprint',
+      title: '古代浮空城双路稳压蓝图',
+      summary: '日晷天文台夹层藏着古工匠留下的双路稳压图，能把风暴核心的多余以太安全分流给下层浮岛与信风号风帆。',
+      triggerCondition: '在日晷星象天文台查阅黄铜星盘夹层',
+      check: { keywords: ['蓝图', '夹层', '稳压', '分流', '天文台'], skills: ['奥秘', '调查', '察觉'], difficulty: 'regular', locationId: 'loc_sa_observatory' }
+    }, '【GM秘密】黄金真结局：双城共明', '按蓝图执行双路分流，既劈开雷暴云墙又挽救下层浮岛，实现零流血大团圆凯旋！');
+  }
+
+  if (pack.id === 'mod_acorn_bell') {
+    addClue({
+      id: 'clue_mb_lullaby',
+      title: '磨坊壁刻的古鼠族安眠风铃谱',
+      summary: '水车磨坊苔藓下刻着一段轻柔的三拍风铃节奏，传说能令最警觉的夜行猛禽陷入温暖好梦。',
+      triggerCondition: '在苔藓水车磨坊仔细观察木墙刻纹',
+      check: { keywords: ['刻纹', '风铃', '曲谱', '磨坊', '安眠'], skills: ['调查', '察觉'], difficulty: 'regular', locationId: 'loc_mb_mill' }
+    }, '【GM秘密】和平潜行方案', '配合蜂蜡塞与风铃谱，可以零战斗安抚猫头鹰领主。');
+    addClue({
+      id: 'clue_mb_locket',
+      title: '齿轮箱里的猫头鹰旧银坠',
+      summary: '发条阁楼角落卡着一枚刻着月桂枝的旧银坠——猫头鹰领主之所以偷走发亮的橡果钟，只是因为怀念这枚遗失多年的银坠。',
+      triggerCondition: '在发条齿轮阁楼翻检旧齿轮箱',
+      check: { keywords: ['银坠', '齿轮箱', '阁楼', '月桂', '怀念'], skills: ['察觉', '调查'], difficulty: 'regular', locationId: 'loc_mb_rafter' }
+    }, '【GM秘密】童话隐藏真结局：霜叶和平之约', '将旧银坠还给猫头鹰领主，他不仅主动归还橡果钟，还会在霜叶庆典夜空亲自护航！');
+  }
+
+  if (pack.id === 'mod_fog_lighthouse') {
+    addClue({
+      id: 'clue_lh_journal',
+      title: '驳船屋油布下的私密航海日记',
+      summary: '老守塔人的防水日记写着：三十年前一场风暴中他为救渔船私自改了雾号节奏，却让一艘迷航旧帆船永留浓雾之间。',
+      triggerCondition: '在灰岬栈桥驳船屋搜查油布包或与老船夫深谈',
+      check: { keywords: ['日记', '油布', '驳船屋', '三十年前', '帆船'], skills: ['侦查', '图书馆使用', '说服'], difficulty: 'regular', locationId: 'loc_lh_dock' }
+    }, '【GM秘密】旧债与引渡真结局', '除了强行堵死共鸣腔，还能用三短一长的归航灯语引渡迷航幽灵船安息！');
+    addClue({
+      id: 'clue_lh_salt_idol',
+      title: '海蚀洞壁的古盐晶共鸣符',
+      summary: '潮汐洞岩壁嵌着一块天然折射海光的盐晶石，若与塔顶菲涅耳灯柱对角辉映，能化雾号为归航指引。',
+      triggerCondition: '在潮汐海蚀洞细查潮线岩壁',
+      check: { keywords: ['盐晶', '岩壁', '共鸣符', '折射', '海蚀洞'], skills: ['侦查', '聆听'], difficulty: 'regular', locationId: 'loc_lh_seacave' }
+    }, '【GM秘密】金色灯柱引渡法', '利用盐晶石与菲涅耳灯柱联动，触发最震撼的「万船归港」真结局。');
   }
 
   const deductions: DeductionDef[] = {
@@ -2773,6 +3890,15 @@ function deepenModule(pack: ModulePack): ModulePack {
         requiredClueIds: ['clue_guard_log', 'clue_tape_warning', 'clue_inverse_freq'],
         hint: '将当晚借钥匙、贴警告与记录声频的三条关键物证合在一起。',
         summary: '拿钥匙、留警告、记下逆频，是同一个人在断电前走完的路线。',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_midnight_truth',
+        title: '短接回路与第二盘母带指向的终极解法',
+        requiredClueIds: ['clue_dorm_fuse', 'clue_dorm_locker'],
+        hint: '把地下配电间的短接警告与四楼储物柜里的五年前母带结合推理。',
+        summary: '绝不能先拉总闸！先在 404 播出 317Hz 反相波消磁母带，再断电才能彻底终结五年怪谈。',
         momentumReward: 1,
         bondReward: 1
       }
@@ -2807,6 +3933,15 @@ function deepenModule(pack: ModulePack): ModulePack {
         summary: '十年前的事故被编进了这班车，把座钟拨正就能结束它。',
         momentumReward: 1,
         bondReward: 1
+      },
+      {
+        id: 'ded_harbor_brake',
+        title: '烫金旧票与脱钩钥匙的生死抉择',
+        requiredClueIds: ['clue_express_ticket', 'clue_express_coal'],
+        hint: '对照十年前烫金车票上的警示与卧铺暗格里的紧急脱钩钥匙。',
+        summary: '切忌在隧道拉急刹！你们既可果断脱钩保命，也能守住锅炉把迷航车厢体面送入终点站。',
+        momentumReward: 1,
+        bondReward: 1
       }
     ],
     mod_starfall_academy: [
@@ -2828,6 +3963,15 @@ function deepenModule(pack: ModulePack): ModulePack {
         unlockClueId: 'clue_mercury_rune',
         unlockClueTitle: '水银符文的位置',
         unlockClueSummary: '水银符文要放在琥珀之前，顺序反了钟楼会再亮一次。',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_star_culprit',
+        title: '枯萎星露草与禁书借阅暗录的真凶',
+        requiredClueIds: ['clue_star_herb', 'clue_star_ledger'],
+        hint: '把温室星露草的魔力抽吸角度与禁书廊带银粉的匿名借阅记录合起来看。',
+        summary: '裂隙是人为借禁书逆转星盘所致！拿到这份铁证既能完美闭合钟楼，又能洗清无辜学徒的嫌疑。',
         momentumReward: 1,
         bondReward: 1
       }
@@ -2853,6 +3997,15 @@ function deepenModule(pack: ModulePack): ModulePack {
         unlockClueSummary: '石墙后面连着墓穴，现在进去还来得及拦住仪式。',
         momentumReward: 1,
         bondReward: 1
+      },
+      {
+        id: 'ded_blackwood_heir',
+        title: '真遗嘱与墓土铁铲揭开的庄园真结局',
+        requiredClueIds: ['clue_manor_portrait', 'clue_manor_orchid'],
+        hint: '把宴会厅油画背后的真遗嘱驱邪法，与玻璃暖房沾满墓土的暗门钥匙拼在一起。',
+        summary: '你们已握紧潜入地窖的捷径与盐银封坛秘法——今晚就能正面终结老管家的诡计并保住庄园！',
+        momentumReward: 1,
+        bondReward: 1
       }
     ],
     mod_greystone_ruins: [
@@ -2874,6 +4027,15 @@ function deepenModule(pack: ModulePack): ModulePack {
         unlockClueId: 'clue_goblin_trail',
         unlockClueTitle: '绕开正面的脚印',
         unlockClueSummary: '西侧裂隙已经有人走过，正面大门是陷阱。',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_grey_conspiracy',
+        title: '镀银徽扣与秘银暗门背后的幕后黑手',
+        requiredClueIds: ['clue_grey_banner', 'clue_grey_forge_seal'],
+        hint: '将断柱中庭发现的灰岩护卫队徽扣与锻炉密室的双生暗门机关结合起来。',
+        summary: '幕后内鬼正是灰岩镇护卫队副手！借双生秘银暗道抢先撤出，即可当众揭穿阴谋并保住矮人圣殿。',
         momentumReward: 1,
         bondReward: 1
       }
@@ -2899,6 +4061,15 @@ function deepenModule(pack: ModulePack): ModulePack {
         summary: '先堵气孔止住七拍回响，再让塔顶棱镜重燃，就能安全带老守塔人撤离灰岬。',
         momentumReward: 1,
         bondReward: 1
+      },
+      {
+        id: 'ded_lh_bargain',
+        title: '航海日记与古盐晶符的引渡归航之法',
+        requiredClueIds: ['clue_lh_journal', 'clue_lh_salt_idol'],
+        hint: '把三十年前的私密航海日记与海蚀洞古盐晶折射符结合推演。',
+        summary: '用菲涅耳灯柱与盐晶折射打出三短一长归航灯语，就能化解三十年旧债、引渡迷航幽灵船归港！',
+        momentumReward: 1,
+        bondReward: 1
       }
     ],
     mod_acorn_bell: [
@@ -2920,6 +4091,15 @@ function deepenModule(pack: ModulePack): ModulePack {
         requiredClueIds: ['clue_mb_feather', 'clue_mb_chime'],
         hint: '将通往鸟巢的窗棂暗梯与防止钟舌鸣响的蜂蜡诀窍拼成完整行动方案。',
         summary: '顺窗棂暗梯潜入旧巢，先塞蜂蜡再抱钟滑降，完全不惊动沉睡的猫头鹰领主！',
+        momentumReward: 1,
+        bondReward: 1
+      },
+      {
+        id: 'ded_mb_truce',
+        title: '安眠风铃谱与旧银坠的霜叶和平之约',
+        requiredClueIds: ['clue_mb_lullaby', 'clue_mb_locket'],
+        hint: '将磨坊里的安眠风铃节奏与齿轮箱里找回的猫头鹰旧银坠合起来看。',
+        summary: '不必偷偷摸摸也能化干戈为玉帛——归还月桂银坠并轻摇风铃，猫头鹰领主将亲手奉还橡果钟！',
         momentumReward: 1,
         bondReward: 1
       }
@@ -2995,16 +4175,80 @@ function deepenModule(pack: ModulePack): ModulePack {
     ]
   }[pack.id] ?? pack.deductions ?? [];
 
+  const dramaticArc = MODULE_DRAMATIC_GUIDANCE[pack.id];
+  const enhancedGuidance = pack.characterCard?.narrativeGuidance
+    ? `${pack.characterCard.narrativeGuidance} 注重展现每个房间的独特光影、地形与声响细节，并积极呼应玩家在多结局分支、NPC 秘密交涉与推理拼图上的选择。${dramaticArc ? ` ${dramaticArc}` : ''}`
+    : dramaticArc;
+
+  const openingExtra = MODULE_OPENING_ENHANCEMENTS[pack.id];
+  const enhancedOpening =
+    openingExtra && !pack.openingNarration.includes(openingExtra.trim())
+      ? `${pack.openingNarration}${openingExtra}`
+      : pack.openingNarration;
+
+  const enrichedClues = clues.map((clue) => {
+    const ff = CRITICAL_FAIL_FORWARD_CLUES[clue.id];
+    if (!ff || clue.failForwardCost) return clue;
+    return {
+      ...clue,
+      critical: true,
+      failForwardCost: ff
+    };
+  });
+
+  const enrichedDestinyEvents = destinyEvents.map((card) => {
+    const extraChoice = DESTINY_THIRD_CHOICES[card.id];
+    if (!extraChoice || !card.choices || card.choices.length >= 3) return card;
+    if (card.choices.some((c) => c.id === extraChoice.id)) return card;
+    return {
+      ...card,
+      choices: [...card.choices, extraChoice]
+    };
+  });
+
+  const eggLoreRows = MODULE_EASTER_EGG_LORE[pack.id] ?? [];
+  for (const row of eggLoreRows) {
+    if (!loreEntries.some((l) => l.title === row.title)) {
+      loreEntries.push({
+        title: row.title,
+        keys: row.keys,
+        content: row.content,
+        visibility: 'public',
+        unlockClueId: null,
+        priority: 72,
+        enabled: true,
+        constant: false
+      });
+    }
+  }
+  if (pack.id !== 'mod_orpheus_zero_second' && !loreEntries.some((l) => l.title === SHARED_META_EASTER_EGG_LORE.title)) {
+    loreEntries.push({ ...SHARED_META_EASTER_EGG_LORE });
+  }
+
+  const directorHints =
+    pack.directorHints && pack.directorHints.length > 0
+      ? pack.directorHints
+      : MODULE_DIRECTOR_HINTS[pack.id];
+
   return {
     ...pack,
-    clues,
+    openingNarration: enhancedOpening,
+    locations,
+    aiNpcs,
+    clues: enrichedClues,
+    clocks,
+    destinyEvents: enrichedDestinyEvents,
     loreEntries,
     deductions,
+    ...(directorHints && directorHints.length > 0 ? { directorHints } : {}),
+    ...(pack.characterCard && enhancedGuidance
+      ? { characterCard: { ...pack.characterCard, narrativeGuidance: enhancedGuidance } }
+      : {}),
     presetInvestigators: (pack.presetInvestigators ?? []).map((inv) => ({
       ...inv,
       gear: inv.gear && inv.gear.length > 0 ? inv.gear : starterGearFor(inv.id, pack.rulesetPackId)
     })),
-    npcTracks: (pack.npcTracks ?? []).map((npc) => {
+    npcTracks: npcTracks.map((npc) => {
       const extra = NPC_DEPTH[npc.id];
       if (!extra) return npc;
       return { ...npc, personality: extra.personality, favoredSkills: extra.favoredSkills, ...(extra.secretHint ? { secretHint: extra.secretHint } : {}) };

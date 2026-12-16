@@ -62,6 +62,7 @@ export type MapToken = TacticalMapState['tokens'][number];
 export type FogShape = TacticalMapState['fog']['shapes'][number];
 export type MapWall = NonNullable<TacticalMapState['walls']>[number];
 export type MapDoor = NonNullable<TacticalMapState['doors']>[number];
+export type MapLightPatch = ReturnType<typeof import('./schemas.js').ToggleMapLightPayloadSchema.parse>;
 export type MapLight = NonNullable<TacticalMapState['lights']>[number];
 export type MapPoint = FogShape['points'][number];
 
@@ -235,6 +236,7 @@ export interface PublicLocationNode {
 }
 
 export interface DiscoveredClue {
+  handoutTemplate?: string;
   id: string;
   title: string;
   summary: string;
@@ -484,4 +486,13 @@ export interface ContextTelemetry {
   excludedSecretCount: number;
   excludedCrossBranchCount: number;
   excludedCrossSliceCount?: number;
+}
+
+export interface AiSuggestedChoice {
+  id: string;
+  label: string;
+  actionText: string;
+  tag: string;
+  risk?: 'safe' | 'moderate' | 'risky';
+  skillHint?: string;
 }

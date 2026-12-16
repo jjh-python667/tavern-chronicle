@@ -115,3 +115,105 @@
 | `map_acorn_bell` | `assets/battlemaps/map_acorn_bell.{webp,jpg}` | 257.3 / 266.7 KiB | 《微光鼠堡 · 苔原水车磨坊与树根集市》 |
 | `map_sky_ark` | `assets/battlemaps/map_sky_ark.{webp,jpg}` | 99.1 / 138.2 KiB | 《云海方舟 · 信风号星象与引擎甲板》 |
 | `map_tavern_crossroads` | `assets/battlemaps/map_tavern_crossroads.{webp,jpg}` | 125.8 / 171.6 KiB | 《提灯者十字路口酒馆 · 炉火大厅与密窖》 |
+
+## v2.5 图鉴与双轨插画
+
+图鉴展示 134 幅。社区扩展的 20 张主题封面只在模组库使用。角色姓名有 35 个，灯塔与邮轮的沈砚分别使用海事测绘员原画与邮轮专属原画（shenyan_orpheus）。
+
+|类别|既有静态 WebP + JPEG 对数|新增 SVG 与位图槽位|清单|
+|---|---:|---:|---|
+|官方海报、主场景|22|0|[原画清单](apps/web/src/utils/artworkManifest.ts)|
+|战术战图|12|0|[战图预设](apps/web/src/utils/battlemapPresets.ts)|
+|调查员|36（14 既有 + 22 Batch 6 满覆实绘）|0|[portraits](apps/web/public/assets/artwork/portraits/slots.txt)|
+|怪物志|12（Batch 6 第 3–4 波实绘）|0|[bestiary](apps/web/public/assets/artwork/bestiary/slots.txt)|
+|道具图鉴|0|22|[gear](apps/web/public/assets/artwork/gear/slots.txt)|
+|物证样本|0|9|[handouts](apps/web/public/assets/artwork/handouts/slots.txt)|
+|人物志|0|21|[npcs](apps/web/public/assets/artwork/npcs/slots.txt)|
+|社区模组|0|20|[community](apps/web/public/assets/artwork/community/slots.txt)|
+
+### 替换原画
+
+按上表 slots.txt 中的文件名，将位图放进同目录。开发环境使用 apps/web/public/assets/artwork，生产环境将文件同步到实际提供静态资源的 web/assets/artwork，再刷新页面。服务端通过 /api/artwork-slots 提供可用的文件名。浏览器按 WebP、JPEG、SVG 的顺序解码，空槽不请求。用户上传头像优先。两种位图均不可用时，[分品类铜版画](apps/web/src/art) 提供程序绘制的 SVG 兜底。Batch 6 新增了 34 对位图，未增加 npm 包。
+
+### 物证与场景
+
+模组线索可以用 handoutTemplate 指定 telegram、pawn、punch、chart、lab、will、stars、crt 或 opera。省略时按已公开的标题和摘要匹配。图鉴只画通用样纸。桌上读物按当前分支和席位的 discoveredClues 取内容。未发布的门和开关目录只保存在服务端。
+
+[地点索引](apps/web/src/utils/roomIndex.ts) 按 11 套题材加载 [房间探索点](apps/web/src/utils/rooms)。[战图区域](apps/web/src/utils/battleZones.ts) 的坐标基于 1280 × 800 画布。多层场景使用同一张底图上的对应区域，适合桌上定位，不能用来推断楼层之间的实际距离。
+
+---
+
+## Batch 6（第 1–4 波 · 22/22 调查员满覆 + 12/12 怪物志 AI 手绘水彩实绘 · WebP + JPEG）
+
+> 沿用复古水彩铜版墨线画风与 Sharp 编码（调查员 `384×384`、怪物志 `512×512`，WebP 质量 82 + JPEG 质量 84）；经 `/api/artwork-slots` 自动发现激活，失败按 `WebP → JPEG → 铜版 SVG` 逐级回退。第 4 波完成 Batch 6 **34/34**，调查员合计 **36/36**，怪物志 **12/12**。
+
+### 调查员立绘（22/22 满覆 · `384×384` WebP + JPEG）
+
+| 槽位 ID | 文件路径（相对 `apps/web/public/assets/artwork/`） | 分辨率 | 体积（WebP / JPEG） | 对应角色与波次 |
+|---|---|---:|---:|---|
+| `pc_1` | `portraits/pc_1.{webp,jpg}` | 384×384 | 33.0 / 33.6 KiB | 沈青梧 · 《青瓷雨夜》（第 1 波） |
+| `pc_2` | `portraits/pc_2.{webp,jpg}` | 384×384 | 33.0 / 33.3 KiB | 岚风·空刃（第 2 波） |
+| `pc_3` | `portraits/pc_3.{webp,jpg}` | 384×384 | 40.9 / 38.1 KiB | 赤羽·云歌 · 《云海方舟》（第 1 波） |
+| `pc_4` | `portraits/pc_4.{webp,jpg}` | 384×384 | 43.2 / 40.0 KiB | 沈岚（第 2 波） |
+| `pc_5` | `portraits/pc_5.{webp,jpg}` | 384×384 | 38.2 / 36.2 KiB | 周衡 · 《雾港末班车》（第 1 波） |
+| `pc_6` | `portraits/pc_6.{webp,jpg}` | 384×384 | 42.0 / 40.0 KiB | 唐岳（第 2 波） |
+| `pc_7` | `portraits/pc_7.{webp,jpg}` | 384×384 | 36.5 / 35.5 KiB | 陆昭（第 2 波） |
+| `pc_8` | `portraits/pc_8.{webp,jpg}` | 384×384 | 38.2 / 36.0 KiB | 罗兰·银盾（第 2 波） |
+| `pc_9` | `portraits/pc_9.{webp,jpg}` | 384×384 | 42.1 / 39.8 KiB | 薇拉·星语（第 2 波） |
+| `pc_10` | `portraits/pc_10.{webp,jpg}` | 384×384 | 42.9 / 39.9 KiB | 菲恩·影步（第 2 波） |
+| `pc_11` | `portraits/pc_11.{webp,jpg}` | 384×384 | 39.5 / 36.5 KiB | 塞琳娜（第 2 波） |
+| `pc_12` | `portraits/pc_12.{webp,jpg}` | 384×384 | 39.3 / 36.6 KiB | 林默（第 2 波） |
+| `pc_13` | `portraits/pc_13.{webp,jpg}` | 384×384 | 40.2 / 38.8 KiB | 苏岚（第 2 波） |
+| `pc_14` | `portraits/pc_14.{webp,jpg}` | 384×384 | 36.5 / 33.6 KiB | 陈舟（第 2 波） |
+| `pc_15` | `portraits/pc_15.{webp,jpg}` | 384×384 | 42.8 / 39.4 KiB | 凯伦·晨星 · 《灰岩哨站》（第 3 波） |
+| `pc_16` | `portraits/pc_16.{webp,jpg}` | 384×384 | 42.9 / 40.0 KiB | 莱拉·风行（第 2 波） |
+| `pc_17` | `portraits/pc_17.{webp,jpg}` | 384×384 | 41.2 / 38.4 KiB | 艾尔里克（第 2 波） |
+| `pc_18` | `portraits/pc_18.{webp,jpg}` | 384×384 | 40.4 / 38.1 KiB | 塞拉菲娜 · 《灰岩哨站》（第 3 波） |
+| `pc_19` | `portraits/pc_19.{webp,jpg}` | 384×384 | 27.4 / 29.1 KiB | 陆沉 · 《零秒乘客：俄耳甫斯号》（第 1 波） |
+| `pc_20` | `portraits/pc_20.{webp,jpg}` | 384×384 | 33.1 / 33.4 KiB | 程澈 · 《零秒乘客：俄耳甫斯号》（第 1 波） |
+| `pc_21` | `portraits/pc_21.{webp,jpg}` | 384×384 | 35.9 / 34.9 KiB | 纪未明 · 《零秒乘客：俄耳甫斯号》（第 1 波） |
+| `shenyan_orpheus` | `portraits/shenyan_orpheus.{webp,jpg}` | 384×384 | 38.5 / 37.6 KiB | 沈砚（邮轮法医版）· 《零秒乘客：俄耳甫斯号》（第 1 波） |
+
+### 怪物志卡面（12/12 实绘 · `512×512` WebP + JPEG）
+
+| 槽位 ID | 文件路径（相对 `apps/web/public/assets/artwork/`） | 分辨率 | 体积（WebP / JPEG） | 对应生物 |
+|---|---|---:|---:|---|
+| `coc_cultist` | `bestiary/coc_cultist.{webp,jpg}` | 512×512 | 62.7 / 59.8 KiB | 狂热教徒（第 3 波） |
+| `coc_ghoul` | `bestiary/coc_ghoul.{webp,jpg}` | 512×512 | 72.0 / 66.9 KiB | 墓穴食尸鬼（第 3 波） |
+| `coc_deep_one_hybrid` | `bestiary/coc_deep_one_hybrid.{webp,jpg}` | 512×512 | 58.2 / 57.9 KiB | 深潜者混血（第 3 波） |
+| `coc_echo_wraith` | `bestiary/coc_echo_wraith.{webp,jpg}` | 512×512 | 66.4 / 61.7 KiB | 共鸣幻影（第 3 波） |
+| `coc_opera_shade` | `bestiary/coc_opera_shade.{webp,jpg}` | 512×512 | 66.6 / 65.4 KiB | 戏腔纸傀（第 3 波） |
+| `coc_tidal_shadow` | `bestiary/coc_tidal_shadow.{webp,jpg}` | 512×512 | 57.9 / 56.3 KiB | 潮影渡客（第 3 波） |
+| `dnd_goblin_scout` | `bestiary/dnd_goblin_scout.{webp,jpg}` | 512×512 | 79.0 / 72.2 KiB | 哥布林斥候（第 3 波） |
+| `dnd_skeleton_guard` | `bestiary/dnd_skeleton_guard.{webp,jpg}` | 512×512 | 87.1 / 78.6 KiB | 骷髅卫兵（第 3 波） |
+| `dnd_shadow_wolf` | `bestiary/dnd_shadow_wolf.{webp,jpg}` | 512×512 | 75.6 / 67.5 KiB | 暗影幼狼（第 3 波） |
+| `dnd_arcane_construct` | `bestiary/dnd_arcane_construct.{webp,jpg}` | 512×512 | 73.2 / 70.7 KiB | 失控秘法构装体（第 3 波） |
+| `dnd_cloud_raider` | `bestiary/dnd_cloud_raider.{webp,jpg}` | 512×512 | 69.7 / 66.9 KiB | 云盗滑翔斥候（第 3 波） |
+| `dnd_clockwork_sentinel` | `bestiary/dnd_clockwork_sentinel.{webp,jpg}` | 512×512 | 82.2 / 87.7 KiB | 古城发条守望偶（第 4 波） |
+
+<details><summary>守望偶生成记录（内置 imagegen，Sharp 缩放编码）</summary>
+
+1:1 正方形原创奇幻怪物志插画《古城发条守望偶》。夕阳照在云海上空的大理石观象台，古代青铜发条守望偶居中持一柄长戟静立，周身青铜绿锈和精密齿轮、黄铜铆钉，肩背一座醒目的四叶风车，面甲细缝中有温暖琥珀微光。黄昏的金色边光，远景淡淡的希腊式圆柱、星象环和云海。中近景从大腿上部至头顶，风车和头盔上方留足天空，面容在圆形裁剪内清晰。细腻的古典欧洲铜版蚀刻墨线、手工交叉排线和低饱和透明水彩，复古颗粒纸纹，深青铜与淡金赭石层次。满版单幅图像，无白边、画框、文字、数字、符号、水印或 UI。
+
+编辑已生成的正方形原画。唯一的修正是把四个纯白角落全部用连贯的绘画补满。取消圆形裁切。将天空、晚霞、云海和建筑自然向外延展，一直到正方形每个边缘与每一个角的最后一个像素；左上角与右上角必须是紫灰色黄昏天空，左下角是大理石建筑，右下角是粉金色云海。保持古城发条守望偶、头顶的留白距离、四叶风车、戟、铜版蚀刻淡彩笔触。输出1:1满版方图，无白色留边，无边框，无文字，无水印。
+
+</details>
+
+## v2.0.0 · AI 旗舰剧场
+
+[槽位与字节数](apps/web/public/assets/artwork/flagships/slots.txt) · [矢量兜底](apps/web/src/art/flagships.ts)
+
+两张封面均为 1200×675，八位人物均为 384×384。Sharp 从原画居中裁切，先读 WebP（质量 82），解码失败改读 JPEG（84），最后显示内联 SVG。拍品海报使用项目提供的晚宴原画，其余九幅为本轮 AI 独立生成的位图。SVG 只用于兜底。
+
+| 槽位 | WebP 字节 | JPEG 字节 | SVG |
+| --- | ---: | ---: | --- |
+| [poster-thirteenth-lot](apps/web/public/assets/artwork/flagships/poster-thirteenth-lot.webp) | 139364 | [189348](apps/web/public/assets/artwork/flagships/poster-thirteenth-lot.jpg) | 已接入 |
+| [poster-platform-four](apps/web/public/assets/artwork/flagships/poster-platform-four.webp) | 108536 | [155815](apps/web/public/assets/artwork/flagships/poster-platform-four.jpg) | 已接入 |
+| [npc-victor](apps/web/public/assets/artwork/flagships/npc-victor.webp) | 28584 | [36354](apps/web/public/assets/artwork/flagships/npc-victor.jpg) | 已接入 |
+| [npc-clara](apps/web/public/assets/artwork/flagships/npc-clara.webp) | 26848 | [34738](apps/web/public/assets/artwork/flagships/npc-clara.jpg) | 已接入 |
+| [npc-heinrich](apps/web/public/assets/artwork/flagships/npc-heinrich.webp) | 30034 | [36509](apps/web/public/assets/artwork/flagships/npc-heinrich.jpg) | 已接入 |
+| [npc-oliver](apps/web/public/assets/artwork/flagships/npc-oliver.webp) | 23708 | [31816](apps/web/public/assets/artwork/flagships/npc-oliver.jpg) | 已接入 |
+| [npc-margaret](apps/web/public/assets/artwork/flagships/npc-margaret.webp) | 31552 | [38418](apps/web/public/assets/artwork/flagships/npc-margaret.jpg) | 已接入 |
+| [npc-chen-guodong](apps/web/public/assets/artwork/flagships/npc-chen-guodong.webp) | 23550 | [31857](apps/web/public/assets/artwork/flagships/npc-chen-guodong.jpg) | 已接入 |
+| [npc-zhou-wan](apps/web/public/assets/artwork/flagships/npc-zhou-wan.webp) | 25630 | [33459](apps/web/public/assets/artwork/flagships/npc-zhou-wan.jpg) | 已接入 |
+| [npc-xu-ming](apps/web/public/assets/artwork/flagships/npc-xu-ming.webp) | 21140 | [29635](apps/web/public/assets/artwork/flagships/npc-xu-ming.jpg) | 已接入 |

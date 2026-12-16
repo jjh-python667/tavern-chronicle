@@ -1,3 +1,15 @@
+# 跑团编年史 · v4.3 收口与 v2.0.0 发布准备
+
+基线为 7137ced。双旗舰 10 个美术槽位、续玩、确认删档与结团 PNG 已交付。修复记忆涂黑、未解锁对话、模型异常回退、结束后操作、后台音频与残缺模组问题。桌面端标识保持不变。
+
+- 315/315 项测试，300 局模拟，16/16 套 Edge 回归。入口 276.94 kB，vendor-misc 26.01 kB。
+- Windows 发布程序已重建，独立 Sidecar 冒烟 4/4。作品集构建检查 7/7。
+- [实测与限制](EVALUATION_REPORT_V43.md) · [发布说明](RELEASE_NOTES_V200.md) · [实机预览](README.md#实机预览)
+
+以下为历次版本记录，分支、约束与数据对应各自的历史阶段。
+
+---
+
 # 《跑团编年史 · TRPG Chronicle》v1.2 升级进度账本
 
 - **目标分支**：`feat/v1.2-polish`（基于 `main@6c03de4` / `v1.1.0` 创建）
@@ -263,3 +275,135 @@ cf d1 insights recommendations
 - 分支 `feat/v2.4-maps-and-scene-interactions`，增量 `57534c3..f2dfc8b`，验收代码 `00cc221`。修复暗门响应差异、旧帧和静态包泄露，隐藏锁定地点的盲区提示。修正战图几何、部署竞态、敌人入队、双指缩放与图钉重叠。
 - 严格串行复验通过。Core 124/124，Server 110/110。入口 332.22 kB，vendor-misc 26.01 kB，Vite 告警和 Zod 命中均为 0。Sidecar 启动冒烟通过，300 局模拟崩溃、软锁和脚本检出的泄密均为 0。Edge 8/8 通过。
 - 本地 main 仍在 `8fd1788`。合入会包含 v2.3 的 10 个提交。Web 和服务端需配套更新，实机抽验范围见 [v2.4 验收报告](EVALUATION_REPORT_V24.md)。未合并、推送或发布。
+
+## 2026-12-16 · v2.5 图鉴与战术地图
+
+- 从 main@55b3a96 创建 feat/v2.5-visual-catalog-and-scene-map-interactions，本轮仅本地提交。
+- 博物图鉴 134 项，覆盖 48 对已有位图和 86 件矢量作品。另有社区模组主题封面 20 张。位图替换与物证样式见 [素材清单](ASSETS_MANIFEST.md)。
+- 41 个子地点、83 个横幅探索点。12 张战图含 52 个区域、49 个热点、39 扇门和 42 个灯光或环境开关。支持双向定位、就地操作、移动列表和直线/圆/锥测量。
+- 243 项测试全部通过。300 局模拟五项缺陷计数均为 0。Edge 原套件 8/8，新专项 1/1。入口 323.16 kB，vendor-misc 26.01 kB，生产脚本无私有字符串或 Zod 残留。
+- [完整验收报告](EVALUATION_REPORT_V25.md) 包含按地点清单、各战图数据、浏览器与 Sidecar 实测、数字断言修改和待真机复核项。
+
+## 2026-12-16 · 单拍控速防跳戏、四象限分支与 Batch 6 水彩填槽（Wave 1–3）
+
+- **单拍微步防跳戏与输出上限护栏**：强化 `assembleContext` 与《失窃的星铜怀表》叙事指令，锁定单轮仅响应当前地点内 1 个具体动作；服务端新增 `resolvePacingOutputCap`（保留推理模型 `<think>` 预算，非推理模型按简洁/标准/文学收束）与 `guardAgainstRailroadedNarration`（未发生 `SCENE_CHANGED` 时自动拦截伪“场景转场”及跨房间连演段落）。
+- **四象限 16 项行动卡与微步分支条**：`buildBeginnerActionOptions` 扩展至 4 组剧情姿态（聚焦探查 / 潜行巧解 / 交涉博弈 / 另辟蹊径 × 4 卡 = 16 项），新增 `buildMicroBranchOptions` 联动当前房间公开探索点与按兵观察/退路试探芯片，教学 HUD 第一至第四步均拆出多分支行动入口。
+- **Batch 6 AI 铜版水彩填槽（33/34 槽位就绪）**：完成全部 **22/22** 预设调查员立绘（`384×384` WebP+JPEG，图鉴 36/36 全位图覆盖）及 **11/12** 怪物志卡面（`512×512` WebP+JPEG，`94` 项 `/api/artwork-slots` 就绪，仅余 `dnd_clockwork_sentinel` 待第 4 波配额重置后补齐）；验证 `coc_cultist.webp` 损坏时自动回退 `.jpg`。
+- **串行回归**：Core `127/127` + Server `117/117` = **244/244** 通过；`pnpm build` 入口 `337.71 kB`（`vendor-misc 26.01 kB`、0 Vite 告警、0 Zod 残留）；300 局模拟 `0` 崩溃 / `0` 软锁 / `0` 泄密；全部 **9/9** 原版 Edge 套件 + `verify-batch6-slots.mjs` 全部通过。
+
+## 2026-12-16 · Batch 6 第四波与增量终审
+
+- 34/34 槽位完成。22 对调查员及 12 对怪物全部通过 Sharp 解码与 Edge 图鉴实测。守望偶由内置 imagegen 生成，已同步桌面。34 个 WebP 故障注入均回退到 JPEG。
+- 先复现再修复单段超长、引号断裂、伪转场和中止时保存越界文本的问题。行动建议隔离席位、轨道与隐藏探索点，去重复并补足无专长时的第四张卡。修正访客加入误推进教学步骤。
+- 终版 Core 133/133，Server 124/124，0 跳过。入口 338.58 kB，vendor-misc 26.01 kB，72 个 JS 文件无 Zod 和预置私有字符串残留。300 局五项计数为 0。原版 Edge 9/9 与新增 `scripts/audit-batch6.mjs` 通过。
+- 桌面资源 271 个文件与源一致，exe 已重建，隔离 Sidecar 三个端点均返回 200。保留用户存档和应用标识符。详见[终审报告](EVALUATION_REPORT_V25.md)末章。
+
+
+---
+
+## v3.0 3A 质感全面重塑与沉浸体验升级（分支 `feat/v3.0-aaa-overhaul`，基线 `11d3d92`）
+
+- **日期**：2026-12-16
+- **交付目标**：全面替换冷色调界面为暖烛胡桃木与鎏金黄铜剧场视觉、升级电影级开场动画与动态背景通透度、落地 AI 实时剧情分支选项、新增桌边互动小游戏与多端触感体验、深化全部 11 套内置剧本至 46 间连通房间并升级 2D 战术棋盘质感。
+
+### 核心改动清单
+1. **暖烛古木剧场美学 & 电影开场 & 精简菜单（`ba5f020`）**：
+   - 将默认暗黑主题从冷蓝灰 `#0c0e13` 整体升级为暖烛胡桃木与鎏金黄铜（`#130d09` / `#1b140e` / `#f7efe2`），实测暗黑正文对比度 `16.89:1`、羊皮纸对比度 `16.45:1`（双主题 AAA）；同时保留「暖烛古馆 / 暗夜黑曜」深色色调一键切换。
+   - `DynamicStageBackdrop` 降低背景过度糊化（`20px → 8px`），提升手绘铜版场景原画透出度并加入暖炉呼吸光晕与暖色阅读保护遮罩；`OpeningIntroOverlay` 加入体积光束、鎏金天鹅绒双幕布与大提琴+竖琴双层和弦开场。
+   - `TopBar` 新手模式下将战役档案删改操作收束进折叠组，界面更清爽聚焦。
+2. **AI 实时剧情分支选项流水线（`c92240d`）**：
+   - 提示词、服务端流式过滤与提取（`createChoiceStreamFilter` / `extractSuggestedChoices`）、离线与兜底响应引擎（`buildReactiveChoicesFallback`）全链路打通，按 `branchId:sliceId` 严格隔离战争迷雾与双轨切片；原始 `<<<CHOICES>>>` 标记绝不泄露到流式气泡或数据库。
+   - 前端提供「✨ AI 实时」一键切换 2×2 卡片卡组及新手/老手双端实时分支条；同步将 `LeftSidebar` 与 `DiceStageOverlay` 懒加载，主入口 `index-*.js` 从 `338.58 kB` 降至 `307.34 kB`。
+3. **桌边互动小游戏 & 多端拟真手感（`3422a22`）**：
+   - 新增懒加载 `TabletopMiniGameModal`（零主包增量）：黄铜拨针开锁、19Hz/星盘共振示波调谐仪、3D 翻转黄铜塔罗占卜，游玩结果可直接带回行动草稿（严守服务端确定性骰点不变量）。
+   - 新增移动端 `navigator.vibrate` 轻触觉震动、黄铜锁芯与共振锁定合成音效，同步暖化公共投屏剧场模式。
+4. **11 卷全剧本深度扩充 & 战术纸全面升级（`63374d6`）**：
+   - 补齐《布莱克伍德庄园》（+宴会厅/玻璃暖房）、《灰岩哨站》（+断柱中庭）、《子夜四〇四》（+地下配电间/四楼红灯走廊）5 间连通房间，官方全房间数由 `41` 升至 `46`（1:1 绑定战图分区与房间探索点）。
+   - 深化全部 10 套非俄耳甫斯内置剧本的线索链、多结局推理、现场人物、进度时钟与专属命运卡；升级 12 张战图全部 52 处分区的地形/光照/战术提示、实时拖拽移动路径标尺、暖烛动态摇曳光池与分区战术浮牌。
+
+### 串行验收结果（2026-12-16）
+- **类型检查与全量测试**：`pnpm --filter @tavern/core build` + `pnpm typecheck` 零报错；`pnpm test` **263/263 通过**（Core 135/135 + Server 128/128，零跳测）。
+- **生产构建与包体安全**：`dist/assets/index-*.js` = **307.34 kB**（< 345 kB），`vendor-misc` = **26.01 kB**（≤ 30 kB），0 Vite 告警，0 Zod 残留，0 私有暗门/暗机关泄露。
+- **300 局模拟**：5,172 条指令、2,700 次掷骰，崩溃 0、软锁 0、泄密 0、重复勋章 0、失败后无后续 0，骰面贴合率 82.05%。
+- **Edge 真实浏览器验收（11/11 全绿）**：`check-v30-aaa.mjs`、`check-mobile.mjs`、`check-beginner-journey.mjs`、`check-v17-ui.mjs`、`check-v20-ui.mjs`、`check-v21-ui.mjs`、`check-ux-audit.mjs`、`check-v22-ui.mjs`、`check-orpheus-e2e.mjs`、`check-v24-maps-interactions.mjs`、`check-v25-visuals-and-maps.mjs` 全部通过，控制台错误 0、HTTP 4xx/5xx 0、横向溢出 0。
+
+---
+
+## v4.0 3A 巅峰重塑：真 3D 电影开篇、6 大桌边小游戏、全剧本难度与 28 枚彩蛋、单人旅伴与多人合击（分支 `feat/v4.0-aaa-masterpiece`，基线 `29cd70c`）
+
+- **日期**：2026-12-16
+- **交付目标**：零新增 npm 依赖下实现纯数学投影真 3D 电影级开场与 3D 启程剧场大厅、3D 实体翻滚多面体骰与多环冲击波特效、扩充至 6 大桌边互动小游戏与 3 平面 3D 视差舞台背景 + 拟真 Foley 音效、融合开源 TRPG 机制（Ironsworn / Blades in the Dark / Cairn / Mausritter / Mothership）深化全部 11 卷官方剧本的 3 档难度与 28 枚隐藏彩蛋图鉴，并落地 BG3/迪斯科式单人活态 AI 旅伴与高能多人合击面板。
+
+### 核心改动清单
+1. **全 11 卷剧本难度分级、28 枚隐藏彩蛋与开源神谕（`packages/core`）**：
+   - 新增 100% 零 Zod 浏览器安全模块 `packages/core/src/modules/easter-eggs.ts`，内置 28 枚隐藏彩蛋（11 卷官方剧本每卷 2 枚 + 6 枚跨世界通用元彩蛋）与全 11 卷 1–5 星难度/潜力档案及 `story` / `classic` / `hardcore` 三档节奏曲线。
+   - 升级 `director.ts` 三档难度调优、严禁改骰的 Blades 风格「魔鬼交易（Devil's Bargain）」与单人旅伴互动引导；扩充 `oracle-sparks.ts`（保留 6 大核心表 + 新增 4 类开源扩展表）与 `destiny-deck.ts`（CoC/D&D 各扩至 24 张）。
+   - 深化 `presets.ts` 与 `orpheus.ts` 全部 11 卷官方剧本：无剧透三幕剧与多结局导演指令、全 11 卷 L1–L3 渐进 `directorHints`、全部命运分支卡补齐第 3 条「魔鬼交易」抉择与彩蛋触发词条，严守 `11` 模组 / `46` 房间 / `21` 人物志 / 零剧透战争迷雾不变量；新增 `v40-scenarios-and-eggs.test.ts`（7 项）。
+2. **真 3D 电影开篇、3D 启程大厅与 3D 多面体掷骰特效（`cinema-3d`）**：
+   - 新增零依赖纯数学 3D 投影 Canvas2D 引擎 `Stage3DViewport.tsx`（支持 `opening` / `hall` / `dice` 三模式：真 3D 二十面体 D20 与十面体 D10、前后半环穿插遮挡的 3 层黄铜浑天仪、透视罗盘地面、60ms 落骰顿帧 hitstop、DPR ≤ 1.5、`document.hidden` 暂停与 `prefers-reduced-motion` 静帧响应）。
+   - 升级 `OpeningIntroOverlay.tsx`（4 幕电影进度徽标、交互式 3D 视角倾斜与分层 `translateZ` 浮雕景深、「推门入座 · 开启今晚篇章」主按钮）、`WelcomeHallModal.tsx`（Hero 3D 烛光浑天仪、单行「今晚推荐体验路径」、4 张海报桌面端 3D 倾斜与高光追踪，四视口 6 枚快启胶囊保持 `8px` 留白）、`DiceStageOverlay.tsx`、`TableVfxLayer.tsx`（多环透视冲击波/双弦暴击斩痕/彩蛋星芒法阵）与 `CinematicCutsceneOverlay.tsx`（Pentiment 式 3D 章节过场）。
+3. **6 大桌边互动小游戏、3 平面 3D 视差背景与 Foley 拟音（`games-and-vfx`）**：
+   - 升级 `TabletopMiniGameModal.tsx` 从 3 款扩充至 6 款：打磨黄铜拨针开锁、示波器调谐与 12 张金箔塔罗，新增 **秘法符文星阵**（3×3 黄铜导能阵 BFS 实时连通）、**酒馆吹牛骰盅**（3d6 vs AI 老板「老橡木」含 1 点百搭与连胜持久化）、**密文转轮破译**（同心双圈黄铜转轮 + 12 组剧本主题密语）。
+   - 升级 `DynamicStageBackdrop.tsx` 为远景原画 + 中景体积丁达尔光束/烟霭带 + 前景单画布分层虚化散景（严格 ≤ 44 粒子）的 3 平面 3D 视差舞台，并新增战斗暖烬、高预兆紫金光晕与发现/彩蛋金色绽放（`tavern:discovery-bloom` + `TimelinePane` `discovery` 边缘光晕联动）；`SceneStageBanner.tsx` 增加 3D 镜框高光且严守图钉 `≥ 3.5px` 间距；`sfx.ts` / `ambientAudio.ts` 新增骰盅摇晃、符文咔嗒、转轮棘轮、彩蛋竖琴音效及炉火噼啪与和声铺底（严格静音归零）。
+4. **单人防枯燥活态 AI 旅伴、28 枚彩蛋图鉴与多人合击面板（`solo-coop-engine`）**：
+   - 新增懒加载 `SoloCompanionDock.tsx`（11 世界专属旅伴 + 迪斯科式「直觉/理性/胆识」内心声音频道、4 大防枯燥按钮「搭档合击 / 篝火幕间 / 突发奇遇 / 彩蛋图鉴」、持久化 28 枚隐藏彩蛋图鉴与解锁竖琴+金光庆典、5 阶 Ironsworn 冒险誓约黄铜进度条）与 `CoopSynergyPanel.tsx`（5 枚全桌即时弹幕反应、一拍合击定向掩护卡、分头行动与双轨位置雷达、一键战术表决模板），并在 `PartyPollBar.tsx` 新增 3 套一键战术投票模板。
+   - 扩展 `apps/server/src/llm/mock.ts` 至全部 11 套独立世界叙事池（新增青瓷烟雨与云海方舟独立池），补充篝火闲聊、突发奇遇、搭档合击、6 大桌边小游戏成果与隐藏彩蛋的响应式离线演绎（严守仅读投影消息与战争迷雾零泄密），新增 `v40-solo-coop-eggs.test.ts`（6 项）。
+
+### 串行验收结果（2026-12-16）
+- **类型检查与全量测试**：`pnpm --filter @tavern/core build` + `pnpm typecheck` 零报错；`pnpm test` **276/276 通过**（Core 26 文件 142/142 + Server 26 文件 134/134，零跳测）。
+- **生产构建与包体安全**：`pnpm build` **0 Vite/Rollup 告警**；`dist/assets/index-*.js` = **330,402 字节**（`< 345,000`），`vendor-misc` = **26,006 字节**（`≤ 30,000`），`0` 新依赖，`0` `ZodError|_zod` 残留，`0` 私有暗门/暗灯字符串泄露（78 JS chunks 全扫通过）。
+- **300 局模拟**：5,158 条指令、2,700 次掷骰，崩溃 0、软锁 0、泄密 0、重复勋章 0、失败后无后续 0，骰面贴合率 **82.98%**，去重叙事 617 条。
+- **Edge 真实浏览器验收（12/12 全绿 + 实机截图目视复核）**：新增 `scripts/check-v40-masterpiece.mjs` 及全部 11 套既有 Edge 套件（`check-mobile`、`check-beginner-journey`、`check-v17-ui`、`check-v20-ui`、`check-v21-ui`、`check-ux-audit`、`check-v22-ui`、`check-orpheus-e2e`、`check-v24-maps-interactions`、`check-v25-visuals-and-maps`、`check-v30-aaa`）全部通过；暗黑正文对比度 `16.89:1`，欢迎大厅四视口 6 胶囊均保持 `8px` 留白，战图横幅热点间距 `≥ 3.5px`，控制台错误 / 4xx-5xx / 横向溢出均为 `0`。
+- **Windows 桌面端重建与隔离冒烟**：重建 `apps/desktop/src-tauri/target/release/tavern-chronicle.exe`（25,868,288 字节）与 `server.mjs`（6,928,531 字节），静态资源与 `apps/web/dist` 逐字节一致；`$env:TEMP` 隔离环境变量冒烟实测 `/`、`/api/health`、`/api/modules`（30 模组）、`/api/artwork-slots`（96 槽位）全返回 `200`，零触碰用户桌面存档目录。
+
+---
+
+## v4.1 全剧本分类体系与交互式六维难度雷达精雕（分支 `feat/v4.1-scenario-taxonomy-and-radar`，基线 `93ab7cf`）
+
+- **日期**：2026-12-16
+- **交付目标**：为全平台全部 31 个可玩世界（11 套官方精品本 + 20 套扩展模组）及任意自定义/导入模组构建结构化 6 大题材分类体系与纯 SVG 交互式六维难度雷达图，覆盖模组库、启程剧场大厅与局内左侧栏三大入口，兼顾暗黑暖烛/羊皮纸双主题高对比度、多端零溢出与零剧透承诺。
+
+### 核心改动清单
+1. **31 世界分类与六维雷达内核（`packages/core/src/modules/taxonomy.ts`）**：
+   - 新增 100% 零 Zod 浏览器安全模块 `taxonomy.ts`（同步导出至 `index.ts` 与 `browser.ts`）：定义 **6 大均衡题材分类**（`密室诡计·科幻深海` 6 本、`民俗志怪·民国哥特` 6 本、`都市怪谈·校园探案` 5 本、`魔导学院·蒸汽浮空` 5 本、`地城远征·热血史诗` 4 本、`童话轻奇幻·潜行妙趣` 5 本）、4 种基调、3 档时长与 3 档难度带。
+   - 手工精调全部 **31 个世界** 的六维难度雷达（`推理解谜 / 生存致死 / 精神压迫 / 战术博弈 / 交涉演绎 / 分支自由`，每维 1.0–5.0 分 + 零剧透逐维解说 + 适合人群 + 原型标签）；提供 `computeTierAdjustedRadar` 随「剧情沉浸 / 经典博弈 / 深渊硬核」三档实时偏移雷达轮廓（严守不改骰子概率），并提供自制/导入模组智能推断兜底与 `inferKnownModuleId` 战役标题映射。
+2. **古董星盘风交互式 SVG 雷达与深度对比档案（`apps/web`）**：
+   - 新增零依赖组件 `ScenarioRadarChart.tsx`（`micro` / `compact` / `full` 三规格）：支持古董浑天仪刻度外环、渐变发光填充、经典基准虚线对照、双剧本叠加对比轮廓、交互顶点高亮与 `prefers-reduced-motion` 降级；在 `index.css` 新增暗黑/羊皮纸双主题自适应 `--cat-*` 宝石/矿物色变量确保双主题清晰高对比。
+   - 新增 `ScenarioDossierModal.tsx`（经 `createPortal` 挂载至 `document.body` 彻底杜绝侧栏层叠遮罩）：提供三档难度实时变形预览、全 31 世界分组下拉**双剧本同屏雷达对比**、点击任一维度展开零剧透解说与对比差距、多结局/彩蛋速览，以及「以当前预览档位 3 秒开团」直达入口。
+3. **三端无缝融合与分包控体**：
+   - **模组库（`ModuleLibraryModal.tsx`）**：在保留既有全部规则/来源筛选胶囊基础上，新增 6 大分类实时计数条、3 档难度速筛与 5 种排序（含按难度、推理解谜、战术博弈排序）；教学本与全部 30 张剧本卡均嵌入实时联动迷你六维雷达（共 31 枚）+ 最高两维进度条 +「雷达档案」入口，并过滤重复规则标签。
+   - **启程大厅（`WelcomeHallModal.tsx`）**：零增高融入分类徽章与悬浮雷达直达按钮（四视口 6 枚快启胶囊余量均稳守 `8px`）。
+   - **局内左侧栏（`LeftSidebar.tsx`）**：在「剧情」页顶部新增可折叠「当前剧本分类与六维雷达」卡片，支持展开 184px 紧凑交互雷达或打开全屏双剧本对比档案。
+   - **Vite 分包（`apps/web/vite.config.ts`）**：独立拆分 `scenario-taxonomy` 懒加载分包（71.46 kB / gzip 29.20 kB），主入口 `index-*.js` 稳控于 `330.57 kB`（`< 345 kB`）。
+
+### 串行验收结果（2026-12-16）
+- **核心与服务端单测**：`pnpm --filter @tavern/core build` + `pnpm typecheck` 零报错；`pnpm test` **283/283 通过**（Core 27 文件 149/149 + Server 26 文件 134/134，新增 `v41-taxonomy-and-radar.test.ts` 7 项测试，零跳测）。
+- **包体与安全扫描**：`index-*.js` = **330,573 字节**（`< 345,000`），`vendor-misc` = **26,006 字节**（`≤ 30,000`），79 个 JS 分包 `0` Zod 残留、`0` Vite 告警。
+- **Edge 真实浏览器验收（13/13 全绿 + 6 张实机截屏目视复核）**：新增 `scripts/check-v41-taxonomy-radar.mjs` 与全部 12 套既有回归套件（`check-mobile`、`check-beginner-journey`、`check-v17-ui`、`check-v20-ui`、`check-v21-ui`、`check-ux-audit`、`check-v22-ui`、`check-orpheus-e2e`、`check-v24-maps-interactions`、`check-v25-visuals-and-maps`、`check-v30-aaa`、`check-v40-masterpiece`）全部通过，零控制台错误 / 零 404 / 零横向溢出；已逐张审查暗黑/羊皮纸/侧栏/模组卡片/390px 手机竖屏实机截屏。
+- **Windows 桌面端重建与隔离冒烟**：使用 `--features custom-protocol` 同步编译独立版 `apps/desktop/src-tauri/target/release/tavern-chronicle.exe`（25,891,328 字节）与 `resources/server/server.mjs`（6,974,612 字节）；临时目录隔离冒烟 `/`（200）、`/api/health`（true）、`/api/modules`（30）全部通过，零触碰用户 `AppData` 存档。
+
+---
+
+## v4.2 双 AI 原生旗舰剧场落地：《第十三件拍品：未寄出的晚宴》与《白昼溺亡于第四站台》（分支 `feat/v4.2-double-flagship-13th-lot-and-platform4`，基线 `43325b4`）
+
+- **日期**：2026-12-16
+- **交付目标**：依据 42 页双旗舰技术与架构规格书，在严守既有 10 官方模组 + 1 教学本 + 20 扩展模组零回归的前提下，通过独立「AI 专属交互旗舰剧场」子系统完整交付两部 AI 原生 CoC 7e 旗舰剧本的确定性核心引擎、双模型/离线服务端路由、SQLite 持久化会话表、零依赖 Web Audio 拟音与专属交互剧场 UI。
+
+### 核心改动清单
+1. **双旗舰规格文档（`docs/PRD_13th_lot.md`、`docs/PRD_platform4.md`）**：固化全状态机字段、拍品/地点/NPC 矩阵、AI 双轨 Prompt 隔离协议、难度容差表与 DoD 验收指标。
+2. **共享判定内核与双旗舰确定性引擎（`packages/core/src/flagships/`）**：
+   - `judge.ts`：CoC 7e D100 确定性裁决（大成功 / 极难 / 困难 / 普通 / 失败 / 大失败）、`evaluatePawnSecretQuality` 防敷衍灌水守卫、`parseJudgeJsonResponse` 容错解析、以及内置 6 维雷达与「🔴 硬性推荐 AI KP」标识的 `FLAGSHIP_THEATER_CATALOG`。
+   - `thirteenth-lot.ts`（`module_thirteenth_lot`）：3 轮 13 件拍品（`lot_01`–`lot_13`）、5 名多智能体 NPC（含海因里希前两轮保留 `≥5` 筹码策略与动态恐慌/破绽）、`computeNpcBid` 混合暗标/双雄明叫加价机制、走廊私聊点数（引导 4 / 标准 3 / 硬核 2）、`lot_08` 诚实沙漏与 `lot_04` 观剧双筒镜、拍桌质证击碎假面触发人设变调、暗金典当台（技能 `-20` / SAN `-1D6` / 复古打字机 `≥20` 字黑历史防敷衍典当，推进 `platterAwakening`）与 `lot_12` 火漆赎回、静默转录篡改引擎（阈值 `2/4/6` 篡改 `十二副银质餐具 → 十一副银质餐具` 等历史并由 `lot_07` 解锁红蓝 Diff）、第三幕镜像银盘 Boss 克隆玩家口癖与未赎回黑历史 + 3 重确定性结局。
+   - `platform-four.ts`（`module_platform_four`）：5 处灰烬口镇地点（零号泵房默认锁定）与 3 名关键 NPC（周晚在 `tideClock >= 3` 未救出时尸变、47 名矿工真名唤醒徐明）、三档显影分层状态机（`0–30 SURFACE_1998` / `31–70 OVERLAP_DUAL` / `71–100 DEEP_1968` + 闭气超时惩罚）、1998 表层总闸跨层供电开关（未合闸返回「无电力供应」，合闸后深层开启磁力保险柜解锁 1968 矿井图与 24 名矿工名录）、确定性双层蓝图对齐校验（顺时针旋转 `90°` 且锚点 `(420, 310)` 容差内解锁零号泵房）、不可逆记忆涂黑质押（`████████████` + 清洗滚动摘要 + 注入 `【真·记忆抹除协议】` 冷静否认抹除对象）、第一幕原话采集与 1968 磁带回声劫持 + 3 重确定性结局。
+3. **服务端路由、SQLite 持久化与双模型/离线适配（`apps/server`）**：
+   - `schema.ts` / `repository.ts` 新增增补表 `flagship_sessions`（零破坏旧库迁移），`flagshipRoutes.ts` 暴露 `/api/flagships`、`/api/flagships/:moduleId/sessions` 及两部旗舰的完整动作端点，支持已配置 LLM 双模型（Judge JSON + Scoped Narrator）与零 Key 离线高保真引擎无缝运行。
+4. **双旗舰交互剧场 UI、Web Audio 拟音与懒加载分包（`apps/web`）**：
+   - `flagshipAudio.ts`：零依赖 Web Audio 合成木槌落锤、碎瓷裂面、打字机机械键击、以及第四站台 50Hz 日光灯电流 / 滴水回声 / 60Hz 水下闷压 + SOS 铁管摩斯电码三层动态音景。
+   - `FlagshipTheaterHubModal.tsx`、`ThirteenthLotTheater.tsx`、`PlatformFourTheater.tsx` 接入顶栏与模组库第 5 标签页「AI 旗舰剧场」：`ThirteenthLotTheater` 提供维多利亚暗金界面、可拖拽/点选拍桌质证手牌栏、微震动与假面裂纹 SVG、暗金典当抽屉与留声机母带 Diff 视窗；`PlatformFourTheater` 通过根节点 `data-layer` 驱动表层无阴影惨白 (`box-shadow: none !important`)、叠影青红重影与黑水波浪、深层暗涌压迫与顶部猩红闭气倒计时条，并内置 `800×600` 可拖拽旋转工程蓝图工作台与记忆涂黑印章弹窗。
+   - `vite.config.ts` 将双旗舰剧场独立切分至懒加载 `flagship-theaters` 分包（269.24 kB / gzip 102.64 kB），主入口 `index-*.js` 进一步缩减至 **277.98 kB**（`< 345 kB`）。
+
+### 串行验收结果（2026-12-16）
+- **类型检查与全量测试**：`pnpm --filter @tavern/core build` + `pnpm typecheck` 零报错；`pnpm test` **295/295 通过**（Core 28 文件 159/159 + Server 27 文件 136/136，新增 `v42-flagships.test.ts` 10 项核心 DoD 测试与 `v42-flagships.integration.test.ts` 2 项全链路 HTTP/SQLite 集成测试，零跳测）。
+- **包体与安全扫描**：`pnpm build` **0 Vite/Rollup 告警**；`index-*.js` = **277.98 kB**（gzip 86.34 kB），`vendor-misc` = **26.01 kB**（`≤ 30 kB`），0 新增 npm 依赖，全部分包 `0` `ZodError|_zod` 残留。
+- **Edge 真实浏览器验收（6/6 全绿 + 4 张双旗舰实机截屏目视复核）**：新增 `scripts/check-v42-double-flagship.mjs` 全自动走通双旗舰全部 DoD（灌水拒绝、静默篡改、走廊恐慌、盲拍得标、拍桌碎面；1998 表层零阴影、55 叠影、85 深层闭气 HUD、跨层总闸供电锁、1968 磁带原话劫持、双层蓝图 90° 解锁零号泵房、记忆涂黑冷静否认与 390×844 零溢出），叠加 5 套既有回归套件（`check-v41-taxonomy-radar`、`check-v40-masterpiece`、`check-mobile`、`check-beginner-journey`、`check-v21-ui`）6/6 零报错零溢出通过。
+- **Windows 桌面端重建与隔离冒烟**：`pnpm bundle:sidecar` + `cargo build --release --features custom-protocol` 生成独立版 `apps/desktop/src-tauri/target/release/tavern-chronicle.exe`（24.73 MB）与配套 `resources`；临时目录隔离冒烟实测 `/`（200）、`/api/health`（200）、`/api/modules`（30）、`/api/flagships`（2 部旗舰剧场）全绿，零触碰用户 `AppData` 存档。

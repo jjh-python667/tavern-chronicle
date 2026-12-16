@@ -2,6 +2,34 @@
 
 :root,
 html[data-theme="dark"] {
+  --bg-app: #130d09;
+  --bg-panel: #1b140e;
+  --bg-elevated: #261c14;
+  --bg-input: #16100b;
+  --border: #3c2d20;
+  --border-strong: #5a4430;
+  --text-main: #f7efe2;
+  --text-muted: #c2ae95;
+  --accent: #eab354;
+  --accent-fg: #1b1208;
+  --accent-soft: rgba(234, 179, 84, 0.17);
+  --success: #52d681;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --info: #7ab8f5;
+  --scene-accent: #eab354;
+  --scene-glow: rgba(234, 179, 84, 0.26);
+  --scene-tint: rgba(48, 28, 12, 0.30);
+  --cat-locked-room: #38bdf8;
+  --cat-folk-retro: #2dd4bf;
+  --cat-urban-campus: #fb7185;
+  --cat-arcane-steampunk: #a78bfa;
+  --cat-dungeon-epic: #f59e0b;
+  --cat-cozy-heist: #34d399;
+  --radar-compare: #f472b6;
+}
+
+html[data-theme="dark"][data-dark-tone="obsidian"] {
   --bg-app: #0c0e13;
   --bg-panel: #12151c;
   --bg-elevated: #191d26;
@@ -13,34 +41,37 @@ html[data-theme="dark"] {
   --accent: #e2ab53;
   --accent-fg: #15110a;
   --accent-soft: rgba(226, 171, 83, 0.14);
-  --success: #4ade80;
-  --warning: #fbbf24;
-  --danger: #f87171;
-  --info: #60a5fa;
   --scene-accent: #e2ab53;
   --scene-glow: rgba(226, 171, 83, 0.20);
   --scene-tint: rgba(16, 20, 30, 0.24);
 }
 
 html[data-theme="light"] {
-  --bg-app: #f6f3ec;
-  --bg-panel: #ffffff;
-  --bg-elevated: #efeae0;
-  --bg-input: #ffffff;
-  --border: #ddd5c5;
-  --border-strong: #c2b69e;
-  --text-main: #1f1c18;
-  --text-muted: #685e52;
-  --accent: #9f671e;
+  --bg-app: #f7f1e4;
+  --bg-panel: #fdfaf3;
+  --bg-elevated: #efe6d4;
+  --bg-input: #fffdf8;
+  --border: #dcd0b8;
+  --border-strong: #bfa989;
+  --text-main: #221a12;
+  --text-muted: #665848;
+  --accent: #9c5f18;
   --accent-fg: #fffaf2;
-  --accent-soft: rgba(159, 103, 30, 0.12);
+  --accent-soft: rgba(156, 95, 24, 0.13);
   --success: #15803d;
   --warning: #b45309;
   --danger: #b91c1c;
   --info: #1d4ed8;
-  --scene-accent: #9f671e;
-  --scene-glow: rgba(159, 103, 30, 0.14);
-  --scene-tint: rgba(180, 122, 46, 0.08);
+  --scene-accent: #9c5f18;
+  --scene-glow: rgba(156, 95, 24, 0.16);
+  --scene-tint: rgba(186, 124, 46, 0.10);
+  --cat-locked-room: #0369a1;
+  --cat-folk-retro: #0f766e;
+  --cat-urban-campus: #be123c;
+  --cat-arcane-steampunk: #6d28d9;
+  --cat-dungeon-epic: #b45309;
+  --cat-cozy-heist: #047857;
+  --radar-compare: #be185d;
 }
 
 html,
@@ -403,8 +434,8 @@ button:disabled { cursor: not-allowed; opacity: .48; }
   100% { transform: scaleY(1); opacity: 1; }
 }
 @keyframes cutsceneCardIn {
-  0% { opacity: 0; transform: translateY(10px) scale(0.97); letter-spacing: 0.16em; }
-  100% { opacity: 1; transform: translateY(0) scale(1); letter-spacing: 0.04em; }
+  0% { opacity: 0; transform: translateY(12px) translateZ(-28px) rotateX(10deg) scale(0.96); letter-spacing: 0.16em; }
+  100% { opacity: 1; transform: translateY(0) translateZ(0) rotateX(0deg) scale(1); letter-spacing: 0.04em; }
 }
 @keyframes cutsceneLineExpand {
   0% { transform: scaleX(0); opacity: 0; }
@@ -598,7 +629,7 @@ form:not(:focus-within) > .command-menu { display: none; }
   .desk-loading { grid-template-columns: 1fr 2.5fr 1fr; }
   .desk-loading > div:not(:nth-child(2)) { display: block; }
 }
-.desk-overlay { background: rgb(7 10 16 / .62); backdrop-filter: blur(7px); }
+.desk-overlay { background: rgb(18 11 6 / .70); backdrop-filter: blur(8px); }
 .desk-overlay > div { max-height: min(92dvh, calc(var(--app-vvh,100dvh) - 1.5rem)); }
 .desk-overlay > div > :first-child { position: sticky; top: 0; z-index: 2; flex-shrink: 0; }
 .desk-actions { position: sticky; bottom: -1.25rem; padding-block: .8rem; background: var(--bg-panel); z-index: 2; }
@@ -609,6 +640,9 @@ form:not(:focus-within) > .command-menu { display: none; }
   .desk-overlay > div > :first-child { background-color: var(--bg-panel); }
   .desk-overlay > div > .overflow-y-auto { flex: none; overflow: visible; }
 }
+@media (max-height: 520px) {
+  .micro-branch-strip { display: none; }
+}
 @keyframes noticeFade { 0%,100% { opacity: 0; } 9%,88% { opacity: 1; } }
 @keyframes deskGlimmer { to { opacity: .45; } }
 @media (prefers-reduced-motion: no-preference) {
@@ -618,7 +652,7 @@ form:not(:focus-within) > .command-menu { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion-override="1"]) :is(.choice-card-lift, .desk-overlay *, .epic-bg-ken-burns, .epic-banner-ken-burns, .epic-aurora-drift, .epic-lighthouse-beam, .epic-light-sweep, .epic-mist-drift, .epic-storm-flash, .epic-tube-flicker, .stage-low-san-vignette, .stage-edge-halo-critical, .stage-edge-halo-fumble, .stage-edge-halo-madness, .stage-signal-tear, .portrait-swap-in, .clue-expand-in, .stage-crossfade-out,
-  .intro-ring-cw, .intro-ring-ccw, .intro-halo-bloom, .intro-shockwave, .intro-emblem-pop, .intro-eyebrow-in, .intro-rule-expand, .intro-title-reveal, .intro-motto-in, .intro-badges-in, .intro-progress-fill, .intro-light-sweep) { transition: none !important; animation: none !important; }
+  .intro-ring-cw, .intro-ring-ccw, .intro-halo-bloom, .intro-shockwave, .intro-emblem-pop, .intro-eyebrow-in, .intro-rule-expand, .intro-title-reveal, .intro-motto-in, .intro-badges-in, .intro-progress-fill, .intro-light-sweep, .intro-sun-rays, .stage-hearth-glow) { transition: none !important; animation: none !important; }
   html:not([data-motion-override="1"]) .choice-card-lift:hover { transform: none; }
 }
 html[data-motion-quality="static"] :is(.choice-card-lift, .epic-bg-ken-burns, .epic-banner-ken-burns, .epic-aurora-drift, .epic-lighthouse-beam, .epic-light-sweep, .epic-mist-drift, .epic-storm-flash, .epic-tube-flicker, .stage-low-san-vignette, .stage-edge-halo-critical, .stage-edge-halo-fumble, .stage-edge-halo-madness, .stage-signal-tear, .portrait-swap-in, .clue-expand-in, .stage-crossfade-out) {
@@ -826,8 +860,8 @@ html[data-motion-quality="static"] :is(.choice-card-lift, .epic-bg-ken-burns, .e
   100% { opacity: 1; transform: scaleX(1); }
 }
 @keyframes introTitleReveal {
-  0% { opacity: 0; transform: translateY(14px) scale(0.95); letter-spacing: 0.32em; }
-  100% { opacity: 1; transform: translateY(0) scale(1); letter-spacing: 0.14em; }
+  0% { opacity: 0; transform: translateY(14px) rotateX(12deg) scale(0.95); letter-spacing: 0.32em; }
+  100% { opacity: 1; transform: translateY(0) rotateX(0deg) scale(1); letter-spacing: 0.14em; }
 }
 @keyframes introProgressFill {
   0% { transform: scaleX(0); }
@@ -880,7 +914,105 @@ html[data-motion-quality="static"] :is(.choice-card-lift, .epic-bg-ken-burns, .e
   will-change: transform;
 }
 .intro-light-sweep {
-  background: linear-gradient(90deg, transparent, rgba(255, 240, 200, 0.28), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 232, 176, 0.34), transparent);
   animation: introLightSweep 3.2s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both;
   will-change: transform, opacity;
+}
+
+/* v3.0 AAA Warm Hearth Volumetric Rays, Brass Card Flip & Live AI Choice Shimmer */
+@keyframes introSunRays {
+  0% { transform: rotate(0deg) scale(1); opacity: 0.34; }
+  50% { transform: rotate(18deg) scale(1.06); opacity: 0.56; }
+  100% { transform: rotate(36deg) scale(1); opacity: 0.34; }
+}
+.intro-sun-rays {
+  animation: introSunRays 18s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+@keyframes stageHearthBreath {
+  0%, 100% { opacity: 0.52; transform: scale(1); }
+  50% { opacity: 0.84; transform: scale(1.04); }
+}
+.stage-hearth-glow {
+  animation: stageHearthBreath 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.brass-card-scene { perspective: 1000px; }
+.brass-card-inner {
+  transform-style: preserve-3d;
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.brass-card-inner[data-flipped="true"] { transform: rotateY(180deg); }
+.brass-card-face { backface-visibility: hidden; }
+.brass-card-back { transform: rotateY(180deg); }
+.ai-choice-card {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 26%, transparent), 0 4px 16px rgba(0, 0, 0, 0.16);
+}
+html[data-motion-quality="static"] :is(.intro-sun-rays, .stage-hearth-glow) {
+  animation: none !important;
+}
+
+/* v4.2 Double Flagship: 13th Lot Micro-Shake & Platform 4 3-Tier Diegetic Exposure Pipeline */
+@keyframes flagshipMicroShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-5px, 2px, 0); }
+  40% { transform: translate3d(5px, -3px, 0); }
+  60% { transform: translate3d(-4px, -2px, 0); }
+  80% { transform: translate3d(3px, 2px, 0); }
+}
+.flagship-shake {
+  animation: flagshipMicroShake 0.38s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* Platform 4 Layer 1 (0-30): SURFACE_1998 — stark shadowless daylight */
+[data-flagship-theater="module_platform_four"][data-layer="SURFACE_1998"] {
+  background-color: #EAECEF;
+  color: #161C24;
+}
+[data-flagship-theater="module_platform_four"][data-layer="SURFACE_1998"],
+[data-flagship-theater="module_platform_four"][data-layer="SURFACE_1998"] * {
+  box-shadow: none !important;
+}
+
+/* Platform 4 Layer 2 (31-70): OVERLAP_DUAL — cyan/red chromatic aberration + black water wave */
+[data-flagship-theater="module_platform_four"][data-layer="OVERLAP_DUAL"] {
+  background: linear-gradient(180deg, #1b2530 0%, #0e1821 72%, #070d12 100%);
+  color: #e6f0f7;
+}
+[data-flagship-theater="module_platform_four"][data-layer="OVERLAP_DUAL"] .p4-bubble {
+  text-shadow: -1px 0 rgba(0, 255, 255, 0.35), 1px 0 rgba(255, 0, 60, 0.35);
+}
+
+/* Platform 4 Layer 3 (71-100): DEEP_1968 — abyssal underwater refraction & heavy vignette */
+[data-flagship-theater="module_platform_four"][data-layer="DEEP_1968"] {
+  background: radial-gradient(ellipse 75% 65% at 50% 42%, #0d2230 0%, #07131A 68%, #02080c 100%);
+  color: #d8eef7;
+}
+[data-flagship-theater="module_platform_four"][data-layer="DEEP_1968"]::after {
+  content: '';
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  box-shadow: inset 0 0 110px rgba(0, 0, 0, 0.85), inset 0 0 28px rgba(14, 165, 233, 0.22);
+}
+
+@keyframes p4WaveDrift {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.p4-water-wave {
+  animation: p4WaveDrift 9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flagship-shake,
+  .p4-water-wave {
+    animation: none !important;
+  }
+}
+
+[data-intro-still="true"], [data-intro-still="true"] *,
+[data-motion-quality="static"], [data-motion-quality="static"] * {
+  animation: none !important;
+  transition: none !important;
 }

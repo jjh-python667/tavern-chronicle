@@ -1,6 +1,7 @@
+import { Plate } from './Plate';
 import { toast } from '../components/Feedback';
 import { safeLocalGet, safeLocalSet } from '../utils/safeStorage';
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   BookMarked,
   Bot,
@@ -13,6 +14,7 @@ import {
   Lock,
   Minus,
   Plus,
+  Radar,
   ScrollText,
   Send,
   Sparkles,
@@ -22,13 +24,23 @@ import {
   Users,
   X
 } from 'lucide-react';
-import { PLAY_STYLE_LIST, getPlayStyleMeta } from '@tavern/core/browser';
+import {
+  PLAY_STYLE_LIST,
+  getPlayStyleMeta,
+  inferKnownModuleId,
+  resolveScenarioTaxonomy,
+  type RadarAxisKey
+} from '@tavern/core/browser';
 import { ClockDial } from './ClockDial';
 import { AvatarBadge } from './AvatarBadge';
+import { ScenarioDossierModal } from './ScenarioDossierModal';
+import { ScenarioRadarChart, categoryAccentCssVar, categoryBadgeStyle } from './ScenarioRadarChart';
 import { useAppStore } from '../store/useAppStore';
 import type { CampaignPlayStyle, HandoutRecord } from '../types/api';
 
 const MetaNarrativeDrawerSection = lazy(() => import('./MetaNarrativeDrawerSection'));
+const SoloCompanionDock = lazy(() => import('./SoloCompanionDock'));
+const CoopSynergyPanel = lazy(() => import('./CoopSynergyPanel'));
 
 export type LeftSidebarTab = 'clues' | 'lore' | 'plot' | 'memory';
 
@@ -48,6 +60,8 @@ export function LeftSidebar({
     clueBoardRequested, auditRequested,
     viewMode,
     seatSession,
+    onlineMembers,
+    pendingAssists,
     toggleLore,
     addLore,
     deleteLore,
@@ -84,6 +98,31 @@ export function LeftSidebar({
   const [pickedClues, setPickedClues] = useState<string[]>([]);
   const [deductionGuess, setDeductionGuess] = useState('');
   const [openNpcId, setOpenNpcId] = useState<string | null>(null);
+  const [radarCardOpen, setRadarCardOpen] = useState(false);
+  const [radarActiveAxis, setRadarActiveAxis] = useState<RadarAxisKey>('deduction');
+  const [dossierOpen, setDossierOpen] = useState(false);
+
+  const activeScenarioTaxonomy = useMemo(() => {
+    if (!campaignState) return null;
+    const matchedId = inferKnownModuleId(campaignState.campaign.name) ?? campaignState.campaign.id;
+    const tierSource =
+      campaignState.campaign.deductionDifficulty === 'abyss_hardcore'
+        ? 'hardcore'
+        : campaignState.campaign.deductionDifficulty === 'story_immersion'
+          ? 'story'
+          : (campaignState.campaign.playStyle ?? 'classic');
+    return resolveScenarioTaxonomy(
+      {
+        id: matchedId,
+        title: campaignState.campaign.name,
+        rulesetPackId: campaignState.campaign.rulesetPackId,
+        cluesCount: campaignState.projectedState.discoveredClues.length,
+        locationsCount: Math.max(3, campaignState.loreEntries.length),
+        clocksCount: campaignState.projectedState.clocks?.length ?? 2
+      },
+      tierSource
+    );
+  }, [campaignState]);
 
   useEffect(() => {
     if (!lightboxHandout) return;
@@ -446,6 +485,7 @@ export function LeftSidebar({
                           )}
                         </div>
                         <div className="text-[var(--text-muted)] leading-relaxed">{c.summary}</div>
+                        <Plate clueId={c.id}/>
                         {note && !editing && (
                           <div className="rounded border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] text-[var(--text-main)] leading-relaxed">
                             <span className="font-semibold">推理便签：</span>
@@ -627,6 +667,74 @@ export function LeftSidebar({
         )}
 
         {activeTab === 'plot' && <div className="space-y-5">
+          {activeScenarioTaxonomy && (
+            <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/85 p-2.5 text-xs space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRadarCardOpen((prev) => !prev)}
+                  aria-expanded={radarCardOpen}
+                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left cursor-pointer"
+                >
+                  {radarCardOpen ? (
+                    <ChevronDown className="size-3.5 shrink-0 text-[var(--text-muted)]" />
+                  ) : (
+                    <ChevronRight className="size-3.5 shrink-0 text-[var(--text-muted)]" />
+                  )}
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold truncate"
+                    style={categoryBadgeStyle(activeScenarioTaxonomy.category.id)}
+                  >
+                    {activeScenarioTaxonomy.category.badge} {activeScenarioTaxonomy.category.shortLabel}
+                  </span>
+                  <span className="font-mono text-[10.5px] text-[var(--warning)] shrink-0">
+                    {'★'.repeat(activeScenarioTaxonomy.effectiveStarRating)}
+                    {'☆'.repeat(5 - activeScenarioTaxonomy.effectiveStarRating)}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDossierOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-panel)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+                  title="打开完整剧本六维难度雷达与对比档案"
+                >
+                  <Radar className="size-3" />
+                  <span>雷达</span>
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[10.5px] text-[var(--text-muted)] px-0.5">
+                <span className="truncate">{activeScenarioTaxonomy.archetypeLabel}</span>
+                <span className="font-mono text-[var(--text-main)]">
+                  挑战 {activeScenarioTaxonomy.compositeChallenge.toFixed(1)}/5
+                </span>
+              </div>
+              {radarCardOpen && (
+                <div className="space-y-2 border-t border-[var(--border)]/60 pt-2">
+                  <div className="flex justify-center">
+                    <ScenarioRadarChart
+                      scores={activeScenarioTaxonomy.adjustedRadar}
+                      baselineScores={
+                        activeScenarioTaxonomy.activeTier !== 'classic'
+                          ? activeScenarioTaxonomy.baseRadar
+                          : undefined
+                      }
+                      accentColor={categoryAccentCssVar(activeScenarioTaxonomy.category.id)}
+                      variant="compact"
+                      activeAxis={radarActiveAxis}
+                      onSelectAxis={setRadarActiveAxis}
+                      title={`${activeScenarioTaxonomy.title}六维难度雷达`}
+                    />
+                  </div>
+                  <p className="rounded-lg border border-[var(--border)]/70 bg-[var(--bg-panel)] px-2 py-1.5 text-[10.5px] leading-relaxed text-[var(--text-muted)]">
+                    <strong className="text-[var(--text-main)]">
+                      {activeScenarioTaxonomy.adjustedRadar[radarActiveAxis].toFixed(1)}/5：
+                    </strong>
+                    {activeScenarioTaxonomy.axisNotes[radarActiveAxis]}
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
           {!hasPlot && <p className="text-xs text-[var(--text-muted)]">剧情尚未展开。和场景里的人聊聊，留意新的关系和倒计时。</p>}
           {clocks.length > 0 && <section className="space-y-2">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
@@ -810,6 +918,16 @@ export function LeftSidebar({
             )}
           </div>
         )}
+
+        {/* v4.0 Solo Companion, Easter Egg Codex & Co-Op Synergy Docks (lazy-loaded) */}
+        <div className="pt-2 border-t border-[var(--border)]/70 space-y-2.5">
+          <Suspense fallback={null}>
+            <SoloCompanionDock defaultOpen />
+          </Suspense>
+          <Suspense fallback={null}>
+            <CoopSynergyPanel defaultOpen={onlineMembers.length > 1 || pendingAssists.length > 0} />
+          </Suspense>
+        </div>
       </div>
 
       {lightboxHandout && (
@@ -887,8 +1005,8 @@ export function LeftSidebar({
               {projectedState.discoveredClues.filter(c => !c.visibleSeatId).map((clue) => {
                 const selected = pickedClues.includes(clue.id);
                 return (
+                  <div key={clue.id}>
                   <button
-                    key={clue.id}
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setPickedClues((prev) => selected ? prev.filter((id) => id !== clue.id) : prev.length >= 3 ? prev : [...prev, clue.id])}
@@ -897,6 +1015,7 @@ export function LeftSidebar({
                     <span className="font-semibold">{clue.title}</span>
                     <span className="mt-0.5 block text-[var(--text-muted)]">{clue.summary}</span>
                   </button>
+                  <Plate clueId={clue.id}/></div>
                 );
               })}
             </div>
@@ -931,6 +1050,18 @@ export function LeftSidebar({
             </div>
           </div>
         </div>
+      )}
+      {dossierOpen && activeScenarioTaxonomy && (
+        <ScenarioDossierModal
+          open
+          scenario={{
+            id: activeScenarioTaxonomy.moduleId,
+            title: activeScenarioTaxonomy.title,
+            rulesetPackId: campaignState.campaign.rulesetPackId
+          }}
+          initialTier={activeScenarioTaxonomy.activeTier}
+          onClose={() => setDossierOpen(false)}
+        />
       )}
     </aside>
   );

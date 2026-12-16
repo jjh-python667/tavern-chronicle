@@ -5,7 +5,7 @@ export const CampaignPlayStyleSchema = z.enum(['story', 'classic', 'roguelike', 
 export const DeductionDifficultySchema = z.enum(['story_immersion', 'classic_mystery', 'abyss_hardcore']);
 export const CheckDifficultySchema = z.enum(['regular', 'hard', 'extreme']);
 export const MAP_ACTIONS = [
-  'SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN', 'MOVE_MAP_TOKEN', 'REMOVE_MAP_TOKEN', 'UPDATE_MAP_FOG', 'TOGGLE_MAP_DOOR'
+  'SET_TACTICAL_MAP', 'UPSERT_MAP_TOKEN', 'MOVE_MAP_TOKEN', 'REMOVE_MAP_TOKEN', 'UPDATE_MAP_FOG', 'TOGGLE_MAP_DOOR', 'TOGGLE_MAP_LIGHT'
 ] as const;
 
 const mapId = z.string().regex(/^[A-Za-z0-9_-]{1,96}$/);
@@ -43,9 +43,16 @@ export const MapWallSchema = z.object({
 }).strict();
 export const MapLightSchema = point.extend({
   id: mapId,
+  enabled: z.boolean().optional(),
+  locked: z.boolean().optional(),
+  secret: z.boolean().optional(),
+  label: z.string().trim().min(1).max(64).optional(),
   range: z.number().min(8).max(4096),
   color: mapColor.optional(),
   intensity: z.number().min(0.1).max(2).optional()
+});
+export const ToggleMapLightPayloadSchema = MapLightSchema.pick({
+  id: true, enabled: true, locked: true, secret: true, label: true
 });
 export const MapDoorSchema = z.object({
   id: mapId,

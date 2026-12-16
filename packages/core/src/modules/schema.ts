@@ -62,6 +62,7 @@ export const ModuleLocationSchema = z.object({
 });
 
 export const ModuleClueSchema = z.object({
+  handoutTemplate: z.enum(['telegram','pawn','punch','chart','lab','will','stars','crt','opera']).optional(),
   id: z.string().min(1),
   title: z.string().min(1),
   summary: z.string(),

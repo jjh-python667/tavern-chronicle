@@ -259,6 +259,7 @@ export function OnboardingGuideModal({
                 )}
               </div>
 
+              <p className="text-sm leading-6">联机时只需房主配置一次模型和 API Key，也可以用本机 Ollama。同学用手机或电脑浏览器扫码或打开房间链接即可加入，无需安装或填写密钥。访客读取或修改房主密钥的请求会收到 403。真人 KP 模式默认不调用模型，主动使用 AI 副手时才会发起调用。</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 space-y-2">
                   <div className="font-semibold text-sm text-[var(--text-main)]">

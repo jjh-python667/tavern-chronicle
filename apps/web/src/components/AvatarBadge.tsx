@@ -1,3 +1,5 @@
+import { useAppStore } from '../store/useAppStore';
+import { Plate } from './Plate';
 import { useEffect, useState } from 'react';
 import { resolvePortraitArtwork } from '../utils/artworkManifest';
 
@@ -34,7 +36,8 @@ export function AvatarBadge({
   const [bg, fg, border] = isEnemy
     ? ['#3d1818', '#f87171', '#991b1b']
     : PALETTE[hashName(clean) % PALETTE.length];
-  const staticPortrait = !isEnemy ? resolvePortraitArtwork(clean) : null;
+  const ship = useAppStore(s => clean === '沈砚' && /俄耳甫斯/.test(s.campaignState?.campaign.name ?? ''));
+  const staticPortrait = !isEnemy && !ship ? resolvePortraitArtwork(clean) : null;
   const [portraitStage, setPortraitStage] = useState<'webp' | 'jpg' | 'failed'>('webp');
 
   useEffect(() => {
@@ -78,7 +81,7 @@ export function AvatarBadge({
     );
   }
 
-  return (
+  const fallback = (
     <span
       aria-hidden="true"
       className={`${dims} rounded-full inline-flex items-center justify-center font-bold shrink-0 select-none shadow-xs ring-1 ring-inset ring-white/15`}
@@ -89,7 +92,9 @@ export function AvatarBadge({
       }}
       title={clean}
     >
-      {isEnemy ? '☠' : initials}
+      {initials}
     </span>
   );
+  return <Plate name={clean} family={isEnemy ? 'bestiary' : undefined} fallback={fallback}
+    className={dims + ' rounded-full object-cover ring-1 ring-amber-600/50'}/>;
 }

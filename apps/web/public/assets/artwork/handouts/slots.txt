@@ -1,0 +1,9 @@
+telegram.webp telegram.jpg 泛黄电报纸
+pawn.webp pawn.jpg 死当契
+punch.webp punch.jpg 机械校验卡
+chart.webp chart.jpg 浸水航海图
+lab.webp lab.jpg 实验记录
+will.webp will.jpg 火漆遗嘱
+stars.webp stars.jpg 星象羊皮卷
+crt.webp crt.jpg 绿屏终端
+opera.webp opera.jpg 古镇戏单

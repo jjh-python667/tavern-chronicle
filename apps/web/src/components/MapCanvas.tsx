@@ -1,3 +1,6 @@
+import { MonsterSeal } from '../art/Plate';
+import type { RoomZone } from '../utils/battleZones';
+import { area, rangeText, type Shape } from '../utils/range';
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
 import type { MapDoor, MapPoint, MapToken, MapWall, TacticalMapState, WorldState } from '@tavern/core';
 import { Minus, Plus, Scan, X } from 'lucide-react';
@@ -111,7 +114,7 @@ export function MapCanvas({
   onFillHotspotDraft,
   readOnly = false,
   displayCode,
-  externalPing
+  shape = '直线测距', origin, zones = [], focusZone, externalPing
 }: {
   campaignId: string;
   branchId: string;
@@ -136,6 +139,10 @@ export function MapCanvas({
   onFillHotspotDraft?: (draft: string) => void;
   readOnly?: boolean;
   displayCode?: string;
+  shape?: Shape;
+  origin?: MapToken;
+  zones?: RoomZone[];
+  focusZone?: RoomZone;
   externalPing?: ExternalMapPing | null;
 }) {
   const svg = useRef<SVGSVGElement>(null);
@@ -150,8 +157,13 @@ export function MapCanvas({
   const [measure, setMeasure] = useState<MapPoint[]>([]);
   const [vertices, setVertices] = useState<MapPoint[]>([]);
   const [activeHotspotId, setActiveHotspotId] = useState<string | null>(null);
+  const [doorId, setDoorId] = useState<string>();
+  const door = doors.find(d => d.id === doorId);
+  const [flash, setFlash] = useState(false);
+  const anchor = origin ?? board.tokens.find(t => t.id === selected) ?? board.tokens.find(t => actorId && t.actorId === actorId) ?? board.tokens.find(t => t.kind === 'pc');
   const [activeDoorNotice, setActiveDoorNotice] = useState<string | null>(null);
   const pointers = useRef(new Map<number, MapPoint>());
+  const suppressTap = useRef(false);
   const pinch = useRef<{ center: MapPoint; span: number; camera: Camera } | null>(null);
   const { mapCommand, pingMap, mapPing, isStreaming, mapBusy } = useAppStore();
   const [pulse, setPulse] = useState<ExternalMapPing | null>(null);
@@ -237,6 +249,31 @@ export function MapCanvas({
   }, [width, height]);
 
   useEffect(() => {
+    if (!focusZone || !svg.current) return;
+    const bounds = focusZone.bounds;
+    const el = svg.current;
+    let frame = 0;
+    setFlash(true);
+    el.scrollIntoView({ block: 'nearest' });
+    const timer = window.setTimeout(() => setFlash(false), 2300);
+    frame = requestAnimationFrame(() => {
+      const { width, height } = el.getBoundingClientRect();
+      const scale = Math.min(width / bounds.width, height / bounds.height) * 0.88;
+      const x = width / 2 - (bounds.x + bounds.width / 2) * scale;
+      const y = height / 2 - (bounds.y + bounds.height / 2) * scale;
+      const start = performance.now();
+      const from = camera.scale === 1 ? fitted() : camera;
+      function step(now: number) {
+        const f = 1 - Math.pow(1 - Math.min(1, (now - start) / 400), 3);
+        setCamera({ x: from.x + (x - from.x) * f, y: from.y + (y - from.y) * f, scale: from.scale + (scale - from.scale) * f });
+        if (f < 1) frame = requestAnimationFrame(step);
+      }
+      frame = requestAnimationFrame(step);
+    });
+    return () => { clearTimeout(timer); cancelAnimationFrame(frame); };
+  }, [focusZone, branchId]);
+
+  useEffect(() => {
     setPresetFallback(false);
     setImage('');
     if (!assetId) return;
@@ -271,9 +308,16 @@ export function MapCanvas({
 
   useEffect(() => {
     setMeasure([]);
+    setDoorId(undefined);
     setGesture(undefined);
     setVertices([]);
-  }, [tool, polygon]);
+  }, [tool, polygon, origin?.id]);
+
+  const lastLights = useRef(lights);
+  useEffect(() => {
+    if (lights.some(l => lastLights.current.some(old => old.id === l.id && (old.enabled === false) !== (l.enabled === false)))) playUiSoftTapSfx();
+    lastLights.current = lights;
+  }, [lights]);
 
   useEffect(() => {
     setActiveHotspotId(null);
@@ -297,24 +341,26 @@ export function MapCanvas({
 
   // Precompute 2D raycast visibility polygons for PC tokens and static light sources
   const visionData = useMemo(() => {
-    if (!dynamicVision) return null;
+    if (!dynamicVision && !lights.length) return null;
     const visionRange = Math.max(grid.size * 6, 384);
     const pcPolys: MapPoint[][] = [];
     for (const t of board.tokens) {
-      if (t.kind === 'pc' && !t.hidden) {
+      if (dynamicVision && t.kind === 'pc' && !t.hidden) {
         pcPolys.push(computeVisibilityPolygon({ x: t.x, y: t.y }, visionRange, effectiveOccluderWalls, width, height));
       }
     }
-    const lightPolys = lights.map((lt) => ({
+    const lightPolys = lights.filter(l => l.enabled !== false && (gm || !l.secret)).map((lt) => ({
       light: lt,
       poly: computeVisibilityPolygon({ x: lt.x, y: lt.y }, lt.range, effectiveOccluderWalls, width, height)
     }));
     return { pcPolys, lightPolys };
-  }, [dynamicVision, board.tokens, effectiveOccluderWalls, lights, grid.size, width, height]);
+  }, [gm, dynamicVision, board.tokens, effectiveOccluderWalls, lights, grid.size, width, height]);
 
   function handleDoorInteract(door: MapDoor) {
     if (readOnly || mapBusy || isStreaming || !onToggleDoor) return;
     setActiveHotspotId(null);
+    setDoorId(door.id);
+    if (gm && (door.secret || door.locked)) { setActiveDoorNotice(null); return; }
     if (!gm && door.locked) {
       playDoorSfx('locked');
       setActiveDoorNotice(`「${door.label ?? '门扇'}」已上锁，需先寻找钥匙/撬锁或由房主解锁`);
@@ -328,7 +374,8 @@ export function MapCanvas({
 
   function down(e: PointerEvent<SVGSVGElement>) {
     if (e.button !== 0 && e.button !== 1) return;
-    const marker = !readOnly && (e.target as Element).closest('[data-door],[data-hotspot]');
+    if (!pointers.current.size) suppressTap.current = false;
+    const marker = !readOnly && (e.target as Element).closest('[data-door],[data-hotspot],[data-switch]');
     if (marker && e.pointerType !== 'touch') return;
     const el = e.currentTarget;
     el.focus({ preventScroll: true });
@@ -336,6 +383,7 @@ export function MapCanvas({
     const tokenId = (e.target as Element).closest('[data-token]')?.getAttribute('data-token');
     pointers.current.set(e.pointerId, pos);
     if (pointers.current.size > 1) {
+      suppressTap.current = true;
       // A second contact turns a pending marker tap into a canvas gesture.
       for (const id of pointers.current.keys()) el.setPointerCapture(id);
       const [a, b] = pointers.current.values();
@@ -344,6 +392,8 @@ export function MapCanvas({
       return;
     }
     if (marker) return;
+    setDoorId(undefined);
+    setActiveDoorNotice(null);
     el.setPointerCapture(e.pointerId);
     const start = toWorld(pos);
     const effectiveMode: Tool = readOnly
@@ -443,7 +493,7 @@ export function MapCanvas({
     if (readOnly) return;
 
     if (g.tool === 'ping' && distance(a, g.start) === 0) pingMap(b.x, b.y);
-    if (g.tool === 'measure') setMeasure(g.moved ? [a, b] : []);
+    if (g.tool === 'measure') setMeasure(g.moved ? [origin ?? a, b] : []);
 
     if (g.tool === 'select' && g.moved) {
       const minX = Math.min(a.x, b.x);
@@ -489,11 +539,9 @@ export function MapCanvas({
     }
   }
 
-  const line = gesture?.tool === 'measure' ? [bounded(gesture.start), gesture.current] : measure;
-  const ruler =
-    line.length === 2
-      ? `${((distance(line[0], line[1]) / grid.size) * grid.unitScale).toFixed(1)} ${grid.unitLabel}`
-      : '';
+  const line = gesture?.tool === 'measure' ? [origin ?? bounded(gesture.start), gesture.current] : measure;
+  const region = line.length === 2 ? area(shape, line[0], line[1], board.tokens, grid.size) : null;
+  const ruler = region ? shape + ' ' + rangeText(grid, line[0], line[1]) + ' · 覆盖 ' + region.count + ' 枚' : '';
   const s = camera.scale;
   const rect = { width, height };
   const fogShape = gesture && (gesture.tool === 'cover' || gesture.tool === 'reveal') ? gesture : null;
@@ -528,6 +576,12 @@ export function MapCanvas({
         style={{
           cursor:
             readOnly || tool === 'move' ? (gesture ? 'grabbing' : 'grab') : tool === 'select' ? 'default' : 'crosshair'
+        }}
+        onClickCapture={e => {
+          if (suppressTap.current && e.detail > 0) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
         }}
         onPointerDown={down}
         onPointerMove={move}
@@ -566,7 +620,7 @@ export function MapCanvas({
             {visionData?.pcPolys.map((poly, idx) => (
               <polygon key={`vis_pc_${idx}`} fill="black" points={points(poly)} />
             ))}
-            {visionData?.lightPolys.map(({ light, poly }) => (
+            {dynamicVision && visionData?.lightPolys.map(({ light, poly }) => (
               <polygon key={`vis_lt_${light.id}`} fill="black" points={points(poly)} />
             ))}
             {fog.enabled &&
@@ -596,7 +650,7 @@ export function MapCanvas({
         </defs>
 
         <g transform={`translate(${camera.x} ${camera.y}) scale(${s})`}>
-          <rect {...rect} fill="#18202a" stroke="#475569" strokeWidth={1 / s} />
+          <rect {...rect} fill="#17110b" stroke="#5c4632" strokeWidth={1.2 / s} />
 
           {boardImageUrl && (
             <image
@@ -613,7 +667,7 @@ export function MapCanvas({
             />
           )}
 
-          {/* Warm raycast light pools under grid/tokens */}
+          {/* Warm flickering candlelit / lantern raycast light pools under grid/tokens */}
           {visionData?.lightPolys.map(({ light }) => (
             <rect
               key={`glow_${light.id}`}
@@ -622,7 +676,14 @@ export function MapCanvas({
               clipPath={`url(#${uid}lclip_${light.id})`}
               style={{ mixBlendMode: 'screen' }}
               pointerEvents="none"
-            />
+            >
+              <animate
+                attributeName="opacity"
+                values="0.88;1;0.82;0.96;0.88"
+                dur="4.4s"
+                repeatCount="indefinite"
+              />
+            </rect>
           ))}
 
           {grid.enabled && grid.size * s >= 4 && <rect {...rect} fill={url('grid')} />}
@@ -794,6 +855,45 @@ export function MapCanvas({
             </g>
           )}
 
+          {/* Live Token Drag Movement Trail & Distance Ruler */}
+          {gesture?.token && gesture.moved && (
+            <g pointerEvents="none">
+              <line
+                x1={gesture.token.x}
+                y1={gesture.token.y}
+                x2={gesture.current.x}
+                y2={gesture.current.y}
+                stroke="#fbbf24"
+                strokeWidth={2.5 / s}
+                strokeDasharray={`${6 / s} ${4 / s}`}
+                opacity={0.9}
+              />
+              <circle cx={gesture.token.x} cy={gesture.token.y} r={4.5 / s} fill="#fbbf24" opacity={0.85} />
+              <g transform={`translate(${(gesture.token.x + gesture.current.x) / 2} ${(gesture.token.y + gesture.current.y) / 2 - 12 / s})`}>
+                <rect
+                  x={-28 / s}
+                  y={-9 / s}
+                  width={56 / s}
+                  height={18 / s}
+                  rx={6 / s}
+                  fill="#1a120b"
+                  fillOpacity={0.92}
+                  stroke="#fbbf24"
+                  strokeWidth={1 / s}
+                />
+                <text
+                  textAnchor="middle"
+                  dy=".35em"
+                  fontSize={10 / s}
+                  fill="#fde68a"
+                  fontWeight="700"
+                >
+                  {rangeText(grid, gesture.token, gesture.current)}
+                </text>
+              </g>
+            </g>
+          )}
+
           {layoutPieces(board, gesture, selectedSet, s).map(({ t, p, r, label, labelY }) => {
             const actor = t.actorId ? actors[t.actorId] : undefined;
             const hp = actor ? clamp(actor.hp / Math.max(1, actor.maxHp), 1) : 0;
@@ -844,6 +944,7 @@ export function MapCanvas({
                 <text textAnchor="middle" dy=".35em" fontSize={r * 1.16} fill="white" fontWeight="600">
                   {Array.from(t.label)[0]}
                 </text>
+                {(actor?.isEnemy || t.kind === 'monster') && <MonsterSeal name={actor?.name ?? t.label} r={r}/>}
                 {labelY !== 0 && (
                   <text textAnchor="middle" y={labelY} pointerEvents="none" {...outline}>
                     {label}
@@ -877,14 +978,32 @@ export function MapCanvas({
                   opacity={0.78}
                 />
               ))}
-              {lights.map((lt) => (
-                <g key={lt.id} transform={`translate(${lt.x} ${lt.y})`}>
-                  <circle r={8 / s} fill={lt.color ?? '#fbbf24'} fillOpacity={0.85} stroke="#0f172a" strokeWidth={1.5 / s} />
-                  <circle r={14 / s} fill="none" stroke={lt.color ?? '#fbbf24'} strokeWidth={1 / s} opacity={0.65} />
-                </g>
-              ))}
+
             </g>
           )}
+
+          {!readOnly && zones.map(z => (
+            <g key={z.id} data-zone={z.id} pointerEvents="none">
+              {flash && focusZone?.id === z.id && <rect {...z.bounds} data-highlight={z.id} fill="#fde68a22" stroke="#fde68a" strokeWidth={3 / s} />}
+              <text {...outline} x={z.bounds.x + z.bounds.width / 2} y={z.bounds.y + 16 / s} textAnchor="middle">
+                {z.name.split(' · ')[0]}
+              </text>
+            </g>
+          ))}
+          {!readOnly && tool === 'move' && lights.filter(l => gm || !l.secret).map(l => {
+            // Offset switch handles from the physical glow to leave props and tokens clickable.
+            const side = l.x > width * 0.8 ? -1 : 1;
+            return <g key={l.id} data-switch={l.id} data-enabled={l.enabled !== false}
+              transform={`translate(${l.x + side * 29 / s} ${l.y - 22 / s}) scale(${1 / s})`}
+              className="cursor-pointer" onClick={() => {
+                if (mapBusy || isStreaming || (!gm && l.locked)) return;
+                void mapCommand('TOGGLE_MAP_LIGHT', { id: l.id });
+              }}>
+              <title>{l.label ?? l.id} · {l.locked ? '锁定' : l.enabled === false ? '点亮' : '熄灭'}</title>
+              <circle r="10" stroke={l.color ?? '#ffd78c'} fill="#151826" />
+              <path d="M0 -7V0 M-4 -4A5.5 5.5 0 1 0 4 -4" stroke={l.enabled === false ? '#9196a4' : '#ffdf95'} strokeWidth="2" fill="none"/>
+            </g>;
+          })}
 
           {selectShape && (
             <polygon
@@ -912,6 +1031,10 @@ export function MapCanvas({
 
           {ruler && (
             <g>
+              {region && <g data-area={shape} fill="#ffc75638" stroke="#ffd385" strokeWidth={1.6 / s} pointerEvents="none">
+                {shape === '圆形半径' && <circle cx={line[0].x} cy={line[0].y} r={region.radius}/>}
+                {shape === '锥形扇区' && <path d={region.path}/>}
+              </g>}
               <polyline points={points(line)} fill="none" stroke="#ffd385" strokeWidth={2 / s} />
               <text {...outline} textAnchor="middle" x={(line[0].x + line[1].x) / 2} y={(line[0].y + line[1].y) / 2 - 8 / s}>
                 {ruler}
@@ -938,6 +1061,28 @@ export function MapCanvas({
         <span className="absolute top-2 left-2 text-xs text-white bg-black/60 px-2 py-1 rounded">
           {image ? '底图读取失败' : '加载底图…'}
         </span>
+      )}
+
+      {focusZone && !activeHotspot && !activeDoorNotice && (
+        <div
+          role="note"
+          className="pointer-events-none absolute top-2 right-2 max-w-[260px] rounded-xl border border-amber-400/45 bg-[#18110b]/92 text-amber-50 px-3 py-2 shadow-xl backdrop-blur-md space-y-1 text-[11px] z-10"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-amber-300 truncate">{focusZone.name}</span>
+            {focusZone.lighting && (
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-500/15 border border-amber-400/35 text-[9px] text-amber-200 shrink-0">
+                {focusZone.lighting === 'bright' ? '明亮' : focusZone.lighting === 'dim' ? '微光' : '昏暗'}
+              </span>
+            )}
+          </div>
+          {focusZone.terrain && (
+            <div className="text-[10px] text-amber-200/90 font-medium">⛰️ {focusZone.terrain}</div>
+          )}
+          <div className="text-[10px] text-amber-100/80 leading-snug">
+            {focusZone.tacticalNote ?? focusZone.hint}
+          </div>
+        </div>
       )}
 
       {vertices.length > 0 && (
@@ -974,12 +1119,19 @@ export function MapCanvas({
         </button>
       </div>
 
+      {gm && door && !activeHotspot && <div className="map-tools absolute left-2 bottom-2 max-w-[75%] rounded-md shadow-lg" data-door-menu={door.id}>
+        <button onClick={() => onToggleDoor?.(door.id, { open: !door.open })}>{door.open ? '关闭' : '开启'}</button>
+        <button onClick={() => onToggleDoor?.(door.id, { locked: !door.locked })}>{door.locked ? '解锁' : '上锁'}</button>
+        <button onClick={() => onToggleDoor?.(door.id, door.secret ? { secret: false } : { secret: true, open: false })}>{door.secret ? '显露' : '隐藏'}</button>
+        <button onClick={() => setDoorId(undefined)}>×</button>
+      </div>}
       {activeDoorNotice && !activeHotspot && (
         <div
           role="status"
           className="absolute bottom-2 left-2 right-16 sm:right-auto sm:max-w-sm rounded-xl border border-rose-400/50 bg-slate-950/92 text-slate-100 px-3 py-2 shadow-xl backdrop-blur-md flex items-start justify-between gap-2 text-xs z-20"
         >
-          <span className="leading-relaxed">🔒 {activeDoorNotice}</span>
+          <span className="leading-relaxed">🔒 {activeDoorNotice}
+            <button onClick={() => onFillHotspotDraft?.('我检查' + (door?.label ?? '门扇') + '的门锁并尝试撬锁。')}>🔑 检查门锁</button></span>
           <button
             type="button"
             aria-label="关闭门锁提示"
@@ -1019,6 +1171,7 @@ export function MapCanvas({
             </button>
           </div>
           <p className="text-[11px] text-slate-200/90 leading-relaxed">{activeHotspot.desc}</p>
+          {anchor && <p className="text-xs text-amber-200">距 {anchor.label} {rangeText(grid, anchor, activeHotspot)}</p>}
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             {onInvestigateHotspot && (
               <button
@@ -1029,7 +1182,7 @@ export function MapCanvas({
                 }}
                 className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-semibold hover:brightness-105 cursor-pointer"
               >
-                🔍 立即勘察
+                ⚡ 立即调查
               </button>
             )}
             {onFillHotspotDraft && (

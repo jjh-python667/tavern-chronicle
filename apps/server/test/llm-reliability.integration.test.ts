@@ -12,8 +12,10 @@ import { OpenAiCompatAdapter } from '../src/llm/openai-compat.js';
 import {
   collectSafeModelAdvisories,
   detectLocalRuntimeKind,
+  guardAgainstRailroadedNarration,
   resolveEffectiveContextWindow,
-  resolveOutputTokenBudget
+  resolveOutputTokenBudget,
+  resolvePacingOutputCap
 } from '../src/llm/quality.js';
 
 describe('LLM End-to-End Reliability, Self-Healing & Chaos Protection', () => {
@@ -365,5 +367,146 @@ describe('LLM End-to-End Reliability, Self-Healing & Chaos Protection', () => {
     expect(advisories.join(' ')).toContain('视觉');
     expect(advisories.join(' ')).toContain('频率惩罚');
     expect(advisories.join(' ')).toContain('8192');
+  });
+
+  it.each([
+    ['concise', 420, 380], ['standard', 680, 520], ['literary', 960, 760]
+  ] as const)('bounds the first paragraph at complete dialogue in %s', (narrationLength, cap, limit) => {
+    expect(resolvePacingOutputCap('qwen2.5:7b', 2048, narrationLength)).toBe(cap);
+    expect(resolvePacingOutputCap('qwen2.5:7b', 256, narrationLength)).toBe(256);
+    expect(resolvePacingOutputCap('deepseek-r1:8b', 2048, narrationLength)).toBe(2048);
+    const think = '<think>原样保留。\n[镜头切至夜晚]</think>';
+    const line = '守夜人问：“谁在那儿？快回答！”';
+    const options = { narrationLength, sceneChangedThisTurn: false };
+    for (const tail of ['', '\n\n后续。']) {
+      const raw = think + '\n\n' + line.repeat(80) + tail;
+      const safe = guardAgainstRailroadedNarration(raw, options);
+      expect(safe.startsWith(think + '\n\n')).toBe(true);
+      const body = safe.slice(think.length + 2);
+      expect(body.length).toBeLessThanOrEqual(limit);
+      expect(body).toBe(line.repeat(body.length / line.length));
+      expect(body).toContain(line);
+      expect(guardAgainstRailroadedNarration(raw, { ...options, isSummary: true })).toBe(raw);
+    }
+    const multi = '守夜人说：“风很大。\n\n' + '等等。'.repeat(400) + '”';
+    expect(guardAgainstRailroadedNarration(multi, options).endsWith('”')).toBe(true);
+    const longQuote = guardAgainstRailroadedNarration('他说：“' + '等等'.repeat(600) + '！”', options);
+    expect(longQuote.length).toBeLessThanOrEqual(limit);
+    expect(longQuote.endsWith('”')).toBe(true);
+  });
+
+  it('recognizes decorated transitions even after short beats but preserves quoted lines and real moves', () => {
+    for (const heading of ['**（场景切换：大厅）**', '--- 场景转场 ---', '[镜头切至甲板]', '（切换至密室）']) {
+      const raw = '灯灭了。\n' + heading + '\n越界段落。';
+      expect(guardAgainstRailroadedNarration(raw, { sceneChangedThisTurn: false })).toBe('灯灭了。');
+      expect(guardAgainstRailroadedNarration(raw, { sceneChangedThisTurn: true })).toBe(raw);
+    }
+    const lines = '风声。'.repeat(20) + '他说：“请照着念。\n（场景切换：大厅）\n继续。”\n「场景转场」';
+    expect(guardAgainstRailroadedNarration(lines, { sceneChangedThisTurn: false })).toBe(lines);
+  });
+
+  it.each(['complete', 'disconnect', 'abort'])('persists only the guarded stream on turn and swipe (%s)', async mode => {
+    const safe = '走廊的灯在风中轻晃。'.repeat(6);
+    const raw = safe + '\n（场景转场）\n越界段落。';
+    const controller = new AbortController();
+    const adapter: LlmAdapter = {
+      modelId: 'qwen2.5:7b',
+      proposeIntent: async () => ({ actionType: 'SPEAK', payload: {} }),
+      streamNarration: async (_, delta) => {
+        delta(safe);
+        delta(raw.slice(safe.length));
+        if (mode === 'disconnect') throw new Error('disconnected');
+        if (mode === 'abort') controller.abort();
+        return raw;
+      },
+      testConnection: async () => ({ ok: true, detail: 'ok' })
+    };
+    const { app, repo, orchestrator } = await createServerApp({
+      dbPath: ':memory:', adapterOverride: { narrator: adapter, gmIntent: adapter },
+      hubOptions: { heartbeatIntervalMs: 0 }
+    });
+    try {
+      const camp = repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404 });
+      const params = { campaignId: camp.id, branchId: camp.activeBranchId, signal: controller.signal };
+      const done: unknown[] = [];
+      const emit = (packet: { event: string; data: Record<string, unknown> }) => {
+        if (packet.event === 'done') done.push(packet.data.narration);
+      };
+      await orchestrator.executeTurn({ ...params, input: '/rc 侦查',
+        expectedRevisionId: repo.getBranch(params.branchId)!.headRevisionId }, emit);
+      const check = () => {
+        const content = orchestrator.getCampaignView(camp.id).timeline.at(-1)!.activeNarration!.content;
+        expect(content).toContain(safe);
+        expect(content).not.toContain('越界段落');
+        if (mode === 'disconnect') expect(content).toContain('连接中断');
+        expect(done.pop()).toMatchObject({ content });
+      };
+      check();
+      if (mode !== 'abort') {
+        await orchestrator.swipeRevision({ ...params, revisionId: repo.getBranch(params.branchId)!.headRevisionId! }, emit);
+        check();
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('guards against AI-GM fake scene transitions and runaway multi-beat novellas without starving reasoning models', async () => {
+    expect(resolvePacingOutputCap('qwen2.5:7b', 2048, 'standard')).toBe(680);
+    expect(resolvePacingOutputCap('deepseek-r1:8b', 2048, 'standard')).toBe(2048);
+
+    const hallucinated = [
+      '陈伯擦了擦眼角的焦急，低声指向柜台角落残留的几粒淡金铜粉。',
+      '“前门锁得好好的，人十有八九还在后院那一片。”陈伯咽了口唾沫。',
+      '（场景转场至老旧储藏室）',
+      '你独自一脚踹开储藏室大门并当场把偷表贼五花大绑带走，陈伯含泪宣布案子已结。'
+    ].join('\n\n');
+
+    const guardedNoMove = guardAgainstRailroadedNarration(hallucinated, {
+      sceneChangedThisTurn: false,
+      narrationLength: 'standard'
+    });
+    expect(guardedNoMove).toContain('陈伯擦了擦眼角');
+    expect(guardedNoMove).not.toContain('场景转场');
+    expect(guardedNoMove).not.toContain('五花大绑');
+
+    const guardedRealMove = guardAgainstRailroadedNarration(hallucinated, {
+      sceneChangedThisTurn: true,
+      narrationLength: 'standard'
+    });
+    expect(guardedRealMove).toContain('五花大绑');
+
+    const seenMaxTokens: number[] = [];
+    const verboseAdapter: LlmAdapter = {
+      modelId: 'qwen2.5:7b',
+      proposeIntent: async () => ({ actionType: 'SPEAK', payload: {} }),
+      streamNarration: async (input, onDelta) => {
+        seenMaxTokens.push(input.maxTokens);
+        onDelta(hallucinated);
+        input.onFinishMeta?.({ finishReason: 'stop', fromRealUpstream: true, provider: 'ollama-native' });
+        return hallucinated;
+      },
+      testConnection: async () => ({ ok: true, detail: 'ok' })
+    };
+
+    const { app, repo, orchestrator } = await createServerApp({
+      dbPath: makeTempDb(),
+      adapterOverride: { narrator: verboseAdapter, gmIntent: verboseAdapter },
+      hubOptions: { heartbeatIntervalMs: 0 }
+    });
+    try {
+      repo.saveSettings({ ...repo.getSettings(), maxOutputTokens: 2048, narrationLength: 'standard' });
+      const camp = repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404 });
+      const branchId = camp.activeBranchId;
+      await orchestrator.executeTurn(
+        { campaignId: camp.id, branchId, expectedRevisionId: repo.getBranch(branchId)!.headRevisionId, input: '先看看大厅地面' },
+        () => {}
+      );
+      expect(seenMaxTokens[0]).toBe(680);
+      const saved = orchestrator.getCampaignView(camp.id).timeline.at(-1)!.activeNarration!.content;
+      expect(saved).not.toContain('五花大绑');
+    } finally {
+      await app.close();
+    }
   });
 });

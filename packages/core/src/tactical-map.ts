@@ -1,6 +1,6 @@
 import {
   MAP_ACTIONS, MoveMapTokenPayloadSchema, RemoveMapTokenPayloadSchema, SetTacticalMapPayloadSchema,
-  ToggleMapDoorPayloadSchema, UpdateMapFogPayloadSchema, UpsertMapTokenPayloadSchema
+  ToggleMapLightPayloadSchema, ToggleMapDoorPayloadSchema, UpdateMapFogPayloadSchema, UpsertMapTokenPayloadSchema
 } from './schemas.js';
 import type { Command, EventDraft, GameEvent, MapAction, MapDoor, MapPoint, Seat, TacticalMapState, WorldState } from './types.js';
 import type { ValidationResult } from './rulesets/interface.js';
@@ -11,6 +11,7 @@ const payloads = {
   MOVE_MAP_TOKEN: MoveMapTokenPayloadSchema,
   REMOVE_MAP_TOKEN: RemoveMapTokenPayloadSchema,
   UPDATE_MAP_FOG: UpdateMapFogPayloadSchema,
+  TOGGLE_MAP_LIGHT: ToggleMapLightPayloadSchema,
   TOGGLE_MAP_DOOR: ToggleMapDoorPayloadSchema
 };
 const events = {
@@ -19,6 +20,7 @@ const events = {
   MOVE_MAP_TOKEN: 'MAP_TOKEN_MOVED',
   REMOVE_MAP_TOKEN: 'MAP_TOKEN_REMOVED',
   UPDATE_MAP_FOG: 'MAP_FOG_UPDATED',
+  TOGGLE_MAP_LIGHT: 'MAP_LIGHT_TOGGLED',
   TOGGLE_MAP_DOOR: 'MAP_DOOR_TOGGLED'
 } satisfies Record<MapAction, string>;
 
@@ -70,9 +72,14 @@ export function validateMap(state: WorldState, command: Command, seat: Seat): Va
   const action = command.actionType;
   const denied = { ok: false, error: '无权操作该地图或棋子' } as const;
   if (!isMapAction(action) || seat.id !== command.seatId || seat.campaignId !== command.campaignId) return denied;
-  if (seat.role !== 'gm' && action !== 'MOVE_MAP_TOKEN' && action !== 'TOGGLE_MAP_DOOR') return denied;
+  if (seat.role !== 'gm' && action !== 'MOVE_MAP_TOKEN' && action !== 'TOGGLE_MAP_DOOR' && action !== 'TOGGLE_MAP_LIGHT') return denied;
   const parsed = payloads[action].safeParse(command.payload);
-  if (!parsed.success) return { ok: false, error: '无效的地图参数' };
+  if (!parsed.success) {
+    if (action === 'TOGGLE_MAP_LIGHT' && seat.role !== 'gm') {
+      return { ok: false, error: '仅 GM 或已入座玩家可操作公开且未锁定的光源' };
+    }
+    return { ok: false, error: '无效的地图参数' };
+  }
   const p = parsed.data;
   if (action === 'SET_TACTICAL_MAP') {
     const board = p as ReturnType<typeof SetTacticalMapPayloadSchema.parse>;
@@ -105,6 +112,16 @@ export function validateMap(state: WorldState, command: Command, seat: Seat): Va
       }
     }
     return { ok: true };
+  }
+  if (action === 'TOGGLE_MAP_LIGHT') {
+    const patch = p as ReturnType<typeof ToggleMapLightPayloadSchema.parse>;
+    const light = state.tacticalMap?.lights?.find(l => l.id === patch.id);
+    if (seat.role !== 'gm' && (seat.role !== 'player' || seat.claimedBy === null ||
+        !light || light.secret || light.locked || patch.locked !== undefined ||
+        patch.secret !== undefined || patch.label !== undefined)) {
+      return { ok: false, error: '仅 GM 或已入座玩家可操作公开且未锁定的光源' };
+    }
+    return light ? { ok: true } : { ok: false, error: '找不到对应光源' };
   }
   if (action === 'TOGGLE_MAP_DOOR') {
     const pDoor = p as ReturnType<typeof ToggleMapDoorPayloadSchema.parse>;
@@ -216,6 +233,17 @@ export function applyMapEvent(state: WorldState, event: Pick<GameEvent, 'eventTy
     case events.UPDATE_MAP_FOG:
       map.fog = UpdateMapFogPayloadSchema.parse(p);
       break;
+    case events.TOGGLE_MAP_LIGHT: {
+      const patch = ToggleMapLightPayloadSchema.parse(p);
+      map.lights = map.lights?.map(light => {
+        if (light.id !== patch.id) return light;
+        // Legacy lights are on. A property edit alone must never flip the switch.
+        return Object.keys(patch).length === 1
+          ? { ...light, enabled: light.enabled === false }
+          : { ...light, ...patch };
+      });
+      break;
+    }
     case events.TOGGLE_MAP_DOOR: {
       const data = ToggleMapDoorPayloadSchema.parse(p);
       map.doors = (map.doors ?? []).map((door) => {

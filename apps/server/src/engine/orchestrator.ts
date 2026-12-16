@@ -1,4 +1,4 @@
-import { PRESET_DOORS } from './preset-doors.js';
+import { PRESET_DOORS, PRIVATE_LIGHTS } from './preset-doors.js';
 import { randomUUID } from 'node:crypto';
 import {
   LiveDiceSource,
@@ -15,6 +15,7 @@ import {
 } from '@tavern/core';
 import type {
   ActionType,
+  AiSuggestedChoice,
   AudienceScope,
   Branch,
   Campaign,
@@ -37,8 +38,13 @@ import { resolveAdapters, resolveContextWindowForRole } from '../llm/factory.js'
 import {
   assessNarrationQuality,
   buildNarrationFailureNotice,
+  buildReactiveChoicesFallback,
+  createChoiceStreamFilter,
   detectLocalRuntimeKind,
+  extractSuggestedChoices,
+  guardAgainstRailroadedNarration,
   isContextOverflowError,
+  resolvePacingOutputCap,
   sanitizeNarrationText,
   type NarrationDefectKind,
   type StreamFinishMeta
@@ -118,6 +124,10 @@ function escapeHtml(raw: string): string {
 
 export class TurnOrchestrator {
   private readonly lastTelemetryByCampaign = new Map<string, ContextTelemetry>();
+  private readonly lastChoicesByBranchSlice = new Map<
+    string,
+    { campaignId: string; revisionId: string; choices: AiSuggestedChoice[] }
+  >();
   private readonly pendingInitialNarrations = new Map<string, Promise<Narration>>();
   private readonly pendingCommandCommits = new Map<string, Promise<void>>();
   private readonly pendingAsyncSummaries = new Map<string, Promise<void>>();
@@ -286,8 +296,36 @@ export class TurnOrchestrator {
     }
   }
 
+  private setSuggestedChoices(
+    campaignId: string,
+    branchId: string,
+    sliceId: string | undefined,
+    revisionId: string,
+    choices: AiSuggestedChoice[]
+  ): void {
+    const key = `${branchId}:${sliceId ?? 'main'}`;
+    this.lastChoicesByBranchSlice.delete(key);
+    this.lastChoicesByBranchSlice.set(key, { campaignId, revisionId, choices });
+    if (this.lastChoicesByBranchSlice.size > 120) {
+      const oldest = this.lastChoicesByBranchSlice.keys().next().value;
+      if (oldest !== undefined) this.lastChoicesByBranchSlice.delete(oldest);
+    }
+  }
+
+  private getSuggestedChoices(
+    branchId: string,
+    sliceId: string | undefined,
+    revisionId: string
+  ): AiSuggestedChoice[] {
+    const hit = this.lastChoicesByBranchSlice.get(`${branchId}:${sliceId ?? 'main'}`);
+    return hit && hit.revisionId === revisionId ? hit.choices : [];
+  }
+
   purgeCampaign(campaignId: string): void {
     this.lastTelemetryByCampaign.delete(campaignId);
+    for (const [k, v] of this.lastChoicesByBranchSlice.entries()) {
+      if (v.campaignId === campaignId) this.lastChoicesByBranchSlice.delete(k);
+    }
   }
 
   getLastTelemetry(campaignId: string): ContextTelemetry | null {
@@ -300,12 +338,14 @@ export class TurnOrchestrator {
     campaign: Campaign;
     baseTokenLimit: number;
     swipeIndex: number;
+    sceneChangedThisTurn?: boolean;
+    isSummary?: boolean;
     signal?: AbortSignal;
     throwOnTerminalError: boolean;
     buildContext: (tokenLimit: number, extraSystemHint?: string) => ReturnType<typeof assembleContext>;
     onDelta: (delta: string) => void;
     onRetryStage: (label: string) => void;
-  }): Promise<{ content: string; telemetry: ContextTelemetry }> {
+  }): Promise<{ content: string; telemetry: ContextTelemetry; suggestedChoices: AiSuggestedChoice[] }> {
     const runAttempt = async (opts: {
       tokenLimit: number;
       extraSystemHint?: string;
@@ -317,6 +357,9 @@ export class TurnOrchestrator {
       let streamed = '';
       let finishMeta: StreamFinishMeta = {};
       const guard = createLinkedTimeoutSignal(params.signal, this.narratorTimeoutMs);
+      const choiceStream = createChoiceStreamFilter((safeDelta) => {
+        params.onDelta(safeDelta);
+      });
       try {
         const returned = await params.adapter.streamNarration(
           {
@@ -336,9 +379,10 @@ export class TurnOrchestrator {
           },
           (delta) => {
             streamed += delta;
-            params.onDelta(delta);
+            choiceStream.push(delta);
           }
         );
+        choiceStream.flush();
         const raw = returned.trim() || streamed.trim();
         return {
           ctx,
@@ -349,6 +393,7 @@ export class TurnOrchestrator {
           error: null as unknown
         };
       } catch (err) {
+        choiceStream.flush();
         return {
           ctx,
           raw: streamed.trim(),
@@ -362,20 +407,31 @@ export class TurnOrchestrator {
       }
     };
 
+    const guardBeat = (text: string) => guardAgainstRailroadedNarration(text, {
+      sceneChangedThisTurn: Boolean(params.sceneChangedThisTurn),
+      narrationLength: params.settings.narrationLength,
+      isSummary: Boolean(params.isSummary)
+    });
     const first = await runAttempt({
       tokenLimit: params.baseTokenLimit,
-      maxTokens: params.settings.maxOutputTokens,
+      maxTokens: resolvePacingOutputCap(
+        params.adapter.modelId,
+        params.settings.maxOutputTokens,
+        params.settings.narrationLength
+      ),
       frequencyPenalty: params.settings.frequencyPenalty,
       presencePenalty: params.settings.presencePenalty
     });
 
     if (params.signal?.aborted) {
-      const clean = sanitizeNarrationText(first.raw).text;
+      const extracted = extractSuggestedChoices(first.raw);
+      const clean = guardBeat(sanitizeNarrationText(extracted.prose).text);
       return {
         content:
           clean ||
           (params.swipeIndex > 0 ? '（已手动中止重写）' : '（已手动中止生成，可点击重写旁白继续）'),
-        telemetry: first.ctx.telemetry
+        telemetry: first.ctx.telemetry,
+        suggestedChoices: []
       };
     }
 
@@ -388,8 +444,9 @@ export class TurnOrchestrator {
           throw new Error('AI 重写旁白响应超时，请稍后重试');
         }
         return {
-          content: buildNarrationFailureNotice('timeout', first.raw),
-          telemetry: first.ctx.telemetry
+          content: buildNarrationFailureNotice('timeout', guardBeat(first.raw)),
+          telemetry: first.ctx.telemetry,
+          suggestedChoices: []
         };
       }
       if (isContextOverflowError(first.error)) {
@@ -399,22 +456,29 @@ export class TurnOrchestrator {
           throw first.error;
         }
         return {
-          content: buildNarrationFailureNotice('network_error', first.raw),
-          telemetry: first.ctx.telemetry
+          content: buildNarrationFailureNotice('network_error', guardBeat(first.raw)),
+          telemetry: first.ctx.telemetry,
+          suggestedChoices: []
         };
       }
     } else {
-      firstAssessment = assessNarrationQuality(first.raw, {
+      const firstExtracted = extractSuggestedChoices(first.raw);
+      firstAssessment = assessNarrationQuality(firstExtracted.prose, {
         ...first.finishMeta,
         maxTokens: params.settings.maxOutputTokens
       });
       if (firstAssessment.kind === 'ok') {
-        return { content: firstAssessment.sanitized, telemetry: first.ctx.telemetry };
+        return {
+          content: guardBeat(firstAssessment.sanitized),
+          telemetry: first.ctx.telemetry,
+          suggestedChoices: firstExtracted.choices
+        };
       }
       if (!firstAssessment.shouldRetry) {
         return {
-          content: buildNarrationFailureNotice(firstAssessment.kind, firstAssessment.sanitized),
-          telemetry: first.ctx.telemetry
+          content: buildNarrationFailureNotice(firstAssessment.kind, guardBeat(firstAssessment.sanitized)),
+          telemetry: first.ctx.telemetry,
+          suggestedChoices: []
         };
       }
       retryReason = firstAssessment.kind;
@@ -448,12 +512,14 @@ export class TurnOrchestrator {
     });
 
     if (params.signal?.aborted) {
-      const clean = sanitizeNarrationText(second.raw || first.raw).text;
+      const extracted = extractSuggestedChoices(second.raw || first.raw);
+      const clean = guardBeat(sanitizeNarrationText(extracted.prose).text);
       return {
         content:
           clean ||
           (params.swipeIndex > 0 ? '（已手动中止重写）' : '（已手动中止生成，可点击重写旁白继续）'),
-        telemetry: second.ctx.telemetry
+        telemetry: second.ctx.telemetry,
+        suggestedChoices: []
       };
     }
 
@@ -464,8 +530,9 @@ export class TurnOrchestrator {
           throw new Error('AI 重写旁白响应超时，请稍后重试');
         }
         return {
-          content: buildNarrationFailureNotice('timeout', bestPartial),
-          telemetry: second.ctx.telemetry
+          content: buildNarrationFailureNotice('timeout', guardBeat(bestPartial)),
+          telemetry: second.ctx.telemetry,
+          suggestedChoices: []
         };
       }
       if (params.throwOnTerminalError && !bestPartial) {
@@ -474,18 +541,24 @@ export class TurnOrchestrator {
       return {
         content: buildNarrationFailureNotice(
           retryReason === 'context_overflow' ? 'length_truncated_short' : 'network_error',
-          bestPartial
+          guardBeat(bestPartial)
         ),
-        telemetry: second.ctx.telemetry
+        telemetry: second.ctx.telemetry,
+        suggestedChoices: []
       };
     }
 
-    const secondAssessment = assessNarrationQuality(second.raw, {
+    const secondExtracted = extractSuggestedChoices(second.raw);
+    const secondAssessment = assessNarrationQuality(secondExtracted.prose, {
       ...second.finishMeta,
       maxTokens: retryMaxTokens
     });
     if (secondAssessment.kind === 'ok') {
-      return { content: secondAssessment.sanitized, telemetry: second.ctx.telemetry };
+      return {
+        content: guardBeat(secondAssessment.sanitized),
+        telemetry: second.ctx.telemetry,
+        suggestedChoices: secondExtracted.choices
+      };
     }
 
     const bestPartial =
@@ -493,8 +566,9 @@ export class TurnOrchestrator {
         ? secondAssessment.sanitized
         : (firstAssessment?.sanitized ?? '');
     return {
-      content: buildNarrationFailureNotice(secondAssessment.kind, bestPartial),
-      telemetry: second.ctx.telemetry
+      content: buildNarrationFailureNotice(secondAssessment.kind, guardBeat(bestPartial)),
+      telemetry: second.ctx.telemetry,
+      suggestedChoices: []
     };
   }
 
@@ -646,6 +720,8 @@ export class TurnOrchestrator {
         if (actionType === 'SET_TACTICAL_MAP' && payload.reset === true && payload.usePresetDoors === true &&
             payload.doors === undefined && typeof payload.presetId === 'string' && Object.hasOwn(PRESET_DOORS, payload.presetId)) {
           payload.doors = PRESET_DOORS[payload.presetId];
+          const hidden = PRIVATE_LIGHTS[payload.presetId];
+          if (hidden && Array.isArray(payload.lights)) payload.lights = [...payload.lights, ...hidden];
           delete payload.usePresetDoors;
         }
       }
@@ -1035,11 +1111,17 @@ export class TurnOrchestrator {
         ? `[元叙事叙述滤镜 · ${nf.personaName || '叙事中枢'} (${nf.stage})]\n${nf.stagePrompts[nf.stage]}`
         : null;
 
+    const publicNarratorState = projectWorldStateForAudience(
+      commitRes.state,
+      'public_narrator',
+      undefined,
+      updatedSliceId
+    );
     const baseNarratorLimit = resolveContextWindowForRole(settings, 'narrator');
     const buildNarratorCtx = (tokenLimit: number, extraSystemHint?: string) =>
       assembleContext({
         campaign,
-        projectedState: projectWorldStateForAudience(commitRes.state, 'public_narrator', undefined, updatedSliceId),
+        projectedState: publicNarratorState,
         revisionChain: updatedAncestry,
         allAncestryEvents: updatedEvents,
         activeNarrationsByRevision: narMap,
@@ -1065,6 +1147,7 @@ export class TurnOrchestrator {
       });
 
     let finalTelemetry: ContextTelemetry | null = null;
+    let finalChoices: AiSuggestedChoice[] = [];
     const generationPromise = (async (): Promise<Narration> => {
       const result = await this.generateResilientNarration({
         adapter: adapters.narrator,
@@ -1072,6 +1155,7 @@ export class TurnOrchestrator {
         campaign,
         baseTokenLimit: baseNarratorLimit,
         swipeIndex: 0,
+        sceneChangedThisTurn: commitRes.events.some((e) => e.eventType === 'SCENE_CHANGED'),
         signal: params.signal,
         throwOnTerminalError: false,
         buildContext: buildNarratorCtx,
@@ -1086,6 +1170,16 @@ export class TurnOrchestrator {
       });
       finalTelemetry = result.telemetry;
       this.setTelemetry(campaign.id, result.telemetry);
+      finalChoices =
+        result.suggestedChoices.length >= 2
+          ? result.suggestedChoices
+          : buildReactiveChoicesFallback({
+              projectedState: publicNarratorState,
+              prose: result.content,
+              rulesetPackId: campaign.rulesetPackId,
+              lastEventTypes: publicCommittedEvents.map((e) => e.eventType)
+            });
+      this.setSuggestedChoices(campaign.id, branch.id, updatedSliceId, commitRes.revision.id, finalChoices);
 
       return this.repo.saveInitialNarration({
         campaignId: campaign.id,
@@ -1116,7 +1210,8 @@ export class TurnOrchestrator {
         narration: savedNarration,
         activeBranch: this.repo.getBranch(branch.id),
         autoForked: false,
-        telemetry: callerIsPlayerSeat ? null : finalTelemetry
+        telemetry: callerIsPlayerSeat ? null : finalTelemetry,
+        suggestedChoices: finalChoices
       }
     });
 
@@ -1197,6 +1292,7 @@ export class TurnOrchestrator {
       campaign,
       baseTokenLimit: baseSwipeLimit,
       swipeIndex: existingNarrations.length,
+      sceneChangedThisTurn: revEvents.some((e) => e.eventType === 'SCENE_CHANGED'),
       signal: params.signal,
       throwOnTerminalError: true,
       buildContext: (tokenLimit, extraSystemHint) =>
@@ -1243,6 +1339,16 @@ export class TurnOrchestrator {
       modelId: adapters.narrator.modelId,
       audience: 'public'
     });
+    const swipeChoices =
+      swipeResult.suggestedChoices.length >= 2
+        ? swipeResult.suggestedChoices
+        : buildReactiveChoicesFallback({
+            projectedState: safeState,
+            prose: swipeResult.content,
+            rulesetPackId: campaign.rulesetPackId,
+            lastEventTypes: revEvents.filter((e) => e.visibility === 'public').map((e) => e.eventType)
+          });
+    this.setSuggestedChoices(campaign.id, saved.activeBranch.id, swipeLoopSliceId, rev.id, swipeChoices);
     this.hub?.broadcastRefresh(campaign.id, saved.activeBranch.id);
 
     emit({
@@ -1252,7 +1358,8 @@ export class TurnOrchestrator {
         narration: saved.narration,
         activeBranch: saved.activeBranch,
         autoForked: saved.autoForked,
-        telemetry: swipeResult.telemetry
+        telemetry: swipeResult.telemetry,
+        suggestedChoices: swipeChoices
       }
     });
   }
@@ -1716,6 +1823,7 @@ export class TurnOrchestrator {
       turnSpotlight: this.hub?.getTurnSpotlight(campaign.id, activeBranch.id) ?? null,
       onlineMembers: this.hub?.getOnlineMembers(campaign.id) ?? [],
       blindZoneMessages: audience === 'public_narrator' ? [] : this.hub?.getBlindZoneMessages(campaign.id, activeBranch.id) ?? [],
+      suggestedChoices: this.getSuggestedChoices(activeBranch.id, sliceId, activeBranch.headRevisionId),
       lastTelemetry: audience === 'gm' ? this.getLastTelemetry(campaign.id) : null
     };
   }

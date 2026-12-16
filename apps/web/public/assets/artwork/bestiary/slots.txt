@@ -1,0 +1,12 @@
+coc_cultist.webp coc_cultist.jpg 狂热教徒
+coc_ghoul.webp coc_ghoul.jpg 墓穴食尸鬼
+coc_deep_one_hybrid.webp coc_deep_one_hybrid.jpg 深潜者混血
+coc_echo_wraith.webp coc_echo_wraith.jpg 共鸣幻影
+coc_opera_shade.webp coc_opera_shade.jpg 戏腔纸傀
+coc_tidal_shadow.webp coc_tidal_shadow.jpg 潮影渡客
+dnd_goblin_scout.webp dnd_goblin_scout.jpg 哥布林斥候
+dnd_skeleton_guard.webp dnd_skeleton_guard.jpg 骷髅卫兵
+dnd_shadow_wolf.webp dnd_shadow_wolf.jpg 暗影幼狼
+dnd_arcane_construct.webp dnd_arcane_construct.jpg 失控秘法构装体
+dnd_cloud_raider.webp dnd_cloud_raider.jpg 云盗滑翔斥候
+dnd_clockwork_sentinel.webp dnd_clockwork_sentinel.jpg 古城发条守望偶

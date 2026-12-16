@@ -437,17 +437,17 @@ function buildNarrationSystemPrompt(input: AssembleContextInput): string {
   return [
     roleHeader,
     '请以地道自然、具画面感的第二人称中文小说笔触推进剧情，严格遵守以下底线：',
-    '1) 【严禁越权与篡改数值】绝不替玩家角色做决定、说台词或越权推进下一步行动；绝不编造或修改骰点数字与属性状态（一切数值与事实以【第一层·权威状态账本】与本轮已落库事件为唯一准绳）。',
+    '1) 【严禁越权与篡改数值】绝不替玩家角色做决定、说下一句台词或越权推进后续行动；绝不编造或修改骰点数字与属性状态（一切数值与事实以【第一层·权威状态账本】与本轮已落库事件为唯一准绳）。',
     '2) 【严禁剧透】绝不泄露尚未解锁的【GM秘密】、隐藏动机或幕后真相；仅依据本轮已落库事件确认线索解锁与场景切换。',
     '3) 【去翻译腔与去复读】禁止机械播报「检定成功/1d100=xx/你感到一阵…」等欧化或系统腔，将成功、险胜、大成功或挫败自然转化为动作、感官与 NPC 台词（NPC 说话使用中文双引号“……”）；绝不复述玩家刚说过的话或重复上一轮已描写过的开场环境。',
-    '4) 【失败推进与互动钩子】检定失败时不冷场不卡死，用合理代价、新阻碍或意外转机推动局势；篇幅精炼（2~3 短段），结尾自然留出一个具体可互动的画面焦点或悬念钩子，把主动权交回玩家；若已达结局则优雅收束。',
+    `4) 【单拍微步推进与互动钩子】本轮旁白仅描写玩家刚刚这 1 个具体动作在当前地点「${input.projectedState.scene.location}」内的即时画面与直接反应：严禁替玩家移动到其他房间或跳过中间步骤，严禁擅自出现“（场景转场）/（切换至…）”等伪转场段落，严禁未经玩家确认与检定就替玩家搜完整个房间、制服敌人或直接破案收尾。检定失败时不冷场不卡死，用合理代价、新阻碍或意外转机推动局势；篇幅克制在 2~3 短段（约 140~260 字，最多不超过 320 字），结尾停在下一个等待玩家拍板的悬念或岔路口；仅当已明确触发结局时优雅收束。`,
     ...(input.campaign.playStyle && input.campaign.playStyle !== 'classic'
       ? [getPlayStyleMeta(input.campaign.playStyle).promptDirective]
       : []),
     ...(input.narrationLength === 'concise'
-      ? ['【篇幅偏好 · 简洁快节奏】严格控制在 1~2 短段（100~180 字），直接落地动作结果与核心悬念钩子，零冗余铺垫。']
+      ? ['【篇幅偏好 · 简洁快节奏】严格控制在 1~2 短段（90~160 字），只写眼前这一步的即时反馈与下一个可抉择焦点，绝不越步推进。']
       : input.narrationLength === 'literary'
-        ? ['【篇幅偏好 · 文学沉浸】可展开至 3~4 精炼段落（280~420 字），细描光影、材质、微表情与潜台词，但依然保持节奏紧凑。']
+        ? ['【篇幅偏好 · 文学沉浸】可展开至 3 精炼短段（220~360 字），细描光影、材质、微表情与潜台词，但严格停留在当前这一拍内，绝不跨房间连续演完多幕。']
         : []),
     ...(input.narrationTone === 'lighthearted'
       ? ['【口吻偏好 · 轻松吐槽】在守住世界观逻辑的前提下，允许适度机智幽默与生动吐槽，让围桌氛围更轻快讨喜。']
@@ -456,11 +456,20 @@ function buildNarrationSystemPrompt(input: AssembleContextInput): string {
         : []),
     ...(input.beginnerMode
       ? [
-          '5) 【新手友好模式】保持故事代入感，在结尾用自然简短的一两句顺带点出 2~3 个当下可行的调查/行动方向及大致风险（不剧透暗线）。'
+          '5) 【新手友好模式】保持故事代入感，本轮结尾用简短一两句清晰留下 2~3 个互不相同的具体抉择方向（如“贴近细看某物 / 换个语气试探在场的人 / 轻手移步查探另一处”）并点出大致风险，绝不替玩家选中或提前演完其中任何一项（不剧透暗线）。'
         ]
       : []),
     ...(input.directorDirective ? [formatDirectorPromptDirectives(input.directorDirective)].filter(Boolean) : []),
-    ...(input.narrativeFilterPrompt?.trim() ? [input.narrativeFilterPrompt.trim()] : [])
+    ...(input.narrativeFilterPrompt?.trim() ? [input.narrativeFilterPrompt.trim()] : []),
+    ...(input.tokenLimit >= 6000 &&
+    !input.latestUserInput?.startsWith('[后台记忆压缩任务]') &&
+    !input.latestUserInput?.startsWith('[长团剧情纪要请求]') &&
+    !input.latestUserInput?.startsWith('[KP 辅助草稿请求]') &&
+    !input.latestUserInput?.startsWith('[AI 队友扮演请求]')
+      ? [
+          '【实时分支】正文后另起行附 <<<CHOICES>>>[{"label":"≤12字","tag":"调查|交涉|巧取|果断","actionText":"第一人称单拍行动","risk":"safe|moderate|risky"}]<<<END_CHOICES>>>（4条，禁剧透/跨房）。'
+        ]
+      : [])
   ].join('\n');
 }
 

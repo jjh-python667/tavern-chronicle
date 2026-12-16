@@ -98,6 +98,7 @@ describe('v1.6 backend hardening, resilience, metrics & memory cleanup', () => {
       expect(healthRes.headers['x-content-type-options']).toBe('nosniff');
       expect(healthRes.headers['referrer-policy']).toBe('no-referrer');
       expect(healthRes.headers['x-frame-options']).toBe('SAMEORIGIN');
+      expect(healthRes.json().version).toBe('2.0.0');
       expect(typeof healthRes.json().uptimeSec).toBe('number');
 
       const hostMetricsRes = await app.inject({ method: 'GET', url: '/api/health/metrics' });

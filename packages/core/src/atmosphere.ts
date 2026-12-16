@@ -34,14 +34,14 @@ export const ATMOSPHERE_PRESET_META: Record<AtmospherePresetId, AtmospherePreset
     label: '暖雨微尘 · 钟表工作台',
     description: '窗外细雨光痕与缓慢沉浮的暖黄铜尘',
     darkTheme: {
-      accent: '#e2ab53',
-      glow: 'rgba(226, 171, 83, 0.20)',
-      tint: 'rgba(42, 30, 14, 0.24)'
+      accent: '#eab354',
+      glow: 'rgba(234, 179, 84, 0.26)',
+      tint: 'rgba(54, 34, 15, 0.28)'
     },
     lightTheme: {
-      accent: '#9f671e',
-      glow: 'rgba(159, 103, 30, 0.14)',
-      tint: 'rgba(180, 122, 46, 0.09)'
+      accent: '#9c5f18',
+      glow: 'rgba(156, 95, 24, 0.16)',
+      tint: 'rgba(186, 124, 46, 0.10)'
     }
   },
   cold_fog_flicker: {
@@ -64,9 +64,9 @@ export const ATMOSPHERE_PRESET_META: Record<AtmospherePresetId, AtmospherePreset
     label: '蒸汽掠影 · 雾港列车',
     description: '缓慢漂移的蒸汽寒雾与窗外掠过暖色光斑',
     darkTheme: {
-      accent: '#93c5fd',
-      glow: 'rgba(147, 197, 253, 0.20)',
-      tint: 'rgba(22, 34, 52, 0.28)'
+      accent: '#f5c26b',
+      glow: 'rgba(245, 194, 107, 0.24)',
+      tint: 'rgba(36, 28, 22, 0.28)'
     },
     lightTheme: {
       accent: '#2c5a8a',
@@ -80,8 +80,8 @@ export const ATMOSPHERE_PRESET_META: Record<AtmospherePresetId, AtmospherePreset
     description: '缓慢升腾的稀疏火烬与底部暖火呼吸光晕',
     darkTheme: {
       accent: '#f59e0b',
-      glow: 'rgba(249, 115, 22, 0.22)',
-      tint: 'rgba(46, 22, 10, 0.26)'
+      glow: 'rgba(251, 146, 60, 0.28)',
+      tint: 'rgba(58, 28, 12, 0.30)'
     },
     lightTheme: {
       accent: '#b45309',
@@ -109,9 +109,9 @@ export const ATMOSPHERE_PRESET_META: Record<AtmospherePresetId, AtmospherePreset
     label: '夜雨远雷 · 古宅壁炉',
     description: '斜织夜雨与极低频远雷微弱闪白',
     darkTheme: {
-      accent: '#d6a354',
-      glow: 'rgba(148, 184, 224, 0.19)',
-      tint: 'rgba(18, 24, 38, 0.30)'
+      accent: '#e2ad5a',
+      glow: 'rgba(226, 173, 90, 0.24)',
+      tint: 'rgba(36, 24, 16, 0.30)'
     },
     lightTheme: {
       accent: '#8a5a1b',

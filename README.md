@@ -8,108 +8,61 @@
 
 *Deterministic Event-Sourced TRPG Desktop Client & LAN/Mobile Multiplayer Engine (Tauri v2 · React 19 · Fastify 5 · `node:sqlite`)*
 
+[![v2.0.0](https://img.shields.io/badge/release-v2.0.0-8D4733?style=flat-square)](./RELEASE_NOTES_V200.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-9A6B1F?style=flat-square)](./LICENSE)
 [![Rulesets](https://img.shields.io/badge/Rulesets-CoC_7e_%2B_D%26D_5e-2F4858?style=flat-square)](#核心特色)
 [![Desktop](https://img.shields.io/badge/Desktop-Tauri_v2_%2B_React_19-4A5568?style=flat-square)](#本地开发与构建)
-[![Worlds](https://img.shields.io/badge/Playable_Worlds-11_Official_%2B_20_Ext-8C5A2B?style=flat-square)](#4-新手友好剧场动态背景交互地图与手机竖屏打磨)
-[![Artwork](https://img.shields.io/badge/Visuals-36_Art_%2B_12_Battlemaps-7C3AED?style=flat-square)](./ASSETS_MANIFEST.md)
-[![Tests](https://img.shields.io/badge/Verified-234_Tests_%2B_8_Edge_E2E-15803D?style=flat-square)](./EVALUATION_REPORT_V24.md)
+[![Worlds](https://img.shields.io/badge/Playable_Worlds-31_%2B_2_AI_Theaters-8C5A2B?style=flat-square)](#选剧本与主持方式)
+[![Artwork](https://img.shields.io/badge/Visuals-36_Art_%2B_10_Flagship_%2B_12_Maps-7C3AED?style=flat-square)](./ASSETS_MANIFEST.md)
+[![Tests](https://img.shields.io/badge/Verified-315_Tests_%2B_16_Edge_E2E-15803D?style=flat-square)](./EVALUATION_REPORT_V43.md)
 
-[架构与不变量](./docs/ARCHITECTURE.md) · [版本路线图](./ROADMAP.md) · [外置规则包 SDK](./docs/RULESET_SDK.md) · [视觉素材清单](./ASSETS_MANIFEST.md) · [开源标杆对标](./OPEN_SOURCE_BENCHMARK_V18.md) · [v2.3 审计](./EVALUATION_REPORT_V23.md) · [v2.4 审计](./EVALUATION_REPORT_V24.md)
+[架构与不变量](./docs/ARCHITECTURE.md) · [版本路线图](./ROADMAP.md) · [外置规则包 SDK](./docs/RULESET_SDK.md) · [视觉素材清单](./ASSETS_MANIFEST.md) · [开源标杆对标](./OPEN_SOURCE_BENCHMARK_V18.md) · [v2.3 审计](./EVALUATION_REPORT_V23.md) · [本版实测](./EVALUATION_REPORT_V43.md)
 
 </div>
 
 ---
 
-> **项目定位**：融合轻量级在线跑团工具的零门槛开局体验与专业 VTT 的防剧透席位秩序。新人无需背规则、无需先配 API Key 即可开演；老手与同学群既可单人短团、局域网/异地手机扫码开黑，也可切入真人 KP 协作台精细带团。
+## 选剧本与主持方式
 
-## 视觉预览 · Artwork, Battlemaps & Worlds
+第一次跑团可以从启程大厅进入《失窃的星铜怀表》。跟着四拍教学说出行动、完成首骰、读懂结果，再选一部适合全桌的剧本。**31 个可玩世界**包括 1 个教学本、10 个官方模组和 20 个社区扩展。另有 **2 部 AI 旗舰剧场**，从顶栏进入，存档彼此独立。
 
-全部 **11 套官方剧本** 均配备独立的复古水彩铜版画欢迎海报与局内主场景横幅，叠加 **14 幅核心角色立绘**（共 **36 幅原画 / 72 个 WebP+JPEG 双格式文件**）以及 **12 套正顶视 2D 战术战棋底图（24 个 WebP+JPEG 文件，预置动态光墙、交互门与探索热点）**，支持局内全屏「赏画」灯箱、角色立绘放大与独立图鉴。
+| 主持方式 | 从哪里开始 | 一桌人怎么配合 |
+| --- | --- | --- |
+| 真人 KP | 《子夜四〇四》《微光鼠堡》或导入自己的剧本 | 主持人掌握幕后资料与节奏，玩家用手机入座，公共屏展示全桌可见的战图和事件。 |
+| 推荐 AI KP | 单人探索《青瓷雨夜》《云海方舟》，或挑战《零秒乘客：俄耳甫斯号》 | 用旅伴提示和内心独白找切入点。遇到分歧可以换一段旁白，或从旧节点分叉继续。 |
+| 🔴 硬性推荐 AI KP | 《第十三件拍品：未寄出的晚宴》《白昼溺亡于第四站台》 | 使用专属剧场。盲拍、对话篡改、回声磁带与记忆涂黑都与当局记录联动。离线也能跑完流程，接入模型可体验自由对话。 |
 
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="./apps/web/public/assets/artwork/poster-orpheus.jpg" alt="零秒乘客：俄耳甫斯号" width="100%" />
-      <br />
-      <sub><strong>《零秒乘客：俄耳甫斯号》</strong> · CoC 7e 旗舰元叙事长篇（双轨切片 / 不可靠 AI / 盲区作战）</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="./apps/web/public/assets/artwork/poster-celadon-pawnshop.jpg" alt="青瓷雨夜：古镇当铺的第七口箱" width="100%" />
-      <br />
-      <sub><strong>《青瓷雨夜：古镇当铺的第七口箱》</strong> · CoC 7e 1933 江南民俗悬疑</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="./apps/web/public/assets/artwork/poster-sky-ark.jpg" alt="云海方舟：风蚀浮空城遗迹" width="100%" />
-      <br />
-      <sub><strong>《云海方舟：风蚀浮空城遗迹》</strong> · D&D 5e 魔导飞艇轻史诗冒险</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="./apps/web/public/assets/artwork/poster-acorn-bell.jpg" alt="微光鼠堡：失落的橡果钟" width="100%" />
-      <br />
-      <sub><strong>《微光鼠堡：失落的橡果钟》</strong> · D&D 5e 治愈系微缩奇幻</sub>
-    </td>
-  </tr>
-</table>
+**挑选难度**　模组库按密室深海、民俗哥特、都市怪谈、魔导蒸汽、地城史诗、童话妙趣分类。打开雷达档案，选另一部剧本叠图，比较推理、致命性、恐怖、战斗、社交和重玩空间。切换难度档位可预览变化。
 
-<details>
-<summary>展开查看更多局内主场景横幅、2D 顶视战图与角色水彩立绘（36 幅原画 + 12 套战图）</summary>
-<br />
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="./apps/web/public/assets/artwork/scene-orpheus.jpg" alt="俄耳甫斯号头等舱沙龙场景" width="100%" />
-      <br />
-      <sub>主场景原画 · 《零秒乘客：俄耳甫斯号》头等舱沙龙（23:59:60 凝固瞬间）</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="./apps/web/public/assets/artwork/scene-celadon-pawnshop.jpg" alt="永安当铺局内场景" width="100%" />
-      <br />
-      <sub>主场景原画 · 《青瓷雨夜》永安当铺高柜与雨夜天井</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="./apps/web/public/assets/battlemaps/map_orpheus_liner.jpg" alt="俄耳甫斯号主甲板顶视战图" width="100%" />
-      <br />
-      <sub>2D 顶视战图 · 俄耳甫斯号主甲板与天球观测厅（含动态光墙、气密门与配电暗门）</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="./apps/web/public/assets/battlemaps/map_blackwood_manor.jpg" alt="布莱克伍德庄园顶视战图" width="100%" />
-      <br />
-      <sub>2D 顶视战图 · 布莱克伍德庄园底层大厅与植物暖房</sub>
-    </td>
-  </tr>
-</table>
-<table>
-  <tr>
-    <td align="center" width="25%">
-      <img src="./apps/web/public/assets/artwork/portraits/guchangfeng.jpg" alt="顾长风立绘" width="100%" />
-      <br />
-      <sub>顾长风 · 民国报社记者</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="./apps/web/public/assets/artwork/portraits/liuli.jpg" alt="琉璃·星械立绘" width="100%" />
-      <br />
-      <sub>琉璃·星械 · 魔导机关师</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="./apps/web/public/assets/artwork/portraits/hazel.jpg" alt="榛果·针剑立绘" width="100%" />
-      <br />
-      <sub>榛果·针剑 · 鼠族游侠</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="./apps/web/public/assets/artwork/portraits/chenmo.jpg" alt="陈默立绘" width="100%" />
-      <br />
-      <sub>陈默 · 物理系大三生</sub>
-    </td>
-  </tr>
-</table>
-</details>
+**开团之后**　旅伴会根据已发现的线索给出建议，队友可以组织合击。6 款桌边小游戏支持把结果带回行动框，还有 28 枚彩蛋可收集。战术地图支持布置光墙、拖动棋子、开关门和按席位查看视野。
 
----
+**跨夜续团**　旗舰卡片显示最近一次进度。点「继续上次剧场」恢复记录，点「开启全新一局」另建存档。删除需二次确认。结团后可保存 1200×1500 PNG，已涂黑羁绊仅以黑块呈现。
+
+## 实机预览
+
+### 启程大厅
+
+![启程大厅与六个快速开团入口](docs/screenshots/01-welcome-hall.webp)
+
+### 双剧本六维雷达
+
+![零秒乘客与微光鼠堡的难度对比](docs/screenshots/02-taxonomy-radar-dossier.webp)
+
+### 桌边小游戏
+
+![局内舞台上的密文转轮与可带回行动框的破译结果](docs/screenshots/03-tactical-stage-and-minigames.webp)
+
+### 第十三件拍品
+
+抵押秘密换取筹码，在暗标中夺下证物，再选择向哪位宾客拍桌质证。留意前后不一致的记录，拍得第七件拍品后可以核对改写。
+
+![盲拍大厅与克拉拉第一次质证后的面具](docs/screenshots/04-flagship-thirteenth-lot.webp)
+
+### 白昼溺亡于第四站台
+
+在 1998 年恢复供电，潜入 1968 年寻找事故证据。旋转两张蓝图，找出通往泵房的坐标。记忆可以换取喘息的机会，代价会留在存档里。
+
+![深层潜航中两张工程蓝图重合并锁定坐标](docs/screenshots/05-flagship-platform-four.webp)
 
 ## 系统架构概览
 
@@ -141,6 +94,8 @@ flowchart LR
 - **离线演示体验模式**：未配置 API Key 时可零门槛试玩完整规则、骰点、探索与联机流程，界面清晰提示「离线演示体验模式」，并支持一键跳转 30 秒真实模型接入向导。
 
 ### 3. 手机免安装联机、断线增量补拉与严格防剧透
+
+联机时只需房主配置一次模型和 API Key，也可以用本机 Ollama。同学用手机或电脑浏览器扫码或打开房间链接即可加入，无需安装或填写密钥。访客读取或修改房主密钥的请求会收到 403。真人 KP 模式默认不调用模型，主动使用 AI 副手时才会发起调用。
 - **局域网 + 异地组网 + 临时公网隧道**：房主桌面端一键开启局域网监听（`0.0.0.0:3456`），生成 6 位邀请码与二维码，兼容同 Wi-Fi、Tailscale / EasyTier / ZeroTier，以及可选的一键 `cloudflared` Quick Tunnel。
 - **断线稳态与动作幂等**：房间事件携带单调 `room_seq` 与 `room_epoch`（200 条环形重放缓冲），手机锁屏切回前台自动探活并增量补拉缺失事件（溢出自动回退全量快照）；回合、投骰、烧幸运、道具使用、推理、投票、桌外聊天等均按 `(操作, 房间, 分支, 调用者, action_id)` 隔离去重。
 - **全路径战争迷雾**：实时广播、重连增量补拉、全量快照、记忆账本、战报导出与归档恢复均按已认证席位 `(audience, seatId)` 实时过滤，确保 `/rh` 暗骰、`GM_SECRET_NOTE`、他人私聊、`gm_only` 暗签与时钟、`gmAgenda` 及未解锁秘密零泄露。
@@ -208,7 +163,7 @@ flowchart LR
 # 1. 安装依赖（可选：参考 .env.example 配置端口、数据库路径与限流参数）
 pnpm install --frozen-lockfile
 
-# 2. 一键串行全检（core 构建 → 全仓类型检查 → 234 项单测与集成测试 → 生产构建）
+# 2. 一键串行全检（core 构建 → 全仓类型检查 → 315 项单测与集成测试 → 生产构建）
 pnpm verify
 
 # 3. 确定性自动化试玩压测（默认 500 局；可用 --sessions 300 抽检）
@@ -229,11 +184,14 @@ pnpm --filter @tavern/desktop tauri build --config src-tauri/tauri.release.conf.
 
 ## 质量保障与实测状态
 
-- **自动化测试**：**234/234** 单测与集成测试通过（Core 24 文件 **124 项** + Server 23 文件 **110 项**，零跳过），覆盖确定性重放、战争迷雾隔离、双轨切片与盲区、交互门权限矩阵与服务端暗门隔离、WS 断线补拉、幂等与存档恢复。
-- **自动化试玩压测**：`300/300` 局内置剧本与教学本压测（5,168 条指令 / 2,700 次掷骰），崩溃、软锁、泄密、重复奖章局与失败无后续均为 0。
-- **多端浏览器回归**：**8/8** 套 Edge Playwright 回归（`check-mobile`、`check-beginner-journey`、`check-v20-ui`、`check-v21-ui`、`check-ux-audit`、`check-v22-ui`、`check-orpheus-e2e`、`check-v24-maps-interactions`）覆盖 `1280×800`、`1024×768`、`390×844`、`375×812` 及 `430px` 短屏视口，主包 `332.22 kB`（0 Vite 告警，0 `zod` 残留），控制台错误、HTTP 404 与横向溢出均为 0。详见 [v2.3 审计报告](./EVALUATION_REPORT_V23.md) 与 [v2.4 审计报告](./EVALUATION_REPORT_V24.md)。
+| 检查 | v2.0.0 实测 |
+| --- | --- |
+| TypeScript 与 Vitest | 0 类型错误，315/315 通过，0 跳过。Core 163 项，Server 152 项 |
+| 300 局离线模拟 | 5146 条指令，2700 次掷骰。崩溃、软锁、泄密和重复勋章均为 0 |
+| Edge Playwright | 16/16 套通过，含 390×844 手机视口、双旗舰续玩与两次 PNG 实际下载 |
+| Vite | 入口 276.94 kB，vendor-misc 26.01 kB，76 个 JS 文件均未检出 ZodError 或 _zod，构建告警 0 |
 
----
+详见[交付审计](./EVALUATION_REPORT_V43.md)和[发布说明](./RELEASE_NOTES_V200.md)。模型故障测试通过本地模拟上游完成，未使用付费密钥。
 
 ## 故障排查与脱敏诊断包
 
