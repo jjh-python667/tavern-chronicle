@@ -110,8 +110,8 @@ try {
 
   // 1e. Verify Deepened Exploration Graph (4 locations in Blackwood Manor including 宴会厅 & 玻璃暖房) + Enriched Tactical Map
   await page.getByRole('button', { name: /探索图/ }).click();
-  const expText = await page.evaluate(() => document.body.innerText);
-  assert(expText.includes('宴会厅') && expText.includes('玻璃暖房'), 'Expected deepened Blackwood Manor rooms in exploration map');
+  await page.locator('svg text', { hasText: '宴会厅' }).first().waitFor({ state: 'visible', timeout: 8000 });
+  await page.locator('svg text', { hasText: '玻璃暖房' }).first().waitFor({ state: 'visible', timeout: 8000 });
   await page.getByRole('button', { name: /战术图/ }).click();
   await page.waitForTimeout(400);
   await checkOverflow(page, 'desktop-1280');
