@@ -15,6 +15,7 @@ import {
   Ear,
   Edit3,
   Flame,
+  Gamepad2,
   GitBranch,
   HeartPulse,
   HelpCircle,
@@ -82,7 +83,8 @@ export function TimelinePane({
   onOpenRightBranchTab,
   onOpenRecap,
   onOpenModules,
-  onOpenSettings
+  onOpenSettings,
+  onOpenMiniGames
 }: {
   onSheet?: (id: string) => void;
   shortcutsBlocked?: boolean;
@@ -96,6 +98,7 @@ export function TimelinePane({
   onOpenRecap?: () => void;
   onOpenModules?: () => void;
   onOpenSettings?: () => void;
+  onOpenMiniGames?: () => void;
 } = {}) {
   const {
     campaignState,
@@ -654,6 +657,18 @@ export function TimelinePane({
                 <span className="hidden sm:inline">战术图</span>
                 {!mapOpen && projectedState.tacticalMap && <span className="rounded-full size-1.5 bg-[var(--success)]" />}
               </button>
+              {onOpenMiniGames && (
+                <button
+                  type="button"
+                  onClick={onOpenMiniGames}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] cursor-pointer text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                  title="打开桌边小游戏（拨针开锁 / 共振调谐 / 黄铜塔罗）"
+                  aria-label="桌边小游戏"
+                >
+                  <Gamepad2 size={13} />
+                  <span className="hidden xl:inline">仪式</span>
+                </button>
+              )}
             </div>
             {reader.button}
             <AmbientControl

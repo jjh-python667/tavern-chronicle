@@ -130,7 +130,33 @@ function playWoodClick(delaySec: number, pitchHz: number, gainPeak: number): voi
   }
 }
 
+export function triggerHaptic(pattern: number | number[] = 12): void {
+  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  }
+  try {
+    navigator.vibrate(pattern);
+  } catch {
+    // ignore unsupported browsers
+  }
+}
+
+export function playBrassClickSfx(): void {
+  if (getActiveSfxScale() <= 0.001) return;
+  playWoodClick(0, 740, 0.052);
+  playTone(980, 620, 0.06, 'triangle', 0.025, 0.012, 0.006);
+}
+
+export function playHarmonicLockSfx(): void {
+  if (getActiveSfxScale() <= 0.001) return;
+  playTone(392, 392, 0.22, 'sine', 0.04, 0, 0.016);
+  playTone(587.33, 587.33, 0.26, 'triangle', 0.04, 0.07, 0.016);
+  playTone(783.99, 1046.5, 0.42, 'sine', 0.045, 0.14, 0.02);
+}
+
 export function playDiceRollSfx(): void {
+  triggerHaptic([12, 24, 16]);
   if (getActiveSfxScale() <= 0.001) return;
   playWoodClick(0.0, 480, 0.08);
   playWoodClick(0.058, 590, 0.068);

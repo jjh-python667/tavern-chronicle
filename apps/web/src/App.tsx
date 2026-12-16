@@ -23,6 +23,7 @@ const OpeningIntroOverlay = lazy(() => import('./components/OpeningIntroOverlay'
 const RoomModal = lazy(() => import('./components/RoomModal').then((m) => ({ default: m.RoomModal })));
 const RosterModal = lazy(() => import('./components/RosterModal').then((m) => ({ default: m.RosterModal })));
 const RulesCompendiumModal = lazy(() => import('./components/RulesCompendiumModal').then((m) => ({ default: m.RulesCompendiumModal })));
+const TabletopMiniGameModal = lazy(() => import('./components/TabletopMiniGameModal').then((m) => ({ default: m.TabletopMiniGameModal })));
 const SessionRecapModal = lazy(() => import('./components/SessionRecapModal').then((m) => ({ default: m.SessionRecapModal })));
 const TableVfxLayer = lazy(() => import('./components/TableVfxLayer').then((m) => ({ default: m.TableVfxLayer })));
 const WelcomeHallModal = lazy(() => import('./components/WelcomeHallModal').then((m) => ({ default: m.WelcomeHallModal })));
@@ -69,9 +70,11 @@ export function App() {
     clearPendingJoinCode,
     campaignState,
     activeCutscene,
-    dismissCutscene
+    dismissCutscene,
+    setComposerDraft,
+    sendTurn
   } = useAppStore();
-  const [modal, setModal] = useState<'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | 'compendium' | null>(null);
+  const [modal, setModal] = useState<'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | 'compendium' | 'minigames' | null>(null);
   const [guideTab, setGuideTab] = useState<GuideTab>('quickstart');
   const [leftPinned, setLeftPinned] = useState(true);
   const [rightPinned, setRightPinned] = useState(true);
@@ -147,7 +150,7 @@ export function App() {
   };
 
   const openModalSafe = (
-    next: 'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | 'compendium' | null
+    next: 'welcome' | 'settings' | 'new_campaign' | 'modules' | 'room' | 'join' | 'guide' | 'recap' | 'roster' | 'gallery' | 'compendium' | 'minigames' | null
   ) => {
     if (next !== null) {
       setDrawer('none');
@@ -240,6 +243,7 @@ export function App() {
         onOpenRecap={() => openModalSafe('recap')}
         onOpenGallery={() => openModalSafe('gallery')}
         onOpenCompendium={() => openModalSafe('compendium')}
+        onOpenMiniGames={() => openModalSafe('minigames')}
         onOpenPublicDisplay={
           campaignState
             ? () => window.open(`${window.location.origin}/?display=1&campaignId=${encodeURIComponent(campaignState.campaign.id)}`, '_blank', 'noopener')
@@ -276,6 +280,7 @@ export function App() {
               onOpenRecap={() => openModalSafe('recap')}
               onOpenModules={() => openModalSafe('modules')}
               onOpenSettings={() => openModalSafe('settings')}
+              onOpenMiniGames={() => openModalSafe('minigames')}
             />
             {desktopRightOpen && (
               <Suspense fallback={null}>
@@ -335,6 +340,19 @@ export function App() {
         {modal === 'modules' && <ModuleLibraryModal onClose={() => openModalSafe(null)} />}
         {modal === 'roster' && <RosterModal onClose={() => openModalSafe(null)} />}
         {modal === 'compendium' && <RulesCompendiumModal open={true} onClose={() => openModalSafe(null)} />}
+        {modal === 'minigames' && (
+          <TabletopMiniGameModal
+            open={true}
+            onClose={() => openModalSafe(null)}
+            onUseActionDraft={(draft, sendNow) => {
+              if (sendNow) {
+                void sendTurn({ input: draft });
+              } else if (campaignState) {
+                setComposerDraft(campaignState.campaign.id, draft);
+              }
+            }}
+          />
+        )}
         {modal === 'recap' && <SessionRecapModal onClose={() => openModalSafe(null)} />}
         {modal === 'gallery' && (
           <ArtGalleryModal
