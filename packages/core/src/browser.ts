@@ -21,6 +21,35 @@ export {
   type ModuleDifficultyProfile
 } from './modules/easter-eggs.js';
 export {
+  ALL_TAXONOMY_MODULE_IDS,
+  SCENARIO_CATEGORIES,
+  SCENARIO_CATEGORY_MAP,
+  SCENARIO_DIFFICULTY_BANDS,
+  SCENARIO_PACE_MAP,
+  SCENARIO_RADAR_AXES,
+  SCENARIO_TAXONOMY_SEEDS,
+  SCENARIO_TONE_MAP,
+  computeCompositeChallenge,
+  computeTierAdjustedRadar,
+  inferKnownModuleId,
+  resolveDifficultyBand,
+  resolveScenarioTaxonomy,
+  type RadarAxisKey,
+  type RadarAxisMeta,
+  type ScenarioCategoryId,
+  type ScenarioCategoryMeta,
+  type ScenarioClassificationInput,
+  type ScenarioDifficultyBand,
+  type ScenarioDifficultyBandMeta,
+  type ScenarioPaceId,
+  type ScenarioPaceMeta,
+  type ScenarioRadarScores,
+  type ScenarioTaxonomyProfile,
+  type ScenarioTaxonomySeed,
+  type ScenarioToneId,
+  type ScenarioToneMeta
+} from './modules/taxonomy.js';
+export {
   DEDUCTION_DIFFICULTY_LIST,
   DEDUCTION_DIFFICULTY_MAP,
   DEVILS_BARGAIN_CATALOG,

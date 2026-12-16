@@ -7,16 +7,19 @@ import {
   GraduationCap,
   Image as ImageIcon,
   Play,
+  Radar,
   Sparkles,
   Swords,
   Users,
   X
 } from 'lucide-react';
+import { resolveScenarioTaxonomy, type DifficultyTierKey } from '@tavern/core/browser';
 import { useAppStore } from '../store/useAppStore';
 import { APP_ICON_URL, resolvePosterArtwork } from '../utils/artworkManifest';
 import { getEpicBgSettings, getViewportMotionCapabilities, subscribeEpicBgSettings } from '../utils/epicBgPrefs';
 import { ArtworkBackdrop } from './ArtworkBackdrop';
 import { markOnboardingSeen } from '../utils/onboardingState';
+import { ScenarioDossierModal } from './ScenarioDossierModal';
 import { type SceneArtTheme } from './SceneIllustration';
 import { Stage3DViewport } from './Stage3DViewport';
 
@@ -129,6 +132,7 @@ export function WelcomeHallModal({
   const { beginnerMode, toggleBeginnerMode, launchTutorial, launchModule, settings } = useAppStore();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [dossierId, setDossierId] = useState<string | null>(null);
   const [bgSettings, setBgSettings] = useState(() => getEpicBgSettings());
   useEffect(() => subscribeEpicBgSettings(setBgSettings), []);
   const motionCaps = getViewportMotionCapabilities(bgSettings.motionQuality);
@@ -162,6 +166,32 @@ export function WelcomeHallModal({
           playStyle: beginnerMode ? 'story' : 'classic'
         });
       }
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '开团失败，请稍后重试');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleLaunchFromDossier = async (moduleId: string, tier: DifficultyTierKey) => {
+    if (busyId) return;
+    setBusyId(moduleId);
+    setError(null);
+    markOnboardingSeen();
+    try {
+      if (moduleId === 'mod_tutorial_watch') {
+        await launchTutorial();
+      } else {
+        await launchModule(moduleId, {
+          mode: 'ai_gm',
+          playStyle: tier === 'story' ? 'story' : tier === 'hardcore' ? 'roguelike' : 'classic',
+          directorEnabled: tier !== 'hardcore',
+          deductionDifficulty:
+            tier === 'story' ? 'story_immersion' : tier === 'hardcore' ? 'abyss_hardcore' : 'classic_mystery'
+        });
+      }
+      setDossierId(null);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : '开团失败，请稍后重试');
@@ -356,6 +386,7 @@ export function WelcomeHallModal({
           )}
 
           {!isGuest && (
+            <div className="relative">
             <button
               type="button"
               disabled={Boolean(busyId)}
@@ -378,7 +409,7 @@ export function WelcomeHallModal({
                   setBusyId(null);
                 }
               }}
-              className="group relative overflow-hidden w-full text-left rounded-2xl border border-sky-400/50 bg-gradient-to-r from-sky-500/14 via-[var(--bg-elevated)] to-[var(--bg-elevated)] hover:border-sky-300 hover:shadow-[0_10px_28px_-10px_rgba(56,189,248,0.4)] px-3 py-1.5 flex items-center gap-3 cursor-pointer transition-all disabled:opacity-60"
+              className="group relative overflow-hidden w-full text-left rounded-2xl border border-sky-400/50 bg-gradient-to-r from-sky-500/14 via-[var(--bg-elevated)] to-[var(--bg-elevated)] hover:border-sky-300 hover:shadow-[0_10px_28px_-10px_rgba(56,189,248,0.4)] px-3 py-1.5 pr-32 sm:pr-36 flex items-center gap-3 cursor-pointer transition-all disabled:opacity-60"
             >
               <div className="hidden sm:block relative w-24 h-12 rounded-xl overflow-hidden border border-sky-400/40 shrink-0 bg-slate-950 shadow-inner">
                 {(() => {
@@ -412,7 +443,7 @@ export function WelcomeHallModal({
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="px-1.5 py-0.2 rounded-full bg-sky-400 text-slate-950 text-[10px] font-bold">
-                    ✦ 旗舰长篇 · 高难元叙事
+                    ✦ 旗舰长篇 · 🕰️ 密室深海
                   </span>
                   <span className="px-1.5 py-0.2 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/35 text-[10px] font-medium">
                     首开推荐：剧情沉浸档
@@ -431,27 +462,41 @@ export function WelcomeHallModal({
                   1999年闰秒 23:59:60 锁死邮轮：同桌不同轮、不可靠 AI、静默改史与物理盲区反杀（1–4 人均完整可玩）。
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1 font-semibold rounded-xl px-2.5 py-1.5 bg-sky-400 text-slate-950 text-xs shrink-0 motion-safe:group-hover:translate-x-0.5 transition-transform shadow-sm">
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 font-semibold rounded-xl px-2.5 py-1.5 bg-sky-400 text-slate-950 text-xs shrink-0 motion-safe:group-hover:translate-x-0.5 transition-transform shadow-sm">
                 <Play className="w-3 h-3 fill-current" />
                 <span>{busyId === 'mod_orpheus_zero_second' ? '部署中...' : '启航旗舰本'}</span>
               </span>
             </button>
+            <button
+              type="button"
+              data-radar-trigger="mod_orpheus_zero_second"
+              onClick={() => setDossierId('mod_orpheus_zero_second')}
+              aria-label="打开旗舰本六维难度雷达"
+              title="查看分类与六维难度雷达"
+              className="hidden sm:inline-flex items-center gap-1 absolute right-[104px] top-1/2 -translate-y-1/2 z-20 rounded-lg border border-sky-400/50 bg-[var(--bg-panel)]/90 px-2 py-1 text-[10.5px] font-semibold text-sky-300 hover:border-sky-300 hover:bg-[var(--bg-panel)] cursor-pointer shadow-xs"
+            >
+              <Radar className="w-3 h-3" />
+              <span>雷达</span>
+            </button>
+            </div>
           )}
 
           {/* 4 Curated Featured Story Poster Cards with real 3D Tilt & Specular Light Glint */}
           <div className="grid grid-cols-2 gap-2">
             {FEATURED_POSTERS.map((poster) => {
               const isLoading = busyId === poster.id;
+              const targetModId = poster.kind === 'tutorial' ? 'mod_tutorial_watch' : (poster.moduleId ?? '');
+              const tax = targetModId ? resolveScenarioTaxonomy(targetModId, beginnerMode ? 'story' : 'classic') : null;
               return (
+                <div key={poster.id} className="relative h-full">
                 <button
-                  key={poster.id}
                   type="button"
                   disabled={Boolean(busyId) || isGuest}
                   onMouseMove={handlePosterTiltMove}
                   onMouseLeave={handlePosterTiltLeave}
                   onClick={() => void handleStartPoster(poster)}
                   style={{ willChange: hallParallax ? 'transform' : undefined }}
-                  className="choice-card-lift group relative text-left rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] hover:shadow-[0_14px_30px_-10px_rgba(234,179,84,0.34)] overflow-hidden flex flex-col cursor-pointer transition-[transform,border-color,box-shadow] duration-200 ease-out disabled:opacity-60"
+                  className="choice-card-lift group relative w-full h-full text-left rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] hover:shadow-[0_14px_30px_-10px_rgba(234,179,84,0.34)] overflow-hidden flex flex-col cursor-pointer transition-[transform,border-color,box-shadow] duration-200 ease-out disabled:opacity-60"
                 >
                   {/* Dynamic golden specular sheen overlay (desktop hover) */}
                   <div
@@ -487,16 +532,13 @@ export function WelcomeHallModal({
                           <span className="text-slate-200/90">{poster.meta}</span>
                         </span>
                       </div>
-                      <div className="flex items-end justify-between gap-1">
+                      <div className="flex items-end justify-between gap-1 pr-14 sm:pr-20">
                         <div className="min-w-0">
                           <div className="font-chronicle text-xs sm:text-[15px] font-bold text-white leading-tight drop-shadow truncate">
                             {poster.title}
                           </div>
                           <div className="hidden sm:block text-[10.5px] text-amber-200/90 leading-tight">{poster.subtitle}</div>
                         </div>
-                        <span className="hidden sm:inline text-[9.5px] text-amber-100/85 bg-black/45 px-1.5 py-0.2 rounded shrink-0">
-                          {poster.difficultyLabel}
-                        </span>
                       </div>
                     </div>
                   </div>
@@ -505,16 +547,31 @@ export function WelcomeHallModal({
                   <div className="px-2 py-1 sm:px-3 sm:py-1.5 flex-1 flex flex-col justify-between gap-1">
                     <p className="hidden sm:block text-[11px] text-[var(--text-muted)] leading-snug line-clamp-2">{poster.pitch}</p>
                     <div className="flex items-center justify-center sm:justify-between text-xs sm:pt-1 border-t border-[var(--border)]/60">
-                      <span className="hidden sm:inline text-[10.5px] text-[var(--text-muted)]">
-                        {poster.kind === 'tutorial' ? '最适合第一次接触跑团' : '开箱即玩 · 支持好友联机'}
+                      <span className="hidden sm:inline text-[10.5px] text-[var(--text-muted)] truncate">
+                        {tax ? `${tax.category.badge} ${tax.category.shortLabel} · 挑战 ${tax.compositeChallenge.toFixed(1)}/5` : poster.difficultyLabel}
                       </span>
-                      <span className="inline-flex items-center gap-1 font-semibold rounded-lg px-2.5 py-1 bg-[var(--accent)] text-[var(--accent-fg)] motion-safe:group-hover:translate-x-0.5 transition-transform shadow-xs">
+                      <span className="inline-flex items-center gap-1 font-semibold rounded-lg px-2.5 py-1 bg-[var(--accent)] text-[var(--accent-fg)] motion-safe:group-hover:translate-x-0.5 transition-transform shadow-xs shrink-0">
                         <Play className="w-3 h-3 fill-current" />
                         <span>{isLoading ? '正在布置剧场...' : '3 秒开团'}</span>
                       </span>
                     </div>
                   </div>
                 </button>
+                {targetModId && !isGuest && (
+                  <button
+                    type="button"
+                    data-radar-trigger={targetModId}
+                    onClick={() => setDossierId(targetModId)}
+                    aria-label="打开六维难度雷达"
+                    title="查看分类与六维难度雷达"
+                    className="absolute top-[41px] sm:top-[38px] right-2 z-30 inline-flex items-center gap-0.5 rounded-md border border-amber-300/40 bg-black/72 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-200 hover:border-amber-300 hover:bg-black/90 backdrop-blur-xs cursor-pointer"
+                  >
+                    <Radar className="w-2.5 h-2.5" />
+                    <span className="hidden sm:inline">{tax?.category.shortLabel ?? poster.difficultyLabel}</span>
+                    <span className="sm:hidden">雷达</span>
+                  </button>
+                )}
+                </div>
               );
             })}
           </div>
@@ -522,10 +579,13 @@ export function WelcomeHallModal({
           {!isGuest && (
             <div className="rounded-xl border border-[var(--border)]/80 bg-[var(--bg-elevated)]/65 px-2.5 py-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="text-[var(--text-muted)] font-medium mr-1 shrink-0">更多官方剧本一键直达：</span>
-              {MORE_QUICK_WORLDS.map((w) => (
+              {MORE_QUICK_WORLDS.map((w) => {
+                const tax = resolveScenarioTaxonomy(w.moduleId, beginnerMode ? 'story' : 'classic');
+                const richTooltip = `${tax.category.badge} ${tax.category.label} · ${'★'.repeat(tax.effectiveStarRating)} · ${tax.topAxes.map((t) => `${t.axis.shortLabel}${t.score.toFixed(1)}`).join('/')} · ${w.tag}`;
+                return (
                 <button
                   key={w.moduleId}
-                  title={w.tag}
+                  title={richTooltip}
                   type="button"
                   disabled={Boolean(busyId)}
                   onClick={() =>
@@ -554,7 +614,8 @@ export function WelcomeHallModal({
                   <span>{w.highlight ? `✦ ${w.title}` : w.title}</span>
                   <span className="sr-only">{w.tag}</span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -642,6 +703,17 @@ export function WelcomeHallModal({
           </div>
         </div>
       </div>
+
+      {dossierId && (
+        <ScenarioDossierModal
+          open
+          scenario={{ id: dossierId }}
+          initialTier={beginnerMode ? 'story' : 'classic'}
+          launchBusy={Boolean(busyId)}
+          onClose={() => setDossierId(null)}
+          onLaunch={(tier) => handleLaunchFromDossier(dossierId, tier)}
+        />
+      )}
     </div>
   );
 }

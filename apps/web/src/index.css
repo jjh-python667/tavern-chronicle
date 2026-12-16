@@ -20,6 +20,13 @@ html[data-theme="dark"] {
   --scene-accent: #eab354;
   --scene-glow: rgba(234, 179, 84, 0.26);
   --scene-tint: rgba(48, 28, 12, 0.30);
+  --cat-locked-room: #38bdf8;
+  --cat-folk-retro: #2dd4bf;
+  --cat-urban-campus: #fb7185;
+  --cat-arcane-steampunk: #a78bfa;
+  --cat-dungeon-epic: #f59e0b;
+  --cat-cozy-heist: #34d399;
+  --radar-compare: #f472b6;
 }
 
 html[data-theme="dark"][data-dark-tone="obsidian"] {
@@ -58,6 +65,13 @@ html[data-theme="light"] {
   --scene-accent: #9c5f18;
   --scene-glow: rgba(156, 95, 24, 0.16);
   --scene-tint: rgba(186, 124, 46, 0.10);
+  --cat-locked-room: #0369a1;
+  --cat-folk-retro: #0f766e;
+  --cat-urban-campus: #be123c;
+  --cat-arcane-steampunk: #6d28d9;
+  --cat-dungeon-epic: #b45309;
+  --cat-cozy-heist: #047857;
+  --radar-compare: #be185d;
 }
 
 html,

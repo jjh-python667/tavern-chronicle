@@ -3,18 +3,25 @@ import { ArtworkBackdrop } from './ArtworkBackdrop';
 import type { SceneArtTheme } from './SceneIllustration';
 import { resolvePosterArtwork } from '../utils/artworkManifest';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ModuleValidationReport } from '@tavern/core';
 import {
   DEDUCTION_DIFFICULTY_LIST,
   PLAY_STYLE_LIST,
+  SCENARIO_CATEGORIES,
+  SCENARIO_DIFFICULTY_BANDS,
   TEMPLATE_BESTIARY_PACK_JSON,
   TEMPLATE_CHARACTER_JSON,
   TEMPLATE_MODULE_COC_JSON,
   TEMPLATE_SCENARIO_MARKDOWN,
   getPlayStyleMeta,
+  normalizeDifficultyTier,
   parseImportedBestiaryPack,
-  parseImportedCharacterTemplate
+  parseImportedCharacterTemplate,
+  resolveScenarioTaxonomy,
+  type DifficultyTierKey,
+  type ScenarioCategoryId,
+  type ScenarioDifficultyBand
 } from '@tavern/core/browser';
 import {
   BookOpenCheck,
@@ -25,6 +32,7 @@ import {
   FileText,
   GraduationCap,
   Play,
+  Radar,
   Search,
   Skull,
   Sparkles,
@@ -39,6 +47,8 @@ import { useAppStore } from '../store/useAppStore';
 import type { CampaignMode, CampaignPlayStyle, DeductionDifficulty, ModuleListItem, ModulePack } from '../types/api';
 import { MODE_EXPLAINERS } from '../utils/beginnerGuide';
 import { ModuleEditor } from './ModuleEditor';
+import { ScenarioDossierModal } from './ScenarioDossierModal';
+import { ScenarioRadarChart, categoryAccentCssVar, categoryBadgeStyle } from './ScenarioRadarChart';
 
 const editorActionClass = 'rounded-md border border-[var(--border)] bg-[var(--bg-panel)] px-2.5 py-2 hover:border-[var(--accent)] disabled:opacity-50';
 
@@ -238,6 +248,10 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
   } = useAppStore();
   const [tab, setTab] = useState<'browse' | 'import' | 'editor' | 'resources'>('browse');
   const [moduleFilter, setModuleFilter] = useState<'all' | 'official' | 'community' | 'coc' | 'dnd' | 'custom'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | ScenarioCategoryId>('all');
+  const [difficultyFilter, setDifficultyFilter] = useState<'all' | ScenarioDifficultyBand>('all');
+  const [sortBy, setSortBy] = useState<'default' | 'diff_asc' | 'diff_desc' | 'deduction' | 'combat'>('default');
+  const [dossierTarget, setDossierTarget] = useState<ModuleListItem | 'tutorial' | null>(null);
   const [moduleSearch, setModuleSearch] = useState('');
   const [launchModeByMod, setLaunchModeByMod] = useState<Record<string, CampaignMode>>({});
   const [launchPlayStyle, setLaunchPlayStyle] = useState<CampaignPlayStyle>('classic');
@@ -297,16 +311,86 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const handleLaunch = async (modId: string, fallbackMode: CampaignMode) => {
+  const activePreviewTier: DifficultyTierKey = useMemo(() => {
+    if (launchDeductionDiff === 'abyss_hardcore') return 'hardcore';
+    if (launchDeductionDiff === 'story_immersion') return 'story';
+    return normalizeDifficultyTier(launchPlayStyle);
+  }, [launchDeductionDiff, launchPlayStyle]);
+
+  const tutorialTaxonomy = useMemo(
+    () => resolveScenarioTaxonomy('mod_tutorial_watch', activePreviewTier),
+    [activePreviewTier]
+  );
+
+  const moduleTaxonomyById = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof resolveScenarioTaxonomy>>();
+    for (const mod of modules) {
+      map.set(
+        mod.id,
+        resolveScenarioTaxonomy(
+          {
+            id: mod.id,
+            title: mod.title,
+            subtitle: mod.subtitle,
+            rulesetPackId: mod.rulesetPackId,
+            tags: mod.tags,
+            estimatedDuration: mod.estimatedDuration,
+            cluesCount: mod.clues.length,
+            locationsCount: mod.locations.length,
+            clocksCount: mod.clocks.length
+          },
+          activePreviewTier
+        )
+      );
+    }
+    return map;
+  }, [modules, activePreviewTier]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<ScenarioCategoryId, number> = {
+      locked_room_meta: 0,
+      folk_retro: 0,
+      urban_campus: 0,
+      arcane_steampunk: 0,
+      dungeon_epic: 0,
+      cozy_heist: 0
+    };
+    for (const mod of modules) {
+      const profile = moduleTaxonomyById.get(mod.id);
+      if (profile) counts[profile.category.id] += 1;
+    }
+    return counts;
+  }, [modules, moduleTaxonomyById]);
+
+  const handleLaunch = async (
+    modId: string,
+    fallbackMode: CampaignMode,
+    overrideTier?: DifficultyTierKey
+  ) => {
     setBusy(true);
     setError(null);
     try {
+      const playStyle: CampaignPlayStyle = overrideTier
+        ? overrideTier === 'story'
+          ? 'story'
+          : overrideTier === 'hardcore'
+            ? 'roguelike'
+            : 'classic'
+        : launchPlayStyle;
+      const deductionDifficulty: DeductionDifficulty = overrideTier
+        ? overrideTier === 'story'
+          ? 'story_immersion'
+          : overrideTier === 'hardcore'
+            ? 'abyss_hardcore'
+            : 'classic_mystery'
+        : launchDeductionDiff;
       await launchModule(modId, {
         mode: launchModeByMod[modId] ?? fallbackMode,
-        playStyle: launchPlayStyle,
-        directorEnabled: launchDeductionDiff === 'abyss_hardcore' ? false : launchDirectorEnabled,
-        deductionDifficulty: launchDeductionDiff
+        playStyle,
+        directorEnabled: deductionDifficulty === 'abyss_hardcore' ? false : launchDirectorEnabled,
+        deductionDifficulty
       });
+      setDossierTarget(null);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : '开团失败');
@@ -582,7 +666,18 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
             <div className="space-y-3.5">
               {/* Featured 2-Minute Playable Tutorial Quest */}
               <div className="rounded-xl border border-[var(--accent)]/55 bg-gradient-to-r from-[var(--accent-soft)] via-[var(--bg-elevated)] to-[var(--bg-elevated)] p-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-0.5 flex-1 min-w-[200px]">
+                <div className="space-y-1 flex-1 min-w-[200px]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+                      style={categoryBadgeStyle(tutorialTaxonomy.category.id)}
+                    >
+                      {tutorialTaxonomy.category.badge} {tutorialTaxonomy.category.shortLabel}
+                    </span>
+                    <span className="rounded-full border border-[var(--border)] bg-[var(--bg-panel)] px-2 py-0.5 text-[10px] text-[var(--text-muted)]">
+                      🌱 新手 1★ · 综合 {tutorialTaxonomy.compositeChallenge.toFixed(1)}/5
+                    </span>
+                  </div>
                   <div className="text-sm font-bold text-[var(--accent)] flex items-center gap-1.5">
                     <GraduationCap className="w-4 h-4 shrink-0" />
                     <span>新手必玩 · 2 分钟可交互实战实训：《失窃的星铜怀表》</span>
@@ -591,15 +686,37 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                     零门槛带任务导航：亲手完成「行动宣言 → 1d100 侦查检定 → 切换场景探索 → 实战对抗窃贼」，通关解锁「🎓 新手毕业调查员」演出！
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleLaunchTutorial()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-xs cursor-pointer shrink-0 disabled:opacity-50 shadow-sm"
-                >
-                  <GraduationCap className="w-4 h-4" />
-                  一键开始实训
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    data-radar-trigger="mod_tutorial_watch"
+                    onClick={() => setDossierTarget('tutorial')}
+                    aria-label="打开实训剧本六维难度雷达"
+                    title="点击查看分类与六维难度雷达"
+                    className="group/rad flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-panel)]/90 px-1.5 py-1 hover:border-[var(--accent)] cursor-pointer transition-colors"
+                  >
+                    <ScenarioRadarChart
+                      scores={tutorialTaxonomy.adjustedRadar}
+                      baselineScores={activePreviewTier !== 'classic' ? tutorialTaxonomy.baseRadar : undefined}
+                      accentColor={categoryAccentCssVar(tutorialTaxonomy.category.id)}
+                      variant="micro"
+                      title="《失窃的星铜怀表》难度雷达"
+                      className="!w-[52px] !h-[52px]"
+                    />
+                    <span className="hidden sm:inline pr-1 text-[10px] font-semibold text-[var(--text-muted)] group-hover/rad:text-[var(--accent)]">
+                      雷达
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleLaunchTutorial()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-xs cursor-pointer shrink-0 disabled:opacity-50 shadow-sm"
+                  >
+                    <GraduationCap className="w-4 h-4" />
+                    一键开始实训
+                  </button>
+                </div>
               </div>
 
               {/* 4 Play Style Selector for Launching Any World */}
@@ -689,75 +806,207 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
               </div>
 
               {/* Filter Pills + Live Search */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {([
-                    { id: 'all', label: `全部 (${modules.length})` },
-                    ...(modules.some((m) => m.source === 'community')
-                      ? [
-                          { id: 'official' as const, label: `官方原画 (${modules.filter((m) => m.isBuiltin && m.source !== 'community').length})` },
-                          { id: 'community' as const, label: `扩展剧本 (${modules.filter((m) => m.source === 'community').length})` }
-                        ]
-                      : []),
-                    { id: 'coc', label: `CoC 7e 悬疑 (${modules.filter((m) => m.rulesetPackId === 'coc7e-subset').length})` },
-                    { id: 'dnd', label: `D&D 5e 奇幻 (${modules.filter((m) => m.rulesetPackId === 'dnd5e-subset').length})` },
-                    ...(modules.some((m) => !m.isBuiltin)
-                      ? [{ id: 'custom' as const, label: `自制模组 (${modules.filter((m) => !m.isBuiltin).length})` }]
-                      : [])
-                  ] as Array<{ id: 'all' | 'official' | 'community' | 'coc' | 'dnd' | 'custom'; label: string }>).map((f) => (
+              <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/50 p-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {([
+                      { id: 'all', label: `全部 (${modules.length})` },
+                      ...(modules.some((m) => m.source === 'community')
+                        ? [
+                            { id: 'official' as const, label: `官方原画 (${modules.filter((m) => m.isBuiltin && m.source !== 'community').length})` },
+                            { id: 'community' as const, label: `扩展剧本 (${modules.filter((m) => m.source === 'community').length})` }
+                          ]
+                        : []),
+                      { id: 'coc', label: `CoC 7e 悬疑 (${modules.filter((m) => m.rulesetPackId === 'coc7e-subset').length})` },
+                      { id: 'dnd', label: `D&D 5e 奇幻 (${modules.filter((m) => m.rulesetPackId === 'dnd5e-subset').length})` },
+                      ...(modules.some((m) => !m.isBuiltin)
+                        ? [{ id: 'custom' as const, label: `自制模组 (${modules.filter((m) => !m.isBuiltin).length})` }]
+                        : [])
+                    ] as Array<{ id: 'all' | 'official' | 'community' | 'coc' | 'dnd' | 'custom'; label: string }>).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setModuleFilter(f.id)}
+                        aria-pressed={moduleFilter === f.id}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
+                          moduleFilter === f.id
+                            ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                            : 'border border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--accent)]/50'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative min-w-[180px] flex-1 sm:flex-initial">
+                    <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={moduleSearch}
+                      onChange={(e) => setModuleSearch(e.target.value)}
+                      placeholder="搜索剧本、题材分类或关键词..."
+                      aria-label="搜索模组库"
+                      className="w-full rounded-full border border-[var(--border)] bg-[var(--bg-input)] pl-8 pr-3 py-1 text-[11px] text-[var(--text-main)] outline-none focus:border-[var(--accent)]"
+                    />
+                  </div>
+                </div>
+
+                {/* 6-Genre Taxonomy Category Filter Strip */}
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border)]/60 pt-2">
+                  <span className="text-[10.5px] font-semibold text-[var(--text-muted)] mr-0.5 shrink-0">
+                    剧本分类：
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCategoryFilter('all')}
+                    aria-pressed={categoryFilter === 'all'}
+                    className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium cursor-pointer transition-colors ${
+                      categoryFilter === 'all'
+                        ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
+                        : 'border border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                    }`}
+                  >
+                    全部题材
+                  </button>
+                  {SCENARIO_CATEGORIES.map((cat) => {
+                    const active = categoryFilter === cat.id;
+                    const count = categoryCounts[cat.id];
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setCategoryFilter(active ? 'all' : cat.id)}
+                        aria-pressed={active}
+                        title={cat.tagline}
+                        style={active ? categoryBadgeStyle(cat.id) : undefined}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] cursor-pointer transition-colors ${
+                          active
+                            ? 'font-bold shadow-xs'
+                            : 'border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        <span>{cat.badge}</span>
+                        <span>{cat.shortLabel}</span>
+                        <span className="opacity-75 font-mono text-[10px]">({count})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Difficulty Band Filter + Sort Controls */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)]/60 pt-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10.5px] font-semibold text-[var(--text-muted)] mr-0.5 shrink-0">
+                      难度筛选：
+                    </span>
                     <button
-                      key={f.id}
                       type="button"
-                      onClick={() => setModuleFilter(f.id)}
-                      aria-pressed={moduleFilter === f.id}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
-                        moduleFilter === f.id
-                          ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
-                          : 'border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--accent)]/50'
+                      onClick={() => setDifficultyFilter('all')}
+                      aria-pressed={difficultyFilter === 'all'}
+                      className={`px-2 py-0.5 rounded-full text-[10.5px] cursor-pointer transition-colors ${
+                        difficultyFilter === 'all'
+                          ? 'bg-[var(--accent-soft)] border border-[var(--accent)] text-[var(--accent)] font-semibold'
+                          : 'border border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                       }`}
                     >
-                      {f.label}
+                      不限难度
                     </button>
-                  ))}
-                </div>
-                <div className="relative min-w-[180px] flex-1 sm:flex-initial">
-                  <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="search"
-                    value={moduleSearch}
-                    onChange={(e) => setModuleSearch(e.target.value)}
-                    placeholder="搜索剧本、题材或关键词..."
-                    aria-label="搜索模组库"
-                    className="w-full rounded-full border border-[var(--border)] bg-[var(--bg-input)] pl-8 pr-3 py-1 text-[11px] text-[var(--text-main)] outline-none focus:border-[var(--accent)]"
-                  />
+                    {SCENARIO_DIFFICULTY_BANDS.map((band) => {
+                      const active = difficultyFilter === band.id;
+                      return (
+                        <button
+                          key={band.id}
+                          type="button"
+                          onClick={() => setDifficultyFilter(active ? 'all' : band.id)}
+                          aria-pressed={active}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] cursor-pointer transition-colors ${
+                            active
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                              : 'border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                          }`}
+                        >
+                          <span>{band.badge}</span>
+                          <span>{band.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <label className="inline-flex items-center gap-1.5 text-[10.5px] text-[var(--text-muted)] shrink-0">
+                    <span>排序</span>
+                    <select
+                      aria-label="剧本排序方式"
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] text-[var(--text-main)]"
+                    >
+                      <option value="default">默认推荐</option>
+                      <option value="diff_asc">难度由低到高</option>
+                      <option value="diff_desc">难度由高到低</option>
+                      <option value="deduction">推理解谜优先</option>
+                      <option value="combat">战术博弈优先</option>
+                    </select>
+                  </label>
                 </div>
               </div>
 
               {(() => {
                 const q = moduleSearch.trim().toLowerCase();
-                const visibleModules = modules.filter((mod) => {
+                const filteredModules = modules.filter((mod) => {
                   if (moduleFilter === 'official' && (!mod.isBuiltin || mod.source === 'community')) return false;
                   if (moduleFilter === 'community' && mod.source !== 'community') return false;
                   if (moduleFilter === 'coc' && mod.rulesetPackId !== 'coc7e-subset') return false;
                   if (moduleFilter === 'dnd' && mod.rulesetPackId !== 'dnd5e-subset') return false;
                   if (moduleFilter === 'custom' && mod.isBuiltin) return false;
+                  const tax = moduleTaxonomyById.get(mod.id);
+                  if (categoryFilter !== 'all' && tax && tax.category.id !== categoryFilter) return false;
+                  if (difficultyFilter !== 'all' && tax && tax.difficultyBand !== difficultyFilter) return false;
                   if (!q) return true;
-                  const hay = `${mod.title} ${mod.subtitle} ${mod.synopsis} ${mod.tags.join(' ')}`.toLowerCase();
+                  const hay = [
+                    mod.title,
+                    mod.subtitle,
+                    mod.synopsis,
+                    mod.tags.join(' '),
+                    tax?.category.label ?? '',
+                    tax?.category.shortLabel ?? '',
+                    tax?.tone.label ?? '',
+                    tax?.archetypeLabel ?? '',
+                    tax?.vibeKeywords.join(' ') ?? ''
+                  ]
+                    .join(' ')
+                    .toLowerCase();
                   return hay.includes(q);
                 });
+
+                const visibleModules = [...filteredModules];
+                if (sortBy !== 'default') {
+                  visibleModules.sort((a, b) => {
+                    const ta = moduleTaxonomyById.get(a.id);
+                    const tb = moduleTaxonomyById.get(b.id);
+                    if (!ta || !tb) return 0;
+                    if (sortBy === 'diff_asc') return ta.compositeChallenge - tb.compositeChallenge;
+                    if (sortBy === 'diff_desc') return tb.compositeChallenge - ta.compositeChallenge;
+                    if (sortBy === 'deduction') return tb.adjustedRadar.deduction - ta.adjustedRadar.deduction;
+                    return tb.adjustedRadar.combat - ta.adjustedRadar.combat;
+                  });
+                }
+
                 if (visibleModules.length === 0) {
                   return (
                     <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg-elevated)]/40 p-6 text-center space-y-2">
-                      <div className="text-xs text-[var(--text-muted)]">没有找到符合「{moduleSearch || moduleFilter}」条件的剧本</div>
+                      <div className="text-xs text-[var(--text-muted)]">没有找到符合当前筛选条件的剧本</div>
                       <button
                         type="button"
                         onClick={() => {
                           setModuleFilter('all');
+                          setCategoryFilter('all');
+                          setDifficultyFilter('all');
+                          setSortBy('default');
                           setModuleSearch('');
                         }}
                         className="px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-panel)] hover:border-[var(--accent)] text-xs cursor-pointer"
                       >
-                        显示全部剧本
+                        重置筛选并显示全部剧本
                       </button>
                     </div>
                   );
@@ -766,13 +1015,35 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {visibleModules.map((mod) => {
                 const chosenMode = launchModeByMod[mod.id] ?? mod.defaultMode;
+                const tax = moduleTaxonomyById.get(mod.id) ?? resolveScenarioTaxonomy({ id: mod.id, title: mod.title }, activePreviewTier);
+                const catTone = categoryAccentCssVar(tax.category.id);
+                const catBadge = categoryBadgeStyle(tax.category.id);
+                const stars = '★'.repeat(tax.effectiveStarRating) + '☆'.repeat(5 - tax.effectiveStarRating);
                 return (
                   <div
                     key={mod.id}
+                    data-module-card={mod.id}
+                    data-module-category={tax.category.id}
                     className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 sm:p-4 hover:border-[var(--accent)]/60 transition-colors"
                   >
                     <div className="space-y-2">
-                      {mod.id.startsWith('mod_comm_') && <Plate name={mod.id} family="community" className="w-full h-32 object-cover rounded-xl"/>}
+                      {mod.id.startsWith('mod_comm_') && (
+                        <div className="relative overflow-hidden rounded-xl border border-[var(--border)]/80">
+                          <Plate name={mod.id} family="community" className="w-full h-32 object-cover" />
+                          <span
+                            className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold backdrop-blur-xs bg-[var(--bg-panel)]/88"
+                            style={{ borderColor: catBadge.borderColor, color: catTone }}
+                          >
+                            {tax.category.badge} {tax.category.shortLabel}
+                          </span>
+                          <span
+                            className="absolute bottom-2 right-2 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[10px] text-amber-300 backdrop-blur-xs"
+                            title={`当前档位难度 ${tax.effectiveStarRating} 星`}
+                          >
+                            {stars}
+                          </span>
+                        </div>
+                      )}
                       {covers[mod.id] && (
                         <div className="group/art relative overflow-hidden h-32 rounded-xl border border-[var(--border)]/80 ring-1 ring-inset ring-white/10 shadow-sm">
                           <ArtworkBackdrop
@@ -781,7 +1052,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                             alt={mod.title}
                             className="transition-transform duration-500 ease-out group-hover/art:scale-[1.04]"
                           />
-                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
                           {FLAGSHIP_MODULE_IDS.has(mod.id) && (
                             <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-sky-400/95 text-slate-950 text-[10px] font-bold shadow-sm">
                               ✦ 旗舰长篇 · 高难元叙事 · 建议剧情沉浸档
@@ -792,6 +1063,18 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                               ✦ 新剧本
                             </span>
                           )}
+                          <span
+                            className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold backdrop-blur-xs bg-[var(--bg-panel)]/88"
+                            style={{ borderColor: catBadge.borderColor, color: catTone }}
+                          >
+                            {tax.category.badge} {tax.category.shortLabel}
+                          </span>
+                          <span
+                            className="absolute bottom-2 right-2 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[10px] text-amber-300 backdrop-blur-xs"
+                            title={`当前档位难度 ${tax.effectiveStarRating} 星`}
+                          >
+                            {stars}
+                          </span>
                         </div>
                       )}
                       <div className="flex items-start justify-between gap-2">
@@ -804,9 +1087,81 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                         </span>
                       </div>
 
-                      <p className="text-[var(--text-muted)] leading-relaxed line-clamp-3">{mod.synopsis}</p>
+                      <p className="text-[var(--text-muted)] leading-relaxed line-clamp-2">{mod.synopsis}</p>
+
+                      {/* Embedded 6-Axis Mini Difficulty Radar & Signature Bars */}
+                      <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border)]/85 bg-[var(--bg-panel)]/85 p-2">
+                        <button
+                          type="button"
+                          data-radar-trigger={mod.id}
+                          onClick={() => setDossierTarget(mod)}
+                          aria-label="打开六维难度雷达"
+                          title="点击展开完整六维难度雷达与双剧本对比"
+                          className="shrink-0 rounded-lg p-0.5 hover:bg-[var(--bg-elevated)] cursor-pointer transition-transform motion-safe:hover:scale-105"
+                        >
+                          <ScenarioRadarChart
+                            scores={tax.adjustedRadar}
+                            baselineScores={activePreviewTier !== 'classic' ? tax.baseRadar : undefined}
+                            accentColor={catTone}
+                            variant="micro"
+                            title={`${mod.title}难度雷达`}
+                          />
+                        </button>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <span
+                              className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.2 text-[10px] font-bold"
+                              style={catBadge}
+                            >
+                              {tax.tone.badge} {tax.archetypeLabel}
+                            </span>
+                            <span className="font-mono text-[10.5px] font-semibold text-[var(--text-main)]">
+                              挑战 {tax.compositeChallenge.toFixed(1)}/5
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+                            {tax.topAxes.map(({ axis, score }) => (
+                              <div key={axis.key} className="space-y-0.5">
+                                <div className="flex items-center justify-between text-[10px]">
+                                  <span className="text-[var(--text-muted)] truncate">
+                                    {axis.icon} {axis.shortLabel}
+                                  </span>
+                                  <span className="font-mono font-semibold text-[var(--text-main)]">
+                                    {score.toFixed(1)}
+                                  </span>
+                                </div>
+                                <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--border)]/55">
+                                  <div
+                                    className="h-full rounded-full"
+                                    style={{ width: `${Math.round((score / 5) * 100)}%`, backgroundColor: catTone }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="flex items-center justify-between gap-1 pt-0.5">
+                            <span className="truncate text-[10px] text-[var(--text-muted)]">
+                              {tax.difficultyBandMeta.badge} {tax.difficultyBandMeta.shortLabel} · 单人 {tax.soloFriendly}/5
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setDossierTarget(mod)}
+                              className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+                            >
+                              <Radar className="w-3 h-3" />
+                              雷达档案
+                            </button>
+                          </div>
+                        </div>
+                      </div>
 
                       <div className="flex flex-wrap gap-1.5">
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-semibold"
+                          style={catBadge}
+                        >
+                          {tax.category.badge} {tax.category.label}
+                        </span>
                         <span className="px-2 py-0.5 rounded bg-[var(--info)]/15 text-[var(--info)] border border-[var(--info)]/30 text-[10px] font-semibold">
                           {mod.rulesetPackId === 'dnd5e-subset'
                             ? 'D&D 5e'
@@ -819,7 +1174,7 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
                             ✦ 扩展剧本
                           </span>
                         )}
-                        {mod.tags.map((t) => (
+                        {mod.tags.filter((t) => !/^(CoC 7e|D&D 5e)$/i.test(t)).slice(0, 4).map((t) => (
                           <span key={t} className="px-2 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border)] text-[10px]">
                             {t}
                           </span>
@@ -1277,6 +1632,49 @@ export function ModuleLibraryModal({ onClose }: { onClose: () => void }) {
           )}
         </div>
       </div>
+
+      {dossierTarget && (
+        <ScenarioDossierModal
+          open
+          scenario={
+            dossierTarget === 'tutorial'
+              ? {
+                  id: 'mod_tutorial_watch',
+                  title: '新手实训：失窃的星铜怀表',
+                  rulesetPackId: 'coc7e-subset',
+                  estimatedDuration: '5–10 分钟',
+                  recommendedPlayers: '1 人实训 / 1–2 人',
+                  synopsis:
+                    '老城区钟表铺煤油灯下，祖传星铜怀表刚在打烊前不翼而飞。2 分钟亲手走完行动宣言、1d100 侦查、推门追踪与关键对峙！'
+                }
+              : {
+                  id: dossierTarget.id,
+                  title: dossierTarget.title,
+                  subtitle: dossierTarget.subtitle,
+                  rulesetPackId: dossierTarget.rulesetPackId,
+                  tags: dossierTarget.tags,
+                  estimatedDuration: dossierTarget.estimatedDuration,
+                  cluesCount: dossierTarget.clues.length,
+                  locationsCount: dossierTarget.locations.length,
+                  clocksCount: dossierTarget.clocks.length,
+                  synopsis: dossierTarget.synopsis,
+                  recommendedPlayers: dossierTarget.recommendedPlayers,
+                  defaultMode: dossierTarget.defaultMode
+                }
+          }
+          initialTier={activePreviewTier}
+          launchBusy={busy}
+          onClose={() => setDossierTarget(null)}
+          onLaunch={async (tier) => {
+            if (dossierTarget === 'tutorial') {
+              await handleLaunchTutorial();
+              setDossierTarget(null);
+            } else {
+              await handleLaunch(dossierTarget.id, dossierTarget.defaultMode, tier);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

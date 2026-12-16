@@ -23,6 +23,7 @@ export default defineConfig({
         manualChunks(id) {
           const clean = id.replace(/\\/g, '/');
           if (clean.endsWith('/utils/battleZones.ts')) return 'battle-zones';
+          if (clean.includes('/modules/taxonomy.')) return 'scenario-taxonomy';
           if (clean.includes('node_modules/react-dom') || clean.includes('node_modules/react/') || clean.includes('node_modules/scheduler/')) {
             return 'vendor-react';
           }
