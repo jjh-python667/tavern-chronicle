@@ -15,13 +15,14 @@
 
 ## 二、本地开发与测试
 
-需要 Node.js >= 22 与 pnpm >= 9（桌面端构建另需 Rust / Tauri v2 工具链）：
+需要 Node.js 26（内置 `node:sqlite`，最低 >= 22.5）与 pnpm 12+（仓库锁文件对齐 `pnpm 12.23.0`；桌面端构建另需 Rust / Tauri v2 工具链）：
 
 ```bash
-pnpm install
-pnpm build
-pnpm test
+pnpm install --frozen-lockfile
+pnpm verify
 ```
+
+也可以单独运行文档相对链接校验 `pnpm check:links` 或离线模拟压测 `pnpm playtest:sim`。
 
 若开发外置规则包，请阅读 [docs/RULESET_SDK.md](./docs/RULESET_SDK.md) 并确保新规则包通过 `verifyRulesetContract()` 契约测试。
 

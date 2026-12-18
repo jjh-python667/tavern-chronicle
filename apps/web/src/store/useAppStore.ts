@@ -53,18 +53,13 @@ import type {
 import {
   getSfxEnabled,
   playClueChimeSfx,
-  playCombatHitSfx,
-  playCritSfx,
   playCutsceneStingSfx,
   playDestinyCardSfx,
   playBandSting,
-  playDiceRollSfx,
-  playFumbleSfx,
   playOmenTick,
   playHealSfx,
   playMomentumSfx,
   playPageTurnSfx,
-  playSanShockSfx,
   setSfxEnabled
 } from '../utils/sfx';
 import { safeLocalGet, safeLocalRemove, safeLocalSet } from '../utils/safeStorage';

@@ -127,7 +127,7 @@ export function RightInspector({
 
   if (!campaignState) return null;
 
-  const { projectedState, branches, activeBranch, lastTelemetry, seats, campaign } = campaignState;
+  const { projectedState, branches, activeBranch, lastTelemetry, campaign } = campaignState;
   const isDnd = campaign.rulesetPackId === 'dnd5e-subset';
   const allActors = Object.values(projectedState.investigators);
   const investigators = allActors.filter((i) => !i.isEnemy);

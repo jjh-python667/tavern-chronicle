@@ -4,7 +4,7 @@
 
 - 315/315 项测试，300 局模拟，16/16 套 Edge 回归。入口 276.94 kB，vendor-misc 26.01 kB。
 - Windows 发布程序已重建，独立 Sidecar 冒烟 4/4。作品集构建检查 7/7。
-- [实测与限制](EVALUATION_REPORT_V43.md) · [发布说明](RELEASE_NOTES_V200.md) · [实机预览](README.md#实机预览)
+- [实测与限制](EVALUATION_REPORT_V43.md) · [发布说明](../../RELEASE_NOTES_V200.md) · [实机预览](../../README.md#实机预览)
 
 以下为历次版本记录，分支、约束与数据对应各自的历史阶段。
 
@@ -206,7 +206,7 @@ cf d1 insights recommendations
 
 ## v1.5 全面优化与 500 局总验收（2026-12-14 · `feat/v1.5-grand-polish`）
 
-在 `feat/v1.4-gameplay-depth@915fcb7` 基础上完成 v1.5 全面收口与体验跃迁，详见 [EVALUATION_REPORT_V15.md](./EVALUATION_REPORT_V15.md) 与 [ASSETS_MANIFEST.md](./ASSETS_MANIFEST.md)：
+在 `feat/v1.4-gameplay-depth@915fcb7` 基础上完成 v1.5 全面收口与体验跃迁，详见 [EVALUATION_REPORT_V15.md](./EVALUATION_REPORT_V15.md) 与 [ASSETS_MANIFEST.md](../../ASSETS_MANIFEST.md)：
 
 - **规则与玩法闭环**：统一去重 7 枚结团荣誉称号；拦截敌对目标治疗与重复奖励骰道具；打通「灯光骤灭 → 场景昏暗视觉受罚 → 照明道具驱散并提振势头」环境闭环；打通 NPC 偏好技能奖励骰、交涉升阶解锁 `secretHint` 与大失败降阶；为全部 6 套官方模组补齐推理板非剧透疑点方向 `hint` 及部分命中提示；调优预兆张力节奏（连败/理智失利累积，500 局命运触发率提升至 37.0%）。
 - **剧场表现与典藏海报**：重构 1080px Canvas 典藏结团海报（全自动中英换行、双层黄铜框、内嵌 D20 徽标与弹窗内实时预览）；新增大成功/大失败「全桌起哄」表情条、终局谢幕卡片与 AI 旁白篇幅/口吻预设。
@@ -279,7 +279,7 @@ cf d1 insights recommendations
 ## 2026-12-16 · v2.5 图鉴与战术地图
 
 - 从 main@55b3a96 创建 feat/v2.5-visual-catalog-and-scene-map-interactions，本轮仅本地提交。
-- 博物图鉴 134 项，覆盖 48 对已有位图和 86 件矢量作品。另有社区模组主题封面 20 张。位图替换与物证样式见 [素材清单](ASSETS_MANIFEST.md)。
+- 博物图鉴 134 项，覆盖 48 对已有位图和 86 件矢量作品。另有社区模组主题封面 20 张。位图替换与物证样式见 [素材清单](../../ASSETS_MANIFEST.md)。
 - 41 个子地点、83 个横幅探索点。12 张战图含 52 个区域、49 个热点、39 扇门和 42 个灯光或环境开关。支持双向定位、就地操作、移动列表和直线/圆/锥测量。
 - 243 项测试全部通过。300 局模拟五项缺陷计数均为 0。Edge 原套件 8/8，新专项 1/1。入口 323.16 kB，vendor-misc 26.01 kB，生产脚本无私有字符串或 Zod 残留。
 - [完整验收报告](EVALUATION_REPORT_V25.md) 包含按地点清单、各战图数据、浏览器与 Sidecar 实测、数字断言修改和待真机复核项。

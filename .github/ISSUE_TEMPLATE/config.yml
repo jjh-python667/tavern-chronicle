@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 报告安全漏洞 (GitHub Security Advisory)
+    url: https://github.com/jjh-python667/tavern-chronicle/security/advisories/new
+    about: 如涉及权限绕过、战争迷雾泄露或密钥安全，请使用私密通道报告

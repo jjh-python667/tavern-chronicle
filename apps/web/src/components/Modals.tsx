@@ -1,12 +1,9 @@
 import { ModalShell } from './ModalShell';
 import { useEffect, useRef, useState } from 'react';
 import {
-  DEDUCTION_DIFFICULTY_LIST,
   MOTION_QUALITY_META,
-  PLAY_STYLE_LIST,
   redactSensitiveText,
   classifyLlmConnectionError,
-  getPlayStyleMeta,
   sanitizeApiKey,
   sanitizeBaseUrl,
   sanitizeLlmSettingsInput,
@@ -19,7 +16,6 @@ import {
   ChevronRight,
   Copy,
   Cpu,
-  Dices,
   Download,
   ExternalLink,
   Loader2,
@@ -28,15 +24,14 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
-  Upload,
-  X
+  Upload
 } from 'lucide-react';
 import { copyTextSafe } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 import { downloadSanitizedDiagnostics } from '../utils/diagnosticsExport';
 import { getEpicBgSettings, setMotionQuality, subscribeEpicBgSettings } from '../utils/epicBgPrefs';
 import { toast } from './Feedback';
-import type { CampaignMode, CampaignPlayStyle, DeductionDifficulty, InvestigatorState, LlmPreset, LlmProviderKind, LlmSettings, LocalRuntimeDiscovery } from '../types/api';
+import type { LlmPreset, LlmProviderKind, LlmSettings, LocalRuntimeDiscovery } from '../types/api';
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
   const { settings, saveSettings, testSettings, detectLocalModels, fetchRemoteModels } = useAppStore();

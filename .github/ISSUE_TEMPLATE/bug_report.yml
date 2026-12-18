@@ -1,0 +1,50 @@
+name: 问题反馈 · Bug Report
+description: 报告规则引擎、联机同步、UI 交互、桌面端打包或旗舰剧场中的缺陷
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请确认**不要粘贴真实 API Key、房间令牌或个人隐私信息**。建议在「模型设置 → 跑团引擎」或「帮助指南」导出**脱敏诊断包**辅助定位。
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响模块
+      options:
+        - 规则引擎与掷骰 (@tavern/core)
+        - 服务端 / 联机 / 战争迷雾 (@tavern/server)
+        - Web 前端 / 战术地图 / 手机适配 (@tavern/web)
+        - AI 旗舰剧场（第十三件拍品 / 第四站台）
+        - Tauri 桌面端安装包 (@tavern/desktop)
+        - 文档或模组导入
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开版本 / 模式（AI-GM / 真人 KP / 旗舰剧场）...
+        2. 执行操作...
+        3. 观察到的实际结果...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 运行环境
+      placeholder: "例如：Windows 11 + TRPG Chronicle v2.0.0 / Node 26 / Edge 桌面端或 iOS Safari"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 脱敏诊断摘要或报错日志（可选）
+      description: 请确认已移除所有 API Key、Cookie、Bearer Token 或完整隧道 URL。

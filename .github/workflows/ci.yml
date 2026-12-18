@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   build-and-test:
     name: Build & Test (${{ matrix.os }})
@@ -38,6 +42,9 @@ jobs:
 
       - name: Run deterministic ruleset, core, and server integration tests
         run: pnpm test
+
+      - name: Verify documentation relative links
+        run: pnpm check:links
 
       - name: Bundle Node sidecar smoke check
         run: node scripts/bundle-sidecar.mjs

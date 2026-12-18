@@ -1,0 +1,26 @@
+name: 功能建议 · Feature Request
+description: 提出新规则包、新剧本、战术地图能力或体验优化建议
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 需求背景与痛点
+      description: 简述你在跑团、备团或联机过程中遇到的问题。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望方案
+      description: 描述你希望的交互方式、规则机制或配置项。
+    validations:
+      required: true
+  - type: checkboxes
+    id: invariants
+    attributes:
+      label: 架构原则确认
+      options:
+        - label: 该需求不破坏确定性事件溯源（AI 不篡改骰点/数值）与服务端战争迷雾隔离
+          required: false

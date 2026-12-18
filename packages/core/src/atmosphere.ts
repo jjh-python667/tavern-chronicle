@@ -433,7 +433,6 @@ export function createVisibilityAwareLoop(opts: {
 }): VisibilityLoopController {
   const fps = Math.max(10, Math.min(60, opts.targetFps ?? 30));
   const minIntervalMs = 1000 / fps - 1;
-  const getNow = opts.getNow ?? (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
 
   let rafId = 0;
   let lastFrame = 0;

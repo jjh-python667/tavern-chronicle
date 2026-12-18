@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag name (e.g. v1.0.0)'
+        description: 'Release tag name (e.g. v2.0.0)'
         required: true
-        default: 'v1.0.0'
+        default: 'v2.0.0'
 
 permissions:
   contents: write
@@ -20,15 +20,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
       - uses: pnpm/action-setup@v4
         with:
           version: 12.23.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm test
+      - run: pnpm verify
 
   publish-tauri:
     name: Build Tauri Bundle (${{ matrix.platform }})
@@ -45,12 +45,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
       - uses: pnpm/action-setup@v4
         with:
           version: 12.23.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: 'pnpm'
 
       - name: Install Rust stable toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -72,7 +74,7 @@ jobs:
           releaseBody: |
             ## 跑团编年史 · TRPG Chronicle
 
-            - 支持 CoC 7e 与 D&D 5e 确定性规则引擎、Owlbear 式 2D 战术地图、长团地点图与线索 DAG、以及 `.trpgarchive` 完整存档备份恢复。
+            - 支持 CoC 7e 与 D&D 5e 确定性事件溯源规则引擎、31 个可玩世界（1 教学 + 10 官方 + 20 社区扩展）、2 部独立 AI 旗舰剧场（《第十三件拍品》《白昼溺亡于第四站台》）、12 套 2D 动态视野战术地图，以及 `.trpgarchive` 完整存档备份恢复。
             - **说明**：如未配置代码签名证书，安装包为开源社区未签名构建，首次打开时请在系统安全提示中选择允许运行，并可核对 `SHA256SUMS.txt`。
           releaseDraft: true
           prerelease: false

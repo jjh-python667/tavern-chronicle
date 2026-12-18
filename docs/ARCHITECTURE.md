@@ -142,13 +142,18 @@ interface LocalInferenceRuntime {
 ## 六、目录结构
 
 ```text
-trpg-chronicle/
-├── packages/core/       # 零 I/O 确定性规则内核、战术地图/剧本状态、DAG 校验器与 Ruleset SDK
-├── apps/server/         # Fastify + SQLite WAL + SSE/WS + .trpgarchive 归档 + LLM 双阶段编排器
-├── apps/web/            # React 19 + Vite + Tailwind CSS v4 + Zustand 桌面/移动端适配前端
-├── apps/desktop/        # Tauri v2 独立桌面壳与 Node Sidecar 启动器
-├── .github/workflows/   # ci.yml（构建测试）与 release.yml（多平台桌面打包）
-├── docs/                # ARCHITECTURE.md、RULESET_SDK.md、OPEN_SOURCE_SCENARIOS.md
-├── CONTRIBUTING.md      # 开源贡献与四条架构不变量说明
-└── ROADMAP.md           # v0.5 -> v1.0 演进路线图
+tavern-chronicle/
+├── packages/core/         # 零 I/O 确定性规则内核、战术地图/剧本状态、双旗舰引擎、DAG 校验器与 Ruleset SDK
+├── apps/server/           # Fastify + node:sqlite WAL + SSE/WS + .trpgarchive 归档 + LLM 双阶段编排器
+├── apps/web/              # React 19 + Vite + Tailwind CSS v4 + Zustand 桌面/移动端适配前端
+├── apps/desktop/          # Tauri v2 独立桌面壳与 Node Sidecar 启动器
+├── content/               # 20 套内置社区扩展模组 (.trpg.json)
+├── scripts/               # 自动化压测、Edge Playwright 回归、Sidecar 打包、局域网托管与文档链接校验
+├── .github/               # ci.yml（构建测试）、release.yml（多平台桌面打包）及 Issue/PR 模板
+├── docs/                  # ARCHITECTURE.md、RULESET_SDK.md、OPEN_SOURCE_SCENARIOS.md、PRD、screenshots/ 与 audits/
+├── ASSETS_MANIFEST.md     # 全量视觉素材清单与尺寸实测记录
+├── CONTRIBUTING.md        # 开源贡献与四条架构不变量说明
+├── SECURITY.md            # 本地/联机安全模型与漏洞反馈政策
+├── RELEASE_NOTES_V200.md  # v2.0.0 发行说明
+└── ROADMAP.md             # v0.5 -> v2.0.0 演进路线图
 ```

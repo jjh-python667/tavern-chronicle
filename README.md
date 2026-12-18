@@ -14,9 +14,9 @@
 [![Desktop](https://img.shields.io/badge/Desktop-Tauri_v2_%2B_React_19-4A5568?style=flat-square)](#本地开发与构建)
 [![Worlds](https://img.shields.io/badge/Playable_Worlds-31_%2B_2_AI_Theaters-8C5A2B?style=flat-square)](#选剧本与主持方式)
 [![Artwork](https://img.shields.io/badge/Visuals-36_Art_%2B_10_Flagship_%2B_12_Maps-7C3AED?style=flat-square)](./ASSETS_MANIFEST.md)
-[![Tests](https://img.shields.io/badge/Verified-315_Tests_%2B_16_Edge_E2E-15803D?style=flat-square)](./EVALUATION_REPORT_V43.md)
+[![Tests](https://img.shields.io/badge/Verified-315_Tests_%2B_16_Edge_E2E-15803D?style=flat-square)](./docs/audits/EVALUATION_REPORT_V43.md)
 
-[架构与不变量](./docs/ARCHITECTURE.md) · [版本路线图](./ROADMAP.md) · [外置规则包 SDK](./docs/RULESET_SDK.md) · [视觉素材清单](./ASSETS_MANIFEST.md) · [开源标杆对标](./OPEN_SOURCE_BENCHMARK_V18.md) · [v2.3 审计](./EVALUATION_REPORT_V23.md) · [本版实测](./EVALUATION_REPORT_V43.md)
+[架构与不变量](./docs/ARCHITECTURE.md) · [版本路线图](./ROADMAP.md) · [外置规则包 SDK](./docs/RULESET_SDK.md) · [视觉素材清单](./ASSETS_MANIFEST.md) · [开源标杆对标](./docs/audits/OPEN_SOURCE_BENCHMARK_V18.md) · [审计档案](./docs/audits/README.md) · [本版实测](./docs/audits/EVALUATION_REPORT_V43.md) · [安全政策](./SECURITY.md)
 
 </div>
 
@@ -191,7 +191,7 @@ pnpm --filter @tavern/desktop tauri build --config src-tauri/tauri.release.conf.
 | Edge Playwright | 16/16 套通过，含 390×844 手机视口、双旗舰续玩与两次 PNG 实际下载 |
 | Vite | 入口 276.94 kB，vendor-misc 26.01 kB，76 个 JS 文件均未检出 ZodError 或 _zod，构建告警 0 |
 
-详见[交付审计](./EVALUATION_REPORT_V43.md)和[发布说明](./RELEASE_NOTES_V200.md)。模型故障测试通过本地模拟上游完成，未使用付费密钥。
+详见[交付审计](./docs/audits/EVALUATION_REPORT_V43.md)和[发布说明](./RELEASE_NOTES_V200.md)。模型故障测试通过本地模拟上游完成，未使用付费密钥。
 
 ## 故障排查与脱敏诊断包
 

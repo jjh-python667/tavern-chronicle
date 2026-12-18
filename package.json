@@ -2,12 +2,25 @@
   "name": "tavern-chronicle",
   "version": "2.0.0",
   "private": true,
+  "license": "MIT",
   "description": "TRPG Chronicle · CoC 7e and D&D 5e desktop and LAN tabletop",
+  "homepage": "https://github.com/jjh-python667/tavern-chronicle#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jjh-python667/tavern-chronicle.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jjh-python667/tavern-chronicle/issues"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
   "scripts": {
     "build": "pnpm --filter @tavern/core build && pnpm --filter @tavern/server build && pnpm --filter @tavern/web build",
     "test": "pnpm --filter @tavern/core test && pnpm --filter @tavern/server test",
     "typecheck": "pnpm --filter @tavern/core typecheck && pnpm --filter @tavern/server typecheck && pnpm --filter @tavern/web typecheck",
-    "verify": "pnpm --filter @tavern/core build && pnpm typecheck && pnpm test && pnpm build",
+    "check:links": "node scripts/check-docs-links.mjs",
+    "verify": "pnpm --filter @tavern/core build && pnpm typecheck && pnpm test && pnpm build && pnpm check:links",
     "playtest:sim": "node scripts/playtest-sim.mjs --sessions 500 --label local",
     "check:beginner": "node scripts/check-beginner-journey.mjs",
     "dev": "pnpm --parallel --filter @tavern/server --filter @tavern/web dev",

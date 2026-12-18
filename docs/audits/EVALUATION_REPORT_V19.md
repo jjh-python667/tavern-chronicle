@@ -37,6 +37,6 @@
 
 ## 三、文档与交付物同步
 
-- [README.md](./README.md)：全面同步至 8 套官方剧本、25 幅（50 文件）手绘插画与「赏画」灯箱、国内与本地 9 类模型预设及无密钥配置导出导入、*Ironsworn* 神谕灵感、禅模式与快捷键、时间线检索及 `pnpm verify` 一键校验。
-- [ASSETS_MANIFEST.md](./ASSETS_MANIFEST.md)：补齐 Batch 3 全部 10 幅新作（20 个 WebP/JPEG 文件）实测体积表，确认 8/8 官方剧本 100% 独立欢迎海报 + 100% 独立局内主场景横幅。
+- [README.md](../../README.md)：全面同步至 8 套官方剧本、25 幅（50 文件）手绘插画与「赏画」灯箱、国内与本地 9 类模型预设及无密钥配置导出导入、*Ironsworn* 神谕灵感、禅模式与快捷键、时间线检索及 `pnpm verify` 一键校验。
+- [ASSETS_MANIFEST.md](../../ASSETS_MANIFEST.md)：补齐 Batch 3 全部 10 幅新作（20 个 WebP/JPEG 文件）实测体积表，确认 8/8 官方剧本 100% 独立欢迎海报 + 100% 独立局内主场景横幅。
 - Windows 独立绿色桌面客户端 `apps/desktop/src-tauri/target/release/tavern-chronicle.exe` 已重新同步内嵌最新 Sidecar 与 Web 静态资源，并刷新桌面快捷方式 `跑团编年史.lnk`。

@@ -19,7 +19,7 @@ const child = spawn('node', [serverEntry], {
   }
 });
 
-console.log('\n=== 酒馆编年史 · 局域网 / 虚拟内网开黑房主模式 ===');
+console.log('\n=== 跑团编年史 · 局域网 / 虚拟内网开黑房主模式 ===');
 console.log(`本机管理入口: http://127.0.0.1:${port}`);
 const ifs = networkInterfaces();
 for (const entries of Object.values(ifs)) {

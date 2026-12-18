@@ -3,13 +3,13 @@
 > 使用方式：当 Grokbot 有额度时，将下方代码块内容完整复制发送给 Grokbot（支持 `/goal` 模式），让它完全以**从未玩过 TRPG、不懂任何术语的真实大一新生 / 萌新玩家**视角跑完全部流程，输出客观犀利的体验报告与可复现问题单。
 
 ```markdown
-你现在是一名**完全没有玩过桌上角色扮演游戏（TRPG / CoC / D&D）的零基础新手玩家**，刚刚从同学那里拿到一款叫 **《跑团编年史（TRPG Chronicle）》** 的桌面/网页跑团软件（仓库目录：`C:\Users\HP\.gemini\antigravity\scratch\tavern-chronicle`，当前分支：`feat/v1.8-open-craft-and-artwork`）。
+你现在是一名**完全没有玩过桌上角色扮演游戏（TRPG / CoC / D&D）的零基础新手玩家**，刚刚从同学那里拿到一款叫 **《跑团编年史（TRPG Chronicle）》** 的桌面/网页跑团软件（仓库目录：`<repo-root>`，当前分支：`feat/v1.8-open-craft-and-artwork`）。
 
 你的任务不是站在程序员视角念代码，而是**真正像一个第一次打开软件的普通人一样，从头到尾完整玩一遍全部核心流程**，边玩边记录每一处「眼前一亮的爽点」和每一处「卡壳、看不懂、不知道下一步点哪、视觉别扭或文案生硬」的真实摩擦点！
 
 ## 测试环境与红线
 - 先在仓库根目录启动隔离内存测试服（切勿污染宿主机真实数据库）：
-  `$env:PORT="3498"; $env:HOST="127.0.0.1"; $env:DB_PATH=":memory:"; $env:STATIC_DIR="C:\Users\HP\.gemini\antigravity\scratch\tavern-chronicle\apps\web\dist"; node apps/server/dist/index.js`
+  `$env:PORT="3498"; $env:HOST="127.0.0.1"; $env:DB_PATH=":memory:"; $env:STATIC_DIR=".\apps\web\dist"; node apps/server/dist/index.js`
 - 使用真实浏览器（Edge / Chrome）同时覆盖 **桌面端（1280×800）** 与 **手机竖屏（390×844）**；不要修改仓库任何分支，不要 `git push`。
 - 如需做自动化回归参考，仓库内已有 `scripts/check-beginner-journey.mjs`、`scripts/playtest-sim.mjs` 等脚本，但你必须**亲自以真实玩家视角逐步点选与阅读文字**，不能只跑脚本交差！
 

@@ -33,7 +33,7 @@
 | 生产构建 | index 276,937 B，vendor-misc 26,006 B，结团导出分包 2.88 kB。76 个 JS 文件中 ZodError 与 _zod 命中 0，Vite/Rollup 告警 0 |
 | 300 局模拟 | 5,146 条指令，2,700 次掷骰，56,451 ms。崩溃、软锁、泄密、重复勋章局均为 0。976 次失败都有后续 |
 | Edge | 16/16。新增套件检查两种视口、10 个槽位、JPEG/SVG 降级、恢复与确认删档、双向错用存档、音频与计时器。两张下载图均有完整 PNG 签名，大小分别为 1,667,780 B 和 1,706,540 B。绘制记录含 12 个黑块，无被涂黑姓名。 |
-| 资源与版本 | 20 张位图按目标尺寸实解码，详情见[美术清单](ASSETS_MANIFEST.md)。[5 张截图](README.md#实机预览)均为 1280×800 WebP，按顺序为 114840、77082、47194、103102、34874 字节。 |
+| 资源与版本 | 20 张位图按目标尺寸实解码，详情见[美术清单](../../ASSETS_MANIFEST.md)。[5 张截图](../../README.md#实机预览)均为 1280×800 WebP，按顺序为 114840、77082、47194、103102、34874 字节。 |
 | Windows | Cargo release + custom-protocol 用时 3 分 06 秒，EXE 27,017,728 B。镜像 296 个文件，26,658,684 B，逐文件 SHA-256 相同。临时 Sidecar 进程已退出，中间资源与冒烟数据库已清理，保留 target/release/resources。 |
 | Sidecar | /、/api/health、/api/modules、/api/flagships 均 200。版本 2.0.0，10 个内置模组与 20 个社区扩展，2 部旗舰，测试库初始存档 0。教学本独立计数。 |
 | 作品集 | prepare:pages、qa --check-docs 通过，7/7 项检查，127 个输出文件同步。个人 README 无旧项目数据。 |
@@ -44,19 +44,19 @@
 
 | 脚本 | 结果 | 耗时（秒） |
 | --- | --- | ---: |
-| [check-v43-closure](scripts/check-v43-closure.mjs) | 通过 | 18.7 |
-| [check-v42-double-flagship](scripts/check-v42-double-flagship.mjs) | 通过 | 15.5 |
-| [check-v41-taxonomy-radar](scripts/check-v41-taxonomy-radar.mjs) | 通过 | 18.5 |
-| [check-v40-masterpiece](scripts/check-v40-masterpiece.mjs) | 通过 | 21 |
-| [check-v30-aaa](scripts/check-v30-aaa.mjs) | 通过 | 16.3 |
-| [check-v25-visuals-and-maps](scripts/check-v25-visuals-and-maps.mjs) | 通过 | 40.5 |
-| [check-orpheus-e2e](scripts/check-orpheus-e2e.mjs) | 通过 | 28.2 |
-| [check-v21-ui](scripts/check-v21-ui.mjs) | 通过 | 31.5 |
-| [check-beginner-journey](scripts/check-beginner-journey.mjs) | 通过 | 25.1 |
-| [check-mobile](scripts/check-mobile.mjs) | 通过 | 15.7 |
-| [check-v24-maps-interactions](scripts/check-v24-maps-interactions.mjs) | 通过 | 38.1 |
-| [check-v22-ui](scripts/check-v22-ui.mjs) | 通过 | 26 |
-| [check-v20-ui](scripts/check-v20-ui.mjs) | 通过 | 18.3 |
-| [check-v17-ui](scripts/check-v17-ui.mjs) | 通过 | 48.9 |
-| [check-v14-ui](scripts/check-v14-ui.mjs) | 通过 | 32 |
-| [check-ux-audit](scripts/check-ux-audit.mjs) | 通过 | 29.4 |
+| [check-v43-closure](../../scripts/check-v43-closure.mjs) | 通过 | 18.7 |
+| [check-v42-double-flagship](../../scripts/check-v42-double-flagship.mjs) | 通过 | 15.5 |
+| [check-v41-taxonomy-radar](../../scripts/check-v41-taxonomy-radar.mjs) | 通过 | 18.5 |
+| [check-v40-masterpiece](../../scripts/check-v40-masterpiece.mjs) | 通过 | 21 |
+| [check-v30-aaa](../../scripts/check-v30-aaa.mjs) | 通过 | 16.3 |
+| [check-v25-visuals-and-maps](../../scripts/check-v25-visuals-and-maps.mjs) | 通过 | 40.5 |
+| [check-orpheus-e2e](../../scripts/check-orpheus-e2e.mjs) | 通过 | 28.2 |
+| [check-v21-ui](../../scripts/check-v21-ui.mjs) | 通过 | 31.5 |
+| [check-beginner-journey](../../scripts/check-beginner-journey.mjs) | 通过 | 25.1 |
+| [check-mobile](../../scripts/check-mobile.mjs) | 通过 | 15.7 |
+| [check-v24-maps-interactions](../../scripts/check-v24-maps-interactions.mjs) | 通过 | 38.1 |
+| [check-v22-ui](../../scripts/check-v22-ui.mjs) | 通过 | 26 |
+| [check-v20-ui](../../scripts/check-v20-ui.mjs) | 通过 | 18.3 |
+| [check-v17-ui](../../scripts/check-v17-ui.mjs) | 通过 | 48.9 |
+| [check-v14-ui](../../scripts/check-v14-ui.mjs) | 通过 | 32 |
+| [check-ux-audit](../../scripts/check-ux-audit.mjs) | 通过 | 29.4 |

@@ -9,11 +9,9 @@ import {
   getRealityLayer,
   type FlagshipDifficultyMode,
   type LocationId,
-  type Platform4EndingId,
   type Platform4GameState
 } from '@tavern/core/browser';
 import {
-  AlertTriangle,
   Compass,
   Droplets,
   Eye,
