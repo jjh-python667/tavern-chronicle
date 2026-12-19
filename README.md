@@ -1,26 +1,29 @@
-<div align="center">
-
-<img src="./apps/web/public/app-icon-192.png" alt="跑团编年史 · TRPG Chronicle Icon" width="92" height="92" />
-
 # 跑团编年史 · TRPG Chronicle
 
-**面向克苏鲁的呼唤 7 版（CoC 7e）与龙与地下城 5 版（D&D 5e）的确定性桌面端与多人联机跑团软件**
+**一个人也能跑团。朋友来了，手机扫码就能入座。**
 
-*Deterministic Event-Sourced TRPG Desktop Client & LAN/Mobile Multiplayer Engine (Tauri v2 · React 19 · Fastify 5 · `node:sqlite`)*
+在钟表铺追查失窃的怀表，或者和室友一起走进停电的 404 实验室。你决定做什么，规则引擎掷骰。接入 AI 后可以重写旁白，但这一次掷出的点数会保留。
 
-[![v2.0.0](https://img.shields.io/badge/release-v2.0.0-8D4733?style=flat-square)](./RELEASE_NOTES_V200.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-9A6B1F?style=flat-square)](./LICENSE)
-[![Rulesets](https://img.shields.io/badge/Rulesets-CoC_7e_%2B_D%26D_5e-2F4858?style=flat-square)](#核心特色)
-[![Desktop](https://img.shields.io/badge/Desktop-Tauri_v2_%2B_React_19-4A5568?style=flat-square)](#本地开发与构建)
-[![Worlds](https://img.shields.io/badge/Playable_Worlds-31_%2B_2_AI_Theaters-8C5A2B?style=flat-square)](#选剧本与主持方式)
-[![Artwork](https://img.shields.io/badge/Visuals-36_Art_%2B_10_Flagship_%2B_12_Maps-7C3AED?style=flat-square)](./ASSETS_MANIFEST.md)
-[![Tests](https://img.shields.io/badge/Verified-315_Tests_%2B_16_Edge_E2E-15803D?style=flat-square)](./docs/audits/EVALUATION_REPORT_V43.md)
+**[网页试玩 · 失窃的星铜怀表](https://jjh-python667.github.io/projects/tavern-chronicle.html#play)**　·　**[下载 Windows x64](https://github.com/jjh-python667/tavern-chronicle/releases/download/v2.0.0/TRPG.Chronicle_2.0.0_x64-setup.exe)**　·　**[下载 Mac（Apple 芯片）](https://github.com/jjh-python667/tavern-chronicle/releases/download/v2.0.0/TRPG.Chronicle_2.0.0_aarch64.dmg)**
 
-[架构与不变量](./docs/ARCHITECTURE.md) · [版本路线图](./ROADMAP.md) · [外置规则包 SDK](./docs/RULESET_SDK.md) · [视觉素材清单](./ASSETS_MANIFEST.md) · [开源标杆对标](./docs/audits/OPEN_SOURCE_BENCHMARK_V18.md) · [审计档案](./docs/audits/README.md) · [本版实测](./docs/audits/EVALUATION_REPORT_V43.md) · [安全政策](./SECURITY.md)
+[English](README.en.md) · [v2.0.0 全部安装包与校验值](https://github.com/jjh-python667/tavern-chronicle/releases/tag/v2.0.0) · [60 秒实机演示](https://jjh-python667.github.io/projects/tavern-chronicle.html#demo) · [实机截图](#实机预览) · [开发与构建](#本地开发与构建) · [MIT](LICENSE)
 
-</div>
+![15 秒实机演示，从启程大厅选本、调查脚印、掷骰，到进入储藏室和探索其他世界](docs/screenshots/first-roll.gif)
 
----
+## 第一次开团
+
+| 你想怎么玩 | 从这里开始 |
+| --- | --- |
+| 只想试一手 | [打开钟表铺](https://jjh-python667.github.io/projects/tavern-chronicle.html#play)，查脚印或听钟声。网页短篇使用简化规则和预写旁白，进度独立于桌面版。 |
+| 自己玩一局 | 安装后进「启程大厅」，打开《失窃的星铜怀表》，选「细查【钟表铺前厅】」。找到湿鞋印后，前往「老旧储藏室」。离线教学无需 API Key。 |
+| 和朋友坐一桌 | 房主在电脑上选《子夜四〇四》，点「联机」打开局域网房间。朋友连同一 Wi-Fi，用手机浏览器扫码入座，不用安装或填写密钥。 |
+| 想让 AI 即兴主持 | 只需房主在「模型」里接入本地或云端模型。真人主持默认不调用模型，云服务可能收费。 |
+
+Windows 也可选 [MSI 安装包](https://github.com/jjh-python667/tavern-chronicle/releases/download/v2.0.0/TRPG.Chronicle_2.0.0_x64_en-US.msi)。v2.0.0 暂未提供 Intel Mac 或 Linux 安装包，其他平台可参考[源码启动说明](#本地开发与构建)。
+
+**同一桌，不同视角。** 主持人看得到的暗门和笔记，玩家不一定能看到。想换一种叙述，用「重写旁白」保留这次判定。想换一种选择，开一个分支，原来的故事还在。
+
+第一次开团遇到了困难？[告诉我你停在哪一步](https://github.com/jjh-python667/tavern-chronicle/issues/new?template=first_session.yml)，不需要提交存档或密钥。
 
 ## 选剧本与主持方式
 
@@ -30,7 +33,7 @@
 | --- | --- | --- |
 | 真人 KP | 《子夜四〇四》《微光鼠堡》或导入自己的剧本 | 主持人掌握幕后资料与节奏，玩家用手机入座，公共屏展示全桌可见的战图和事件。 |
 | 推荐 AI KP | 单人探索《青瓷雨夜》《云海方舟》，或挑战《零秒乘客：俄耳甫斯号》 | 用旅伴提示和内心独白找切入点。遇到分歧可以换一段旁白，或从旧节点分叉继续。 |
-| 🔴 硬性推荐 AI KP | 《第十三件拍品：未寄出的晚宴》《白昼溺亡于第四站台》 | 使用专属剧场。盲拍、对话篡改、回声磁带与记忆涂黑都与当局记录联动。离线也能跑完流程，接入模型可体验自由对话。 |
+| 独立 AI 剧场 | 《第十三件拍品：未寄出的晚宴》《白昼溺亡于第四站台》 | 使用专属剧场。盲拍、对话篡改、回声磁带与记忆涂黑都与当局记录联动。离线也能跑完流程，接入模型可体验自由对话。 |
 
 **挑选难度**　模组库按密室深海、民俗哥特、都市怪谈、魔导蒸汽、地城史诗、童话妙趣分类。打开雷达档案，选另一部剧本叠图，比较推理、致命性、恐怖、战斗、社交和重玩空间。切换难度档位可预览变化。
 
@@ -64,6 +67,12 @@
 
 ![深层潜航中两张工程蓝图重合并锁定坐标](docs/screenshots/05-flagship-platform-four.webp)
 
+## 开发者资料
+
+[架构与不变量](./docs/ARCHITECTURE.md) · [版本路线图](./ROADMAP.md) · [外置规则包 SDK](./docs/RULESET_SDK.md) · [视觉素材清单](./ASSETS_MANIFEST.md) · [开源标杆对标](./docs/audits/OPEN_SOURCE_BENCHMARK_V18.md) · [审计档案](./docs/audits/README.md) · [本版实测](./docs/audits/EVALUATION_REPORT_V43.md) · [安全政策](./SECURITY.md)
+
+[参与贡献](CONTRIBUTING.md) · [反馈试玩体验](https://github.com/jjh-python667/tavern-chronicle/issues/new/choose)
+
 ## 系统架构概览
 
 ```mermaid
@@ -80,6 +89,9 @@ flowchart LR
 ---
 
 ## 核心特色
+
+<details>
+<summary>展开查看规则、联机、地图、模组及归档机制</summary>
 
 ### 1. 真正的确定性规则内核（AI 无权篡改任何数值）
 - **服务端确定性裁决**：所有 `1d100` 奖惩骰、理智与疯狂、`1d20` 优势/劣势、烧幸运 (`/burn`)、孤注一掷、伤害/重伤/急救、法术位 (`/cast`)、专注与死亡豁免 (`/save` / `/death`)、短休/长休 (`/rest`)、道具消耗、线索推理与幕间成长 (`/grow`) 全部由服务端引擎计算并写入不可变事件日志，AI 仅负责意图提议与剧情叙事。
@@ -129,6 +141,8 @@ flowchart LR
 ### 5. 模组工坊、战报与 `.trpgarchive` 完整归档
 - **外部剧本自动防剧透拆解**：支持导入 `.docx`、`.md`、`.txt` 与 `.trpg.json`，自动识别含 `【GM秘密】/ 真相 / KP / 暗格` 标题的段落并挂载 `unlockClueId` 线索锁；内置可视化模组编辑器与固定点可达性校验。
 - **便携归档与战报**：支持导出/恢复含分支、文案校对、隐藏线索与地图资产的 `.trpgarchive`（gzip + SHA-256 校验），以及 LogPainter 风格自包含 HTML / Markdown 战报。
+
+</details>
 
 ---
 

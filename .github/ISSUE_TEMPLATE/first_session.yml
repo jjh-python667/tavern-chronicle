@@ -1,0 +1,40 @@
+name: 第一次开团 · First session
+description: 说说你从打开页面到掷出第一颗骰子的经历，没玩完也可以反馈。
+title: "[试玩] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这里是公开反馈区。请勿提交房间链接、二维码、密钥、私人聊天、存档或未公开的剧本。
+        涉及密钥、权限或隐藏线索泄露时，请改用[私密报告](https://github.com/jjh-python667/tavern-chronicle/security/advisories/new)。
+  - type: dropdown
+    id: entry
+    attributes:
+      label: 从哪里开始？
+      options:
+        - 网页试玩
+        - Windows 桌面版
+        - Mac 桌面版
+        - 手机或浏览器加入房间
+        - 源码运行或其他方式
+    validations:
+      required: true
+  - type: dropdown
+    id: progress
+    attributes:
+      label: 玩到了哪一步？
+      options:
+        - 还没找到入口或没能启动
+        - 已进入场景，还没掷骰
+        - 已经掷骰或做了第一次选择
+        - 完成短篇或一局游戏
+        - 又开了一局
+    validations:
+      required: true
+  - type: textarea
+    id: experience
+    attributes:
+      label: 哪一步让你想继续，或让你停下来了？
+      placeholder: 例如，我用手机进了房间，看到角色卡后没找到下一步该点哪里。
+    validations:
+      required: true
