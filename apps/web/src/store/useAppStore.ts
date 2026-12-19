@@ -1740,7 +1740,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       kind: 'chapter',
       eyebrow: '2 分钟实战实训 · 帷幕拉开',
       title: '失窃的星铜怀表',
-      subtitle: '跟着上方 5 步任务栏，亲手完成一次调查寻证与实战对抗！',
+      subtitle: '先细查钟表铺前厅，再跟着湿鞋印追查怀表的下落。',
       durationMs: 2300
     });
   },

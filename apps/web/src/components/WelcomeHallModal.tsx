@@ -52,7 +52,7 @@ const FEATURED_POSTERS: StoryPoster[] = [
     title: '《失窃的星铜怀表》',
     subtitle: '互动探案初体验',
     meta: '单人教学 · 含实战对抗',
-    pitch: '不用读说明书！跟着剧情点 4 下，亲手体验行动宣言、掷骰找线索、推门追踪与抓捕窃贼。'
+    pitch: '打烊前，陈伯的怀表不见了。先细查钟表铺前厅，再跟着湿鞋印找到储藏室。'
   },
   {
     id: 'poster_dorm_404',
@@ -234,6 +234,7 @@ export function WelcomeHallModal({
   };
 
   const usingBuiltin = !settings || settings.provider === 'mock';
+  const tutorial = FEATURED_POSTERS.find(poster => poster.kind === 'tutorial');
 
   return (
     <div
@@ -300,26 +301,33 @@ export function WelcomeHallModal({
                 欢迎入座，今晚想开启哪一段故事？
               </h1>
               <p className="hidden sm:block text-[11.5px] text-[var(--text-muted)] leading-snug">
-                选一张立体海报，独自入戏或邀好友同桌，离线也能畅玩。
+                {isGuest ? '由房主选择剧本。已有邀请码，可以直接加入房间。' : '选一张海报开团。朋友已经建好房间？用下方的邀请码入口加入。'}
               </p>
             </div>
           </div>
 
-          {/* Sleek 1-line Recommended First-Impression Experience Path Strip */}
-          <div className="relative z-10 mt-1 hidden sm:flex items-center gap-2 rounded-lg border border-[var(--accent)]/25 bg-[var(--bg-panel)]/75 backdrop-blur-xs px-2.5 py-0.5 text-[10.5px] text-[var(--text-muted)]">
-            <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] shrink-0">
-              <Compass className="w-3 h-3" />
-              <span>今晚推荐体验路径</span>
-            </span>
-            <span className="text-[var(--border-strong)]">|</span>
-            <span className="truncate">
-              <strong className="text-[var(--text-main)] font-medium">① 2 分钟冷开场试玩</strong>
-              <span className="mx-1.5 text-[var(--accent)]">→</span>
-              <strong className="text-[var(--text-main)] font-medium">② AI 实时分支决策</strong>
-              <span className="mx-1.5 text-[var(--accent)]">→</span>
-              <strong className="text-[var(--text-main)] font-medium">③ 3D 战图与桌边小游戏</strong>
-            </span>
-          </div>
+          {!isGuest && tutorial && (
+            <div className="relative z-10 mt-1.5 flex items-center gap-2 rounded-xl border border-[var(--accent)]/30 bg-[var(--bg-panel)]/85 py-1 pl-2.5 pr-1">
+              <Compass className="hidden sm:block w-4 h-4 shrink-0 text-[var(--accent)]" />
+              <div className="min-w-0 flex-1 text-xs">
+                <span className="hidden sm:inline font-semibold text-[var(--accent)]">今晚推荐体验路径 · </span>
+                <span className="font-medium text-[var(--text-main)]">钟表铺探案</span>
+                <span className="block sm:inline sm:ml-2 text-[11px] text-[var(--text-muted)]">
+                  {usingBuiltin ? '离线可玩，无需密钥' : '跟着提示掷出第一颗骰子'}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={Boolean(busyId)}
+                aria-busy={busyId === tutorial.id}
+                onClick={() => void handleStartPoster(tutorial)}
+                className="inline-flex min-h-11 sm:min-h-9 shrink-0 items-center gap-1 rounded-lg bg-[var(--accent)] px-3 text-xs font-bold text-[var(--accent-fg)] hover:brightness-110 disabled:opacity-60 cursor-pointer"
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                {busyId === tutorial.id ? '正在开场…' : '开始 2 分钟教学'}
+              </button>
+            </div>
+          )}
 
           {/* Beginner vs Veteran Instant Experience Toggle */}
           <div className="relative z-10 mt-1.5 grid grid-cols-2 gap-2 text-xs">

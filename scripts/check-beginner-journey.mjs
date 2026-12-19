@@ -53,7 +53,14 @@ try {
   assert(posterCount === 4, `Expected 4 Welcome Hall posters, got ${posterCount}`);
 
   // 2. Journey A: Click 2-minute Interactive Tutorial
-  await page.getByRole('button', { name: /失窃的星铜怀表/ }).click();
+  const quickStart = page.getByRole('button', { name: '开始 2 分钟教学' });
+  assert(await quickStart.isVisible(), 'Expected a direct launch action in the welcome hall');
+  assert(await page.getByRole('button', { name: /失窃的星铜怀表/ }).isVisible(), 'Keep the tutorial poster');
+  const launch = page.waitForResponse(res =>
+    res.url().endsWith('/api/tutorial/launch') && res.request().method() === 'POST'
+  );
+  await quickStart.click();
+  assert((await launch).ok(), 'The tutorial should start with no model configured');
   await page.getByRole('dialog', { name: '欢迎来到跑团编年史' }).waitFor({ state: 'hidden', timeout: 10000 });
   await page.locator('img[src*="scene-tutorial-watch"]').waitFor({ timeout: 10000 });
 
