@@ -96,6 +96,22 @@ describe('v1.4 item and deduction idempotency, fork, and fog of war', () => {
         }
       });
 
+      const wound = async (campId: string, actorId: string) => {
+        const camp = repo.getCampaign(campId)!;
+        const branch = repo.getBranch(camp.activeBranchId)!;
+        const hurt = await app.inject({
+          method: 'POST',
+          url: `/api/campaigns/${campId}/turns`,
+          payload: {
+            branchId: branch.id,
+            expectedRevisionId: branch.headRevisionId,
+            directCommand: { actionType: 'ADJUST_STAT', seatRole: 'gm', payload: { actorId, stat: 'hp', delta: -3, reason: '先受伤再包扎' } }
+          }
+        });
+        expect(hurt.statusCode, hurt.body).toBe(200);
+      };
+      await wound(campA.id, actorA);
+      await wound(campB.id, actorB);
       const headA = repo.getBranch(campA.activeBranchId)!.headRevisionId;
       const first = await use(campA.id, actorA, 'same-item', headA);
       const second = await use(campA.id, actorA, 'same-item', headA);
@@ -155,6 +171,16 @@ describe('v1.4 item and deduction idempotency, fork, and fog of war', () => {
       const camp = repo.createCampaignFromModule({ modulePack: MODULE_MIDNIGHT_DORM_404, mode: 'ai_gm' });
       const actorId = repo.getSeats(camp.id).find((seat) => seat.role === 'player')!.actorId!;
       const branchId = camp.activeBranchId;
+      const wound = await app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${camp.id}/turns`,
+        payload: {
+          branchId,
+          expectedRevisionId: repo.getBranch(branchId)!.headRevisionId,
+          directCommand: { actionType: 'ADJUST_STAT', seatRole: 'gm', payload: { actorId, stat: 'hp', delta: -3, reason: '先受伤再包扎' } }
+        }
+      });
+      expect(wound.statusCode, wound.body).toBe(200);
       const before = repo.getBranch(branchId)!.headRevisionId;
       const used = await app.inject({
         method: 'POST',

@@ -8,6 +8,7 @@ import { MockLlmAdapter } from '../apps/server/dist/llm/mock.js';
 import {
   BUILTIN_MODULE_PACKS,
   TUTORIAL_MODULE_PACK,
+  buildSessionRecap,
   filterEventsByAudience,
   projectWorldStateForAudience,
   summarizeEventForPrompt
@@ -202,6 +203,7 @@ try {
     let flat = 0;
     let sinceCombat = 0;
     let failedStreak = 0;
+    const sessionEvents = [];
     const commit = (seatId, actionType, payload) => {
       const res = repo.commitCommandAtomic({
         commandId: `pt_${camp.id}_${seq++}`,
@@ -249,7 +251,21 @@ try {
     if (i % 5 === 0 && isDnd) plans.push(['rest']);
     if (!isDnd && i % 4 === 0) plans.push(['heal']);
 
-    const usable = (actor?.gear ?? []).find((item) => item.uses > 0);
+    const npc = (state.npcTracks ?? []).find((row) => row.favoredSkills?.some((skill) => skills.includes(skill))) ?? state.npcTracks?.[0];
+    if (npc) {
+      const socialSkill = (npc.favoredSkills ?? []).find((skill) => skills.includes(skill)) ?? skills[0];
+      if (socialSkill) safe(seat.id, 'ATTEMPT_CHECK', { actorId: seat.actorId, skillName: socialSkill, npcId: npc.id, reason: `向${npc.name}交涉` });
+    }
+    const lamp = (state.investigators[seat.actorId]?.gear ?? []).find((item) => item.effect?.type === 'clear_darkness' && item.uses > 0);
+    if (lamp && i % 4 === 0) {
+      safe(seat.id, 'USE_ITEM', { actorId: seat.actorId, itemId: lamp.id, targetActorId: seat.actorId });
+    }
+    const usable = (state.investigators[seat.actorId]?.gear ?? actor?.gear ?? []).find((item) => {
+      if (!item.uses || item.effect?.type === 'clear_darkness') return false;
+      if (item.effect?.type === 'heal_hp' && actor.hp >= actor.maxHp) return false;
+      if (item.effect?.type === 'restore_san' && actor.san >= actor.maxSan) return false;
+      return true;
+    });
     if (usable) {
       safe(seat.id, 'USE_ITEM', { actorId: seat.actorId, itemId: usable.id, targetActorId: seat.actorId });
     }
@@ -368,6 +384,7 @@ try {
       } else flat = 0;
       sinceCombat += 1;
       for (const ev of res.events) {
+        sessionEvents.push(ev);
         if (ev.eventType === 'DESTINY_CARD_DRAWN') destinyDraws += 1;
         if (ev.eventType === 'COC_COMBAT_RESOLVED' || ev.eventType === 'DND_ATTACK_RESOLVED') {
           combatGaps.push(sinceCombat);
@@ -423,6 +440,9 @@ try {
       if (!open && npc.secretHint && packed.includes(npc.secretHint)) secretLeaks += 1;
       if (npc.gmAgenda && packed.includes(npc.gmAgenda)) secretLeaks += 1;
     }
+    const recap = buildSessionRecap(sessionEvents, state);
+    const titles = (recap?.awards ?? []).map((award) => award.title);
+    if (new Set(titles).size !== titles.length) crashes += 1;
     flatSum += flat;
     if (failedStreak >= 3) softLocks += 1;
   }
@@ -506,7 +526,14 @@ try {
     console.error(`ROLL_SHORTFALL ${rolls}`);
     process.exitCode = 2;
   }
-  if (crashes > 0) process.exitCode = 1;
+  if (sessions >= 500) {
+    const rate = summary.destinyRate;
+    if (rate < 0.25 || rate > 0.45) {
+      console.error(`DESTINY_RATE ${rate}`);
+      process.exitCode = 3;
+    }
+  }
+  if (crashes > 0 || softLocks > 0 || secretLeaks > 0) process.exitCode = 1;
 } finally {
   await app.close();
 }
