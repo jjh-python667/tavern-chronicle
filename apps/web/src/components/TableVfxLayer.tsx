@@ -94,7 +94,7 @@ const CALLOUT_STYLES: Record<VfxBurst['kind'], string> = {
   clue_starburst: 'border-amber-300/80 bg-slate-950/85 text-amber-200 shadow-amber-400/25',
   san_glitch: 'border-purple-400/80 bg-purple-950/90 text-purple-200 shadow-purple-500/35',
   fumble_recoil: 'border-red-500/80 bg-red-950/90 text-red-200 shadow-red-600/30',
-  destiny_card: 'border-amber-300/85 bg-indigo-950/90 text-amber-100 shadow-amber-400/30',
+  destiny_card: 'border-amber-300/85 bg-indigo-950/90 text-[var(--dice-face)] shadow-amber-400/30',
   momentum_surge: 'border-orange-400/85 bg-orange-950/90 text-amber-200 shadow-orange-500/30'
 };
 

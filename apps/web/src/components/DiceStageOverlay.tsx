@@ -201,7 +201,7 @@ export function DiceStageOverlay() {
         top: '#f59e0b',
         mid: '#451a03',
         bot: '#271104',
-        text: 'text-amber-200',
+        text: 'text-[var(--dice-face)]',
         card: 'border-amber-400 bg-[var(--bg-panel)]/96 shadow-[0_0_48px_rgba(245,158,11,0.42)]',
         badge: 'bg-amber-400/20 text-amber-300 border-amber-400/60',
         moodLine: '✨ 命运眷顾，惊艳全场！'
@@ -212,7 +212,7 @@ export function DiceStageOverlay() {
           top: '#dc2626',
           mid: '#450a0a',
           bot: '#260606',
-          text: 'text-rose-200',
+          text: 'text-[var(--dice-face)]',
           card: 'border-[var(--danger)] bg-[var(--bg-panel)]/96 shadow-[0_0_42px_rgba(239,68,68,0.4)] dice-stage-shake',
           badge: 'bg-[var(--danger)]/20 text-[var(--danger)] border-[var(--danger)]/60',
           moodLine: '💀 厄运降临，小心意外变故！'
@@ -223,7 +223,7 @@ export function DiceStageOverlay() {
             top: '#9333ea',
             mid: '#2e1065',
             bot: '#1a083a',
-            text: 'text-purple-200',
+            text: 'text-[var(--dice-face)]',
             card: 'border-purple-400 bg-[var(--bg-panel)]/96 shadow-[0_0_44px_rgba(168,85,247,0.45)] dice-stage-shake',
             badge: 'bg-purple-500/20 text-purple-300 border-purple-400/60',
             moodLine: '👁️ 寒意浸透脊背，理智剧烈震颤！'
@@ -234,7 +234,7 @@ export function DiceStageOverlay() {
               top: '#16a34a',
               mid: '#052e16',
               bot: '#031d0e',
-              text: 'text-emerald-200',
+              text: 'text-[var(--dice-face)]',
               card: 'border-[var(--success)]/75 bg-[var(--bg-panel)]/96 shadow-2xl',
               badge: 'bg-[var(--success)]/20 text-[var(--success)] border-[var(--success)]/50',
               moodLine: '🎯 漂亮！稳稳拿下这一步'
@@ -245,7 +245,7 @@ export function DiceStageOverlay() {
                 top: '#475569',
                 mid: '#1e293b',
                 bot: '#0f172a',
-                text: 'text-slate-100',
+                text: 'text-[var(--dice-face)]',
                 card: 'border-[var(--border-strong)] bg-[var(--bg-panel)]/96 shadow-2xl',
                 badge: 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border)]',
                 moodLine: isD20 ? '💨 差之毫厘，换个思路试试看' : '💨 差了一点，下方可看能否烧幸运翻盘'
@@ -255,7 +255,7 @@ export function DiceStageOverlay() {
                 top: '#b45309',
                 mid: '#1c1917',
                 bot: '#0c0a09',
-                text: 'text-amber-100',
+                text: 'text-[var(--dice-face)]',
                 card: 'border-[var(--accent)]/70 bg-[var(--bg-panel)]/96 shadow-2xl',
                 badge: 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/50',
                 moodLine: '🎲 命运的骰子在木桌上翻滚...'

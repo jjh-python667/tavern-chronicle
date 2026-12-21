@@ -1,85 +1,13 @@
-import { useEffect, useMemo } from 'react';
-import { buildSessionRecap, type SessionRecap } from '@tavern/core/browser';
+import { useEffect, useMemo, useState } from 'react';
+import { buildSessionRecap } from '@tavern/core/browser';
 import { Award, Download, Sparkles, Trophy, X } from 'lucide-react';
 import { AvatarBadge } from './AvatarBadge';
+import { renderHighlightPoster, saveHighlightPoster } from './highlightPoster';
 import { useAppStore } from '../store/useAppStore';
-
-function rulesetBadge(id: string) {
-  if (id.includes('dnd')) return 'D&D 5e';
-  if (id.includes('coc')) return 'CoC 7e';
-  return '自由规则';
-}
-
-export function saveHighlightPoster(input: { name: string; ruleset: string; recap: SessionRecap }) {
-  const width = 1080;
-  const awards = input.recap.awards.slice(0, 8);
-  const highlights = input.recap.highlights.slice(0, 5);
-  const height = 520 + awards.length * 88 + Math.max(highlights.length, 1) * 110;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  ctx.fillStyle = '#0b1c2c';
-  ctx.fillRect(0, 0, width, height);
-  ctx.strokeStyle = '#c4a574';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(36, 36, width - 72, height - 72);
-  ctx.fillStyle = '#f3e6c8';
-  ctx.font = 'bold 52px serif';
-  ctx.fillText(input.name.slice(0, 16), 80, 130);
-  ctx.fillStyle = '#c4a574';
-  ctx.font = '28px sans-serif';
-  ctx.fillText(rulesetBadge(input.ruleset), 80, 180);
-  const totals = input.recap.totals;
-  ctx.fillStyle = '#d5deea';
-  ctx.font = '24px sans-serif';
-  ctx.fillText(`检定 ${totals.checks} 次 · 大成功 ${totals.criticals} · 大失败 ${totals.fumbles} · 线索 ${totals.cluesFound}`, 80, 240);
-  let y = 310;
-  ctx.fillStyle = '#f3e6c8';
-  ctx.font = 'bold 34px serif';
-  ctx.fillText('授勋', 80, y);
-  y += 50;
-  for (const award of awards) {
-    ctx.font = '28px sans-serif';
-    ctx.fillStyle = '#f3e6c8';
-    ctx.fillText(`${award.badge} ${award.title} · ${award.actorName}`.slice(0, 34), 80, y);
-    y += 36;
-    ctx.fillStyle = '#9fb0c3';
-    ctx.font = '22px sans-serif';
-    ctx.fillText(award.metric.slice(0, 40), 104, y);
-    y += 46;
-  }
-  ctx.fillStyle = '#f3e6c8';
-  ctx.font = 'bold 34px serif';
-  ctx.fillText('高光', 80, y);
-  y += 50;
-  const beats = highlights.length > 0 ? highlights : [{ title: '这一局还没掷出高光', detail: '下次把关键检定和线索留在桌上。' }];
-  for (const beat of beats) {
-    ctx.font = '26px sans-serif';
-    ctx.fillStyle = '#f3e6c8';
-    ctx.fillText(beat.title.slice(0, 34), 80, y);
-    y += 34;
-    ctx.fillStyle = '#9fb0c3';
-    ctx.font = '22px sans-serif';
-    ctx.fillText(beat.detail.slice(0, 42), 104, y);
-    y += 58;
-  }
-  canvas.toBlob((blob) => {
-    if (!blob || blob.size < 32) return;
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${input.name}-高光海报.png`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
-}
 
 export function SessionRecapModal({ onClose }: { onClose: () => void }) {
   const { campaignState, exportSessionLog } = useAppStore();
+  const [posterUrl, setPosterUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -162,7 +90,7 @@ export function SessionRecapModal({ onClose }: { onClose: () => void }) {
             </div>
             {recap.awards.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[var(--border)] p-4 text-center text-[var(--text-muted)]">
-                本场刚刚开局，完成几次技能检定、战斗或治疗后，这里会自动颁发「全场骰神」「非酋喜剧人」「战地天使」等专属称号！
+                本场刚刚开局。检定、救援、破案或烧运之后，这里会颁发天选之子、厄运磁铁、最佳搭档这些不重复的称号。
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -254,15 +182,34 @@ export function SessionRecapModal({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
+        {posterUrl ? (
+          <div className="px-5 pt-3">
+            <img src={posterUrl} alt="高光海报预览" className="max-h-64 w-full rounded-lg border border-[var(--border)] object-contain" />
+          </div>
+        ) : null}
         <div className="px-5 py-3 border-t border-[var(--border)] bg-[var(--bg-elevated)]/60 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
           <span className="text-[11px] text-[var(--text-muted)]">
             导出 HTML 战报会自动内嵌本场称号与全部可见时间线，方便发群留念
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="preview-poster"
+              onClick={() => {
+                void renderHighlightPoster({
+                  name: campaignState.campaign.name,
+                  ruleset: campaignState.campaign.rulesetPackId,
+                  recap
+                }).then((canvas) => setPosterUrl(canvas.toDataURL('image/png')));
+              }}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 font-semibold text-[var(--text-main)]"
+            >
+              预览高光海报
+            </button>
             <button
               type="button"
               data-testid="save-poster"
-              onClick={() => saveHighlightPoster({
+              onClick={() => void saveHighlightPoster({
                 name: campaignState.campaign.name,
                 ruleset: campaignState.campaign.rulesetPackId,
                 recap

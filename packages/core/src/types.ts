@@ -295,6 +295,8 @@ export interface DeductionDef {
   title: string;
   requiredClueIds: string[];
   summary: string;
+  /** Public direction. Never the answer. */
+  hint?: string;
   unlockClueId?: string;
   unlockClueTitle?: string;
   unlockClueSummary?: string;
@@ -318,6 +320,13 @@ export interface NpcTrackState {
   memories?: string[];
   /** Hidden until the GM view, or until attitude is friendly or trusted. */
   secretHint?: string;
+  /** How many social successes in a row. Resets on a miss. */
+  successStreak?: number;
+  /** Social attitude steps already taken in shiftLocation. Capped at 2. */
+  attitudeShifts?: number;
+  shiftLocation?: string;
+  /** The table has already heard this person's secret. */
+  secretShared?: boolean;
 }
 
 export interface WorldState {
@@ -357,6 +366,10 @@ export interface WorldState {
   solvedDeductionIds?: string[];
   /** A light source has cleared the environmental darkness penalty. */
   illuminated?: boolean;
+  /** The scene is dark until someone lights it. Old saves omit this and stay lit. */
+  sceneDarkness?: boolean;
+  /** Failed checks in a row, used only for omen pressure. */
+  failureStreak?: number;
   rollingSummary?: string;
   secretNotes: SecretNote[];
   facts: string[];

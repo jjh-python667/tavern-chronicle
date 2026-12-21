@@ -16,6 +16,11 @@ export const GAMEPLAY_ACTIONS = ['USE_ITEM', 'SUBMIT_DEDUCTION'] as const;
 export type GameplayAction = (typeof GAMEPLAY_ACTIONS)[number];
 
 const GAMEPLAY_EVENTS = new Set(['ITEM_USED', 'DEDUCTION_SOLVED', 'DEDUCTION_MISSED']);
+const VISUAL_SKILLS = new Set(['侦查', '察觉', '搜索', '侦察', '远程射击', '射击', '远程攻击', '弓术']);
+const ATTITUDE_ORDER = ['hostile', 'wary', 'neutral', 'friendly', 'trusted'] as const;
+const ATTITUDE_LABEL: Record<string, string> = {
+  hostile: '敌对', wary: '警惕', neutral: '中立', friendly: '友善', trusted: '信任'
+};
 
 export function isGameplayAction(actionType: string): actionType is GameplayAction {
   return (GAMEPLAY_ACTIONS as readonly string[]).includes(actionType);
@@ -29,7 +34,54 @@ export function depthSeed(seed?: Partial<WorldState>): Partial<WorldState> {
   return {
     ...(seed?.deductions !== undefined ? { deductions: structuredClone(seed.deductions) } : {}),
     ...(seed?.solvedDeductionIds !== undefined ? { solvedDeductionIds: [...seed.solvedDeductionIds] } : {}),
-    ...(seed?.illuminated ? { illuminated: true } : {})
+    ...(seed?.illuminated ? { illuminated: true } : {}),
+    ...(seed?.sceneDarkness ? { sceneDarkness: true } : {}),
+    ...(seed?.failureStreak ? { failureStreak: seed.failureStreak } : {}),
+    ...(seed?.partyBond !== undefined ? { partyBond: seed.partyBond } : {}),
+    ...(seed?.momentum !== undefined ? { momentum: seed.momentum } : {}),
+    ...(seed?.omenTension !== undefined ? { omenTension: seed.omenTension } : {})
+  };
+}
+
+export function inferNpcId(state: WorldState, npcId: string | undefined, reason?: string): string | undefined {
+  const tracks = state.npcTracks ?? [];
+  if (npcId && tracks.some((npc) => npc.id === npcId)) return npcId;
+  const text = reason ?? '';
+  if (!text) return npcId;
+  const exact = tracks.find((npc) => text.includes(npc.name));
+  if (exact) return exact.id;
+  const short = tracks.filter((npc) => {
+    const tail = npc.name.slice(-2);
+    return tail.length === 2 && text.includes(tail);
+  });
+  return short.length === 1 ? short[0].id : npcId;
+}
+
+export function checkDiceAdjust(
+  state: WorldState,
+  inv: InvestigatorState,
+  skillName: string,
+  npcId: string | undefined,
+  requestedBonus: number,
+  requestedPenalty: number
+): { bonus: number; penalty: number; fromItem: boolean; favored: boolean; darkness: boolean } {
+  let bonus = requestedBonus + (inv.pendingBonusDie ? 1 : 0);
+  let penalty = requestedPenalty;
+  const npc = npcId ? state.npcTracks?.find((row) => row.id === npcId) : undefined;
+  const favored = Boolean(npc?.favoredSkills?.includes(skillName));
+  if (favored) bonus += 1;
+  const darkness = Boolean(state.sceneDarkness) && !state.illuminated && VISUAL_SKILLS.has(skillName);
+  if (darkness) penalty += 1;
+  const cap = state.rulesetPackId === 'dnd5e-subset' ? 1 : 2;
+  bonus = Math.min(cap, Math.max(0, bonus));
+  penalty = Math.min(cap, Math.max(0, penalty));
+  const net = bonus - penalty;
+  return {
+    bonus: net > 0 ? net : 0,
+    penalty: net < 0 ? -net : 0,
+    fromItem: Boolean(inv.pendingBonusDie),
+    favored,
+    darkness
   };
 }
 
@@ -38,7 +90,7 @@ export function projectDeductions(state: WorldState, isGm: boolean): DeductionDe
   const solved = new Set(state.solvedDeductionIds ?? []);
   return state.deductions.map((row) => {
     if (isGm || solved.has(row.id)) return row;
-    return { id: row.id, title: row.title, requiredClueIds: [], summary: '' };
+    return { id: row.id, title: row.title, hint: row.hint, requiredClueIds: [], summary: '' };
   });
 }
 
@@ -77,7 +129,16 @@ export function validateGameplay(state: WorldState, command: Command, seat: Seat
     const uses = held ? held.item.uses : catalog?.uses ?? 0;
     if (uses <= 0 || held?.item.exhausted) return { ok: false, error: '这件道具已经用尽' };
     const targetId = parsed.data.targetActorId ?? parsed.data.actorId;
-    if (!state.investigators[targetId]) return { ok: false, error: '找不到道具的使用对象' };
+    const target = state.investigators[targetId];
+    if (!target) return { ok: false, error: '找不到道具的使用对象' };
+    const effect = held?.item.effect ?? catalog?.effect;
+    if (effect && isMedicalEffect(effect)) {
+      if (target.isEnemy) return { ok: false, error: '这件道具不能用在敌对目标身上' };
+      const down = target.hp <= 0 || target.conditions.includes('阵亡');
+      if (down) return { ok: false, error: '对方已经倒下，这件道具救不回来' };
+      if (effect.type === 'heal_hp' && target.hp >= target.maxHp) return { ok: false, error: '生命已经满了，不必浪费次数' };
+      if (effect.type === 'restore_san' && target.san >= target.maxSan) return { ok: false, error: '理智已经稳住，不必浪费次数' };
+    }
     return { ok: true };
   }
   if (command.actionType === 'SUBMIT_DEDUCTION') {
@@ -159,7 +220,7 @@ export function adjudicateGameplay(state: WorldState, command: Command, rng: Dic
         actorName: inv.name,
         clueIds: parsed.clueIds,
         guess: parsed.guess ?? '',
-        note: '这几条线索还对不上，先收着，不会因此受罚。'
+        note: partialDeductionNote(state, parsed.clueIds)
       }
     }];
   }
@@ -190,7 +251,15 @@ function describeItemUse(actor: string, item: string, target: string, effect: st
   if (effect === 'restore_san') return `${actor}用「${item}」让${target}稳住心神，回复 ${amount} 点理智。`;
   if (effect === 'grant_bonus_die') return `${actor}用「${item}」为下一次检定备好一枚奖励骰。`;
   if (effect === 'grant_momentum') return `${actor}用「${item}」把队伍的势头往前推了一步。`;
-  return `${actor}点亮「${item}」，驱开了周围的黑暗。`;
+  return `${actor}点亮「${item}」。💡 驱散黑暗，全队视野恢复。`;
+}
+
+function partialDeductionNote(state: WorldState, clueIds: string[]): string {
+  const solved = new Set(state.solvedDeductionIds ?? []);
+  const open = (state.deductions ?? []).filter((row) => !solved.has(row.id));
+  const hits = clueIds.filter((id) => open.some((row) => row.requiredClueIds.includes(id))).length;
+  if (hits === 1) return '其中一条线索似乎很关键，试着换另一条与它搭配。';
+  return '这几条线索还对不上，先收着，不会因此受罚。';
 }
 
 export function applyGameplayEvent(state: WorldState, event: Pick<{ eventType: string; payload: Record<string, unknown> }, 'eventType' | 'payload'>): WorldState {
@@ -231,6 +300,7 @@ export function applyGameplayEvent(state: WorldState, event: Pick<{ eventType: s
     if (p.effect === 'grant_momentum') next.momentum = Math.min(3, (next.momentum ?? 0) + 1);
     if (p.effect === 'clear_darkness') {
       next.illuminated = true;
+      next.sceneDarkness = false;
       if (actor) actor.conditions = actor.conditions.filter((row) => row !== '黑暗' && row !== '目盲');
     }
     return next;
@@ -266,10 +336,63 @@ export function applyGameplayEvent(state: WorldState, event: Pick<{ eventType: s
 export function noteResolvedCheck(state: WorldState, payload: Record<string, unknown>): void {
   const actor = state.investigators[String(payload.actorId ?? '')];
   if (actor && payload.consumedBonusDie === true) actor.pendingBonusDie = false;
+}
+
+export function socialAftermath(state: WorldState, payload: Record<string, unknown>): EventDraft[] {
   const npcId = String(payload.npcId ?? '');
-  if (!npcId || payload.success !== true || !state.npcTracks) return;
+  if (!npcId || !state.npcTracks) return [];
   const npc = state.npcTracks.find((row) => row.id === npcId);
-  if (!npc) return;
-  const line = `「${String(payload.skillName ?? '交涉')}」得到了${npc.name}的回应`;
-  npc.memories = [...(npc.memories ?? []), line].slice(-5);
+  if (!npc) return [];
+  const skill = String(payload.skillName ?? '交涉');
+  const success = payload.success === true;
+  const tier = String(payload.tier ?? '');
+  const location = state.scene.location;
+  const sameScene = npc.shiftLocation === location;
+  const shifts = sameScene ? (npc.attitudeShifts ?? 0) : 0;
+  const streak = success ? (npc.successStreak ?? 0) + 1 : 0;
+  let delta = 0;
+  if (tier === 'fumble') delta = -1;
+  else if (success && (tier === 'critical' || tier === 'extreme' || streak >= 2)) delta = 1;
+  const idx = ATTITUDE_ORDER.indexOf(npc.attitude as (typeof ATTITUDE_ORDER)[number]);
+  let nextAttitude = npc.attitude;
+  let applied = 0;
+  if (delta > 0 && shifts >= 2) delta = 0;
+  if (delta !== 0 && idx >= 0) {
+    const nextIdx = Math.max(0, Math.min(ATTITUDE_ORDER.length - 1, idx + delta));
+    if (nextIdx !== idx) {
+      nextAttitude = ATTITUDE_ORDER[nextIdx];
+      applied = 1;
+    }
+  }
+  const label = ATTITUDE_LABEL[nextAttitude] ?? nextAttitude;
+  const memory = tier === 'fumble'
+    ? `「${skill}」露了馅，惹恼了${npc.name}${applied ? `，态度转为${label}` : ''}`
+    : success
+      ? `用「${skill}」稳住了${npc.name}${applied ? `，态度转为${label}` : ''}`
+      : `用「${skill}」试探${npc.name}，没有谈拢`;
+  const events: EventDraft[] = [{
+    visibility: 'public',
+    eventType: 'NPC_ATTITUDE_UPDATED',
+    payload: {
+      npcId,
+      name: npc.name,
+      attitude: nextAttitude,
+      previousAttitude: npc.attitude,
+      reason: memory,
+      memory,
+      successStreak: streak,
+      attitudeShifts: shifts + applied,
+      shiftLocation: location
+    }
+  }];
+  const rising = applied > 0 && (nextAttitude === 'friendly' || nextAttitude === 'trusted');
+  const wasClosed = npc.attitude !== 'friendly' && npc.attitude !== 'trusted';
+  if (rising && wasClosed && npc.secretHint && !npc.secretShared) {
+    events.push({
+      visibility: 'public',
+      eventType: 'NPC_CONFIDED',
+      payload: { npcId, name: npc.name, secretHint: npc.secretHint, attitude: nextAttitude }
+    });
+  }
+  return events;
 }

@@ -214,11 +214,25 @@ describe('v1.4 usable items, deductions, npc fog and recap medals', () => {
     expect(JSON.stringify(projectWorldStateForAudience(trusted, 'player', player.id))).toContain('HINT_DO_NOT_LEAK');
     expect(JSON.stringify(projectWorldStateForAudience(trusted, 'player', player.id))).not.toContain('AGENDA_DO_NOT_LEAK');
 
-    const remembered = Coc7eSubsetRuleset.reduce(state, {
-      eventType: 'SKILL_CHECK_RESOLVED',
-      payload: { actorId: 'missing', npcId: 'npc_su', success: true, skillName: '心理学' }
+    const withActor = Coc7eSubsetRuleset.createInitialState({
+      ...state,
+      investigators: {
+        inv_a: {
+          id: 'inv_a', name: '沈岚', occupation: '调查员', hp: 10, maxHp: 10, san: 50, maxSan: 50,
+          mp: 10, maxMp: 10, luck: 50, skills: { 心理学: 70 }, inventory: [], conditions: []
+        }
+      },
+      npcTracks: state.npcTracks
     });
-    expect(remembered.npcTracks?.[0].memories).toEqual(['「心理学」得到了苏晴的回应']);
+    const rememberedCmd = {
+      commandId: 'm', campaignId: 'c1', branchId: 'b', expectedRevisionId: 'r', seatId: player.id,
+      actionType: 'ATTEMPT_CHECK' as const,
+      payload: { actorId: 'inv_a', skillName: '心理学', npcId: 'npc_su' }
+    };
+    const remembered = Coc7eSubsetRuleset.adjudicate(withActor, rememberedCmd, new FixedDiceSource({ d100Results: [20] }))
+      .reduce((next, draft) => Coc7eSubsetRuleset.reduce(next, draft), withActor);
+    expect(remembered.npcTracks?.[0].memories?.[0]).toContain('心理学');
+    expect(remembered.npcTracks?.[0].memories?.[0]).toContain('苏晴');
   });
 
   it('awards only earned medals and keeps gm-only lines out of the poster source', () => {

@@ -32,6 +32,8 @@ export interface DestinyCard {
   hpDelta?: number;
   bondDelta?: number;
   spawnEnemyTemplateId?: string;
+  /** Immediate cards with this flag put the scene in darkness. */
+  darkenScene?: boolean;
   choices?: DestinyChoice[];
 }
 
@@ -91,6 +93,7 @@ export const COC_DESTINY_DECK: DestinyCard[] = [
     kind: 'twist',
     title: '灯光骤灭',
     subtitle: '局势突变 · 危机升温',
+    darkenScene: true,
     description: '头顶的钨丝灯剧烈闪烁两下后彻底熄灭，整片走廊陷入伸手不见五指的死寂。',
     effectHint: '黑暗笼罩当前场景，建议立刻照明或进行「聆听」防范潜伏威胁。'
   },
@@ -537,6 +540,7 @@ export function cardPayload(card: DestinyCard, actorId: string | null, actorName
     hpDelta: card.hpDelta ?? 0,
     bondDelta: card.bondDelta ?? 0,
     spawnEnemyTemplateId: card.spawnEnemyTemplateId ?? null,
+    ...(card.darkenScene ? { darkenScene: true } : {}),
     ...(card.choices ? { choices: card.choices } : {}),
     ...extra
   };

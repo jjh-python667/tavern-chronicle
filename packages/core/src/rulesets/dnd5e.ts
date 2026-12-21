@@ -1,7 +1,7 @@
 import { MAP_ACTIONS } from '../schemas.js';
 import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
 import { SCENARIO_ACTIONS, adjudicateScenario, applyScenarioEvent, isScenarioAction, isScenarioEvent, validateScenario } from '../scenario-state.js';
-import { GAMEPLAY_ACTIONS, adjudicateGameplay, applyGameplayEvent, depthSeed, isGameplayAction, isGameplayEvent, noteResolvedCheck, validateGameplay } from '../gameplay-depth.js';
+import { GAMEPLAY_ACTIONS, adjudicateGameplay, applyGameplayEvent, checkDiceAdjust, depthSeed, inferNpcId, isGameplayAction, isGameplayEvent, noteResolvedCheck, validateGameplay } from '../gameplay-depth.js';
 import { installRollFeel } from '../roll-feel.js';
 import {
   AddInvestigatorPayloadSchema,
@@ -392,16 +392,17 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
         const p = AttemptCheckPayloadSchema.parse(command.payload);
         const inv = state.investigators[p.actorId];
         const modifier = inv.skills[p.skillName] ?? inv.attributes?.[p.skillName] ?? 0;
-        const bonusFromItem = inv.pendingBonusDie ? 1 : 0;
-        const bonusDice = p.bonusDice + bonusFromItem;
+        const npcId = inferNpcId(state, p.npcId, p.reason);
+        const dice = checkDiceAdjust(state, inv, p.skillName, npcId, p.bonusDice, p.penaltyDice);
+        const bonusDice = dice.bonus;
         const r1 = rng.roll('1d20').total;
         let chosenRoll = r1;
         let rolls = [r1];
-        if (bonusDice > 0 && p.penaltyDice === 0) {
+        if (bonusDice > 0 && dice.penalty === 0) {
           const r2 = rng.roll('1d20').total;
           rolls = [r1, r2];
           chosenRoll = Math.max(r1, r2);
-        } else if (p.penaltyDice > 0 && bonusDice === 0) {
+        } else if (dice.penalty > 0 && bonusDice === 0) {
           const r2 = rng.roll('1d20').total;
           rolls = [r1, r2];
           chosenRoll = Math.min(r1, r2);
@@ -424,12 +425,14 @@ export const Dnd5eSubsetRuleset: RulesetPack = {
               rolls,
               total: evalRes.total,
               bonusDice,
-              penaltyDice: p.penaltyDice,
+              penaltyDice: dice.penalty,
               tier: evalRes.tier,
               success: evalRes.success,
               reason: p.reason ?? '',
-              consumedBonusDie: bonusFromItem > 0,
-              ...(p.npcId ? { npcId: p.npcId } : {})
+              consumedBonusDie: dice.fromItem,
+              favoredBonus: dice.favored,
+              darknessPenalty: dice.darkness,
+              ...(npcId ? { npcId } : {})
             }
           }
         ];

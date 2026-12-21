@@ -90,7 +90,8 @@ export function isScenarioEvent(eventType: string): boolean {
     eventType === 'DESTINY_INTERVENED' ||
     eventType === 'DESTINY_REVEALED' ||
     eventType === 'OMEN_NUDGED' ||
-    eventType === 'MOMENTUM_SPENT'
+    eventType === 'MOMENTUM_SPENT' ||
+    eventType === 'NPC_CONFIDED'
   );
 }
 
@@ -434,6 +435,10 @@ export function applyScenarioEvent(state: WorldState, event: Pick<GameEvent, 'ev
         inv.hp = Math.max(1, Math.min(inv.maxHp, inv.hp + hpDelta));
       }
     }
+    if (p.darkenScene === true || p.title === '灯光骤灭') {
+      next.sceneDarkness = true;
+      next.illuminated = false;
+    }
     return next;
   }
   if (event.eventType === 'MOMENTUM_SPENT') {
@@ -490,9 +495,22 @@ export function applyScenarioEvent(state: WorldState, event: Pick<GameEvent, 'ev
         name: typeof p.name === 'string' && p.name ? p.name : list[idx].name,
         attitude,
         ...(typeof p.locationId === 'string' ? { locationId: p.locationId } : {}),
-        ...(typeof p.publicSummary === 'string' && p.publicSummary ? { publicSummary: p.publicSummary } : {})
+        ...(typeof p.publicSummary === 'string' && p.publicSummary ? { publicSummary: p.publicSummary } : {}),
+        ...(typeof p.memory === 'string' && p.memory
+          ? { memories: [...(list[idx].memories ?? []), p.memory].slice(-5) }
+          : {}),
+        ...(typeof p.successStreak === 'number' ? { successStreak: p.successStreak } : {}),
+        ...(typeof p.attitudeShifts === 'number' ? { attitudeShifts: p.attitudeShifts } : {}),
+        ...(typeof p.shiftLocation === 'string' ? { shiftLocation: p.shiftLocation } : {})
       };
     }
+    return next;
+  }
+  if (event.eventType === 'NPC_CONFIDED') {
+    const p = event.payload;
+    const npcId = String(p.npcId ?? '');
+    const npc = next.npcTracks?.find((row) => row.id === npcId);
+    if (npc) npc.secretShared = true;
     return next;
   }
   return next;

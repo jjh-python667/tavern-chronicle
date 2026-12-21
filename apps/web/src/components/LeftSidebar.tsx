@@ -84,6 +84,17 @@ export function LeftSidebar({
 
   useEffect(() => {
     if (!boardOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setBoardOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [boardOpen]);
+
+  useEffect(() => {
+    if (!boardOpen) return;
     const closeBoardOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
@@ -382,14 +393,26 @@ export function LeftSidebar({
                 <KeyRound className="w-3.5 h-3.5 text-[var(--accent)]" />
                 可见线索 ({projectedState.discoveredClues.length})
               </div>
-              <button
-                type="button"
-                onClick={() => setBoardOpen(true)}
-                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-left text-xs text-[var(--text-main)]"
-              >
-                <span className="font-semibold">线索推理板</span>
-                <span className="text-[var(--text-muted)]">{projectedState.discoveredClues.length} 条线索 / {(projectedState.solvedDeductionIds ?? []).length} 条已破译</span>
-              </button>
+              {(() => {
+                const rows = projectedState.deductions ?? [];
+                const solved = new Set(projectedState.solvedDeductionIds ?? []);
+                const used = new Set(rows.filter((row) => solved.has(row.id)).flatMap((row) => row.requiredClueIds));
+                const fresh = projectedState.discoveredClues.filter((clue) => !used.has(clue.id)).length;
+                const pulse = rows.some((row) => !solved.has(row.id)) && fresh >= 2;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setBoardOpen(true)}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-left text-xs text-[var(--text-main)]"
+                  >
+                    <span className="inline-flex items-center gap-2 font-semibold">
+                      线索推理板
+                      {pulse ? <span className="inline-block size-2 animate-pulse rounded-full bg-[var(--accent)]" aria-label="还有线索可以拼" /> : null}
+                    </span>
+                    <span className="text-[var(--text-muted)]">已破译 {solved.size} / {rows.length} 条核心谜团</span>
+                  </button>
+                );
+              })()}
               {projectedState.discoveredClues.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-[var(--border)] p-2.5 text-xs text-[var(--text-muted)]">
                   暂无已解锁线索。调查、掷骰成功或 KP 披露后将出现在此。
@@ -809,9 +832,12 @@ export function LeftSidebar({
             className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[var(--text-main)] sm:rounded-2xl"
           >
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">线索推理板</h3>
+              <h3 className="text-sm font-semibold">线索推理板 · 已破译 {(projectedState.solvedDeductionIds ?? []).length} / {(projectedState.deductions ?? []).length} 条核心谜团</h3>
               <button type="button" aria-label="关闭推理板" onClick={() => setBoardOpen(false)} className="min-h-9 min-w-9 rounded"><X className="mx-auto size-4" /></button>
             </div>
+            {(projectedState.deductions ?? []).filter((row) => !(projectedState.solvedDeductionIds ?? []).includes(row.id) && row.hint).slice(0, 1).map((row) => (
+              <p key={row.id} className="mb-2 text-[11px] leading-relaxed text-[var(--text-muted)]">案件疑点方向：{row.hint}</p>
+            ))}
             <div className="mb-2 grid grid-cols-3 gap-1 text-center text-[11px]">
               {[0, 1, 2].map((slot) => (
                 <div key={slot} className="min-h-11 rounded border border-dashed border-[var(--border)] px-1 py-2 text-[var(--text-muted)]">
