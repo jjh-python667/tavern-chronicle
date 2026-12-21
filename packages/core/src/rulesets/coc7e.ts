@@ -1,7 +1,7 @@
 import { MAP_ACTIONS } from '../schemas.js';
 import { adjudicateMap, applyMapEvent, isMapAction, isMapEvent, validateMap } from '../tactical-map.js';
 import { SCENARIO_ACTIONS, adjudicateScenario, applyScenarioEvent, isScenarioAction, isScenarioEvent, validateScenario } from '../scenario-state.js';
-import { GAMEPLAY_ACTIONS, adjudicateGameplay, applyGameplayEvent, depthSeed, isGameplayAction, isGameplayEvent, noteResolvedCheck, validateGameplay } from '../gameplay-depth.js';
+import { GAMEPLAY_ACTIONS, adjudicateGameplay, applyGameplayEvent, checkDiceAdjust, depthSeed, inferNpcId, isGameplayAction, isGameplayEvent, noteResolvedCheck, validateGameplay } from '../gameplay-depth.js';
 import { installRollFeel } from '../roll-feel.js';
 import {
   AddInvestigatorPayloadSchema,
@@ -386,8 +386,9 @@ export const Coc7eSubsetRuleset: RulesetPack = {
         const p = AttemptCheckPayloadSchema.parse(command.payload);
         const inv = state.investigators[p.actorId];
         const skillValue = p.skillName === '幸运' ? inv.luck : inv.skills[p.skillName];
-        const bonusFromItem = inv.pendingBonusDie ? 1 : 0;
-        const d100 = rng.rollD100WithModifiers(p.bonusDice + bonusFromItem, p.penaltyDice);
+        const npcId = inferNpcId(state, p.npcId, p.reason);
+        const dice = checkDiceAdjust(state, inv, p.skillName, npcId, p.bonusDice, p.penaltyDice);
+        const d100 = rng.rollD100WithModifiers(dice.bonus, dice.penalty);
         const evalRes = evaluateCoc7eTier(d100.total, skillValue, p.difficulty);
         return [
           {
@@ -410,8 +411,10 @@ export const Coc7eSubsetRuleset: RulesetPack = {
               pushed: p.pushed,
               stakes: p.stakes ?? '',
               reason: p.reason ?? '',
-              consumedBonusDie: bonusFromItem > 0,
-              ...(p.npcId ? { npcId: p.npcId } : {})
+              consumedBonusDie: dice.fromItem,
+              favoredBonus: dice.favored,
+              darknessPenalty: dice.darkness,
+              ...(npcId ? { npcId } : {})
             }
           }
         ];

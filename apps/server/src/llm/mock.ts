@@ -336,16 +336,24 @@ export class MockLlmAdapter implements LlmAdapter {
       };
     }
     if (/询问|说服|套话|交涉|质问|打听/.test(text)) {
+      const ledger = input.messages.map((message) => message.content).join('\n');
+      const npcLine = ledger.match(/关键 NPC 态度:\s*([^\n]+)/)?.[1] ?? '';
+      const spoken = [...npcLine.matchAll(/([^、\[]+)\[/g)].map((match) => match[1].trim()).filter(Boolean);
+      const named = spoken.find((name) => text.includes(name) || text.includes(name.slice(-2)));
+      const favored = named
+        ? (npcLine.match(new RegExp(`${named.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\[[^\\]]*\\]\\{[^}]*吃([^}/]+)`))?.[1] ?? '')
+        : '';
+      const favoredSkill = favored.split('/').map((skill) => skill.trim()).find((skill) => input.availableSkills.includes(skill));
       return {
         actionType: 'ATTEMPT_CHECK',
         payload: {
           actorId: input.actorId,
-          skillName: pickSkill(['说服', '话术', '游说', '心理学', '洞悉'], input.availableSkills[0] ?? '话术'),
+          skillName: favoredSkill ?? pickSkill(['说服', '话术', '游说', '心理学', '洞悉'], input.availableSkills[0] ?? '话术'),
           difficulty: 'regular',
           bonusDice: 0,
           penaltyDice: 0,
           pushed: false,
-          reason: text
+          reason: named ? `向${named}交涉：${text}` : text
         }
       };
     }
@@ -383,6 +391,8 @@ export class MockLlmAdapter implements LlmAdapter {
     const momentumMatch = lastUser.match(/\[消耗团队势头\]\s*([^\n]+)/);
     const saveMatch = lastUser.match(/\[豁免检定\]\s*([^\n]+)/);
     const deathSaveMatch = lastUser.match(/\[死亡豁免\]\s*([^\n]+)/);
+    const confideMatch = lastUser.match(/\[交涉突破\]\s*([^\n]+)/);
+    const attitudeMatch = lastUser.match(/\[NPC 态度\]\s*([^\n]+)/);
     const clueMatch = lastUser.match(/\[线索公开\]\s*([^\n]+)/);
     const sceneMatch = lastUser.match(/\[场景切换\] 地点: ([^·\n]+)/);
     const dialogueMatch = lastUser.match(/\[玩家\/角色发言\]\s*([^:：]+)[:：]\s*([^\n]+)/);
@@ -465,6 +475,11 @@ export class MockLlmAdapter implements LlmAdapter {
       full = `${deductionHit[1].trim()}\n\n几条原本散开的线索忽然咬合。这一下是你们自己拼出来的，房间里的空气都跟着亮了一度。`;
     } else if (deductionMiss) {
       full = '这几条线索暂时还对不上。没有人因此受罚，把它们先别在推理板上，等下一条再试。';
+    } else if (confideMatch) {
+      full = `${confideMatch[1].trim()}\n\n对方终于把压在心里的那句话放了出来。这不是主持人塞过来的答案，是你们自己把态度谈开的。`;
+    } else if (attitudeMatch) {
+      const voice = sys.match(/关键 NPC 态度:\s*([^\n]+)/)?.[1] ?? '';
+      full = `${attitudeMatch[1].trim()}。${voice ? `桌上的人还记得：${voice.slice(0, 80)}。` : ''}\n\n态度已经落在账上，接下来怎么接话，还是你们自己决定。`;
     } else if (checkMatch) {
       const line = checkMatch[1];
       const succeeded = line.includes('结果=成功');

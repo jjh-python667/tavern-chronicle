@@ -1596,11 +1596,28 @@ function deepenModule(pack: ModulePack): ModulePack {
     ]
   }[pack.id] ?? [];
 
+  const hints: Record<string, string> = {
+    ded_midnight_key: '试着把值班记录和门上的封条放在一起看。',
+    ded_midnight_freq: '有一条频率，还有一条求救，看看它们能不能互相抵消。',
+    ded_midnight_path: '三份记录如果是同一个人留下的，路线就会自己连起来。',
+    ded_harbor_pair: '把调度记录和那块停住的表放在一起看。',
+    ded_harbor_clock: '表和尾厢的座钟也许是一对，试着对上时刻。',
+    ded_harbor_three: '调度、怀表和座钟如果指向同一班车，异常就有出口。',
+    ded_star_runes: '两枚符文也许要分先后，别一起拍上去。',
+    ded_star_finale: '符文的顺序和钟楼的缺口可能是同一把钥匙。',
+    ded_blackwood_letter: '密信上的地点，和酒窖里的声音，试着对上。',
+    ded_blackwood_ash: '门厅的灰是从哪双鞋上掉下来的？对照书桌里的信。',
+    ded_grey_trail: '脚印绕开了正面，符文也许才是开门的办法。',
+    ded_grey_vent: '风从哪边来，匣子就会往哪边躲。',
+    ded_watch_powder: '粉末和窗台上的新痕迹，看看是不是同一个人。',
+    ded_watch_box: '刮痕停在窗边，再听一听木箱后面。'
+  };
+
   return {
     ...pack,
     clues,
     loreEntries,
-    deductions,
+    deductions: deductions.map((row) => ({ ...row, hint: row.hint ?? hints[row.id] })),
     presetInvestigators: (pack.presetInvestigators ?? []).map((inv) => ({
       ...inv,
       gear: inv.gear && inv.gear.length > 0 ? inv.gear : starterGearFor(inv.id, pack.rulesetPackId)

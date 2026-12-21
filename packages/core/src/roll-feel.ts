@@ -1,4 +1,5 @@
 import { buildDestinyDraw } from './destiny-deck.js';
+import { socialAftermath } from './gameplay-depth.js';
 import type { DiceSource } from './dice.js';
 import type { RulesetPack } from './rulesets/interface.js';
 import type { Command, EventDraft, GameEvent, WorldState } from './types.js';
@@ -235,9 +236,12 @@ function omenDelta(draft: EventDraft, state: WorldState): number {
     const tier = String(p.tier ?? p.attackTier ?? '');
     const fumble = tier === 'fumble' || p.fumble === true;
     const success = p.success === true || p.hit === true || p.winner === 'attacker';
+    const pushed = p.pushed === true && !success && draft.eventType === 'SKILL_CHECK_RESOLVED';
     if (fumble) delta += 2;
-    if (p.pushed === true && !success && draft.eventType === 'SKILL_CHECK_RESOLVED') delta += 2;
+    else if (pushed) delta += 2;
+    else if (!success && (state.failureStreak ?? 0) === 1) delta += 1;
   }
+  if (draft.eventType === 'SAN_CHECK_RESOLVED' && p.success !== true) delta += 1;
   if (draft.eventType === 'SCENE_CHANGED') {
     const nextLoc = String(p.location ?? '');
     if (nextLoc && nextLoc !== state.scene.location) delta += 1;
@@ -310,6 +314,7 @@ function dramaSentence(band: RollBand, margin: number, luckTurned: boolean): str
 
 export function finalizeRollFeel(state: WorldState, command: Command, drafts: EventDraft[], rng: DiceSource): EventDraft[] {
   let omen = state.omenTension ?? 0;
+  let failureStreak = state.failureStreak ?? 0;
   let bond = state.partyBond ?? 0;
   let momentum = state.momentum ?? 0;
   let recent = [...(state.recentDestinyIds ?? [])];
@@ -404,7 +409,13 @@ export function finalizeRollFeel(state: WorldState, command: Command, drafts: Ev
     if (next.eventType === 'DESTINY_REVEALED' && payload.applyNow === true) {
       stampBond(payload, 1);
     }
-    const delta = omenDelta(next, state);
+    const delta = omenDelta(next, { ...state, failureStreak });
+    const checked = next.eventType === 'SKILL_CHECK_RESOLVED' || next.eventType === 'SAN_CHECK_RESOLVED' || next.eventType === 'COC_COMBAT_RESOLVED' || next.eventType === 'DND_ATTACK_RESOLVED';
+    if (checked) {
+      const failed = payload.success !== true && payload.hit !== true && payload.winner !== 'attacker';
+      failureStreak = failed ? failureStreak + 1 : 0;
+      payload.failureStreakAfter = failureStreak;
+    }
     let auto = false;
     if (delta > 0) {
       const summed = omen + delta;
@@ -421,6 +432,9 @@ export function finalizeRollFeel(state: WorldState, command: Command, drafts: Ev
     }
     if (payload.flavorLineId) payload.recentFlavorLineIds = recentLines;
     out.push(next);
+    if (next.eventType === 'SKILL_CHECK_RESOLVED' && payload.npcId) {
+      for (const extra of socialAftermath(state, payload)) out.push(extra);
+    }
     if (auto) {
       const drawn = buildDestinyDraw({ ...state, omenTension: 0, recentDestinyIds: recent, momentum, partyBond: bond }, rng, {
         actorId: typeof payload.actorId === 'string' ? payload.actorId : null
@@ -453,6 +467,9 @@ export function finalizeRollFeel(state: WorldState, command: Command, drafts: Ev
 export function applyTableFeel(state: WorldState, event: Pick<GameEvent, 'eventType' | 'payload'>): WorldState {
   const p = event.payload;
   const next = state;
+  if (typeof p.failureStreakAfter === 'number' && Number.isFinite(Number(p.failureStreakAfter))) {
+    next.failureStreak = Math.max(0, Math.floor(Number(p.failureStreakAfter)));
+  }
   if (typeof p.omenTensionAfter === 'number' && Number.isFinite(Number(p.omenTensionAfter))) {
     next.omenTension = Math.max(0, Math.min(6, Math.floor(Number(p.omenTensionAfter))));
   }

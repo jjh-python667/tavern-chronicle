@@ -227,6 +227,8 @@ export function summarizeEventForPrompt(ev: GameEvent): string {
       return `[进度时钟] ${String(p.title ?? p.clockId)}: ${String(p.current)}/${String(p.max)}${p.reason ? ` (${String(p.reason)})` : ''}`;
     case 'NPC_ATTITUDE_UPDATED':
       return `[NPC 态度] ${String(p.name ?? p.npcId)} -> ${String(p.attitude)}${p.reason ? ` (${String(p.reason)})` : ''}`;
+    case 'NPC_CONFIDED':
+      return `[交涉突破] ${String(p.name ?? '对方')}吐露了隐秘：${String(p.secretHint ?? '')}`;
     case 'DESTINY_CARD_DRAWN':
       return `[命运事件卡] 「${String(p.title)}」(${String(p.subtitle ?? '')}): ${String(p.description ?? '')}`;
     case 'DESTINY_ATMOSPHERE':

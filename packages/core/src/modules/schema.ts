@@ -97,7 +97,11 @@ export const ModuleNpcTrackSchema = z.object({
   personality: z.string().optional(),
   favoredSkills: z.array(z.string()).optional(),
   memories: z.array(z.string()).max(5).optional(),
-  secretHint: z.string().optional()
+  secretHint: z.string().optional(),
+  successStreak: z.number().int().min(0).max(9).optional(),
+  attitudeShifts: z.number().int().min(0).max(9).optional(),
+  shiftLocation: z.string().optional(),
+  secretShared: z.boolean().optional()
 });
 
 export const DeductionSchema = z.object({
@@ -105,6 +109,7 @@ export const DeductionSchema = z.object({
   title: z.string().min(1),
   requiredClueIds: z.array(z.string().min(1)).min(2).max(3),
   summary: z.string().default(''),
+  hint: z.string().optional(),
   unlockClueId: z.string().optional(),
   unlockClueTitle: z.string().optional(),
   unlockClueSummary: z.string().optional(),

@@ -41,6 +41,7 @@ export interface SessionRecap {
     healingDone: number;
     sanLost: number;
     cluesFound: number;
+    deductionsSolved: number;
     luckBurned: number;
   };
   actors: SessionActorStat[];
@@ -91,6 +92,7 @@ export function buildSessionRecap(events: GameEvent[], state: WorldState): Sessi
     healingDone: 0,
     sanLost: 0,
     cluesFound: state.discoveredClues.length,
+    deductionsSolved: (state.solvedDeductionIds ?? []).length,
     luckBurned: 0
   };
 
@@ -281,83 +283,6 @@ export function buildSessionRecap(events: GameEvent[], state: WorldState): Sessi
   );
 
   const awards: SessionAward[] = [];
-  const topRoller = [...actors]
-    .filter((a) => a.checks > 0)
-    .sort((a, b) => b.criticals - a.criticals || b.successes - a.successes)[0];
-  if (topRoller && (topRoller.criticals > 0 || topRoller.successes > 0)) {
-    const rate = Math.round((topRoller.successes / Math.max(1, topRoller.checks)) * 100);
-    awards.push({
-      id: 'award_dice_god',
-      title: '全场骰神',
-      badge: '🏆',
-      actorName: topRoller.name,
-      metric: topRoller.criticals > 0 ? `${topRoller.criticals} 次大成功 · 胜率 ${rate}%` : `${topRoller.successes}/${topRoller.checks} 检定成功`,
-      summary: '关键时刻手气拉满，是队伍最可靠的定海神针。'
-    });
-  }
-
-  const topFumble = [...actors]
-    .filter((a) => a.fumbles > 0 || a.checks - a.successes >= 2)
-    .sort((a, b) => b.fumbles - a.fumbles || (b.checks - b.successes) - (a.checks - a.successes))[0];
-  if (topFumble) {
-    awards.push({
-      id: 'award_fumble',
-      title: '非酋喜剧人',
-      badge: '💀',
-      actorName: topFumble.name,
-      metric: topFumble.fumbles > 0 ? `${topFumble.fumbles} 次大失败` : `失败 ${topFumble.checks - topFumble.successes} 次`,
-      summary: '用离谱的骰面制造了全场最多的节目效果与心跳瞬间。'
-    });
-  }
-
-  const topDmg = [...actors].filter((a) => a.damageDealt > 0).sort((a, b) => b.damageDealt - a.damageDealt)[0];
-  if (topDmg) {
-    awards.push({
-      id: 'award_vanguard',
-      title: '战场先锋',
-      badge: '⚔️',
-      actorName: topDmg.name,
-      metric: `累计输出 ${topDmg.damageDealt} 伤害`,
-      summary: '正面接敌毫不退缩，撑起了全队的武力防线。'
-    });
-  }
-
-  const topHealer = [...actors].filter((a) => a.healingDone > 0).sort((a, b) => b.healingDone - a.healingDone)[0];
-  if (topHealer) {
-    awards.push({
-      id: 'award_medic',
-      title: '战地天使',
-      badge: '🩹',
-      actorName: topHealer.name,
-      metric: `急救/治疗贡献 ${topHealer.healingDone}`,
-      summary: '有你在场，队友才敢放手一搏。'
-    });
-  }
-
-  const topSan = [...actors].filter((a) => a.sanLost > 0).sort((a, b) => b.sanLost - a.sanLost)[0];
-  if (topSan) {
-    awards.push({
-      id: 'award_san',
-      title: '直面深渊者',
-      badge: '🧠',
-      actorName: topSan.name,
-      metric: `累计损失 ${topSan.sanLost} SAN`,
-      summary: '凝视不可名状的真相最久，却依然坚持记录着一切。'
-    });
-  }
-
-  const topLuck = [...actors].filter((a) => a.luckBurned > 0).sort((a, b) => b.luckBurned - a.luckBurned)[0];
-  if (topLuck) {
-    awards.push({
-      id: 'award_luck',
-      title: '燃运赌徒',
-      badge: '🔥',
-      actorName: topLuck.name,
-      metric: `消耗 ${topLuck.luckBurned} 点幸运`,
-      summary: '宁可透支命运，也要在关键一掷扭转乾坤。'
-    });
-  }
-
   const medal = (id: string, title: string, badge: string, scoreOf: (actorId: string) => number, unit: string, summary: string) => {
     const ranked = actors
       .map((actor) => ({ actor, score: scoreOf(actor.actorId) }))
@@ -379,6 +304,7 @@ export function buildSessionRecap(events: GameEvent[], state: WorldState): Sessi
   medal('medal_omen', '厄运磁铁', '💀', (id) => omens.get(id) ?? 0, '次大失败或预兆', '灾星围着这个人转，桌上的张力也跟着涨。');
   medal('medal_rewrite', '逆天改命', '🔥', (id) => rewritten.get(id) ?? 0, '次烧运或改写命运', '不愿意接受第一下结果。');
   medal('medal_detective', '名侦探', '🔍', (id) => detective.get(id) ?? 0, '条线索或破案', '把散落的记录拼成了能走下去的答案。');
+  medal('medal_vanguard', '战场先锋', '⚔️', (id) => actors.find((actor) => actor.actorId === id)?.damageDealt ?? 0, '点伤害', '正面接敌，撑起了全队的武力。');
   medal('medal_partner', '最佳搭档', '🩺', (id) => (partner.get(id) ?? 0) + (actors.find((actor) => actor.actorId === id)?.healingDone ?? 0), '点援护', '把队友从坑里拉出来的次数最高。');
   medal('medal_abyss', '直面深渊', '👁️', (id) => actors.find((actor) => actor.actorId === id)?.sanLost ?? 0, '点理智', '理智掉得最多，人还留在桌上。');
 
