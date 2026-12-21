@@ -126,7 +126,8 @@
 
 ## 5. 交付与人工试玩
 
-PR 目标分支：`feat/v1.4-gameplay-depth`。只推送 `feat/v1.5-grand-polish`。
+PR：https://github.com/jjh-python667/tavern-chronicle/pull/24  
+目标分支：`feat/v1.4-gameplay-depth`。只推送了 `feat/v1.5-grand-polish`。
 
 建议人工试玩：
 
