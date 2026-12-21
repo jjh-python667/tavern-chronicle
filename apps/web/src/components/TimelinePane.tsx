@@ -252,6 +252,9 @@ function EventBadgeCard({
               {String(p.actorName)} · {skillName}检定
               {p.pushed ? '（孤注一掷）' : ''}
             </span>
+            {p.favoredBonus ? <span className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px] text-[var(--text-main)]">🎭 投其所好（奖励骰）</span> : null}
+            {p.consumedBonusDie ? <span className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px] text-[var(--text-main)]">🧰 道具助力</span> : null}
+            {p.darknessPenalty ? <span className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px] text-[var(--text-main)]">🌑 昏暗惩罚</span> : null}
           </div>
           <div className="font-mono font-semibold flex flex-wrap items-center gap-2">
             {isD20 ? (
@@ -829,6 +832,15 @@ function EventBadgeCard({
           </span>
         </div>
         {renderBeginnerNote()}
+      </div>
+    );
+  }
+
+  if (ev.eventType === 'NPC_CONFIDED') {
+    return (
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-xs space-y-1">
+        <div className="font-semibold text-[var(--text-main)]">交涉突破 · {String(p.name ?? '对方')}吐露隐秘</div>
+        <div className="text-[var(--text-main)] leading-relaxed">{String(p.secretHint ?? '')}</div>
       </div>
     );
   }
@@ -1734,6 +1746,20 @@ export function TimelinePane({
         </div>
       )}
 
+      {(projectedState.sceneDarkness && !projectedState.illuminated) || (projectedState.omenTension ?? 0) >= 4 ? (
+        <div className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-main)]">
+          <div className="mx-auto flex max-w-[780px] flex-wrap gap-2">
+            {projectedState.sceneDarkness && !projectedState.illuminated ? (
+              <span className="rounded-full border border-[var(--border)] px-2 py-1">🌑 环境昏暗（视觉类检定受惩罚骰/劣势，可用照明道具驱散）</span>
+            ) : null}
+            {(projectedState.omenTension ?? 0) >= 4 ? (
+              <span className="rounded-full border border-[var(--border)] px-2 py-1">
+                {(projectedState.omenTension ?? 0) >= 5 ? `${projectedState.omenTension}/6 风暴将至` : `${projectedState.omenTension}/6 暗流渐起`}
+              </span>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       {exploreOpen && <ExplorationMap onClose={() => setExploreOpen(false)} />}
       {mapOpen && <TacticalTable key={activeBranch.id} state={campaignState} />}
       <DiceStageOverlay />
@@ -2731,6 +2757,25 @@ export function TimelinePane({
           )}
         </div>
         <form onSubmit={handleSubmit} className="w-full max-w-[780px] mx-auto mt-1.5 shrink-0 flex gap-2 items-end">
+          {(() => {
+            const deductions = projectedState.deductions ?? [];
+            const solved = new Set(projectedState.solvedDeductionIds ?? []);
+            const finale = deductions.length > 0 && deductions.every((row) => solved.has(row.id));
+            const clockFinale = (projectedState.clocks ?? []).some((clock) => clock.current >= clock.max && /终局|落幕|献祭|逃脱|魔力/.test(clock.title));
+            if (!finale && !clockFinale) return null;
+            return (
+              <button
+                type="button"
+                onClick={onOpenRecap}
+                className="mb-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-left text-xs text-[var(--text-main)]"
+              >
+                📜 本幕落幕 · 生成本场高光战报与授勋海报
+              </button>
+            );
+          })()}
+          {selfActorId && projectedState.investigators[selfActorId]?.pendingBonusDie ? (
+            <div className="mb-1 text-[11px] text-[var(--text-main)]">✨ 已备好 1 枚道具奖励骰（下一次检定自动生效）</div>
+          ) : null}
           <textarea
             ref={textareaRef}
             rows={1}
